@@ -1,0 +1,205 @@
+import { describe, expect, it } from 'vitest';
+import { ErroreLibroInUso } from '../archivio/archivio';
+import { creaLettura, creaLibro, modificaLettura, modificaLibro } from '../dominio/crea';
+import { Dispositivo } from './dispositivoDiProva';
+import { GitHubFinto } from './githubFinto';
+
+// Sequenze casuali ma ripetibili: il seme è nel nome del test che fallisce.
+
+/** Per cercare più a fondo: `VITE_DAL=1000 VITE_SEMI=2000 npx vitest run casuale`. */
+const DAL = Number(import.meta.env.VITE_DAL ?? 1);
+const SEMI = Number(import.meta.env.VITE_SEMI ?? 150);
+const PASSI = 60;
+
+/** Generatore mulberry32. */
+function generatore(seme: number): () => number {
+  let stato = seme;
+  return () => {
+    stato = (stato + 0x6d2b79f5) | 0;
+    let t = Math.imul(stato ^ (stato >>> 15), 1 | stato);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+async function prova(seme: number) {
+  const caso = generatore(seme);
+  const intero = (n: number) => Math.floor(caso() * n);
+  const scegli = <V>(voci: V[]): V | undefined => voci[intero(voci.length)];
+  let secondi = Date.parse('2026-12-01T00:00:00Z');
+  const adesso = () => {
+    secondi += 1000;
+    return new Date(secondi);
+  };
+
+  const finto = new GitHubFinto();
+  // Due dispositivi della stessa persona e uno di un amico.
+  const dispositivi = ['anna', 'anna', 'bruno'].map((login) => new Dispositivo(finto, login));
+  const mai = { libriCancellati: new Set<string>(), lettureCancellate: new Set<string>() };
+  const creati = { libri: new Set<string>(), letture: new Set<string>() };
+  let conflitti = 0;
+
+  async function agisci(d: Dispositivo) {
+    const { archivio, login } = d;
+    const libro = scegli((await archivio.elenca('libri')).dati);
+    const lettura = scegli(
+      (await archivio.elenca('letture')).dati.filter(({ utente }) => utente === login),
+    );
+    const dado = intero(100);
+    if (dado < 20 || !libro) {
+      const nuovo = creaLibro({ titolo: `Libro ${seme}-${intero(1000)}` }, login, adesso());
+      creati.libri.add(nuovo.id);
+      await archivio.salva('libri', nuovo);
+      if (caso() < 0.4) await archivio.salvaCopertina(nuovo.id, jpeg(intero(200)));
+    } else if (dado < 40) {
+      const campi = [
+        { titolo: `Titolo ${intero(5)}` },
+        { editore: `Editore ${intero(3)}` },
+        { pagine: 1 + intero(3) },
+        { generi: ['a', 'b', 'c'].filter(() => caso() < 0.5) },
+      ];
+      const nuovi = scegli(campi) ?? {};
+      await archivio.salva('libri', modificaLibro(libro, nuovi, login, adesso()));
+    } else if (dado < 48) await archivio.salvaCopertina(libro.id, jpeg(intero(200)));
+    else if (dado < 60) {
+      const nuova = creaLettura({ libroId: libro.id, utente: login, stato: 'letto' }, adesso());
+      creati.letture.add(nuova.id);
+      await archivio.salva('letture', nuova);
+    } else if (dado < 68 && lettura) {
+      const campi = scegli([
+        { voto: 1 + intero(4) },
+        { inizio: `2026-0${1 + intero(8)}` },
+        { fine: `2026-0${1 + intero(8)}` },
+      ]);
+      try {
+        await archivio.salva('letture', modificaLettura(lettura, campi ?? {}, adesso()));
+      } catch {
+        // una fine prima dell'inizio: l'app la rifiuta
+      }
+    } else if (dado < 72 && lettura) {
+      mai.lettureCancellate.add(lettura.id);
+      await archivio.cancellaLettura(lettura.id);
+    } else if (dado < 78) {
+      const mie = (await archivio.elenca('letture')).dati.filter(
+        ({ libroId, utente }) => libroId === libro.id && utente === login,
+      );
+      try {
+        await archivio.cancellaLibro(libro.id, login);
+        mai.libriCancellati.add(libro.id);
+        for (const { id } of mie) mai.lettureCancellate.add(id);
+      } catch (errore) {
+        if (!(errore instanceof ErroreLibroInUso)) throw errore;
+      }
+    } else if (dado < 82) {
+      const profilo = await archivio.leggi('utenti', login);
+      if (profilo) {
+        await archivio.salva('utenti', { ...profilo, copie: [...profilo.copie, libro.id] });
+      }
+    } else if (dado < 87) await risolvi(d);
+    else await conRete(d, caso() < 0.35 ? intero(25) : Number.POSITIVE_INFINITY);
+  }
+
+  /** La rete cade dopo `richieste`, a volte quando GitHub ha già eseguito l'ultima. */
+  async function conRete(d: Dispositivo, richieste: number) {
+    const eseguita = caso() < 0.5;
+    let fatte = 0;
+    d.rete = async (richiesta) => {
+      if (fatte++ < richieste) return finto.fetch(richiesta);
+      if (fatte === richieste + 1 && eseguita) await finto.fetch(richiesta);
+      throw new TypeError('Failed to fetch');
+    };
+    // A volte un altro dispositivo sincronizza proprio nel mezzo.
+    const lavori = [d, ...(caso() < 0.3 ? dispositivi.filter((altro) => altro !== d) : [])];
+    for (const altro of lavori.slice(1)) altro.rete = finto.fetch;
+    const esiti = await Promise.allSettled(lavori.map((altro) => altro.sincronizza()));
+    for (const esito of esiti) {
+      if (esito.status === 'rejected' && esito.reason.motivo !== 'rete') throw esito.reason;
+    }
+    d.rete = finto.fetch;
+  }
+
+  async function risolvi(d: Dispositivo) {
+    for (const conflitto of await d.locale.conflitti()) {
+      conflitti++;
+      const lato = (): 'locale' | 'remoto' => (caso() < 0.5 ? 'locale' : 'remoto');
+      const { tipo, id } = conflitto;
+      if (tipo === 'copertine') {
+        await d.locale.risolvi(conflitto, lato(), adesso());
+        continue;
+      }
+      const intere = conflitto.locale === null || conflitto.remoto === null;
+      let scelta = lato();
+      if (intere && conflitto[scelta] === null) {
+        if (tipo === 'libri') mai.libriCancellati.add(id);
+        if (tipo === 'letture') mai.lettureCancellate.add(id);
+      }
+      if (intere) {
+        await d.locale.risolvi(conflitto, scelta, adesso());
+        continue;
+      }
+      const scelte = Object.fromEntries(conflitto.campi.map(({ campo }) => [campo, lato()]));
+      try {
+        await d.locale.risolvi(conflitto, scelte, adesso());
+      } catch {
+        // combinazione di date impossibile: si prende una versione intera
+        scelta = 'remoto';
+        await d.locale.risolvi(conflitto, scelta, adesso());
+      }
+    }
+  }
+
+  for (let passo = 0; passo < PASSI; passo++) {
+    const d = scegli(dispositivi);
+    if (d) await agisci(d);
+  }
+
+  // Tutti tornano in rete e decidono i conflitti rimasti, finché nessuno ha più nulla da fare.
+  let giri = 0;
+  for (let fermi = 0; fermi < dispositivi.length; ) {
+    const d = dispositivi[giri % dispositivi.length] as Dispositivo;
+    const prima = finto.testa;
+    await d.sincronizza();
+    await risolvi(d);
+    const { daInviare, conflitti: aperti } = await d.conteggi();
+    fermi = finto.testa === prima && !daInviare && !aperti ? fermi + 1 : 0;
+    if (++giri > 60) throw new Error('non converge');
+  }
+
+  const remoti = Object.fromEntries(
+    Object.entries(finto.file).filter(([percorso]) => /^(libri|letture|utenti)\//.test(percorso)),
+  );
+  for (const d of dispositivi) {
+    expect(await d.contenuto()).toEqual(remoti);
+    expect((await d.locale.stato())?.scarti).toEqual([]);
+    const copertine = (await d.archivio.vociCopertine()).filter((voce) => !voce.cancellato);
+    expect(copertine.map(({ id }) => `copertine/${id}.jpg`)).toEqual(
+      Object.keys(finto.file).filter((percorso) => percorso.startsWith('copertine/')),
+    );
+  }
+  // Nulla sparisce se nessuno l'ha cancellato, e ogni lettura ha ancora il suo libro.
+  for (const id of creati.libri) {
+    if (!mai.libriCancellati.has(id)) expect(remoti).toHaveProperty([`libri/${id}.json`]);
+  }
+  const letture = (await (dispositivi[0] as Dispositivo).archivio.elenca('letture')).dati;
+  const presenti = new Set(letture.map(({ id }) => id));
+  for (const id of creati.letture) {
+    if (!mai.lettureCancellate.has(id)) expect(presenti.has(id)).toBe(true);
+  }
+  for (const { libroId } of letture) expect(remoti).toHaveProperty([`libri/${libroId}.json`]);
+  return conflitti;
+}
+
+const jpeg = (n: number) =>
+  new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 2, n, 0xff, 0xd9])]);
+
+describe('sequenze casuali su tre dispositivi', () => {
+  let conflitti = 0;
+  for (let seme = DAL; seme < DAL + SEMI; seme++) {
+    it(`convergono allo stesso stato (seme ${seme})`, async () => {
+      conflitti += await prova(seme);
+    });
+  }
+  it('i conflitti sono capitati davvero', () => {
+    expect(conflitti).toBeGreaterThan(SEMI / 3);
+  });
+});

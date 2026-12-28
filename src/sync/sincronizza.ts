@@ -1,0 +1,217 @@
+import { CONFIG } from '../config';
+import { ErroreDati } from '../dominio/formato';
+import { FILE_SCHEMA, leggiFile } from '../dominio/percorsi';
+import { VERSIONE_SCHEMA } from '../dominio/schemi';
+import { z } from '../dominio/zod';
+import { type Cambio, ErroreSync, type GitHub, RamoSuperato } from './github';
+import { type FileRemoto, type Locale, type Modifica, riconosci, type StatoSync } from './locale';
+import { messaggio } from './messaggio';
+
+const TENTATIVI = 5;
+const RICHIESTE_INSIEME = 6;
+const PESO_MASSIMO_JSON = 1_000_000;
+/** Voci per richiesta quando si crea l'albero: un'importazione grande va divisa. */
+const VOCI_PER_ALBERO = 300;
+/**
+ * GitHub accetta circa 80 scritture al minuto, e ogni copertina ne costa una. Le altre partono con
+ * la sincronizzazione successiva.
+ */
+export const COPERTINE_PER_INVIO = 30;
+
+const CONTENUTO_SCHEMA = `${JSON.stringify({ versione: VERSIONE_SCHEMA }, null, 2)}\n`;
+const fileSchema = z.looseObject({ versione: z.number().int().min(1) });
+
+export interface Avanzamento {
+  fatti: number;
+  totali: number;
+}
+
+export interface Lavoro {
+  github: GitHub;
+  locale: Locale;
+  /** Nome con cui creare il proprio profilo, se manca. */
+  nome: string;
+  avanzamento?: (stato: Avanzamento) => void;
+  attendi?: (ms: number) => Promise<void>;
+}
+
+/** Riceve, fonde e invia. Se si interrompe in un punto qualsiasi, basta richiamarla. */
+export async function sincronizza(lavoro: Lavoro): Promise<void> {
+  const { github, locale } = lavoro;
+  const attendi = lavoro.attendi ?? ((ms) => new Promise<void>((fatto) => setTimeout(fatto, ms)));
+  for (let tentativo = 1; tentativo <= TENTATIVI; tentativo++) {
+    const testa = await github.testa();
+    await recuperaInvio(github, locale, testa);
+    let stato = await locale.stato();
+    if (stato && stato.ramo !== CONFIG.ramoDati) throw new ErroreSync('altro-ramo');
+
+    const nuovo = stato?.commit !== testa || stato.schema !== VERSIONE_SCHEMA;
+    if (nuovo) {
+      await github.controllaRepository();
+      stato = await ricevi(lavoro, testa);
+    }
+    if (!stato) throw new ErroreSync('risposta');
+    await locale.riconcilia();
+    await locale.assicuraProfilo(lavoro.nome, stato.scarti);
+    const modifiche = limita(await locale.daInviare());
+    if (!modifiche.length) return;
+    // Mai inviare dati personali senza aver appena visto che la repository è privata.
+    if (!nuovo) await github.controllaRepository();
+    try {
+      await invia(github, locale, stato, modifiche);
+      return;
+    } catch (errore) {
+      if (!(errore instanceof RamoSuperato)) throw errore;
+      // L'invio resta annotato: un tentativo rimasto senza risposta può essere arrivato lo stesso.
+      await attendi(Math.random() * 500 * tentativo);
+    }
+  }
+  throw new ErroreSync('occupato');
+}
+
+/**
+ * Se l'ultimo invio si è interrotto senza una risposta, scopre se era arrivato. Senza, le proprie
+ * modifiche tornerebbero da GitHub come se le avesse fatte un altro.
+ */
+async function recuperaInvio(github: GitHub, locale: Locale, testa: string): Promise<void> {
+  const sospeso = await locale.invioInSospeso();
+  if (!sospeso) return;
+  if (await github.contiene(testa, sospeso.commit)) await locale.segnaInviate(sospeso.voci, null);
+  else await locale.dimenticaInvio();
+}
+
+async function ricevi(lavoro: Lavoro, testa: string): Promise<StatoSync> {
+  const { github, locale, avanzamento } = lavoro;
+  const alberoSha = await github.alberoDelCommit(testa);
+  const albero = await github.albero(alberoSha);
+  const schema = albero.find(({ path }) => path === FILE_SCHEMA);
+  if (schema) await controllaVersione(github, schema.sha);
+
+  const { file, scarti } = riconosci(albero);
+  const daScaricare = await locale.daScaricare(file);
+  let fatti = 0;
+  const totali = daScaricare.length;
+  if (totali) avanzamento?.({ fatti, totali });
+  await inParallelo(daScaricare, RICHIESTE_INSIEME, async (remoto) => {
+    const motivo = await scarica(github, locale, remoto);
+    if (motivo) scarti.push({ percorso: remoto.percorso, motivo });
+    avanzamento?.({ fatti: ++fatti, totali });
+  });
+
+  scarti.sort((a, b) => (a.percorso < b.percorso ? -1 : 1));
+  const stato: StatoSync = {
+    ramo: CONFIG.ramoDati,
+    commit: testa,
+    albero: alberoSha,
+    schema: VERSIONE_SCHEMA,
+    conSchema: schema !== undefined,
+    scarti,
+  };
+  await locale.concludiRicezione(file, stato);
+  return stato;
+}
+
+async function controllaVersione(github: GitHub, sha: string): Promise<void> {
+  let versione: number;
+  try {
+    versione = fileSchema.parse(JSON.parse(inTesto(await github.blob(sha)))).versione;
+  } catch (errore) {
+    throw errore instanceof ErroreSync ? errore : new ErroreSync('risposta');
+  }
+  if (versione > VERSIONE_SCHEMA) throw new ErroreSync('versione-futura');
+}
+
+/** Restituisce il motivo per cui il file è stato saltato: uno non valido non blocca gli altri. */
+async function scarica(
+  github: GitHub,
+  locale: Locale,
+  { tipo, percorso, sha, peso }: FileRemoto,
+): Promise<string | null> {
+  if (tipo === 'copertine') return null; // si scaricano solo quando servono a schermo
+  if (peso > PESO_MASSIMO_JSON) return 'File troppo grande.';
+  const byte = await github.blob(sha);
+  let testo: string;
+  try {
+    testo = inTesto(byte);
+  } catch {
+    return 'Il file non è testo valido.';
+  }
+  try {
+    await locale.ricevi(tipo, sha, leggiFile(tipo, percorso, testo));
+    return null;
+  } catch (errore) {
+    if (errore instanceof ErroreDati) return errore.message;
+    throw errore;
+  }
+}
+
+/** Le copertine oltre il limite aspettano il giro successivo; le cancellazioni non costano nulla. */
+function limita(modifiche: Modifica[]): Modifica[] {
+  let copertine = 0;
+  return modifiche.filter(
+    (m) => !(m.contenuto instanceof Uint8Array) || ++copertine <= COPERTINE_PER_INVIO,
+  );
+}
+
+async function invia(
+  github: GitHub,
+  locale: Locale,
+  stato: StatoSync,
+  modifiche: Modifica[],
+): Promise<void> {
+  await inParallelo(modifiche, 2, async ({ contenuto, sha }) => {
+    if (!(contenuto instanceof Uint8Array)) return;
+    if ((await github.creaBlob(contenuto)) !== sha) throw new ErroreSync('risposta');
+  });
+
+  const cambi: Cambio[] = modifiche.map(({ percorso, contenuto, sha }) =>
+    typeof contenuto === 'string'
+      ? { path: percorso, content: contenuto }
+      : { path: percorso, sha },
+  );
+  if (!stato.conSchema) cambi.push({ path: FILE_SCHEMA, content: CONTENUTO_SCHEMA });
+  let albero = stato.albero;
+  for (let i = 0; i < cambi.length; i += VOCI_PER_ALBERO) {
+    albero = await github.creaAlbero(albero, cambi.slice(i, i + VOCI_PER_ALBERO));
+  }
+
+  const voci = modifiche.map(({ tipo, id, sha, dati }) => ({ tipo, id, sha, dati }));
+  if (albero === stato.albero) {
+    // GitHub ha già esattamente questi file: un commit vuoto non serve.
+    await locale.segnaInviate(voci, stato);
+    return;
+  }
+  const testo = messaggio(modifiche.map(({ descrizione }) => descrizione));
+  const commit = await github.creaCommit(testo, albero, stato.commit);
+  await locale.annotaInvio({ commit, voci });
+  await github.spostaRamo(commit);
+  await locale.segnaInviate(voci, { ...stato, commit, albero, conSchema: true });
+}
+
+function inTesto(byte: Uint8Array): string {
+  return new TextDecoder('utf-8', { fatal: true }).decode(byte);
+}
+
+/** Al primo errore non comincia altro, ma aspetta ciò che è già partito. */
+async function inParallelo<V>(
+  voci: V[],
+  insieme: number,
+  lavoro: (voce: V) => Promise<void>,
+): Promise<void> {
+  let prossima = 0;
+  let fallito = false;
+  const esiti = await Promise.allSettled(
+    Array.from({ length: Math.min(insieme, voci.length) }, async () => {
+      while (prossima < voci.length && !fallito) {
+        const voce = voci[prossima++] as V;
+        try {
+          await lavoro(voce);
+        } catch (errore) {
+          fallito = true;
+          throw errore;
+        }
+      }
+    }),
+  );
+  for (const esito of esiti) if (esito.status === 'rejected') throw esito.reason;
+}

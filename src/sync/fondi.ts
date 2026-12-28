@@ -1,0 +1,245 @@
+import type { Voce, VoceCopertina } from '../archivio/deposito';
+import { ErroreDati, leggi, solaLettura, stessoValore } from '../dominio/formato';
+import type { Dati, Tipo } from '../dominio/schemi';
+import { shaDiGit } from '../dominio/sha';
+
+// Fusione a tre: `base` è l'ultima versione che questo dispositivo ha visto su GitHub, `locale`
+// quella di questo dispositivo, `remoto` quella che c'è ora su GitHub. Codice puro: niente rete,
+// niente archivio.
+
+type Oggetto = Record<string, unknown>;
+
+export interface Conflitto {
+  campo: string;
+  locale: unknown;
+  remoto: unknown;
+}
+
+export interface Fusione<D> {
+  dati: D;
+  /** Vuoto se la fusione è riuscita. Altrimenti `dati` contiene i valori locali di quei campi. */
+  conflitti: Conflitto[];
+}
+
+/** Insiemi compilati a mano: due aggiunte da dispositivi diversi non sono un conflitto. */
+const INSIEMI: Record<Tipo, string[]> = {
+  libri: ['generi'],
+  letture: ['etichette'],
+  utenti: ['copie'],
+};
+
+/** Li scrive l'app a ogni modifica: seguono la versione più recente e non si chiedono mai. */
+const AUTOMATICI = ['schema', 'creatoDa', 'creatoIl', 'modificatoDa', 'modificatoIl'];
+
+export function fondi<T extends Tipo>(
+  tipo: T,
+  base: Dati[T] | null,
+  locale: Dati[T],
+  remoto: Dati[T],
+): Fusione<Dati[T]> {
+  const [b, l, r] = [(base ?? {}) as Oggetto, locale as Oggetto, remoto as Oggetto];
+  const dati: Oggetto = { ...r, ...l };
+  const conflitti: Conflitto[] = [];
+  for (const campo of new Set([...Object.keys(l), ...Object.keys(r)])) {
+    if (AUTOMATICI.includes(campo)) continue;
+    if (INSIEMI[tipo].includes(campo)) dati[campo] = fondiInsieme(b[campo], l[campo], r[campo]);
+    else if (stessoValore(l[campo], r[campo]) || invariato(b[campo], r[campo])) metti(campo, l);
+    else if (invariato(b[campo], l[campo])) metti(campo, r);
+    else conflitti.push({ campo, locale: l[campo], remoto: r[campo] });
+  }
+  fondiAutomatici(dati, l, r);
+  // Ogni campo può andare bene da solo ma non insieme agli altri, es. una fine che ora precede
+  // l'inizio. Allora si sceglie su tutto ciò che è diverso: le due versioni intere sono valide.
+  const con = (lato: 'locale' | 'remoto') => ({
+    ...dati,
+    ...Object.fromEntries(conflitti.map((conflitto) => [conflitto.campo, conflitto[lato]])),
+  });
+  if (!valido(tipo, con('locale')) || !valido(tipo, con('remoto'))) {
+    const diversi = campiDiversi(l, r);
+    return {
+      dati: locale,
+      conflitti: diversi.map((campo) => ({ campo, locale: l[campo], remoto: r[campo] })),
+    };
+  }
+  return { dati: conflitti.length ? (dati as Dati[T]) : leggi(tipo, dati), conflitti };
+
+  /** Un campo sconosciuto può esserci da una parte sola: se vince chi non ce l'ha, sparisce. */
+  function metti(campo: string, da: Oggetto): void {
+    if (campo in da) dati[campo] = da[campo];
+    else delete dati[campo];
+  }
+}
+
+function valido(tipo: Tipo, dati: Oggetto): boolean {
+  try {
+    leggi(tipo, dati);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Costruisce la versione decisa dall'utente. `scelte` dice, per ogni campo, quale valore tenere. */
+export function applicaScelte<T extends Tipo>(
+  tipo: T,
+  base: Dati[T] | null,
+  locale: Dati[T],
+  remoto: Dati[T],
+  scelte: Record<string, 'locale' | 'remoto'>,
+): Dati[T] {
+  const { dati, conflitti } = fondi(tipo, base, locale, remoto);
+  const decisi: Oggetto = { ...dati };
+  for (const conflitto of conflitti) {
+    const scelta = scelte[conflitto.campo];
+    if (!scelta) throw new Error('Manca la scelta per un campo.');
+    const valore = conflitto[scelta];
+    if (valore === undefined) delete decisi[conflitto.campo];
+    else decisi[conflitto.campo] = valore;
+  }
+  return leggi(tipo, decisi);
+}
+
+/** Campi con valori diversi, senza contare quelli che scrive l'app. */
+export function campiDiversi(l: object, r: object): string[] {
+  const [a, b] = [l as Oggetto, r as Oggetto];
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(
+    (campo) => !AUTOMATICI.includes(campo) && !stessoValore(a[campo], b[campo]),
+  );
+}
+
+/** Senza base (due copie nate separatamente) un campo vuoto conta come mai compilato. */
+function invariato(base: unknown, valore: unknown): boolean {
+  if (base !== undefined) return stessoValore(base, valore);
+  return (
+    valore === undefined ||
+    valore === null ||
+    valore === '' ||
+    valore === false ||
+    (Array.isArray(valore) && valore.length === 0)
+  );
+}
+
+function fondiInsieme(base: unknown, locale: unknown, remoto: unknown): unknown[] {
+  const [b, l, r] = [base, locale, remoto].map((v) => (Array.isArray(v) ? (v as unknown[]) : []));
+  if (!b || !l || !r) return [];
+  if (stessoValore(b, r)) return l;
+  if (stessoValore(b, l)) return r;
+  // Prima l'ordine di GitHub, che è lo stesso per tutti, poi le aggiunte di qui.
+  const rimaste = r.filter((voce) => l.includes(voce) || !b.includes(voce));
+  return [...rimaste, ...l.filter((voce) => !r.includes(voce) && !b.includes(voce))];
+}
+
+function fondiAutomatici(dati: Oggetto, l: Oggetto, r: Oggetto): void {
+  const testo = (valore: unknown) => (typeof valore === 'string' ? valore : '');
+  const chiave = (o: Oggetto) => `${testo(o.modificatoIl)} ${testo(o.modificatoDa)}`;
+  const recente = chiave(l) > chiave(r) ? l : r;
+  const origine = testo(l.creatoIl) && testo(l.creatoIl) < testo(r.creatoIl) ? l : r;
+  for (const [campo, da] of [
+    ['schema', r],
+    ['creatoDa', origine],
+    ['creatoIl', origine],
+    ['modificatoDa', recente],
+    ['modificatoIl', recente],
+  ] as const) {
+    if (campo in da) dati[campo] = da[campo];
+  }
+}
+
+// Che cosa fare di una riga dell'archivio quando si conosce la versione su GitHub
+
+type VoceDati<T extends Tipo> = Voce<Dati[T]>;
+
+export const pulita = <D, B>(id: string, dati: D, base: B): Voce<D, B> => ({
+  id,
+  dati,
+  base,
+  modificato: false,
+  cancellato: false,
+});
+
+/**
+ * Riga dopo aver visto `remoto`, che è `null` se il file non c'è più. `undefined`: nessuna riga.
+ *
+ * `mio` dice se questo dispositivo può inviare modifiche a quell'oggetto. Per le letture degli
+ * altri vale sempre ciò che c'è su GitHub.
+ */
+export function allinea<T extends Tipo>(
+  tipo: T,
+  id: string,
+  voce: VoceDati<T> | undefined,
+  remoto: { sha: string; dati: Dati[T] } | null,
+  mio: boolean,
+): VoceDati<T> | undefined {
+  if (!remoto) return allineaCancellata(tipo, voce, mio);
+  if (!voce?.modificato || !mio) return pulita(id, remoto.dati, remoto);
+  const { conflitto: _, ...senza } = voce;
+  if (stessoValore(voce.base?.dati ?? null, remoto.dati)) return { ...senza, base: remoto };
+  if (solaLettura(remoto.dati)) {
+    throw new ErroreDati('versione-futura', 'Per sincronizzare le tue modifiche aggiorna l’app.');
+  }
+  if (voce.cancellato) {
+    // Senza base la cancellazione vale solo se riguarda proprio ciò che c'è su GitHub.
+    if (!voce.base && stessoValore(voce.dati, remoto.dati)) return { ...senza, base: remoto };
+    return { ...voce, conflitto: { remoto } };
+  }
+  const { dati, conflitti } = fondi(tipo, voce.base?.dati ?? null, voce.dati, remoto.dati);
+  if (conflitti.length) return { ...voce, conflitto: { remoto } };
+  const modificato = !stessoValore(dati, remoto.dati);
+  return { ...senza, dati: modificato ? dati : remoto.dati, base: remoto, modificato };
+}
+
+function allineaCancellata<T extends Tipo>(
+  tipo: T,
+  voce: VoceDati<T> | undefined,
+  mio: boolean,
+): VoceDati<T> | undefined {
+  if (!voce) return undefined;
+  const { conflitto, ...senza } = voce;
+  if (!voce.base) return conflitto ? senza : voce;
+  if (voce.modificato && !voce.cancellato && mio) return { ...voce, conflitto: { remoto: null } };
+  return lapide(tipo, voce);
+}
+
+/**
+ * Di un libro cancellato resta la riga, invisibile: se poi salta fuori una lettura che lo usa si
+ * può ripristinare. Degli altri oggetti non resta nulla.
+ */
+export function lapide<T extends Tipo>(tipo: T, voce: VoceDati<T>): VoceDati<T> | undefined {
+  if (tipo !== 'libri') return undefined;
+  return { id: voce.id, dati: voce.dati, base: null, modificato: false, cancellato: true };
+}
+
+/**
+ * Come `allinea`, per una copertina: qui non c'è nulla da fondere, conta solo quale immagine è.
+ * Se il libro era cancellato qui e altrove è cambiata la copertina, questa torna: il chiamante
+ * ripristina anche il libro.
+ */
+export function allineaCopertina(
+  id: string,
+  voce: VoceCopertina | undefined,
+  sha: string | null,
+): VoceCopertina | undefined {
+  if (!voce) return sha ? pulita(id, null, { sha }) : undefined;
+  const { conflitto: _, ...senza } = voce;
+  if (!sha) {
+    const base = voce.base && { ...voce.base, tolta: true };
+    if (!voce.modificato || voce.cancellato) {
+      return { ...senza, base, modificato: false, cancellato: true };
+    }
+    return { ...senza, base };
+  }
+  if (!voce.modificato) return pulita(id, voce.base?.sha === sha ? voce.dati : null, { sha });
+  const qui = shaCopertina(voce);
+  if (voce.cancellato) {
+    const stessa = voce.base?.sha === sha || qui === sha;
+    return stessa ? { ...senza, base: { sha } } : pulita(id, null, { sha });
+  }
+  if (qui === sha) return pulita(id, voce.dati, { sha });
+  if (voce.base?.sha === sha) return { ...senza, base: { sha } };
+  return voce.dati ? { ...voce, conflitto: { remoto: { sha } } } : pulita(id, null, { sha });
+}
+
+/** Senza byte l'immagine è quella di `base`, già nota a GitHub. */
+export function shaCopertina(voce: VoceCopertina): string | null {
+  return voce.dati ? shaDiGit(voce.dati) : (voce.base?.sha ?? null);
+}

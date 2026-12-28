@@ -27,7 +27,7 @@ const apri = async (blob: Blob) => unzipSync(new Uint8Array(await blob.arrayBuff
 async function contenuto(archivio: Archivio) {
   const oggetti = await Promise.all(TIPI.map((tipo) => archivio.elenca(tipo)));
   const copertine = await archivio.vociCopertine();
-  return { oggetti, copertine: copertine.map(({ id, dati }) => ({ id, dati: [...dati] })) };
+  return { oggetti, copertine: copertine.map(({ id, dati }) => ({ id, dati: [...(dati ?? [])] })) };
 }
 
 let archivio: Archivio;

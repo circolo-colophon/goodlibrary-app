@@ -1,0 +1,301 @@
+import { CONFIG } from '../config';
+import { z } from '../dominio/zod';
+
+const API = 'https://api.github.com';
+const VERSIONE_API = '2026-03-10';
+const TENTATIVI = 4;
+/** Oltre questa attesa non si tiene occupata la sincronizzazione: si riprova più tardi. */
+const ATTESA_MASSIMA = 15_000;
+const TEMPO_MASSIMO = 45_000;
+
+export type MotivoSync =
+  | 'token-errato'
+  | 'non-visibile'
+  | 'permesso'
+  | 'limite'
+  | 'non-privata'
+  | 'ramo-mancante'
+  | 'altro-ramo'
+  | 'troncato'
+  | 'versione-futura'
+  | 'rete'
+  | 'temporaneo'
+  | 'occupato'
+  | 'risposta';
+
+const NOME = `${CONFIG.organizzazione}/${CONFIG.repositoryDati}`;
+
+export const TESTI: Record<MotivoSync, string> = {
+  'token-errato':
+    'GitHub non riconosce il token: è sbagliato, scaduto o revocato. Creane uno nuovo e collega di nuovo l’app.',
+  'non-visibile': `Il token funziona, ma non vede ${NOME}. O non comprende quella repository, o è ancora in attesa di approvazione dal proprietario dell’organizzazione.`,
+  permesso:
+    'Il token non può scrivere nella repository. Serve il permesso Contents → Read and write, e una scadenza entro 366 giorni.',
+  limite: 'Troppe richieste a GitHub in poco tempo. L’app riproverà da sola più tardi.',
+  'non-privata': `La repository ${NOME} è pubblica: chiunque potrebbe leggere i vostri dati. La sincronizzazione resta ferma finché non torna privata.`,
+  'ramo-mancante': `Nella repository ${NOME} manca il ramo «${CONFIG.ramoDati}». Va creato dal sito di GitHub.`,
+  'altro-ramo':
+    'I dati su questo dispositivo vengono da un altro ramo della repository. Per non mescolarli la sincronizzazione è ferma.',
+  troncato:
+    'L’elenco dei file ricevuto da GitHub è incompleto. Per sicurezza non è stato cambiato nulla.',
+  'versione-futura': 'I dati su GitHub vengono da una versione più recente: aggiorna l’app.',
+  rete: 'GitHub non è raggiungibile. Le modifiche restano qui e partiranno al ritorno della rete.',
+  temporaneo: 'GitHub ha un problema momentaneo. L’app riproverà da sola.',
+  occupato:
+    'Altri dispositivi stanno inviando modifiche nello stesso momento. L’app riproverà da sola.',
+  risposta: 'GitHub ha risposto in un modo inatteso. Se succede ancora, aggiorna l’app.',
+};
+
+/** Il messaggio viene sempre da `TESTI`: niente dettagli della richiesta, che contiene il token. */
+export class ErroreSync extends Error {
+  override name = 'ErroreSync';
+  constructor(
+    readonly motivo: MotivoSync,
+    /** Istante (ms) prima del quale è inutile riprovare. */
+    readonly riprovaDopo: number | null = null,
+  ) {
+    super(TESTI[motivo]);
+  }
+}
+
+/** Il ramo è avanzato mentre si preparava l'invio: bisogna ricevere e riprovare. */
+export class RamoSuperato extends Error {
+  override name = 'RamoSuperato';
+}
+
+const sha = z.string().regex(/^[0-9a-f]{40}$/);
+const conSha = z.object({ sha });
+const utente = z.object({ login: z.string().min(1), name: z.string().nullish() });
+const repository = z.object({ private: z.boolean() });
+const riferimento = z.object({ object: conSha });
+const commit = z.object({ sha, tree: conSha });
+const albero = z.object({
+  tree: z.array(z.object({ path: z.string(), type: z.string(), sha, size: z.number().optional() })),
+  truncated: z.boolean(),
+});
+const blob = z.object({ content: z.string(), encoding: z.literal('base64') });
+const confronto = z.object({ status: z.enum(['ahead', 'behind', 'identical', 'diverged']) });
+
+export interface VoceAlbero {
+  path: string;
+  type: string;
+  sha: string;
+  size?: number | undefined;
+}
+
+/** `sha: null` cancella il file; `content` lo crea senza una richiesta a parte. */
+export type Cambio = { path: string } & ({ content: string } | { sha: string | null });
+
+export interface Opzioni {
+  fetch?: (richiesta: Request) => Promise<Response>;
+  attendi?: (ms: number) => Promise<void>;
+}
+
+/** I fine-grained token hanno questa forma. Controllarla evita anche intestazioni non valide. */
+export function tokenPlausibile(token: string): boolean {
+  return /^github_pat_[A-Za-z0-9_]{20,300}$/.test(token);
+}
+
+export class GitHub {
+  readonly #token: string;
+  readonly #fetch: (richiesta: Request) => Promise<Response>;
+  readonly #attendi: (ms: number) => Promise<void>;
+  readonly #repo = `/repos/${NOME}`;
+
+  constructor(token: string, opzioni: Opzioni = {}) {
+    // Un'intestazione non valida farebbe fallire fetch con un errore che riporta il token.
+    if (!tokenPlausibile(token)) throw new ErroreSync('token-errato');
+    this.#token = token;
+    this.#fetch = opzioni.fetch ?? ((richiesta) => fetch(richiesta));
+    this.#attendi = opzioni.attendi ?? ((ms) => new Promise((fatto) => setTimeout(fatto, ms)));
+  }
+
+  utente() {
+    return this.#chiedi('GET', '/user', utente);
+  }
+
+  /** Rifiuta una repository che non sia privata. */
+  async controllaRepository(): Promise<void> {
+    const { private: privata } = await this.#chiedi('GET', this.#repo, repository);
+    if (!privata) throw new ErroreSync('non-privata');
+  }
+
+  /**
+   * GitHub riporta i permessi della persona, non quelli del token: l'unico modo di sapere se può
+   * scrivere è provarci. Un blob che nessun commit usa non compare da nessuna parte.
+   */
+  async controllaScrittura(): Promise<void> {
+    await this.creaBlob(new TextEncoder().encode('prova di scrittura\n'));
+  }
+
+  /** SHA dell'ultimo commit del ramo. */
+  async testa(): Promise<string> {
+    const esito = await this.#chiedi('GET', `${this.#ramo('ref')}`, riferimento, [404, 409]);
+    if (esito) return esito.object.sha;
+    await this.controllaRepository(); // il 404 può anche dire che non si vede la repository
+    throw new ErroreSync('ramo-mancante');
+  }
+
+  async alberoDelCommit(commitSha: string): Promise<string> {
+    return (await this.#chiedi('GET', `${this.#repo}/git/commits/${commitSha}`, commit)).tree.sha;
+  }
+
+  /** Tutti i file. Un elenco troncato è un errore: i file mancanti sembrerebbero cancellati. */
+  async albero(alberoSha: string): Promise<VoceAlbero[]> {
+    const percorso = `${this.#repo}/git/trees/${alberoSha}?recursive=1`;
+    const { tree, truncated } = await this.#chiedi('GET', percorso, albero);
+    if (truncated) throw new ErroreSync('troncato');
+    return tree.filter(({ type }) => type === 'blob');
+  }
+
+  async blob(blobSha: string): Promise<Uint8Array<ArrayBuffer>> {
+    const { content } = await this.#chiedi('GET', `${this.#repo}/git/blobs/${blobSha}`, blob);
+    return Uint8Array.from(atob(content.replace(/\s/g, '')), (c) => c.charCodeAt(0));
+  }
+
+  /** `true` se il ramo, ora a `testa`, contiene già `commitSha`. */
+  async contiene(testa: string, commitSha: string): Promise<boolean> {
+    if (testa === commitSha) return true;
+    const percorso = `${this.#repo}/compare/${commitSha}...${testa}?per_page=1`;
+    const esito = await this.#chiedi('GET', percorso, confronto, [404]);
+    return esito?.status === 'ahead' || esito?.status === 'identical';
+  }
+
+  async creaBlob(byte: Uint8Array): Promise<string> {
+    let testo = '';
+    for (let i = 0; i < byte.length; i += 8192) {
+      testo += String.fromCharCode(...byte.subarray(i, i + 8192));
+    }
+    const corpo = { content: btoa(testo), encoding: 'base64' };
+    return (await this.#chiedi('POST', `${this.#repo}/git/blobs`, conSha, [], corpo)).sha;
+  }
+
+  async creaAlbero(base: string, cambi: Cambio[]): Promise<string> {
+    const tree = cambi.map((cambio) => ({ mode: '100644', type: 'blob', ...cambio }));
+    const corpo = { base_tree: base, tree };
+    return (await this.#chiedi('POST', `${this.#repo}/git/trees`, conSha, [], corpo)).sha;
+  }
+
+  async creaCommit(message: string, tree: string, genitore: string): Promise<string> {
+    const corpo = { message, tree, parents: [genitore] };
+    return (await this.#chiedi('POST', `${this.#repo}/git/commits`, conSha, [], corpo)).sha;
+  }
+
+  /** Senza `force`, sempre: se il ramo è avanzato lancia `RamoSuperato` e non tocca nulla. */
+  async spostaRamo(commitSha: string): Promise<void> {
+    const corpo = { sha: commitSha, force: false };
+    const esito = await this.#chiedi('PATCH', this.#ramo('refs'), riferimento, [409, 422], corpo);
+    if (!esito) throw new RamoSuperato();
+  }
+
+  /** Al singolare per leggere, al plurale per scrivere: così vogliono le API. */
+  #ramo(risorsa: 'ref' | 'refs'): string {
+    return `${this.#repo}/git/${risorsa}/heads/${CONFIG.ramoDati}`;
+  }
+
+  /** Con uno dei codici in `ammessi` restituisce `null` invece di fallire. */
+  async #chiedi<V>(metodo: string, percorso: string, schema: z.ZodType<V>): Promise<V>;
+  async #chiedi<V>(
+    metodo: string,
+    percorso: string,
+    schema: z.ZodType<V>,
+    ammessi: [],
+    corpo: unknown,
+  ): Promise<V>;
+  async #chiedi<V>(
+    metodo: string,
+    percorso: string,
+    schema: z.ZodType<V>,
+    ammessi: number[],
+    corpo?: unknown,
+  ): Promise<V | null>;
+  async #chiedi<V>(
+    metodo: string,
+    percorso: string,
+    schema: z.ZodType<V>,
+    ammessi: number[] = [],
+    corpo?: unknown,
+  ): Promise<V | null> {
+    // Ripetere una POST è innocuo: blob e alberi dipendono solo dal contenuto, e un commit in più
+    // non si vede finché il ramo non lo raggiunge.
+    for (let tentativo = 1; ; tentativo++) {
+      const { risposta, dati } = await this.#invia(metodo, percorso, corpo);
+      if (risposta?.ok) {
+        const esito = schema.safeParse(dati);
+        if (esito.success) return esito.data;
+        throw new ErroreSync('risposta');
+      }
+      if (risposta && ammessi.includes(risposta.status)) return null;
+      const errore = risposta ? interpreta(risposta, dati) : new ErroreSync('rete');
+      if (!['rete', 'temporaneo', 'limite'].includes(errore.motivo)) throw errore;
+      const attesa = errore.riprovaDopo
+        ? errore.riprovaDopo - Date.now()
+        : 1000 * 2 ** (tentativo - 1) * (0.75 + Math.random() / 2);
+      if (tentativo === TENTATIVI || attesa > ATTESA_MASSIMA) throw errore;
+      await this.#attendi(Math.max(0, attesa));
+    }
+  }
+
+  /** `risposta` è `null` se la rete è caduta, anche a metà del corpo. */
+  async #invia(
+    metodo: string,
+    percorso: string,
+    corpo: unknown,
+  ): Promise<{ risposta: Response | null; dati: unknown }> {
+    try {
+      const risposta = await this.#fetch(
+        new Request(API + percorso, {
+          method: metodo,
+          headers: {
+            accept: 'application/vnd.github+json',
+            authorization: `Bearer ${this.#token}`,
+            'x-github-api-version': VERSIONE_API,
+            ...(corpo === undefined ? {} : { 'content-type': 'application/json' }),
+          },
+          ...(corpo === undefined ? {} : { body: JSON.stringify(corpo) }),
+          cache: 'no-store',
+          credentials: 'omit',
+          referrerPolicy: 'no-referrer',
+          signal: AbortSignal.timeout(TEMPO_MASSIMO),
+        }),
+      );
+      const testo = await risposta.text();
+      return { risposta, dati: inJson(testo) };
+    } catch {
+      return { risposta: null, dati: null };
+    }
+  }
+}
+
+function inJson(testo: string): unknown {
+  try {
+    return JSON.parse(testo);
+  } catch {
+    return null;
+  }
+}
+
+const conMessaggio = z.object({ message: z.string() });
+
+function interpreta(risposta: Response, dati: unknown): ErroreSync {
+  const { status, headers } = risposta;
+  if (status === 401) return new ErroreSync('token-errato');
+  if (status === 404) return new ErroreSync('non-visibile');
+  if (status === 403 || status === 429) {
+    const messaggio = conMessaggio.safeParse(dati).data?.message ?? '';
+    const attesa = Number(headers.get('retry-after') ?? Number.NaN);
+    const esaurite = headers.get('x-ratelimit-remaining') === '0';
+    if (status === 429 || Number.isFinite(attesa) || esaurite || /rate limit/i.test(messaggio)) {
+      return new ErroreSync('limite', quando(attesa, esaurite, headers));
+    }
+    return new ErroreSync('permesso');
+  }
+  return new ErroreSync(status >= 500 || status === 408 ? 'temporaneo' : 'risposta');
+}
+
+/** GitHub chiede di attendere almeno un minuto quando non dice quanto. */
+function quando(attesa: number, esaurite: boolean, headers: Headers): number {
+  if (Number.isFinite(attesa)) return Date.now() + attesa * 1000;
+  const azzeramento = Number(headers.get('x-ratelimit-reset') ?? Number.NaN) * 1000;
+  return esaurite && Number.isFinite(azzeramento) ? azzeramento : Date.now() + 60_000;
+}

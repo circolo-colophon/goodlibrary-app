@@ -81,6 +81,11 @@ function ordinaChiavi(valore: unknown, prima: string[] = []): unknown {
   );
 }
 
+/** Confronta due valori JSON senza badare all'ordine delle chiavi. */
+export function stessoValore(a: unknown, b: unknown): boolean {
+  return JSON.stringify(ordinaChiavi(a)) === JSON.stringify(ordinaChiavi(b));
+}
+
 /** Lo stesso dato produce sempre gli stessi byte: prima i campi noti, poi gli altri in ordine alfabetico. */
 export function scriviJson<T extends Tipo>(tipo: T, dati: Dati[T]): string {
   return `${JSON.stringify(ordinaChiavi(dati, CAMPI[tipo]), null, 2)}\n`;

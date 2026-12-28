@@ -19,7 +19,7 @@ const fileSchema = z.looseObject({ versione: z.number().int().min(1) });
 
 export interface Esportazione {
   zip: Blob;
-  /** Percorsi rimasti fuori perché questa versione dell'app non sa leggerli. */
+  /** Percorsi rimasti fuori: file che questa versione non sa leggere, copertine mai scaricate. */
   esclusi: string[];
 }
 
@@ -41,7 +41,9 @@ export async function esporta(archivio: Archivio): Promise<Esportazione> {
   }
   for (const voce of await archivio.vociCopertine()) {
     // I JPEG sono già compressi: riprovarci costa tempo e non toglie nulla.
-    if (!voce.cancellato) file[percorsoCopertina(voce.id)] = [voce.dati, { level: 0 }];
+    if (voce.cancellato) continue;
+    if (voce.dati) file[percorsoCopertina(voce.id)] = [voce.dati, { level: 0 }];
+    else esclusi.push(percorsoCopertina(voce.id));
   }
   const zip = zipSync(file) as Uint8Array<ArrayBuffer>;
   return { zip: new Blob([zip], { type: 'application/zip' }), esclusi };

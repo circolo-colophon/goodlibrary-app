@@ -4,8 +4,17 @@ import { normalizzaLogin } from '../dominio/id';
 import { senzaMetadati } from '../dominio/jpeg';
 import { idDi, percorsoCopertina, percorsoDi } from '../dominio/percorsi';
 import type { Dati, Tipo } from '../dominio/schemi';
+import { shaDiGit } from '../dominio/sha';
 import type { z } from '../dominio/zod';
-import type { Bozza, Deposito, Tabella, Tabelle, Voce, VoceCopertina } from './deposito';
+import {
+  type Bozza,
+  type Deposito,
+  type Tabella,
+  type Tabelle,
+  tabellaDi,
+  type Voce,
+  type VoceCopertina,
+} from './deposito';
 
 export class ErroreLibroInUso extends Error {
   override name = 'ErroreLibroInUso';
@@ -54,7 +63,7 @@ export class Archivio {
   }
 
   async leggi<T extends Tipo>(tipo: T, id: string): Promise<Dati[T] | null> {
-    const voce = await this.#deposito.transazione('lettura', (t) => tabella(t, tipo).leggi(id));
+    const voce = await this.#deposito.transazione('lettura', (t) => tabellaDi(t, tipo).leggi(id));
     return voce && !voce.cancellato ? leggi(tipo, voce.dati) : null;
   }
 
@@ -100,14 +109,15 @@ export class Archivio {
 
   /** Righe complete, comprese le cancellazioni ancora da inviare. */
   voci<T extends Tipo>(tipo: T): Promise<Voce<Dati[T]>[]> {
-    return this.#deposito.transazione('lettura', (t) => tabella(t, tipo).tutte());
+    return this.#deposito.transazione('lettura', (t) => tabellaDi(t, tipo).tutte());
   }
 
   // Copertine
 
+  /** `null` se il libro non ha copertina, o se è ancora da scaricare da GitHub. */
   async leggiCopertina(libroId: string): Promise<Blob | null> {
     const voce = await this.#deposito.transazione('lettura', (t) => t.copertine.leggi(libroId));
-    return voce && !voce.cancellato ? new Blob([voce.dati], { type: 'image/jpeg' }) : null;
+    return voce?.dati && !voce.cancellato ? new Blob([voce.dati], { type: 'image/jpeg' }) : null;
   }
 
   /** Accetta solo JPEG e ne toglie comunque i metadati: è l'ultima barriera prima di GitHub. */
@@ -136,7 +146,7 @@ export class Archivio {
     return this.#deposito.transazione('scrittura', async (t) => {
       const esito: EsitoAggiunta = { aggiunti: 0, uguali: 0, diversi: [] };
       for (const { tipo, dati } of validi) {
-        const presente = await tabella(t, tipo).leggi(idDi(tipo, dati));
+        const presente = await tabellaDi(t, tipo).leggi(idDi(tipo, dati));
         if (!presente || presente.cancellato) {
           await scriviVoce(t, tipo, dati);
           esito.aggiunti++;
@@ -148,8 +158,11 @@ export class Archivio {
         if (!presente || presente.cancellato) {
           await scriviCopertina(t, id, dati);
           esito.aggiunti++;
-        } else if (stessiByte(presente.dati, dati)) esito.uguali++;
-        else esito.diversi.push(percorso);
+        } else if (
+          presente.dati ? stessiByte(presente.dati, dati) : presente.base?.sha === shaDiGit(dati)
+        ) {
+          esito.uguali++;
+        } else esito.diversi.push(percorso);
       }
       return esito;
     });
@@ -186,10 +199,6 @@ export class Archivio {
   }
 }
 
-function tabella<T extends Tipo>(tabelle: Tabelle, tipo: T): Tabella<Voce<Dati[T]>> {
-  return tabelle[tipo] as unknown as Tabella<Voce<Dati[T]>>;
-}
-
 /** Ultimo controllo prima di scrivere: dati validi e non prodotti da un'app più recente. */
 function daScrivere<T extends Tipo>(tipo: T, dati: Dati[T]): Dati[T] {
   assicuraModificabile(dati);
@@ -207,10 +216,10 @@ function uguali<T extends Tipo>(tipo: T, conservato: Dati[T], altro: Dati[T]): b
 
 async function scriviVoce<T extends Tipo>(t: Tabelle, tipo: T, dati: Dati[T]): Promise<void> {
   const id = idDi(tipo, dati);
-  const base = (await tabella(t, tipo).leggi(id))?.base ?? null;
+  const { base = null, conflitto } = (await tabellaDi(t, tipo).leggi(id)) ?? {};
   // Tornare alla versione già su GitHub significa non avere più nulla da inviare.
   const modificato = !base || !uguali(tipo, base.dati, dati);
-  await tabella(t, tipo).scrivi({ id, dati, base, modificato, cancellato: false });
+  await tabellaDi(t, tipo).scrivi({ id, dati, base, modificato, cancellato: false, conflitto });
 }
 
 async function scriviCopertina(
@@ -218,8 +227,8 @@ async function scriviCopertina(
   id: string,
   dati: Uint8Array<ArrayBuffer>,
 ): Promise<void> {
-  const base = (await t.copertine.leggi(id))?.base ?? null;
-  await t.copertine.scrivi({ id, dati, base, modificato: true, cancellato: false });
+  const { base = null, conflitto } = (await t.copertine.leggi(id)) ?? {};
+  await t.copertine.scrivi({ id, dati, base, modificato: true, cancellato: false, conflitto });
 }
 
 async function segnaCancellata<D>(tabella: Tabella<Voce<D, unknown>>, id: string): Promise<void> {

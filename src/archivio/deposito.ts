@@ -13,10 +13,25 @@ export interface Voce<D, B = { sha: string; dati: D }> {
   modificato: boolean;
   /** Resta segnata finché la cancellazione non è arrivata su GitHub. */
   cancellato: boolean;
+  /**
+   * Versione su GitHub che non si può fondere da sola, in attesa della scelta dell'utente; `null`
+   * dentro `remoto` significa cancellata. `base` resta quella di prima, e finché c'è un conflitto
+   * la voce non si invia.
+   */
+  conflitto?: { remoto: B | null } | undefined;
 }
 
-/** Byte e non Blob: Safari ha una lunga storia di Blob illeggibili dentro IndexedDB. */
-export type VoceCopertina = Voce<Uint8Array<ArrayBuffer>, { sha: string }>;
+/**
+ * Byte e non Blob: Safari ha una lunga storia di Blob illeggibili dentro IndexedDB. `null` se
+ * l'immagine è su GitHub e non è ancora servita a schermo.
+ */
+export type VoceCopertina = Voce<Uint8Array<ArrayBuffer> | null, BaseCopertina>;
+
+export interface BaseCopertina {
+  sha: string;
+  /** Non è più nel ramo, ma resta nella cronologia di git: per rimetterla basta lo SHA. */
+  tolta?: boolean | undefined;
+}
 
 export interface Bozza {
   id: string;
@@ -63,4 +78,9 @@ export interface Deposito {
     modo: 'lettura' | 'scrittura',
     lavoro: (tabelle: Tabelle) => Promise<T>,
   ): Promise<T>;
+}
+
+/** La tabella di un tipo, con i suoi dati: TypeScript da solo non segue il legame tra i due. */
+export function tabellaDi<T extends Tipo>(tabelle: Tabelle, tipo: T): Tabella<Voce<Dati[T]>> {
+  return tabelle[tipo] as unknown as Tabella<Voce<Dati[T]>>;
 }

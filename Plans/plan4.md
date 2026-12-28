@@ -1,6 +1,6 @@
 # Piano 4 - Sincronizzazione con GitHub
 
-Stato: da fare
+Stato: in corso
 Dipende da: 3
 
 Prima di partire leggere "Per i piani successivi" nelle note di chiusura del piano 3.
@@ -11,8 +11,8 @@ Tenere allineati l'archivio locale e la repository privata `goodlibrary`, senza 
 
 ## Prima di iniziare (utente)
 
-- [ ] Verificare che `goodlibrary` sia nell'organizzazione e sia **privata**.
-- [ ] Creare in `goodlibrary` un primo commit dal sito (un README): su una repository vuota le API usate qui rispondono con errore.
+- [x] Verificare che `goodlibrary` sia nell'organizzazione e sia **privata**.
+- [x] Creare in `goodlibrary` un primo commit dal sito (un README): su una repository vuota le API usate qui rispondono con errore.
 - [ ] Creare in `goodlibrary` il ramo `prova`.
 - [ ] Creare un token su GitHub → Settings → Developer settings → **Fine-grained tokens**:
   - Resource owner: l'organizzazione, non il proprio account;
