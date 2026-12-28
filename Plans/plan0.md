@@ -56,9 +56,9 @@ Un'app vuota ma vera: si apre da un indirizzo pubblico, si installa su telefono 
 ## Criteri di accettazione
 
 - [x] `npm run check` e `npm run test:e2e` passano.
-- [ ] L'app si apre all'indirizzo `https://<organizzazione>.github.io/goodlibrary-app/` e un ricaricamento su una pagina interna non dà 404.
-- [ ] Con la rete staccata, l'app già aperta una volta si riapre.
-- [ ] La console non mostra violazioni della CSP.
+- [x] L'app si apre all'indirizzo `https://<organizzazione>.github.io/goodlibrary-app/` e un ricaricamento su una pagina interna non dà 404.
+- [x] Con la rete staccata, l'app già aperta una volta si riapre.
+- [x] La console non mostra violazioni della CSP.
 - [ ] Utente: installazione riuscita su iPhone (Safari → Condividi → Aggiungi alla schermata Home) e su Android.
 - [x] `git ls-files` non contiene foto, token o file `.env`.
 
@@ -68,7 +68,9 @@ OCR, archivio dati, accesso a GitHub dall'app.
 
 ## Note di chiusura
 
-Provvisorie: mancano la pubblicazione e le prove sui telefoni.
+Provvisorie: mancano le prove di installazione su iPhone e Android.
+
+Sito pubblicato il 2026-12-28 e provato in Chromium e WebKit: ricaricamento di una pagina interna, apertura a rete staccata, nessun errore in console.
 
 Scelte fatte:
 
