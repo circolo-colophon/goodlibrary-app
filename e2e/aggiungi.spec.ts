@@ -305,6 +305,13 @@ test('a mano, senza foto: solo il titolo è obbligatorio, e i doppioni si segnal
   await salva.click();
   await expect(page.getByRole('heading', { name: /è in libreria$/ })).toBeVisible();
   expect((await archivio(page)).libri?.righe).toHaveLength(2);
+
+  // La libreria elenca ciò che si è salvato, anche dopo aver ricaricato la pagina.
+  await page.getByRole('link', { name: 'Vai alla libreria' }).click();
+  const elencati = page.getByRole('main').getByRole('listitem');
+  await expect(elencati).toHaveText([/Il faro di carta\s*Anna Verdi/, /IL FARO DI CARTA!/]);
+  await page.reload();
+  await expect(elencati).toHaveCount(2);
 });
 
 test('il testo incollato vale come la foto, e mostra la riga usata', async ({ page, sito }) => {

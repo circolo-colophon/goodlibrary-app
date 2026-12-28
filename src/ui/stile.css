@@ -374,3 +374,17 @@ button:disabled {
     background: var(--sfondo);
   }
 }
+
+.elenco-libri {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.elenco-libri li {
+  display: grid;
+  gap: 0.25rem;
+  padding-block: 0.75rem;
+  border-bottom: 1px solid var(--bordo);
+  overflow-wrap: anywhere;
+}

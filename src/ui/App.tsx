@@ -5,9 +5,10 @@ import { Navigazione } from './Navigazione';
 import { Aggiungi } from './pagine/Aggiungi';
 import { Conflitti } from './pagine/Conflitti';
 import { Impostazioni } from './pagine/Impostazioni';
+import { Libreria } from './pagine/Libreria';
 import { ProvaOcr } from './pagine/ProvaOcr';
 import { ProvaSync } from './pagine/ProvaSync';
-import { Amici, Libreria, NonTrovata } from './pagine/segnaposto';
+import { Amici, NonTrovata } from './pagine/segnaposto';
 import { type Rotta, useRotta } from './rotte';
 
 const PAGINE: Record<Rotta, { titolo: string; Pagina: ComponentType }> = {

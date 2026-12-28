@@ -1,9 +1,5 @@
 /** Pagine provvisorie: ognuna passerà in un file proprio quando avrà un contenuto. */
 
-export function Libreria() {
-  return <p>Qui compariranno i tuoi libri.</p>;
-}
-
 export function Amici() {
   return <p>Qui vedrai le letture degli amici.</p>;
 }

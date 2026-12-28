@@ -14,8 +14,9 @@ const serviceWorkerPronto = (pagina: Page) =>
 test('si naviga tra le pagine e un ricaricamento resta dove si era', async ({ page, sito }) => {
   await page.goto(sito.url);
   await titolo(page, 'Libreria');
+  await expect(page.getByText('Non c’è ancora nessun libro.')).toBeVisible();
   for (const nome of PAGINE) {
-    await page.getByRole('link', { name: nome }).click();
+    await page.getByRole('link', { name: nome, exact: true }).click();
     await titolo(page, nome);
   }
   const risposta = await page.reload();
@@ -67,7 +68,7 @@ test('nessuna violazione della CSP, che però è attiva', async ({ page, sito })
   await page.goto(sito.url);
   await serviceWorkerPronto(page);
   for (const nome of PAGINE) {
-    await page.getByRole('link', { name: nome }).click();
+    await page.getByRole('link', { name: nome, exact: true }).click();
     await titolo(page, nome);
   }
   expect(errori).toEqual([]);
