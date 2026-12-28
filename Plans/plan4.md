@@ -1,6 +1,6 @@
 # Piano 4 - Sincronizzazione con GitHub
 
-Stato: in corso
+Stato: completato
 Dipende da: 3
 
 Prima di partire leggere "Per i piani successivi" nelle note di chiusura del piano 3.
@@ -14,12 +14,12 @@ Tenere allineati l'archivio locale e la repository privata `goodlibrary`, senza 
 - [x] Verificare che `goodlibrary` sia nell'organizzazione e sia **privata**.
 - [x] Creare in `goodlibrary` un primo commit dal sito (un README): su una repository vuota le API usate qui rispondono con errore.
 - [x] Creare in `goodlibrary` il ramo `prova`.
-- [ ] Creare un token su GitHub → Settings → Developer settings → **Fine-grained tokens**:
+- [x] Creare un token su GitHub → Settings → Developer settings → **Fine-grained tokens**:
   - Resource owner: l'organizzazione, non il proprio account;
   - Repository access: solo `goodlibrary`;
   - Permissions: **Contents → Read and write** (Metadata si aggiunge da sola), nient'altro;
   - Scadenza: 366 giorni o meno, il limite predefinito delle organizzazioni.
-- [ ] Inserire il token **soltanto nell'app**, mai nella chat con Claude né in un file del progetto.
+- [x] Inserire il token **soltanto nell'app**, mai nella chat con Claude né in un file del progetto.
 
 ## Attività
 
@@ -93,9 +93,9 @@ Test automatici contro un GitHub simulato in memoria:
 
 Con l'utente, sul ramo **`prova`**:
 
-- [ ] Un libro aggiunto dal telefono compare sul computer, e viceversa.
-- [ ] Una modifica fatta in modalità aereo parte da sola al ritorno della rete.
-- [ ] Un token sbagliato produce un messaggio comprensibile.
+- [x] Un libro aggiunto dal telefono compare sul computer, e viceversa.
+- [x] Una modifica fatta in modalità aereo parte da sola al ritorno della rete.
+- [x] Un token sbagliato produce un messaggio comprensibile.
 
 ## Fuori ambito
 
@@ -103,7 +103,15 @@ Accesso con "Login con GitHub": richiederebbe un server per lo scambio delle cre
 
 ## Note di chiusura
 
-Codice pronto e provato con il GitHub simulato il 2026-12-28. **Mancano le tre prove con l'utente**, che richiedono il token. Il sito è pubblicato e il ramo `prova` esiste.
+Completato il 2026-12-28. I criteri automatici sono coperti da `npm run check` e `npm run test:e2e` (Chromium e WebKit), con il GitHub simulato.
+
+Prove dell'utente con token veri, sul ramo `prova`, tutte riuscite:
+
+- token sbagliato: messaggio comprensibile;
+- un libro dal Mac al telefono e dal telefono al Mac;
+- modifica in modalità aereo, app chiusa e riaperta, invio al ritorno della rete.
+
+_Spostata nel piano 5 per decisione dell'utente, **non verificata**:_ la prova senza rete su iPhone. I test automatici non la coprono: in WebKit la riapertura senza rete con una modifica in attesa è esclusa, perché Playwright non intercetta le richieste con il service worker attivo.
 
 Come è fatto:
 

@@ -18,7 +18,7 @@ Aggiungere un libro in meno di un minuto, con il telefono in una mano e il libro
 
 ## Attività
 
-### Prove sui telefoni (bloccante, dal piano 1)
+### Prove sui telefoni (bloccante, dai piani 1 e 4)
 
 Il limite di 15 secondi per foto non è mai stato verificato su un telefono. Claude dà i passi esatti, l'utente prova e riporta l'esito; Claude lo annota nelle note di chiusura **prima** di scrivere altro codice.
 
@@ -27,6 +27,7 @@ Il limite di 15 secondi per foto non è mai stato verificato su un telefono. Cla
 - [ ] iPhone: l'app **si installa** (Safari → Condividi → Aggiungi alla schermata Home) e si apre dall'icona.
 - [ ] iPhone: l'app installata funziona in **modalità aereo**. L'OCR va provato in Safari, perché l'app installata non ha la barra degli indirizzi per aprire `#/prova-ocr`.
 - [ ] iPhone: annotare cosa riporta **"Archivio protetto"** in Impostazioni.
+- [ ] iPhone (dal piano 4): nell'app installata e collegata, attivare la modalità aereo, aggiungere un libro inventato da Impostazioni → "Pagina di prova della sincronizzazione", chiudere del tutto l'app e riaprirla. Il libro c'è ancora, con una modifica da inviare; tolta la modalità aereo, torna "Aggiornato" da sola entro circa un minuto.
 - [ ] Decidere con l'utente. `v5-latin` entro 15 secondi e senza chiusure: si tiene e si toglie `v6-tiny`. Altrimenti si passa a `v6-tiny`. Se nemmeno quello basta, fermarsi: la via principale diventa il testo incollato e il piano va rivisto. Riportare la scelta in `CLAUDE.md`.
 
 ### Foto
