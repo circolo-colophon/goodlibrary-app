@@ -150,4 +150,4 @@ I campioni sono ora 20 libri e 60 foto, 13 di sviluppo e 7 di verifica. Con `v5-
 
 **Verso delle foto.** 23 foto su 60 sono girate di 90 gradi e l'EXIF non lo dice. `leggiFoto` le raddrizza tutte, 22 al primo tentativo e una al secondo. Mancava la pagina capovolta, mai riconosciuta: aggiunto il tentativo a 180 gradi. Su copie capovolte delle 60 foto, `v5-latin` ora trova il verso giusto in 60 casi su 60, in Chromium e WebKit. Nei versi sbagliati il testo credibile arriva al massimo a 10, in quello giusto parte da 26; la soglia è 25. Una copertina con meno testo di così costa quattro tentativi.
 
-Nelle sequenze di tiratura l'OCR può scambiare `11` con `II`, `3` con `8` o perdere l'ultimo anno: il piano 2 deve controllare che i numeri siano consecutivi.
+Nelle sequenze di tiratura l'OCR può scambiare `11` con `II` o `3` con `8`, visti nel gruppo di sviluppo: il piano 2 deve controllare che i numeri siano consecutivi.
