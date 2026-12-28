@@ -57,7 +57,7 @@ Prima di ogni commit guarda `git status` e `git diff --staged`. Nei test usa col
 - Vite, React, TypeScript in modalità `strict`
 - `vite-plugin-pwa` per installazione e offline
 - Dexie (IndexedDB) per l'archivio locale, Zod per validare i dati
-- PaddleOCR.js con il modello `v5-latin` (PP-OCRv5_mobile_det + latin_PP-OCRv5_mobile_rec), scelto nel piano 1. `v6-tiny` è la riserva: solo in `#/prova-ocr`, mai scaricata in anticipo, finché il piano 5 non misura i tempi sui telefoni
+- PaddleOCR.js con il modello `v5-latin` (PP-OCRv5_mobile_det + latin_PP-OCRv5_mobile_rec), scelto nel piano 1. `v6-tiny` è la riserva: solo in `#/prova-ocr`, mai scaricata in anticipo, fino alla prova su iPhone. Il motore si cambia con la sola riga `modelloOcr` in `src/config.ts`
 - Vitest per i test unitari, Playwright (Chromium e WebKit) per quelli nel browser
 - Biome per lint e formattazione
 
@@ -79,6 +79,7 @@ library/
     archivio/          Dexie
     sync/              client GitHub e fusione
     ui/                componenti e pagine
+      aggiungi/        libro dalle foto: `sessione.ts` (bozza e letture), `scheda.ts` (campi, codice puro)
 ```
 
 `dominio/` ed `estrazione/` non importano nulla da React, dal DOM o dalla rete: devono girare anche in Node.
@@ -107,6 +108,7 @@ npm run icone        rigenera le icone in public/icone/
 npm run ocr:motori   mette motore e modelli OCR in public/ocr/ (esclusa da git)
 npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-latin/1600/zone0.4`
                      precisione dei campi estratti: `npm run ocr:bench -- --campi sviluppo`
+                     solo un gruppo di libri: `--gruppo sviluppo`
 ```
 
 ## Git
@@ -131,4 +133,7 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - WebKit scrive un blocco EXIF nei JPEG prodotti dal canvas: passa sempre da `senzaMetadati`.
 - Playwright, in WebKit, non intercetta con `route` le richieste di una pagina con un service worker attivo: finirebbero al vero GitHub. Nei test di sincronizzazione i service worker sono bloccati.
 - Dentro una transazione dell'archivio non si può usare `crypto.subtle`, che è asincrono: gli SHA di git si calcolano con `dominio/sha.ts`.
+- La prima lettura OCR usa la foto originale, non il JPEG ridotto della bozza: leggere quello peggiora un po' i campi estratti.
+- Le scritture nella tabella `bozze` non avvisano le altre schede e non ridisegnano la pagina: la bozza si legge solo attraverso `ui/aggiungi/sessione.ts`.
+- I test e2e di Aggiungi usano il motore finto di `e2e/libroInventato.ts`. Prima di un `page.evaluate` che cerca un elemento, aspettalo: `evaluate` non attende che la pagina sia disegnata.
 - I test di sincronizzazione usano `sync/githubFinto.ts`. Per cercare più a fondo: `VITE_DAL=1000 VITE_SEMI=2000 npx vitest run casuale`.

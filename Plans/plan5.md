@@ -42,56 +42,56 @@ Il limite di 15 secondi per foto non è mai stato verificato su un telefono. Cla
 
 ### Foto
 
-- [ ] Quattro riquadri: copertina, frontespizio, colophon, "Finito di stampare" (facoltativo). Tutti facoltativi, in qualsiasi ordine, con un disegno che mostra quale pagina cercare.
-- [ ] Su telefono: scelta tra fotocamera e galleria. Su computer: file, trascinamento, incolla dagli appunti.
-- [ ] Anteprima con ruota, ritaglia e rifai.
-- [ ] Avviso, non blocco, se la foto è sfocata o troppo scura.
-- [ ] L'OCR parte appena una foto è pronta, mentre si scatta la successiva. Avanzamento visibile e annullabile.
-- [ ] Immagini elaborate una alla volta e memoria liberata subito: iOS chiude le pagine che ne usano troppa.
+- [x] Quattro riquadri: copertina, frontespizio, colophon, "Finito di stampare" (facoltativo). Tutti facoltativi, in qualsiasi ordine, con un disegno che mostra quale pagina cercare.
+- [x] Su telefono: scelta tra fotocamera e galleria. Su computer: file, trascinamento, incolla dagli appunti.
+- [x] Anteprima con ruota, ritaglia e rifai.
+- [x] Avviso, non blocco, se la foto è sfocata o troppo scura.
+- [x] L'OCR parte appena una foto è pronta, mentre si scatta la successiva. Avanzamento visibile e annullabile.
+- [x] Immagini elaborate una alla volta e memoria liberata subito: iOS chiude le pagine che ne usano troppa.
 
 ### Testo incollato
 
-- [ ] Casella "Incolla il testo del colophon", che usa lo stesso algoritmo.
+- [x] Casella "Incolla il testo del colophon", che usa lo stesso algoritmo.
 - [ ] Istruzioni brevi: su iPhone tocco nel campo → "Scansiona testo"; su Android copia da Google Lens; su Mac copia da Anteprima. Verificare le istruzioni sui dispositivi reali prima di scriverle.
 
 ### Conferma
 
 Nel piano 2 nessuno dei valori sbagliati era segnalato come incerto: il punteggio non basta a dire che un campo è giusto. La schermata deve quindi rendere immediato il controllo di **tutti** i valori.
 
-- [ ] Scheda precompilata. In evidenza titolo, autori, editore e anni (edizione, prima edizione, stampa).
-- [ ] Gli altri campi stanno sotto "Altri dettagli", ma i loro valori **restano visibili senza aprire nulla**: aprire la sezione serve solo a modificarli. Anche lì si vedono stato e ritaglio.
-- [ ] Tre stati, distinguibili non solo dal colore: **letto**, **da controllare** (punteggio basso), **vuoto**. **Nessun campo è mai mostrato come "sicuro"**, né a parole né con segni che lo suggeriscano, come una spunta verde. Rinominare di conseguenza `SOGLIA_SICURA` nel codice.
-- [ ] Accanto a ogni valore letto o da controllare si vede **sempre**, senza toccare nulla, il **ritaglio della foto** da cui viene. Il ritaglio segue il verso della pagina scelto da `leggiFoto` e si ingrandisce con un tocco.
-- [ ] Il ritaglio comprende tutte le righe usate: un titolo su tre righe, o "Prima edizione..." con la data sulla riga dopo. Oggi `prova` indica solo la prima riga: va estesa.
-- [ ] Se il valore viene dal testo incollato, al posto del ritaglio si vede la riga di testo.
-- [ ] Toccando un campo compaiono le **alternative** trovate, ciascuna con il proprio ritaglio. Un campo vuoto con dei suggerimenti lo dice.
-- [ ] Funzione "Prendi dal testo": elenco delle righe lette, un tocco assegna la riga al campo.
-- [ ] Completamento automatico di autori, editori, collane e traduttori già in libreria.
-- [ ] Titolo obbligatorio, tutto il resto no.
-- [ ] Ritaglio della copertina con angoli trascinabili. Si salva solo quella: **le foto di frontespizio e colophon si eliminano dopo la conferma**.
-- [ ] Nella stessa schermata, in modo facoltativo: stato della lettura e voto.
+- [x] Scheda precompilata. In evidenza titolo, autori, editore e anni (edizione, prima edizione, stampa).
+- [x] Gli altri campi stanno sotto "Altri dettagli", ma i loro valori **restano visibili senza aprire nulla**: aprire la sezione serve solo a modificarli. Anche lì si vedono stato e ritaglio.
+- [x] Tre stati, distinguibili non solo dal colore: **letto**, **da controllare** (punteggio basso), **vuoto**. **Nessun campo è mai mostrato come "sicuro"**, né a parole né con segni che lo suggeriscano, come una spunta verde. Rinominare di conseguenza `SOGLIA_SICURA` nel codice.
+- [x] Accanto a ogni valore letto o da controllare si vede **sempre**, senza toccare nulla, il **ritaglio della foto** da cui viene. Il ritaglio segue il verso della pagina scelto da `leggiFoto` e si ingrandisce con un tocco.
+- [x] Il ritaglio comprende tutte le righe usate: un titolo su tre righe, o "Prima edizione..." con la data sulla riga dopo. Oggi `prova` indica solo la prima riga: va estesa.
+- [x] Se il valore viene dal testo incollato, al posto del ritaglio si vede la riga di testo.
+- [x] Toccando un campo compaiono le **alternative** trovate, ciascuna con il proprio ritaglio. Un campo vuoto con dei suggerimenti lo dice.
+- [x] Funzione "Prendi dal testo": elenco delle righe lette, un tocco assegna la riga al campo.
+- [x] Completamento automatico di autori, editori, collane e traduttori già in libreria.
+- [x] Titolo obbligatorio, tutto il resto no.
+- [x] Ritaglio della copertina con angoli trascinabili. Si salva solo quella: **le foto di frontespizio e colophon si eliminano dopo la conferma**.
+- [x] Nella stessa schermata, in modo facoltativo: stato della lettura e voto.
 
 ### Robustezza
 
-- [ ] Inserimento del tutto manuale, senza foto.
-- [ ] Bozza salvata a ogni passo: chiudendo l'app si riprende da dove si era.
-- [ ] Controllo semplice dei doppioni (stesso titolo e autore normalizzati), con avviso. La versione completa è nel piano 7.
-- [ ] Se l'OCR fallisce, si passa alla scheda vuota con le foto accanto.
+- [x] Inserimento del tutto manuale, senza foto.
+- [x] Bozza salvata a ogni passo: chiudendo l'app si riprende da dove si era.
+- [x] Controllo semplice dei doppioni (stesso titolo e autore normalizzati), con avviso. La versione completa è nel piano 7.
+- [x] Se l'OCR fallisce, si passa alla scheda vuota con le foto accanto.
 
 ### Imparare dagli errori
 
-- [ ] Salvare **solo in locale** le differenze tra valore proposto e confermato.
-- [ ] In Impostazioni, "Esporta errori di lettura": un file che l'utente può mettere in `samples/` per migliorare le regole.
+- [x] Salvare **solo in locale** le differenze tra valore proposto e confermato.
+- [x] In Impostazioni, "Esporta errori di lettura": un file che l'utente può mettere in `samples/` per migliorare le regole.
 
 ## Criteri di accettazione
 
-- [ ] Test e2e del percorso completo con un motore OCR finto, in Chromium e WebKit, a 375 px e 1280 px di larghezza.
-- [ ] Test: chiusura e riapertura a metà, bozza ripristinata.
-- [ ] Test: ogni valore proposto ha accanto il suo ritaglio, o la riga di testo incollato; i valori di "Altri dettagli" si leggono a sezione chiusa; nessun campo è presentato come sicuro.
-- [ ] Usabile da tastiera, con etichette lette dagli screen reader e testo ingrandito al 200%.
+- [x] Test e2e del percorso completo con un motore OCR finto, in Chromium e WebKit, a 375 px e 1280 px di larghezza.
+- [x] Test: chiusura e riapertura a metà, bozza ripristinata.
+- [x] Test: ogni valore proposto ha accanto il suo ritaglio, o la riga di testo incollato; i valori di "Altri dettagli" si leggono a sezione chiusa; nessun campo è presentato come sicuro.
+- [x] Usabile da tastiera, con etichette lette dagli screen reader e testo ingrandito al 200%.
 - [ ] Utente, 5 libri nuovi con il telefono: tempo per libro sotto il minuto (mediana), numero di correzioni annotato nelle note di chiusura.
-- [ ] Tutto il percorso funziona in modalità aereo, a parte la sincronizzazione.
-- [ ] Dopo il salvataggio, nell'archivio locale non restano foto di frontespizio e colophon, né i loro ritagli.
+- [x] Tutto il percorso funziona in modalità aereo, a parte la sincronizzazione.
+- [x] Dopo il salvataggio, nell'archivio locale non restano foto di frontespizio e colophon, né i loro ritagli.
 
 ## Fuori ambito
 
@@ -107,3 +107,25 @@ Elenco dei libri, statistiche, lettura del codice a barre.
 - iPhone: nessuna prova, il telefono non è disponibile. Restano aperte tutte le voci "iPhone" qui sopra.
 - `v6-tiny` resta come riserva fino alla prova su iPhone. Per cambiare motore basta una riga: `modelloOcr` in `src/config.ts`.
 - In evidenza nella scheda tutti e tre gli anni: edizione, prima edizione, stampa (confermato dall'utente).
+
+### Interfaccia pronta (2026-12-29)
+
+Verificato in Chromium e WebKit, a 375 e 1280 px: percorso completo con motore finto e GitHub simulato, bozza ripristinata, ritagli che contengono davvero le righe usate, tastiera, testo al 200%, archivio senza foto delle pagine interne. Con il motore **vero** e il server spento si aggiunge un libro inventato dalle foto. Passano 406 test unitari e 63 e2e; uno è saltato in WebKit, come dal piano 4. Le etichette per lo screen reader sono controllate nel codice della pagina, non con VoiceOver o TalkBack.
+
+**Resta da fare, con l'utente:**
+
+- 5 libri nuovi su Android: tempo per libro, secondi per foto, correzioni. Si leggono nella schermata finale e, riassunti, in Impostazioni → Errori di lettura.
+- Istruzioni per il testo incollato: nell'app sono generiche finché non si provano su iPhone, Android e Mac.
+- Tutte le prove su iPhone, poi la scelta definitiva tra `v5-latin` e `v6-tiny`.
+
+**Scelte e deviazioni:**
+
+- Una quarta etichetta, "Inserito da te", oltre ai tre stati: un valore scritto a mano non è "letto".
+- La prima lettura usa il file originale; la foto ridotta a 2400 px (JPEG) serve per vederla, ritagliarla e rileggerla. Sui libri di sviluppo leggere quella ridotta peggiora di poco: 137 campi giusti e 3 sbagliati, contro 139 e 0 in Chromium. Succede dopo aver ruotato o ritagliato una pagina e quando si riprende una bozza non ancora letta.
+- Il ritaglio è un rettangolo: non raddrizza la prospettiva. Sulla copertina cambia solo l'immagine salvata e non fa ripartire la lettura.
+- Il testo incollato vale al posto della foto del colophon, non si somma.
+- Annullando, il tentativo di lettura già iniziato finisce comunque in sottofondo e il risultato si scarta.
+- Una sola bozza alla volta.
+- Senza GitHub collegato si salva il libro, ma non lettura e voto: non si saprebbe di chi sono.
+- Le soglie degli avvisi "sfocata" e "scura" vengono da 60 foto vere: quella della sfocatura confrontandole con copie sfocate apposta, quella del buio solo tenendosi ben sotto la più scura. Possono richiedere un ritocco.
+- `modelloOcr` cambiato in `v6-tiny` in una copia: tipi, compilazione e test OCR passano senza altre modifiche.
