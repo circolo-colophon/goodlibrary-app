@@ -1,0 +1,10 @@
+node_modules/
+dist/
+samples/
+.env*
+*.token
+playwright-report/
+test-results/
+.DS_Store
+*.tsbuildinfo
+.claude/settings.local.json
