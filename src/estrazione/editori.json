@@ -1,0 +1,1120 @@
+[
+  {
+    "nome": "Adelphi",
+    "varianti": ["Adelphi Edizioni"],
+    "collane": {
+      "Biblioteca Adelphi": [],
+      "Gli Adelphi": [],
+      "Piccola Biblioteca": ["Piccola Biblioteca Adelphi"],
+      "Fabula": [],
+      "La collana dei casi": [],
+      "Piccola Enciclopedia": [],
+      "Saggi. Nuova serie": [],
+      "Microgrammi": [],
+      "Imago": []
+    },
+    "isbn": "978-88-459"
+  },
+  {
+    "nome": "Einaudi",
+    "varianti": ["Giulio Einaudi editore", "Giulio Einaudi", "Einaudi editore"],
+    "collane": {
+      "ET Biblioteca": [],
+      "ET Scrittori": [],
+      "ET Classici": [],
+      "ET Saggi": [],
+      "ET Pop": [],
+      "ET Poesia": [],
+      "Einaudi Tascabili": [],
+      "Supercoralli": [],
+      "I coralli": [],
+      "Nuovi Coralli": [],
+      "Gli struzzi": [],
+      "Stile Libero": ["Einaudi Stile Libero"],
+      "Super ET": [],
+      "L'Arcipelago Einaudi": [],
+      "Piccola Biblioteca Einaudi": [],
+      "Nuova Universale Einaudi": [],
+      "Biblioteca della Pléiade": [],
+      "Collezione di teatro": [],
+      "Collezione di poesia": [],
+      "Letture Einaudi": [],
+      "I millenni": [],
+      "Saggi Einaudi": [],
+      "Scrittori tradotti da scrittori": [],
+      "Frontiere Einaudi": [],
+      "Unici": []
+    },
+    "isbn": "978-88-06"
+  },
+  {
+    "nome": "Einaudi scuola",
+    "varianti": ["Einaudi Scuola"],
+    "collane": {
+      "Nuove letture": [],
+      "Letture per la scuola media": []
+    },
+    "gruppo": "Mondadori",
+    "isbn": "978-88-286"
+  },
+  {
+    "nome": "Mondadori",
+    "varianti": [
+      "Arnoldo Mondadori Editore",
+      "Arnoldo Mondadori",
+      "A. Mondadori",
+      "Mondadori Libri",
+      "Mondadori Editore",
+      "Oscar Mondadori"
+    ],
+    "collane": {
+      "Oscar Classici": [],
+      "Oscar Classici Moderni": [],
+      "Oscar Moderni": [],
+      "Oscar grandi classici": [],
+      "Oscar Narrativa": [],
+      "Oscar Bestsellers": [],
+      "Oscar Fantastica": [],
+      "Oscar Absolute": [],
+      "Oscar Junior": [],
+      "Oscar Scrittori moderni": [],
+      "Oscar Saggi": [],
+      "Oscar Poesia": [],
+      "Oscar Gialli": [],
+      "Oscar Draghi": [],
+      "Oscar Cult": [],
+      "Oscar 451": [],
+      "Oscar": [],
+      "Scrittori italiani e stranieri": [],
+      "I Meridiani": [],
+      "Medusa": [],
+      "La Medusa": [],
+      "Lo Specchio": [],
+      "Strade blu": [],
+      "Omnibus": [],
+      "Il Giallo Mondadori": [],
+      "Urania": [],
+      "Biblioteca Moderna Mondadori": [],
+      "Fantacollana": []
+    },
+    "isbn": "978-88-04"
+  },
+  {
+    "nome": "Feltrinelli",
+    "varianti": [
+      "Giangiacomo Feltrinelli Editore",
+      "Giangiacomo Feltrinelli",
+      "Feltrinelli Editore"
+    ],
+    "collane": {
+      "Universale Economica": ["Universale Economica Feltrinelli"],
+      "I Narratori": [],
+      "Biblioteca di letteratura": [],
+      "I Classici": [],
+      "Campi del sapere": [],
+      "Serie Bianca": [],
+      "Fuochi": [],
+      "Varia": [],
+      "Super UE": [],
+      "Le Comete": [],
+      "Impronte": []
+    },
+    "isbn": "978-88-07"
+  },
+  {
+    "nome": "Rizzoli",
+    "varianti": ["Rizzoli Libri", "Rizzoli Editore", "Rizzoli Editori"],
+    "collane": {
+      "La Scala": [],
+      "Scala stranieri": [],
+      "Scala italiani": [],
+      "Rizzoli Vintage": [],
+      "I libri dello spirito cristiano": []
+    },
+    "gruppo": "RCS",
+    "isbn": "978-88-17"
+  },
+  {
+    "nome": "BUR Rizzoli",
+    "varianti": ["BUR", "Biblioteca Universale Rizzoli", "B.U.R."],
+    "collane": {
+      "Classici moderni": [],
+      "Grandi classici": [],
+      "Classici greci e latini": [],
+      "Contemporanea": [],
+      "I grandi romanzi": [],
+      "Scrittori contemporanei": [],
+      "Superbur": [],
+      "Narrativa": [],
+      "Best BUR": [],
+      "Classici del pensiero": []
+    },
+    "gruppo": "Rizzoli",
+    "isbn": "978-88-17"
+  },
+  {
+    "nome": "Bompiani",
+    "varianti": ["Valentino Bompiani", "Casa editrice Valentino Bompiani", "RCS Bompiani"],
+    "collane": {
+      "I grandi tascabili": [],
+      "Tascabili Bompiani": [],
+      "I classici Bompiani": [],
+      "Narratori stranieri": [],
+      "Narratori italiani": [],
+      "Letteraria": [],
+      "Il pensiero occidentale": [],
+      "Vintage": [],
+      "Overlook": [],
+      "Classici contemporanei Bompiani": []
+    },
+    "gruppo": "Giunti"
+  },
+  {
+    "nome": "Garzanti",
+    "varianti": ["Garzanti Editore", "Aldo Garzanti Editore", "Garzanti Libri", "Aldo Garzanti"],
+    "collane": {
+      "I grandi libri": ["I grandi libri Garzanti"],
+      "Gli elefanti": [],
+      "Narratori moderni": [],
+      "Nuova Biblioteca Garzanti": [],
+      "Elefanti bestseller": [],
+      "Garzanti Novecento": []
+    },
+    "gruppo": "GeMS"
+  },
+  {
+    "nome": "Longanesi",
+    "varianti": ["Longanesi & C.", "Longanesi & C"],
+    "collane": {
+      "La Gaja scienza": [],
+      "I libri pocket": [],
+      "La ginestra": [],
+      "Il Cammeo": []
+    },
+    "gruppo": "GeMS"
+  },
+  {
+    "nome": "Sellerio",
+    "varianti": ["Sellerio editore", "Sellerio editore Palermo"],
+    "collane": {
+      "La memoria": [],
+      "Il divano": [],
+      "Il contesto": [],
+      "La rosa dei venti": [],
+      "Promemoria": [],
+      "La nuova diagonale": [],
+      "Alle 8 di sera": [],
+      "Fine secolo": []
+    },
+    "isbn": "978-88-389"
+  },
+  {
+    "nome": "Newton Compton",
+    "varianti": [
+      "Newton Compton editori",
+      "Newton & Compton",
+      "Newton & Compton editori",
+      "Newton Compton Editori s.r.l."
+    ],
+    "collane": {
+      "Grandi Tascabili Economici": [],
+      "I MiniMammut": [],
+      "I Mammut": [],
+      "Biblioteca Economica Newton": [],
+      "Tascabili Economici Newton": [],
+      "Nuova Narrativa Newton": [],
+      "Gli insuperabili": [],
+      "Grandi Tascabili Economici Newton": [],
+      "Live": []
+    }
+  },
+  {
+    "nome": "Minimum fax",
+    "varianti": ["minimum fax"],
+    "collane": {
+      "Sotterranei": [],
+      "Nichel": [],
+      "I quindici": [],
+      "Filigrana": [],
+      "Indi": [],
+      "Minimum classics": []
+    }
+  },
+  {
+    "nome": "E/O",
+    "varianti": ["Edizioni e/o", "e/o"],
+    "collane": {
+      "Dal mondo": [],
+      "Assolo": [],
+      "Tascabili e/o": [],
+      "Sabot/age": []
+    },
+    "ambiguo": true
+  },
+  {
+    "nome": "Iperborea"
+  },
+  {
+    "nome": "Marcos y Marcos",
+    "collane": {
+      "Gli alianti": [],
+      "Miniature": [],
+      "Gli scarabocchi": []
+    }
+  },
+  {
+    "nome": "Neri Pozza",
+    "varianti": ["Neri Pozza Editore"],
+    "collane": {
+      "Bloom": [],
+      "Le tavole d'oro": [],
+      "I narratori delle tavole": [],
+      "Biblioteca Neri Pozza": [],
+      "I neri": []
+    }
+  },
+  {
+    "nome": "Guanda",
+    "varianti": ["Ugo Guanda Editore", "Ugo Guanda", "Guanda Editore"],
+    "collane": {
+      "Narratori della Fenice": [],
+      "Le Fenici": [],
+      "Tascabili Guanda": [],
+      "Le Fenici tascabili": [],
+      "La Fenice contemporanea": []
+    },
+    "gruppo": "GeMS"
+  },
+  {
+    "nome": "Ponte alle Grazie",
+    "collane": {
+      "Scrittori": [],
+      "Saggi": []
+    },
+    "gruppo": "GeMS"
+  },
+  {
+    "nome": "Chiarelettere",
+    "gruppo": "GeMS"
+  },
+  {
+    "nome": "Corbaccio",
+    "collane": {
+      "Narratori Corbaccio": [],
+      "Exploits": []
+    },
+    "gruppo": "GeMS"
+  },
+  {
+    "nome": "Salani",
+    "varianti": ["Adriano Salani Editore", "Salani Editore"],
+    "collane": {
+      "Gl'istrici": [],
+      "Gl'Istrici": []
+    },
+    "gruppo": "GeMS"
+  },
+  {
+    "nome": "Nord",
+    "varianti": ["Editrice Nord", "Casa Editrice Nord"],
+    "collane": {
+      "Cosmo": [],
+      "Cosmo Argento": [],
+      "Cosmo Oro": [],
+      "Fantacollana Nord": [],
+      "Narrativa Nord": []
+    },
+    "gruppo": "GeMS",
+    "ambiguo": true
+  },
+  {
+    "nome": "TEA",
+    "varianti": ["Tascabili degli Editori Associati", "Editori Associati"],
+    "collane": {
+      "Teadue": [],
+      "TEA Libri": []
+    },
+    "gruppo": "GeMS",
+    "ambiguo": true
+  },
+  {
+    "nome": "Vallardi",
+    "varianti": ["Antonio Vallardi Editore", "A. Vallardi"],
+    "gruppo": "GeMS"
+  },
+  {
+    "nome": "Bollati Boringhieri",
+    "varianti": ["Bollati Boringhieri editore", "Boringhieri", "Paolo Boringhieri"],
+    "collane": {
+      "Universale Bollati Boringhieri": [],
+      "Varianti": [],
+      "Nuova cultura": [],
+      "Saggi": [],
+      "Gli archi": [],
+      "Universale scientifica Boringhieri": []
+    },
+    "gruppo": "GeMS"
+  },
+  {
+    "nome": "Il Saggiatore",
+    "varianti": ["il Saggiatore", "Casa editrice il Saggiatore"],
+    "collane": {
+      "La Cultura": [],
+      "Biblioteca delle Silerchie": [],
+      "I Gabbiani": [],
+      "Le Silerchie": [],
+      "Tascabili": []
+    }
+  },
+  {
+    "nome": "Laterza",
+    "varianti": [
+      "Gius. Laterza & Figli",
+      "Editori Laterza",
+      "Giuseppe Laterza & figli",
+      "Laterza & Figli"
+    ],
+    "collane": {
+      "Universale Laterza": [],
+      "Economica Laterza": [],
+      "Biblioteca Universale Laterza": [],
+      "I Robinson": [],
+      "i Robinson": [],
+      "Biblioteca Essenziale Laterza": [],
+      "Saggi tascabili Laterza": [],
+      "Contromano": []
+    }
+  },
+  {
+    "nome": "Il Mulino",
+    "varianti": ["il Mulino", "Società editrice il Mulino"],
+    "collane": {
+      "Universale Paperbacks il Mulino": [],
+      "Intersezioni": [],
+      "Farsi un'idea": [],
+      "L'identità italiana": [],
+      "Biblioteca storica": []
+    }
+  },
+  {
+    "nome": "Carocci",
+    "varianti": ["Carocci editore"],
+    "collane": {
+      "Le bussole": [],
+      "Le Bussole": [],
+      "Quality Paperbacks": [],
+      "Studi superiori": [],
+      "Frecce": []
+    }
+  },
+  {
+    "nome": "Marsilio",
+    "varianti": ["Marsilio Editori"],
+    "collane": {
+      "Romanzi e racconti": [],
+      "Letteratura universale": [],
+      "Tascabili Marsilio": [],
+      "Farfalle": [],
+      "Letteratura universale Marsilio": []
+    }
+  },
+  {
+    "nome": "Sperling & Kupfer",
+    "varianti": ["Sperling & Kupfer Editori", "Sperling Paperback"],
+    "collane": {
+      "Pandora": [],
+      "Super Bestseller": [],
+      "Pickwick": []
+    },
+    "gruppo": "Mondadori"
+  },
+  {
+    "nome": "Piemme",
+    "varianti": ["Edizioni Piemme", "Edizioni PIEMME"],
+    "collane": {
+      "Il battello a vapore": [],
+      "Piemme Pocket": [],
+      "Bestseller Piemme": []
+    },
+    "gruppo": "Mondadori"
+  },
+  {
+    "nome": "Frassinelli",
+    "gruppo": "Mondadori"
+  },
+  {
+    "nome": "Editori Riuniti",
+    "collane": {
+      "I classici della letteratura": [],
+      "Universale": [],
+      "Universale scienze sociali": [],
+      "Biblioteca di storia": []
+    }
+  },
+  {
+    "nome": "Fazi",
+    "varianti": ["Fazi Editore"],
+    "collane": {
+      "Le strade": [],
+      "Le meraviglie": [],
+      "Le vele": [],
+      "Lain": []
+    }
+  },
+  {
+    "nome": "Voland",
+    "collane": {
+      "Sírin": [],
+      "Sírin Classica": [],
+      "Amazzoni": [],
+      "Confini": []
+    },
+    "ambiguo": true
+  },
+  {
+    "nome": "Nottetempo",
+    "varianti": ["nottetempo"],
+    "collane": {
+      "Narrativa": [],
+      "Figure": [],
+      "Semi": [],
+      "I sassi": [],
+      "Gransassi": []
+    }
+  },
+  {
+    "nome": "Quodlibet",
+    "collane": {
+      "Compagnia Extra": [],
+      "Quodlibet Storie": [],
+      "Quaderni Quodlibet": [],
+      "In ottavo": []
+    }
+  },
+  {
+    "nome": "Donzelli",
+    "varianti": ["Donzelli editore"],
+    "collane": {
+      "Saggine": [],
+      "Virgola": [],
+      "Interventi": [],
+      "Fiabe e storie": []
+    }
+  },
+  {
+    "nome": "Codice Edizioni",
+    "collane": {
+      "Tempi": []
+    }
+  },
+  {
+    "nome": "Castelvecchi"
+  },
+  {
+    "nome": "Fandango Libri",
+    "varianti": ["Fandango"],
+    "collane": {
+      "Mine vaganti": [],
+      "Galleria Fandango": []
+    }
+  },
+  {
+    "nome": "Elliot",
+    "varianti": ["Elliot Edizioni"],
+    "collane": {
+      "Scatti": [],
+      "Antidoti": [],
+      "Raggi": []
+    },
+    "ambiguo": true
+  },
+  {
+    "nome": "Passigli",
+    "varianti": ["Passigli Editori"],
+    "collane": {
+      "Biblioteca del viaggiatore": [],
+      "Le lettere": [],
+      "Passigli Narrativa": []
+    }
+  },
+  {
+    "nome": "Giunti",
+    "varianti": ["Giunti Editore", "Giunti Marzocco", "Giunti Barbèra"],
+    "collane": {
+      "Classici Giunti": [],
+      "Italiana Giunti": [],
+      "Tascabili Giunti": [],
+      "Y": []
+    }
+  },
+  {
+    "nome": "Demetra",
+    "collane": {
+      "Acquarelli": [],
+      "Nuovi Acquarelli": []
+    },
+    "gruppo": "Giunti",
+    "ambiguo": true
+  },
+  {
+    "nome": "Barbera",
+    "varianti": ["Barbera Editore"],
+    "collane": {
+      "Nuovi Classici": []
+    }
+  },
+  {
+    "nome": "Mursia",
+    "varianti": ["Ugo Mursia Editore", "U. Mursia & C.", "Gruppo Ugo Mursia Editore"],
+    "collane": {
+      "Grande Universale Mursia": [],
+      "I grandi scrittori di ogni paese": [],
+      "Tutte le opere di Joseph Conrad": [],
+      "Corticelli": []
+    }
+  },
+  {
+    "nome": "Sansoni",
+    "varianti": ["G. C. Sansoni", "Sansoni Editore"],
+    "collane": {
+      "Biblioteca Sansoni": [],
+      "I Capolavori Sansoni": []
+    }
+  },
+  {
+    "nome": "Vallecchi",
+    "varianti": ["Vallecchi Editore"],
+    "collane": {
+      "Tascabili Vallecchi": []
+    }
+  },
+  {
+    "nome": "UTET",
+    "varianti": ["Unione Tipografico-Editrice Torinese", "Utet Libreria"],
+    "collane": {
+      "Classici UTET": [],
+      "Classici italiani": [],
+      "Grandi scrittori stranieri": []
+    }
+  },
+  {
+    "nome": "De Agostini",
+    "varianti": ["Istituto Geografico De Agostini"],
+    "collane": {
+      "Le Gemme": [],
+      "I classici De Agostini": []
+    }
+  },
+  {
+    "nome": "Fabbri",
+    "varianti": ["Fratelli Fabbri Editori", "Fabbri Editori", "Gruppo editoriale Fabbri"],
+    "collane": {
+      "I grandi classici della letteratura straniera": [],
+      "I Delfini": []
+    }
+  },
+  {
+    "nome": "Rusconi",
+    "varianti": ["Rusconi Libri", "Rusconi Editore"],
+    "collane": {
+      "Classici del pensiero": [],
+      "Grandi classici": [],
+      "Il Vascello": []
+    }
+  },
+  {
+    "nome": "Crescere Edizioni",
+    "varianti": ["Edizioni Crescere"],
+    "collane": {
+      "Grandi classici": []
+    }
+  },
+  {
+    "nome": "Sonzogno",
+    "varianti": ["Casa Editrice Sonzogno"],
+    "collane": {
+      "Tascabili Sonzogno": [],
+      "Biblioteca Universale Sonzogno": []
+    }
+  },
+  {
+    "nome": "Dall'Oglio",
+    "varianti": ["dall'Oglio editore", "Dall'Oglio Editore"],
+    "collane": {
+      "I Corvi": [],
+      "Biblioteca Corbaccio": []
+    }
+  },
+  {
+    "nome": "Bietti",
+    "varianti": ["Casa Editrice Bietti"],
+    "collane": {
+      "Fantastica": []
+    }
+  },
+  {
+    "nome": "Curcio",
+    "varianti": ["Armando Curcio Editore"],
+    "collane": {
+      "I classici della narrativa": []
+    }
+  },
+  {
+    "nome": "Liguori",
+    "varianti": ["Liguori Editore"]
+  },
+  {
+    "nome": "Loescher",
+    "varianti": ["Loescher Editore"],
+    "collane": {
+      "Narrativa scuola": []
+    }
+  },
+  {
+    "nome": "Zanichelli",
+    "varianti": ["Nicola Zanichelli Editore", "Zanichelli editore"]
+  },
+  {
+    "nome": "La Nuova Italia",
+    "varianti": ["La Nuova Italia Editrice"],
+    "collane": {
+      "Primo scaffale": [],
+      "Biblioteca di cultura": []
+    }
+  },
+  {
+    "nome": "Le Monnier",
+    "varianti": ["Felice Le Monnier", "Edumond Le Monnier"]
+  },
+  {
+    "nome": "Le Lettere",
+    "varianti": ["Casa Editrice Le Lettere"],
+    "collane": {
+      "Pan narrativa": []
+    },
+    "ambiguo": true
+  },
+  {
+    "nome": "Edizioni di Comunità",
+    "varianti": ["Comunità"]
+  },
+  {
+    "nome": "Jaca Book",
+    "varianti": ["Editoriale Jaca Book"],
+    "collane": {
+      "Di fronte e attraverso": [],
+      "Mondi letterari": []
+    }
+  },
+  {
+    "nome": "Il Melangolo",
+    "varianti": ["il melangolo"],
+    "collane": {
+      "Nugae": [],
+      "Opuscula": []
+    }
+  },
+  {
+    "nome": "Lindau",
+    "varianti": ["Edizioni Lindau"],
+    "collane": {
+      "Senza frontiere": [],
+      "I Leoni": []
+    },
+    "ambiguo": true
+  },
+  {
+    "nome": "Edizioni Clichy",
+    "varianti": ["Clichy"],
+    "collane": {
+      "Gare du Nord": [],
+      "Père Lachaise": []
+    }
+  },
+  {
+    "nome": "Keller",
+    "varianti": ["Keller editore"],
+    "collane": {
+      "Passi": [],
+      "Vie": []
+    },
+    "ambiguo": true
+  },
+  {
+    "nome": "Nutrimenti",
+    "collane": {
+      "Greenwich": [],
+      "Tusitala": []
+    },
+    "ambiguo": true
+  },
+  {
+    "nome": "66thand2nd",
+    "varianti": ["66th and 2nd"],
+    "collane": {
+      "Bazar": [],
+      "Attese": [],
+      "B-Polar": []
+    }
+  },
+  {
+    "nome": "Sur",
+    "varianti": ["Edizioni SUR", "SUR"],
+    "collane": {
+      "BIGSUR": [],
+      "Nuova serie": []
+    },
+    "ambiguo": true
+  },
+  {
+    "nome": "NN Editore",
+    "varianti": ["NNE"],
+    "collane": {
+      "La stagione": [],
+      "Crocevia": []
+    }
+  },
+  {
+    "nome": "La Nuova Frontiera",
+    "collane": {
+      "Liberamente": [],
+      "Il Basilisco": []
+    }
+  },
+  {
+    "nome": "L'Orma",
+    "varianti": ["L'orma editore", "L'orma"],
+    "collane": {
+      "Kreuzville Aleph": [],
+      "I Pacchetti": [],
+      "Hoffmanniana": []
+    }
+  },
+  {
+    "nome": "Exòrma",
+    "varianti": ["Exòrma Edizioni"],
+    "collane": {
+      "Quisiscrivemale": [],
+      "Scritti traversi": []
+    }
+  },
+  {
+    "nome": "Del Vecchio",
+    "varianti": ["Del Vecchio Editore"],
+    "collane": {
+      "Formelunghe": [],
+      "Formebrevi": []
+    }
+  },
+  {
+    "nome": "Atlantide",
+    "varianti": ["Edizioni di Atlantide"],
+    "collane": {
+      "Blu Atlantide": []
+    },
+    "ambiguo": true
+  },
+  {
+    "nome": "La nave di Teseo",
+    "collane": {
+      "Oceani": [],
+      "I Fari": [],
+      "I Delfini": [],
+      "Le Onde": []
+    }
+  },
+  {
+    "nome": "Baldini & Castoldi",
+    "varianti": ["Baldini+Castoldi", "Baldini&Castoldi", "Baldini Castoldi Dalai"],
+    "collane": {
+      "Romanzi e Racconti": [],
+      "Super Tascabili": [],
+      "I Nani": []
+    }
+  },
+  {
+    "nome": "Dalai",
+    "varianti": ["Dalai editore"]
+  },
+  {
+    "nome": "Cairo",
+    "varianti": ["Cairo Editore"],
+    "collane": {
+      "Scrittori italiani": []
+    },
+    "ambiguo": true
+  },
+  {
+    "nome": "Solferino",
+    "collane": {
+      "Narratori": [],
+      "I Solferini": []
+    },
+    "ambiguo": true
+  },
+  {
+    "nome": "HarperCollins",
+    "varianti": ["HarperCollins Italia"]
+  },
+  {
+    "nome": "Gallucci",
+    "varianti": ["Carlo Gallucci editore"],
+    "collane": {
+      "Universale d'Avventure e d'Osservazioni": [],
+      "UAO": []
+    }
+  },
+  {
+    "nome": "Il Castoro",
+    "varianti": ["Editrice Il Castoro"],
+    "collane": {
+      "Il Castoro bambini": []
+    }
+  },
+  {
+    "nome": "EL",
+    "varianti": ["Edizioni EL"],
+    "ambiguo": true
+  },
+  {
+    "nome": "Emme Edizioni"
+  },
+  {
+    "nome": "Einaudi Ragazzi",
+    "collane": {
+      "Storie e rime": [],
+      "Carta bianca": []
+    }
+  },
+  {
+    "nome": "Nuova Frontiera Junior"
+  },
+  {
+    "nome": "Robin Edizioni",
+    "collane": {
+      "La biblioteca del vascello": []
+    }
+  },
+  {
+    "nome": "Studio Tesi",
+    "varianti": ["Edizioni Studio Tesi"],
+    "collane": {
+      "Collezione Biblioteca": []
+    }
+  },
+  {
+    "nome": "Theoria",
+    "varianti": ["Edizioni Theoria"],
+    "collane": {
+      "Riflessi": [],
+      "Letterature": [],
+      "Ritmi": []
+    }
+  },
+  {
+    "nome": "Lucarini",
+    "varianti": ["Lucarini Editore"],
+    "collane": {
+      "Classici del ridere": []
+    }
+  },
+  {
+    "nome": "Serra e Riva",
+    "varianti": ["Serra e Riva Editori"]
+  },
+  {
+    "nome": "SE",
+    "varianti": ["SE Studio Editoriale", "Studio Editoriale"],
+    "collane": {
+      "Piccola enciclopedia": [],
+      "Testi e documenti": [],
+      "Assonanze": []
+    },
+    "ambiguo": true
+  },
+  {
+    "nome": "SugarCo",
+    "varianti": ["SugarCo Edizioni", "Sugar Editore"],
+    "collane": {
+      "I giorni": [],
+      "Tasco": []
+    }
+  },
+  {
+    "nome": "Savelli",
+    "varianti": ["Savelli Editori"],
+    "collane": {
+      "Il pane e le rose": []
+    }
+  },
+  {
+    "nome": "Stampa Alternativa",
+    "varianti": ["Nuovi Equilibri"],
+    "collane": {
+      "Millelire": [],
+      "Eretica": []
+    }
+  },
+  {
+    "nome": "DeriveApprodi",
+    "collane": {
+      "Narrativa": []
+    }
+  },
+  {
+    "nome": "Manni",
+    "varianti": ["Piero Manni", "Manni Editori"],
+    "collane": {
+      "Pretesti": [],
+      "Chicchi": []
+    },
+    "ambiguo": true
+  },
+  {
+    "nome": "Avagliano",
+    "varianti": ["Avagliano Editore"],
+    "collane": {
+      "Il Melograno": []
+    }
+  },
+  {
+    "nome": "Cargo",
+    "varianti": ["Edizioni Cargo"],
+    "ambiguo": true,
+    "isbn": "978-88-6005"
+  },
+  {
+    "nome": "L'ancora del mediterraneo",
+    "varianti": ["l'ancora del mediterraneo"],
+    "collane": {
+      "Le gomene": []
+    }
+  },
+  {
+    "nome": "Meridiano Zero",
+    "collane": {
+      "Meridianonero": []
+    }
+  },
+  {
+    "nome": "Instar Libri",
+    "collane": {
+      "I Dirigibili": []
+    }
+  },
+  {
+    "nome": "Aragno",
+    "varianti": ["Nino Aragno Editore"]
+  },
+  {
+    "nome": "Interlinea",
+    "varianti": ["Interlinea edizioni"],
+    "collane": {
+      "Nativitas": [],
+      "Lyra": []
+    }
+  },
+  {
+    "nome": "Crocetti",
+    "varianti": ["Crocetti Editore"],
+    "collane": {
+      "Lèkythos": [],
+      "Kylix": []
+    }
+  },
+  {
+    "nome": "Scheiwiller",
+    "varianti": ["All'insegna del pesce d'oro", "Libri Scheiwiller"]
+  },
+  {
+    "nome": "Paoline",
+    "varianti": ["Edizioni Paoline", "Paoline Editoriale Libri"],
+    "collane": {
+      "I classici": [],
+      "Pocket": []
+    }
+  },
+  {
+    "nome": "San Paolo",
+    "varianti": ["Edizioni San Paolo"],
+    "collane": {
+      "Dimensioni dello spirito": []
+    },
+    "ambiguo": true
+  },
+  {
+    "nome": "Bur Ragazzi",
+    "varianti": ["BUR Ragazzi"],
+    "gruppo": "Rizzoli"
+  },
+  {
+    "nome": "Mimesis",
+    "varianti": ["Mimesis Edizioni"],
+    "collane": {
+      "Filosofie": [],
+      "Eterotopie": []
+    }
+  },
+  {
+    "nome": "Meltemi",
+    "varianti": ["Meltemi editore"],
+    "collane": {
+      "Linee": []
+    }
+  },
+  {
+    "nome": "Leggere Edizioni",
+    "varianti": ["Edizioni Leggere"]
+  },
+  {
+    "nome": "Fanucci",
+    "varianti": ["Fanucci Editore"],
+    "collane": {
+      "Tif Extra": [],
+      "Collezione Vintage": [],
+      "Immaginario Dick": []
+    }
+  },
+  {
+    "nome": "Delos Digital",
+    "varianti": ["Delos Books"],
+    "collane": {
+      "Odissea": []
+    }
+  },
+  {
+    "nome": "JoyBook",
+    "collane": {
+      "Classici junior": []
+    }
+  },
+  {
+    "nome": "Gruppo Editoriale L'Espresso",
+    "varianti": ["La biblioteca di Repubblica", "la Repubblica"],
+    "collane": {
+      "Novecento": [],
+      "La biblioteca di Repubblica": []
+    }
+  },
+  {
+    "nome": "Orecchio Acerbo"
+  },
+  {
+    "nome": "Racconti edizioni",
+    "collane": {
+      "Gli Scarafaggi": []
+    }
+  },
+  {
+    "nome": "Bibliopolis"
+  },
+  {
+    "nome": "Utopia",
+    "varianti": ["Utopia Editore"],
+    "collane": {
+      "Letteraria straniera": [],
+      "Letteraria italiana": []
+    },
+    "ambiguo": true
+  }
+]

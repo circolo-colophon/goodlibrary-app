@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { perConfronto, somiglianzaParziale } from './normalizza';
+import {
+  minuscoloDaTitolo,
+  perConfronto,
+  perConfrontoOcr,
+  somiglianza,
+  somiglianzaParole,
+  somiglianzaParziale,
+} from './normalizza';
 
 describe('perConfronto', () => {
   it('ignora maiuscole, accenti, punteggiatura e forma degli apostrofi', () => {
@@ -22,5 +29,37 @@ describe('somiglianzaParziale', () => {
   it('non trova nulla nel vuoto', () => {
     expect(somiglianzaParziale('', 'abc')).toBe(0);
     expect(somiglianzaParziale('abc', '')).toBe(0);
+  });
+});
+
+describe('perConfrontoOcr', () => {
+  it('unifica gli scambi tipici dell’OCR', () => {
+    expect(perConfrontoOcr('5O1E')).toBe(perConfrontoOcr('S0lE'));
+    expect(perConfrontoOcr('Inverno')).toBe(perConfrontoOcr('lnvemo'));
+    expect(perConfrontoOcr('faro')).not.toBe(perConfrontoOcr('foro'));
+  });
+});
+
+describe('somiglianza', () => {
+  it('conta anche ciò che manca o avanza ai lati', () => {
+    expect(somiglianza('anna', 'anna')).toBe(1);
+    expect(somiglianza('', '')).toBe(1);
+    expect(somiglianza('anna', '')).toBe(0);
+    expect(somiglianza('anna', 'annalisa')).toBe(0.5);
+  });
+
+  it('tra insiemi di parole ignora l’ordine', () => {
+    expect(somiglianzaParole('Verdi, Anna', 'ANNA VERDI')).toBe(1);
+    expect(somiglianzaParole('Anna Verdi', 'Anna Bianchi')).toBe(0.5);
+    expect(somiglianzaParole('', 'Anna')).toBe(0);
+  });
+});
+
+describe('minuscoloDaTitolo', () => {
+  it('lascia la maiuscola solo all’inizio e nei nomi già visti', () => {
+    expect(minuscoloDaTitolo('IL FARO DI CARTA')).toBe('Il faro di carta');
+    expect(minuscoloDaTitolo("L'ETÀ DI ANNA", ['Anna'])).toBe("L'età di Anna");
+    expect(minuscoloDaTitolo('Il faro di Carta')).toBe('Il faro di Carta');
+    expect(minuscoloDaTitolo('«PERCHÉ NO?»')).toBe('«Perché no?»');
   });
 });

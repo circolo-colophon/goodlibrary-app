@@ -1,6 +1,6 @@
 # Piano 2 - Algoritmo di estrazione dei campi
 
-Stato: da fare
+Stato: in corso
 Dipende da: 1
 
 ## Obiettivo
@@ -9,7 +9,7 @@ Trasformare le righe OCR in una scheda precompilata, con un punteggio per ogni c
 
 ## Prima di iniziare (utente)
 
-- [ ] Nulla, se il piano 1 è completato.
+- [x] Nulla, se il piano 1 è completato.
 
 ## Forma del risultato
 

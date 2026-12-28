@@ -1,10 +1,12 @@
 // npm run ocr:bench -- [--browser chromium|webkit] [--pagine 3] [--foto colophon] prova prova ...
+//        npm run ocr:bench -- --campi sviluppo
 // Esegue le prove nel browser vero, con la CSP vera, e conserva le righe lette in samples/.ocr/.
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium, webkit } from '@playwright/test';
 import { build, preview } from 'vite';
+import { misuraCampi } from './campi.mjs';
 import { scriviRapporto } from './rapporto.mjs';
 
 const { values, positionals: prove } = parseArgs({
@@ -16,8 +18,14 @@ const { values, positionals: prove } = parseArgs({
     rifai: { type: 'boolean', default: false },
     // Riusa dist-prova/ già compilata, per lanciare più browser insieme.
     pronto: { type: 'boolean', default: false },
+    // Misura l'estrazione dei campi (piano 2) sulle letture già fatte, per un gruppo di libri.
+    campi: { type: 'string' },
   },
 });
+if (values.campi) {
+  await misuraCampi(values.campi);
+  process.exit();
+}
 
 const cartelle = (await readdir('samples', { withFileTypes: true }))
   .filter((voce) => voce.isDirectory() && !voce.name.startsWith('.') && voce.name !== 'da-ordinare')

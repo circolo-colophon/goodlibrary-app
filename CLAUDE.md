@@ -106,6 +106,7 @@ npm run format       corregge formattazione e lint
 npm run icone        rigenera le icone in public/icone/
 npm run ocr:motori   mette motore e modelli OCR in public/ocr/ (esclusa da git)
 npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-latin/1600/zone0.4`
+                     precisione dei campi estratti: `npm run ocr:bench -- --campi sviluppo`
 ```
 
 ## Git
