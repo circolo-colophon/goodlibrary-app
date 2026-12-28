@@ -46,12 +46,14 @@ Lavorare su righe unite con la successiva quando la frase continua. Almeno quest
 | Curatori         | `A cura di`, `Edizione a cura di`                                                         |
 | Editore e anni   | `©`, `(c)`, `Copyright` seguiti da uno o più anni e un nome                               |
 | Edizione         | `Prima edizione`, `I edizione`, `1ª edizione`, `Nuova edizione`, con mese, anno e collana |
-| Ristampa         | `Quinta ristampa`, `5ª ristampa`, e la sequenza numerica (sotto)                          |
+| Ristampa         | `Quinta ristampa`, `5ª ristampa`, `Quinta edizione <mese anno>` se è una tiratura, e la sequenza numerica (sotto) |
 | Anno di stampa   | `Finito di stampare nel mese di ... <anno>`                                               |
 | ISBN             | solo se la cifra di controllo è valida                                                    |
 
 - [ ] **Più righe ©**: distinguere opera originale, traduzione ed edizione italiana. L'anno dell'edizione italiana è quello accanto all'editore riconosciuto; il © intestato a una persona è un indizio per l'autore.
-- [ ] **Più edizioni elencate**: conservarle tutte. `annoPrimaEdizione` è la più vecchia, `annoEdizione` quella della collana che si ha in mano.
+- [ ] **Più edizioni elencate**: conservarle tutte. `annoPrimaEdizione` è la più vecchia indicata nel libro, `annoEdizione` quella della collana che si ha in mano.
+- [ ] **Tirature chiamate edizioni**: `ristampa` è il numero di tiratura come stampato, anche se l'editore lo chiama "edizione". Con `Prima edizione nella collana: 2007` e `Tredicesima edizione: maggio 2025` si ha `annoEdizione` 2007, `edizione` "Tredicesima edizione", `ristampa` 13, `annoStampa` 2025. Lo stesso vale per una sequenza numerica sotto la parola `Edizione`.
+- [ ] I numeri in lettere si accettano solo se esatti: `tricesima` somiglia a `tredicesima` per oltre il 90%, ma è un errore dell'OCR da segnalare come incerto.
 - [ ] **Sequenze di ristampa** (`5 6 7 8 9   2021 2022 2023`): valgono il numero più basso e l'anno più basso rimasti, qualunque sia l'ordine.
 - [ ] Numeri ordinali in lettere, cifre arabe e romane, fino ad almeno 50.
 - [ ] Righe da ignorare: progetto grafico, illustrazione di copertina, siti web, diritti riservati, indirizzi, stampatore.

@@ -45,9 +45,16 @@ const libro = z.looseObject({
   collana: testo,
   /** Testo e non numero: esistono `12 bis`, `XIV`, `3/a`. */
   numeroCollana: testo,
+  /** Edizione nella collana che si ha in mano. */
   annoEdizione: anno,
+  /** La più vecchia indicata nel libro. */
   annoPrimaEdizione: anno,
+  /** Come stampata, es. `Tredicesima edizione`. */
   edizione: testo,
+  /**
+   * Numero di tiratura come stampato, anche se l'editore lo chiama "edizione". Due tirature della
+   * stessa edizione non sono edizioni diverse.
+   */
   ristampa: quantita,
   annoStampa: anno,
   titoloOriginale: testo,

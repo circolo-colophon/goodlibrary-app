@@ -15,15 +15,26 @@ await server.close();
 
 export const PRINCIPALI = ['copertina', 'frontespizio', 'colophon', 'finito'];
 const SOGLIA = 0.9;
-const NUMERI = ['annoEdizione', 'annoPrimaEdizione', 'annoStampa', 'ristampa', 'numeroCollana'];
 
 /** Un numero deve comparire esatto e isolato; l'ISBN con tutte le cifre; il resto al 90%. */
 function compare(campo, valore, testo, normale) {
-  if (NUMERI.includes(campo) || /^\d+$/.test(valore)) {
+  if (/^\d+$/.test(valore)) {
     return new RegExp(`(?<!\\d)${valore}(?!\\d)`).test(normale);
   }
+  // In lettere vale solo la forma esatta: `tricesima` somiglia a `tredicesima` ma è un altro numero.
+  if (campo === 'ristampa') return normale.includes(perConfronto(valore));
   if (campo === 'isbn') return testo.replace(/[^\d]/g, '').includes(valore.replace(/\D/g, ''));
   return somiglianzaParziale(perConfronto(valore), normale) >= SOGLIA;
+}
+
+/**
+ * I modi in cui un campo può essere stampato. La ristampa è il numero di tiratura, ma alcuni
+ * editori lo scrivono in lettere e lo chiamano edizione: vale anche il testo di `edizione`.
+ */
+function scritture(verita, campo) {
+  const forme = [[verita[campo]].flat()];
+  if (campo === 'ristampa' && verita.edizione) forme.push([verita.edizione]);
+  return forme;
 }
 
 const conAccenti = (v) =>
@@ -41,9 +52,13 @@ export function valuta(verita, tipo, righe) {
   const testo = righe.map((riga) => riga.testo).join('\n');
   const normale = perConfronto(testo);
   // Una foto extra mostra la stessa pagina di quella principale: `colophon-buia` è un colophon.
-  return (verita.visibile[tipo.split('-')[0]] ?? []).map((campo) => ({
+  // `altro` è testo libero scritto da noi: non è un campo da leggere.
+  const campi = (verita.visibile[tipo.split('-')[0]] ?? []).filter((campo) => campo !== 'altro');
+  return campi.map((campo) => ({
     campo,
-    letto: [verita[campo]].flat().every((v) => compare(campo, String(v), testo, normale)),
+    letto: scritture(verita, campo).some((forma) =>
+      forma.every((v) => compare(campo, String(v), testo, normale)),
+    ),
     accenti: [verita[campo]]
       .flat()
       .filter(conAccenti)

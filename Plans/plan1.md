@@ -104,13 +104,13 @@ _(provvisorie: il piano è in corso)_
 
 Fatto il 2026-12-28 con 12 libri e 36 foto. Mancano ancora il tredicesimo libro e i tre extra (`colophon-obliqua`, `colophon-buia`, `colophon-curva`): il banco li riconosce dal nome e li riporta in una sezione a parte.
 
-Risultati provvisori, prima del controllo dei `verita.json`:
+Risultati provvisori: 8 `verita.json` su 12 controllati, 3 titoli in cirillico esclusi (nessun motore li legge), `altro` escluso. Dove la tiratura è chiamata "edizione", `edizione` e `ristampa` valgono due campi:
 
 | Motore                           | Colophon | Frontespizio | Copertina | Accenti esatti | Da scaricare |
 | -------------------------------- | -------- | ------------ | --------- | -------------- | ------------ |
-| Tesseract.js, prova migliore     | 80/100   | 42/47        | 24/51     | 0/23           | 3 MB         |
-| PaddleOCR.js, modello `v5-latin` | 93/100   | 46/47        | 50/51     | 22/23          | 21 MB        |
-| PaddleOCR.js, modello `v6-tiny`  | 96/100   | 45/47        | 50/51     | 16/23          | 15 MB        |
+| Tesseract.js, prova migliore     | 87/105   | 42/47        | 24/51     | 0/23           | 3 MB         |
+| PaddleOCR.js, modello `v5-latin` | 100/105  | 46/47        | 50/51     | 22/23          | 21 MB        |
+| PaddleOCR.js, modello `v6-tiny`  | 104/105  | 45/47        | 50/51     | 16/23          | 15 MB        |
 
 Scelte e scoperte:
 

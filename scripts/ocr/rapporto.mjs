@@ -8,8 +8,13 @@ const PESI = { 'tesseract/best_int': 3.2, 'paddle/v6-tiny': 15.2, 'paddle/v5-lat
 
 const quota = (parte, tutto) =>
   tutto ? `${Math.round((100 * parte) / tutto)}% (${parte}/${tutto})` : '-';
+/** I titoli in cirillico restano fuori: hanno una colonna propria. */
 const letti = (letture, filtro = () => true) => {
-  const campi = letture.flatMap((l) => l.campi).filter(filtro);
+  const campi = letture.flatMap((l) => l.campi).filter((c) => !c.cirillico && filtro(c));
+  return quota(campi.filter((c) => c.letto).length, campi.length);
+};
+const cirillici = (letture) => {
+  const campi = letture.flatMap((l) => l.campi).filter((c) => c.cirillico);
   return quota(campi.filter((c) => c.letto).length, campi.length);
 };
 const accenti = (letture) => {
@@ -20,6 +25,28 @@ const mediana = (numeri) => numeri.toSorted((a, b) => a - b)[numeri.length >> 1]
 const secondi = (ms) => (ms / 1000).toFixed(1).replace('.', ',');
 const tabella = (testata, righe) =>
   [testata, testata.map(() => '---'), ...righe].map((r) => `| ${r.join(' | ')} |`).join('\n');
+
+/** I campi del colophon che un modello legge e l'altro no. */
+function differenze(letture, primo, secondo) {
+  const migliore = (inizio) =>
+    letture.filter(
+      (l) =>
+        l.tipo === 'colophon' &&
+        l.prova.startsWith(`${inizio}1600/`) &&
+        l.prova.endsWith('/zone0.4'),
+    );
+  const righe = [];
+  for (const a of migliore(primo)) {
+    const b = migliore(secondo).find((l) => l.libro === a.libro);
+    for (const { campo, letto } of a.campi) {
+      const altro = b?.campi.find((c) => c.campo === campo)?.letto;
+      if (altro !== undefined && altro !== letto) {
+        righe.push([a.libro, campo, letto ? 'sì' : 'no', altro ? 'sì' : 'no']);
+      }
+    }
+  }
+  return righe.length ? tabella(['Libro', 'Campo', '`v5-latin`', '`v6-tiny`'], righe) : '';
+}
 
 export async function scriviRapporto() {
   const pezzi = ['# Rapporto OCR'];
@@ -33,7 +60,7 @@ export async function scriviRapporto() {
   );
   const daControllare = verita.filter((v) => !v.controllato).length;
   pezzi.push(
-    `${verita.length} libri. Ogni percentuale dice quanti campi visibili nella foto compaiono nel testo letto, non quanti saranno assegnati al campo giusto (piano 2). Con così pochi libri uno solo sposta le percentuali di molti punti. I tempi sono del computer; quelli delle prove fatte solo sui colophon sono gonfiati, perché misurati con più pagine in parallelo.`,
+    `${verita.length} libri. Ogni percentuale dice quanti campi visibili nella foto compaiono nel testo letto, non quanti saranno assegnati al campo giusto (piano 2). Il campo \`altro\` è escluso e i titoli originali in cirillico sono contati a parte. Dove l’editore chiama “edizione” la tiratura, \`edizione\` e \`ristampa\` dipendono dalla stessa riga e valgono due campi. Con così pochi libri uno solo sposta le percentuali di molti punti. I tempi sono del computer; quelli delle prove fatte solo sui colophon sono gonfiati, perché misurati con più pagine in parallelo.`,
   );
   if (daControllare) {
     pezzi.push(
@@ -53,10 +80,10 @@ export async function scriviRapporto() {
         [
           'Prova',
           'Colophon',
-          'senza cirillico',
           'Frontespizio',
           'Copertina',
           'Accenti esatti',
+          'Titoli in cirillico, a parte',
           'Secondi per foto (mediana / massimo)',
           'MB',
         ],
@@ -67,10 +94,10 @@ export async function scriviRapporto() {
           return [
             `\`${prova}\``,
             letti(di('colophon')),
-            letti(di('colophon'), (c) => !c.cirillico),
             letti(di('frontespizio')),
             letti(di('copertina')),
             accenti(sue),
+            cirillici(sue),
             `${secondi(mediana(tempi))} / ${secondi(Math.max(...tempi))}`,
             PESI[prova.split('/').slice(0, 2).join('/')] ?? '',
           ];
@@ -98,6 +125,9 @@ export async function scriviRapporto() {
         ]),
       ),
     );
+
+    const confronto = differenze(principali, 'paddle/v5-latin/', 'paddle/v6-tiny/');
+    if (confronto) pezzi.push('### Colophon: dove i due modelli PaddleOCR differiscono', confronto);
 
     pezzi.push('### Foto extra, misurate a parte');
     if (!extra.length) pezzi.push('Nessuna foto extra tra i campioni.');

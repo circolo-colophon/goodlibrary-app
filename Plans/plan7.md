@@ -25,7 +25,7 @@ Senza ISBN come chiave, l'app deve capire da sola se due schede sono **lo stesso
 
 - [ ] Tollerare errori dell'OCR, sottotitoli presenti da una sola parte, `Umberto Eco` ed `Eco, Umberto`, iniziali puntate.
 - [ ] Un campo mancante non è un disaccordo: abbassa la certezza, non la somiglianza.
-- [ ] La sola **ristampa** non crea una nuova edizione.
+- [ ] Due **tirature** della stessa edizione non sono edizioni diverse: `ristampa`, `annoStampa` e il testo di `edizione` non contano nel confronto. Alcuni editori chiamano "edizione" la tiratura: "Decima edizione" e "Tredicesima edizione" con lo stesso `annoEdizione` sono la stessa edizione.
 - [ ] I volumi di una serie (`vol. 1`, `II`, `parte seconda`) non sono mai doppioni tra loro.
 - [ ] ISBN uguale: indizio a favore, mai prova. ISBN diverso: nessuna penalità.
 - [ ] Preselezione per parole del titolo e autore, per non confrontare ogni coppia.

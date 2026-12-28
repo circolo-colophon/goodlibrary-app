@@ -28,9 +28,9 @@ Definire una volta per tutte come sono fatti libri e letture, e conservarli nel 
   "collana": null,
   "numeroCollana": null,
   "annoEdizione": 1994, // edizione che si ha in mano
-  "annoPrimaEdizione": 1987, // prima edizione italiana, se nota
+  "annoPrimaEdizione": 1987, // la più vecchia indicata nel libro
   "edizione": "Prima edizione", // testo libero, come stampato
-  "ristampa": 5,
+  "ristampa": 5, // numero di tiratura come stampato, anche se l'editore lo chiama "edizione"
   "annoStampa": 2021,
   "titoloOriginale": null,
   "pagine": null,
@@ -75,6 +75,8 @@ Definire una volta per tutte come sono fatti libri e letture, e conservarli nel 
   "copie": ["verdi-il-faro-di-carta-1994-k7x2m9"] // facoltativo, a mano: id dei libri che possiede
 }
 ```
+
+Due tirature della stessa edizione non sono edizioni diverse: `edizione`, `ristampa` e `annoStampa` descrivono la copia, non distinguono un'edizione da un'altra.
 
 Struttura nella repository `goodlibrary`:
 

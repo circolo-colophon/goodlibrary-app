@@ -92,6 +92,17 @@ describe('campi', () => {
     expect(creaUtente('anna').copie).toEqual([]);
   });
 
+  it('una tiratura chiamata edizione tiene il testo stampato e il suo numero', () => {
+    const tiratura = {
+      annoEdizione: 2007,
+      annoPrimaEdizione: 1987,
+      edizione: 'Tredicesima edizione',
+      ristampa: 13,
+      annoStampa: 2025,
+    };
+    expect(creaLibro({ titolo: 'T', ...tiratura }, null)).toMatchObject(tiratura);
+  });
+
   it('le copie sono un insieme di id validi', () => {
     const altro = 'bianchi-altro-000000';
     expect(creaUtente('a', 'A', [ID, altro, ID]).copie).toEqual([altro, ID]);
