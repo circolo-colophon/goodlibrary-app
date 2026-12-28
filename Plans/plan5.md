@@ -129,3 +129,45 @@ Verificato in Chromium e WebKit, a 375 e 1280 px: percorso completo con motore f
 - Senza GitHub collegato si salva il libro, ma non lettura e voto: non si saprebbe di chi sono.
 - Le soglie degli avvisi "sfocata" e "scura" vengono da 60 foto vere: quella della sfocatura confrontandole con copie sfocate apposta, quella del buio solo tenendosi ben sotto la più scura. Possono richiedere un ritocco.
 - `modelloOcr` cambiato in `v6-tiny` in una copia: tipi, compilazione e test OCR passano senza altre modifiche.
+
+### Prova finale su Android (2026-12-29)
+
+5 libri nuovi con `v5-latin`, tutti salvati e sincronizzati. Riferito dall'utente: la bozza riprende dopo la chiusura dell'app, il testo incollato funziona, il libro aggiunto in modalità aereo si è sincronizzato da solo, l'app non si è mai chiusa da sola. Titoli e nomi non si scrivono qui: la repository è pubblica.
+
+**Secondi per foto** (18 foto): mediana 3,1, massimo 6,4. Per tipo, mediana e massimo: copertina 3,2 e 4,9; frontespizio 2,6 e 3,0; colophon 4,6 e 6,4; "Finito di stampare" 2,5 (una sola). Motore pronto in 0,8-1,6 s, già scaricato. **Il limite dei 15 secondi è rispettato su Android.**
+
+**Tempo per libro:** 127, 80, 122, 120 e 45 s, mediana **120 s**. **Il criterio "sotto il minuto" non è soddisfatto.** Le letture sommate richiedono circa 6-13 s per libro e vanno in sottofondo: il tempo se ne va quasi tutto tra foto, controllo e correzioni. Un libro è stato inserito una seconda volta (58 s) e poi cancellato dall'utente: non è contato.
+
+**Campi**, sui 15 che l'app prova a leggere:
+
+| Libro  | Accettati | Sbagliati | Vuoti riempiti a mano | Rimasti vuoti |
+| ------ | --------- | --------- | --------------------- | ------------- |
+| A      | 11        | 0         | 0                     | 4             |
+| B      | 10        | 0         | 0                     | 5             |
+| C      | 10        | 2         | 1                     | 2             |
+| D      | 8         | 3         | 0                     | 4             |
+| E      | 9         | 0         | 1                     | 5             |
+| Totale | 48        | 5         | 2                     | 20            |
+
+Correzioni fatte dall'utente: **5** (3 valori sbagliati, 2 vuoti). Gli altri **2 valori sbagliati sono stati salvati senza che nessuno se ne accorgesse**: il registro non li contiene, si sono visti rileggendo i libri sincronizzati. "Accettati" non vuol dire quindi verificati: senza le foto delle pagine interne non si possono ricontrollare, né si sa se i campi rimasti vuoti fossero stampati sul libro. Titoli, autori ed editori salvati concordano con le copertine e i 5 ISBN hanno la cifra di controllo giusta. Quattro libri su cinque sono dello stesso editore: il campione è poco vario.
+
+**Errori per causa** (regole non ancora modificate; le prime tre riprodotte con pagine inventate):
+
+1. **Titolo di sole cifre** (libro D: titolo e autori, gravi). Le righe senza lettere si scartano, quindi il titolo vero non è nemmeno tra le alternative. Il nome dell'autore prende il posto del titolo e come autore resta la persona del copyright, un'erede. L'autore era "da controllare", il titolo sbagliato no (punteggio 0,92).
+2. **Nome con una particella non prevista**, come la "i" catalana (libro C: titolo, autori e sottotitolo, gravi). Il nome non è riconosciuto come persona: l'autore resta vuoto. La riga del nome è finita anche dentro il titolo; con le pagine inventate si riproduce solo la mancanza dell'autore. Il titolo giusto era tra le alternative, ed è anche rimasto come sottotitolo: **errore non notato**.
+3. **Titolo originale seguito sulla stessa riga da anno ed editore senza "©"** (libro D, dal testo incollato): il valore si porta dietro tutta la riga. **Errore non notato.** Con "©" o con un a capo la regola funziona.
+4. **Anno di edizione lasciato vuoto** pur avendo il valore giusto tra le alternative (libro E). La causa precisa non è registrata.
+
+**Errori gravi su titolo, autori o editore:** 2 libri su 5, con titolo e autori sbagliati o mancanti in entrambi. Editore sempre accettato. Tutti corretti prima del salvataggio.
+
+**Stesso libro letto due volte:** con le seconde foto mancavano l'anno di edizione e il titolo originale, trovati la prima volta. L'esito dipende anche dalla foto.
+
+**Problemi aperti:**
+
+- Tempo per libro: 120 s contro 60.
+- Due valori sbagliati ancora nei dati di prova (un sottotitolo e un titolo originale): si correggono quando il piano 6 permetterà di modificare un libro.
+- Il registro non dice quali campi sono stati accettati o lasciati vuoti: per contarli serve la repository dei dati.
+- I passaggi con cui l'utente ha copiato il testo non sono noti: le istruzioni restano generiche.
+- Tutte le prove su iPhone.
+
+**Difetto corretto:** dopo il salvataggio "Vai alla libreria" apriva una pagina senza libri. Ora la Libreria mostra un elenco essenziale (titolo, autori, editore, anno), in attesa del piano 6.
