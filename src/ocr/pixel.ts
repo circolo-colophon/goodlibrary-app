@@ -88,3 +88,49 @@ export function pendenza({ dati, larghezza: w, altezza: h }: Grigi): number {
   }
   return migliore;
 }
+
+/**
+ * Quanto è sfocata, da 0 a 1. Confronta i salti tra pixel vicini con quelli della stessa immagine
+ * sfocata apposta: se cambiano poco, era già sfocata (Crété e altri, 2007). A differenza di una
+ * semplice misura dei contorni non dipende da quanto testo c'è nella pagina.
+ */
+export function sfocatura({ dati, larghezza: w, altezza: h }: Grigi): number {
+  const raggio = 4;
+  const lungo = (passo: number, altro: number, quanti: number, linee: number) => {
+    let salti = 0;
+    let persi = 0;
+    for (let linea = 0; linea < linee; linea += 2) {
+      const inizio = linea * altro;
+      const v = (i: number) => dati[inizio + Math.min(quanti - 1, Math.max(0, i)) * passo] ?? 0;
+      let somma = 0;
+      for (let i = -raggio; i <= raggio; i++) somma += v(i);
+      for (let i = 1; i < quanti; i++) {
+        const prima = somma;
+        somma += v(i + raggio) - v(i - raggio - 1);
+        const salto = Math.abs(v(i) - v(i - 1));
+        // Sotto questa soglia è la grana del sensore, che fa sembrare nitida anche una foto mossa.
+        if (salto < 6) continue;
+        salti += salto;
+        persi += Math.max(0, salto - Math.abs(somma - prima) / (2 * raggio + 1));
+      }
+    }
+    return { salti, quanto: salti ? 1 - persi / salti : 1 };
+  };
+  // Il mosso ha una direzione sola: conta la peggiore. Una direzione quasi senza contorni non dice
+  // nulla; se non ce ne sono in nessuna delle due, non si legge comunque niente.
+  const due = [lungo(1, w, w, h), lungo(w, 1, h, w)];
+  const massimo = Math.max(...due.map((d) => d.salti));
+  return Math.max(...due.filter((d) => d.salti >= massimo * 0.1).map((d) => d.quanto));
+}
+
+/** Il grigio sotto cui sta la quota richiesta dei pixel. */
+export function percentile({ dati }: Grigi, quota: number): number {
+  const conteggi = new Uint32Array(256);
+  for (const v of dati) conteggi[v] = (conteggi[v] ?? 0) + 1;
+  let restano = dati.length * quota;
+  for (let v = 0; v < 256; v++) {
+    restano -= conteggi[v] ?? 0;
+    if (restano <= 0) return v;
+  }
+  return 255;
+}

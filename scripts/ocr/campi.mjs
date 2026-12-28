@@ -21,8 +21,8 @@ const mediana = (numeri) => {
 };
 
 /** Legge solo i libri del gruppo chiesto: degli altri guarda il gruppo e nient'altro. */
-async function libriDi(gruppo, browser) {
-  const cartella = join('samples/.ocr', browser, PROVA);
+async function libriDi(gruppo, browser, prova) {
+  const cartella = join('samples/.ocr', browser, prova);
   const file = await readdir(cartella).catch(() => []);
   const libri = [];
   for (const voce of await readdir('samples', { withFileTypes: true })) {
@@ -40,7 +40,7 @@ async function libriDi(gruppo, browser) {
   return libri;
 }
 
-export async function misuraCampi(gruppo) {
+export async function misuraCampi(gruppo, prova = PROVA) {
   if (!GRUPPI.includes(gruppo)) throw new Error(`--campi vuole uno tra: ${GRUPPI.join(', ')}`);
   const server = await createServer({
     server: { middlewareMode: true },
@@ -73,7 +73,7 @@ export async function misuraCampi(gruppo) {
 
   const pezzi = [`# Estrazione dei campi, gruppo ${gruppo}`];
   for (const browser of ['chromium', 'webkit']) {
-    const libri = await libriDi(gruppo, browser);
+    const libri = await libriDi(gruppo, browser, prova);
     if (!libri.length) continue;
     const casi = [];
     const tempi = [];

@@ -27,6 +27,10 @@ export async function apriFoto(foto: Blob): Promise<HTMLImageElement> {
   }
 }
 
+/** Porta un'immagine su un canvas, ridotta e girata. */
+export const inTela = (foto: HTMLImageElement, lato: number, rotazione: Rotazione = 0) =>
+  disegna(foto, foto.naturalWidth, foto.naturalHeight, lato, rotazione);
+
 /** Riduce, ruota e, se richiesto, corregge l'immagine da dare all'OCR. */
 export function prepara(foto: HTMLImageElement, opzioni: Preparazione): HTMLCanvasElement {
   const { rotazione = 0 } = opzioni;
@@ -83,7 +87,7 @@ function disegna(
   return tela;
 }
 
-function leggiGrigi(tela: HTMLCanvasElement) {
+export function leggiGrigi(tela: HTMLCanvasElement) {
   const { data, width, height } = contesto(tela).getImageData(0, 0, tela.width, tela.height);
   return inGrigi(data, width, height);
 }

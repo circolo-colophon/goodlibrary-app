@@ -22,6 +22,13 @@ export function testoCredibile(righe: RigaOcr[]): number {
   return totale;
 }
 
+export interface ComeLeggere {
+  /** Il verso scelto dall'utente: si prova solo quello. */
+  verso?: Rotazione | undefined;
+  /** Ferma la lettura prima del prossimo tentativo: quello in corso non si può interrompere. */
+  segnale?: AbortSignal | undefined;
+}
+
 /** La migliore nelle prove: contrasto e raddrizzamento non aggiungono nulla con PaddleOCR. */
 export const PREPARAZIONE: Preparazione = { lato: 1600 };
 
@@ -40,12 +47,15 @@ export async function leggiFoto(
   motore: MotoreOcr,
   foto: HTMLImageElement,
   opzioni: Omit<Preparazione, 'rotazione'> = PREPARAZIONE,
+  { verso, segnale }: ComeLeggere = {},
 ): Promise<Lettura> {
   const larga = foto.naturalWidth > foto.naturalHeight;
-  const versi: Rotazione[] = larga ? [270, 90, 0, 180] : [0, 180, 270, 90];
+  const versi: Rotazione[] =
+    verso !== undefined ? [verso] : larga ? [270, 90, 0, 180] : [0, 180, 270, 90];
   const tentativi: Lettura['tentativi'] = [];
   let migliore: { righe: RigaOcr[]; rotazione: Rotazione; credibile: number } | undefined;
   for (const rotazione of versi) {
+    segnale?.throwIfAborted();
     const tela = prepara(foto, { ...opzioni, rotazione });
     let righe: RigaOcr[];
     try {

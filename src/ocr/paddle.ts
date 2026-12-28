@@ -1,9 +1,10 @@
 import { PaddleOCR } from '@paddleocr/paddleocr-js';
+import { CONFIG } from '../config';
 import { CARTELLA_OCR, type MotoreOcr } from './motore';
 
 /**
- * `v5-latin` è il modello dell'app. `v6-tiny` è la riserva, offerta solo da `#/prova-ocr` finché
- * non ci sono i tempi sui telefoni (piano 5): ogni modello si scarica quando lo si usa.
+ * Quale usa l'app lo decide `modelloOcr` in `config.ts`; `#/prova-ocr` li offre tutti finché non ci
+ * sono i tempi sui telefoni (piano 5). Ogni modello si scarica quando lo si usa.
  */
 export const MODELLI_PADDLE = {
   'v5-latin': ['PP-OCRv5_mobile_det', 'latin_PP-OCRv5_mobile_rec'],
@@ -18,7 +19,7 @@ export type ModelloPaddle = keyof typeof MODELLI_PADDLE;
 const SOGLIA_ZONE = 0.4;
 
 export async function creaPaddle(
-  modello: ModelloPaddle = 'v5-latin',
+  modello: ModelloPaddle = CONFIG.modelloOcr,
   sogliaZone = SOGLIA_ZONE,
 ): Promise<MotoreOcr> {
   const [rileva, riconosci] = MODELLI_PADDLE[modello];

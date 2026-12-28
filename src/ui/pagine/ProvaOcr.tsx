@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { CONFIG } from '../../config';
 import { type Lettura, leggiFoto } from '../../ocr/leggi';
 import type { MotoreOcr } from '../../ocr/motore';
 import type { ModelloPaddle } from '../../ocr/paddle';
@@ -9,11 +10,14 @@ interface Esito extends Lettura {
   ms: number;
 }
 
+// Non si importa da `paddle.ts`, che porterebbe con sé tutta la libreria.
+const MODELLI: ModelloPaddle[] = ['v5-latin', 'v6-tiny'];
+
 /** Pagina nascosta, raggiungibile solo da `#/prova-ocr`: serve a provare l'OCR sui telefoni. */
 export function ProvaOcr() {
   const tela = useRef<HTMLCanvasElement>(null);
   const motore = useRef<Promise<MotoreOcr> | null>(null);
-  const [modello, setModello] = useState<ModelloPaddle>('v5-latin');
+  const [modello, setModello] = useState<ModelloPaddle>(CONFIG.modelloOcr);
   const [occupato, setOccupato] = useState(false);
   const [stato, setStato] = useState('');
   const [esito, setEsito] = useState<Esito | null>(null);
@@ -59,8 +63,11 @@ export function ProvaOcr() {
               setModello(evento.target.value as ModelloPaddle);
             }}
           >
-            <option value="v5-latin">v5-latin (quello dell’app)</option>
-            <option value="v6-tiny">v6-tiny (riserva, più veloce)</option>
+            {MODELLI.map((nome) => (
+              <option key={nome} value={nome}>
+                {nome} {nome === CONFIG.modelloOcr ? '(quello dell’app)' : '(di riserva)'}
+              </option>
+            ))}
           </select>
         </label>
       </p>

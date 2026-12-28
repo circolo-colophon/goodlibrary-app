@@ -1,9 +1,14 @@
+import { normalizza } from '../../src/ocr/foto';
 import { leggiFoto } from '../../src/ocr/leggi';
 import type { MotoreOcr } from '../../src/ocr/motore';
 import { creaPaddle, type ModelloPaddle } from '../../src/ocr/paddle';
 import { apriFoto } from '../../src/ocr/prepara';
 
-/** Una prova si descrive con una stringa, `paddle/v5-latin/1600/zone0.4`: modello, lato, ritocchi. */
+/**
+ * Una prova si descrive con una stringa, `paddle/v5-latin/1600/zone0.4`: modello, lato, ritocchi.
+ * Con `bozza` la foto passa prima da `normalizza`, come quando si riprende
+ * una bozza o si rilegge una foto ritagliata.
+ */
 async function crea(prova: string): Promise<{ motore: MotoreOcr; resto: string[] }> {
   const [, modello, ...resto] = prova.split('/');
   const soglia = resto.find((parte) => parte.startsWith('zone'))?.slice(4);
@@ -26,7 +31,10 @@ const ocr = {
   async leggi(indirizzo: string) {
     if (!attuale) throw new Error('Motore non avviato.');
     const [lato, ...ritocchi] = attuale.resto;
-    const foto = await apriFoto(await (await fetch(indirizzo)).blob());
+    const originale = await (await fetch(indirizzo)).blob();
+    const foto = await apriFoto(
+      ritocchi.includes('bozza') ? (await normalizza(originale)).jpeg : originale,
+    );
     const inizio = performance.now();
     const letto = await leggiFoto(attuale.motore, foto, {
       lato: Number(lato),

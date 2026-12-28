@@ -59,7 +59,7 @@ export async function creaMiniatura(foto: Blob): Promise<Blob> {
   }
 }
 
-function inJpeg(tela: HTMLCanvasElement, qualita: number): Promise<Blob> {
+export function inJpeg(tela: HTMLCanvasElement, qualita: number): Promise<Blob> {
   return new Promise((risolvi, rifiuta) => {
     tela.toBlob(
       (blob) => (blob ? risolvi(blob) : rifiuta(new Error('Miniatura non riuscita.'))),

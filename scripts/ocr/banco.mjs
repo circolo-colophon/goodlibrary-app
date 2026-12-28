@@ -1,5 +1,5 @@
 // npm run ocr:bench -- [--browser chromium|webkit] [--pagine 3] [--foto colophon] prova prova ...
-//        npm run ocr:bench -- --campi sviluppo
+//        npm run ocr:bench -- --campi sviluppo [prova]
 // Esegue le prove nel browser vero, con la CSP vera, e conserva le righe lette in samples/.ocr/.
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -15,6 +15,8 @@ const { values, positionals: prove } = parseArgs({
     browser: { type: 'string', default: 'chromium' },
     pagine: { type: 'string', default: '3' },
     foto: { type: 'string' },
+    // Solo i libri di un gruppo, `sviluppo` o `verifica`.
+    gruppo: { type: 'string' },
     rifai: { type: 'boolean', default: false },
     // Riusa dist-prova/ già compilata, per lanciare più browser insieme.
     pronto: { type: 'boolean', default: false },
@@ -23,14 +25,20 @@ const { values, positionals: prove } = parseArgs({
   },
 });
 if (values.campi) {
-  await misuraCampi(values.campi);
+  await misuraCampi(values.campi, prove[0]?.replaceAll('/', '+'));
   process.exit();
 }
 
-const cartelle = (await readdir('samples', { withFileTypes: true }))
+const delGruppo = async (libro) =>
+  !values.gruppo ||
+  JSON.parse(await readFile(join('samples', libro, 'verita.json'), 'utf8')).gruppo ===
+    values.gruppo;
+const tutte = (await readdir('samples', { withFileTypes: true }))
   .filter((voce) => voce.isDirectory() && !voce.name.startsWith('.') && voce.name !== 'da-ordinare')
   .map((voce) => voce.name)
   .sort();
+const scelte = await Promise.all(tutte.map(delGruppo));
+const cartelle = tutte.filter((_, i) => scelte[i]);
 const foto = (
   await Promise.all(
     cartelle.map(async (libro) =>
