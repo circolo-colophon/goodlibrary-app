@@ -9,10 +9,9 @@ export function Copertina({ libroId, titolo }: { libroId: string; titolo: string
 
 export function Immagine({ blob, alt }: { blob: Blob; alt: string }) {
   const [indirizzo, setIndirizzo] = useState<string>();
-  useEffect(() => {
-    const nuovo = URL.createObjectURL(blob);
-    setIndirizzo(nuovo);
-    return () => URL.revokeObjectURL(nuovo);
-  }, [blob]);
+  useEffect(() => setIndirizzo(URL.createObjectURL(blob)), [blob]);
+  // Il vecchio indirizzo si revoca solo quando l'immagine è già passata al nuovo: a ogni
+  // sincronizzazione arriva un Blob nuovo, e in WebKit revocarne uno in caricamento dà errore.
+  useEffect(() => (indirizzo ? () => URL.revokeObjectURL(indirizzo) : undefined), [indirizzo]);
   return indirizzo ? <img className="copertina" src={indirizzo} alt={alt} /> : null;
 }
