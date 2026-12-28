@@ -70,7 +70,7 @@ OCR, archivio dati, accesso a GitHub dall'app.
 
 Sito pubblicato il 2026-12-28 e provato in Chromium e WebKit: ricaricamento di una pagina interna, apertura a rete staccata, nessun errore in console.
 
-Prove dell'utente, 2026-12-28: su Android e su Mac (Safari, Aggiungi al Dock) l'app si installa, si apre dall'icona e funziona senza rete.
+Prove dell'utente, 2026-12-28: su Android e su Mac (Safari, Aggiungi al Dock) l'app si installa, si apre dall'icona e funziona senza rete. Su entrambi l'avviso "Nuova versione disponibile" compare e l'aggiornamento riesce; "Archivio protetto" riporta Sì.
 
 Deviazione: la prova di installazione su iPhone non era possibile ora. Per decisione dell'utente è diventata un criterio di accettazione del piano 1.
 
@@ -84,7 +84,5 @@ Scelte fatte:
 Problemi aperti:
 
 - iPhone non ancora provato: installazione, uso offline e "Archivio protetto" vanno verificati nel piano 1.
-- L'esito di "Archivio protetto" sui dispositivi reali non è stato rilevato: serve saperlo per il piano 3.
-- L'avviso di nuova versione è coperto dai test nel browser, ma non è ancora stato visto su un dispositivo reale.
 - Vitest 5 dichiara supporto per Node 22, 24 e 26 ma non 25: in locale con Node 25 funziona, con un avviso. In CI si usa Node 24.
 - `npm audit` segnala 4 vulnerabilità moderate in `workbox-build` e dipendenze (`glob`, `minimatch`). Servono solo a compilare: nell'app pubblicata non entrano.
