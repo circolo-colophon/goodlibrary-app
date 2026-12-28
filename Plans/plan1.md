@@ -92,6 +92,7 @@ A parità di risultati vince il motore più leggero.
 - [ ] Meno di 15 secondi per foto su un telefono reale.
 - [ ] **La scelta del motore è approvata dall'utente** e riportata in `CLAUDE.md`.
 - [ ] Il motore scartato è rimosso dalle dipendenze.
+- [ ] Utente (dal piano 0): su iPhone l'app si installa (Safari → Condividi → Aggiungi alla schermata Home), si apre dall'icona e funziona in modalità aereo. Annotare cosa riporta "Archivio protetto" in Impostazioni.
 
 ## Fuori ambito
 

@@ -1,6 +1,6 @@
 # Piano 0 - Fondamenta, PWA e pubblicazione
 
-Stato: in corso
+Stato: completato
 Dipende da: nessuno
 
 ## Obiettivo
@@ -59,7 +59,7 @@ Un'app vuota ma vera: si apre da un indirizzo pubblico, si installa su telefono 
 - [x] L'app si apre all'indirizzo `https://<organizzazione>.github.io/goodlibrary-app/` e un ricaricamento su una pagina interna non dà 404.
 - [x] Con la rete staccata, l'app già aperta una volta si riapre.
 - [x] La console non mostra violazioni della CSP.
-- [ ] Utente: installazione riuscita su iPhone (Safari → Condividi → Aggiungi alla schermata Home) e su Android.
+- [x] Utente: installazione riuscita su Android e su Mac (Safari → Aggiungi al Dock). La prova su iPhone è spostata nel piano 1.
 - [x] `git ls-files` non contiene foto, token o file `.env`.
 
 ## Fuori ambito
@@ -68,9 +68,11 @@ OCR, archivio dati, accesso a GitHub dall'app.
 
 ## Note di chiusura
 
-Provvisorie: mancano le prove di installazione su iPhone e Android.
-
 Sito pubblicato il 2026-12-28 e provato in Chromium e WebKit: ricaricamento di una pagina interna, apertura a rete staccata, nessun errore in console.
+
+Prove dell'utente, 2026-12-28: su Android e su Mac (Safari, Aggiungi al Dock) l'app si installa, si apre dall'icona e funziona senza rete.
+
+Deviazione: la prova di installazione su iPhone non era possibile ora. Per decisione dell'utente è diventata un criterio di accettazione del piano 1.
 
 Scelte fatte:
 
@@ -81,5 +83,8 @@ Scelte fatte:
 
 Problemi aperti:
 
+- iPhone non ancora provato: installazione, uso offline e "Archivio protetto" vanno verificati nel piano 1.
+- L'esito di "Archivio protetto" sui dispositivi reali non è stato rilevato: serve saperlo per il piano 3.
+- L'avviso di nuova versione è coperto dai test nel browser, ma non è ancora stato visto su un dispositivo reale.
 - Vitest 5 dichiara supporto per Node 22, 24 e 26 ma non 25: in locale con Node 25 funziona, con un avviso. In CI si usa Node 24.
 - `npm audit` segnala 4 vulnerabilità moderate in `workbox-build` e dipendenze (`glob`, `minimatch`). Servono solo a compilare: nell'app pubblicata non entrano.
