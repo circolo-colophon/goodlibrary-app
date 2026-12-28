@@ -14,13 +14,16 @@
     "format": "biome check --write .",
     "tipi": "tsc -p tsconfig.json && tsc -p tsconfig.node.json",
     "test": "vitest run",
-    "test:e2e": "npm run build && playwright test",
+    "test:e2e": "npm run build && vite build --mode prova && playwright test",
     "check": "npm run tipi && npm run lint && npm test",
     "icone": "node scripts/icone.mjs"
   },
   "dependencies": {
+    "dexie": "^4.4.7",
+    "fflate": "^0.8.4",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",

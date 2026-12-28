@@ -1,0 +1,130 @@
+import { annoPlausibile, confrontaDate, dataParzialeValida } from './date';
+import { ID_LETTURA, ID_LIBRO, LOGIN } from './id';
+import { z } from './zod';
+
+export const VERSIONE_SCHEMA = 1;
+
+export const STATI = ['da-leggere', 'in-lettura', 'letto', 'abbandonato'] as const;
+export type Stato = (typeof STATI)[number];
+
+const pulisci = (testo: string) => testo.normalize('NFC').trim();
+
+// Un campo vuoto ha una sola forma, `null`: altrimenti lo stesso dato darebbe byte diversi.
+const testo = z
+  .string()
+  .nullable()
+  .default(null)
+  .transform((valore) => (valore && pulisci(valore)) || null);
+
+const elenco = z
+  .array(z.string())
+  .default([])
+  .transform((voci) => [...new Set(voci.map(pulisci).filter(Boolean))]);
+
+const anno = z.number().refine(annoPlausibile, 'anno non plausibile').nullable().default(null);
+const quantita = z.number().int().positive().nullable().default(null);
+const data = z.string().refine(dataParzialeValida, 'data non valida').nullable().default(null);
+const momento = z.iso.datetime().nullable().default(null);
+
+const versione = z.number().int().min(1);
+const idLibro = z.string().regex(ID_LIBRO, 'id del libro non valido');
+const login = z.string().regex(LOGIN, 'login non valido');
+
+// L'ordine dei campi qui sotto è anche l'ordine in cui vengono scritti nei file JSON.
+// `looseObject` conserva i campi sconosciuti, scritti da versioni più recenti dell'app.
+
+const libro = z.looseObject({
+  schema: versione,
+  id: idLibro,
+  titolo: z.string().transform(pulisci).pipe(z.string().min(1, 'il titolo è obbligatorio')),
+  sottotitolo: testo,
+  autori: elenco,
+  curatori: elenco,
+  traduttori: elenco,
+  editore: testo,
+  collana: testo,
+  /** Testo e non numero: esistono `12 bis`, `XIV`, `3/a`. */
+  numeroCollana: testo,
+  annoEdizione: anno,
+  annoPrimaEdizione: anno,
+  edizione: testo,
+  ristampa: quantita,
+  annoStampa: anno,
+  titoloOriginale: testo,
+  pagine: quantita,
+  /** Facoltativo e mai usato come chiave. */
+  isbn: testo,
+  altro: testo,
+  /** Compilati a mano, mai ricavati dalle foto. */
+  generi: elenco,
+  operaId: z
+    .string()
+    .regex(/^[A-Za-z0-9-]{1,100}$/)
+    .nullable()
+    .default(null),
+  copertina: z.boolean().default(false),
+  creatoDa: login.nullable().default(null),
+  creatoIl: momento,
+  modificatoDa: login.nullable().default(null),
+  modificatoIl: momento,
+});
+
+const lettura = z
+  .looseObject({
+    schema: versione,
+    id: z.string().regex(ID_LETTURA, 'id della lettura non valido'),
+    libroId: idLibro,
+    utente: login,
+    stato: z.enum(STATI),
+    inizio: data,
+    fine: data,
+    voto: z.number().min(0.5).max(5).multipleOf(0.5).nullable().default(null),
+    recensione: z.string().default(''),
+    /** Di chi legge, non del libro. Come il resto della lettura, gli amici le possono vedere. */
+    etichette: elenco,
+    creatoIl: momento,
+    modificatoIl: momento,
+  })
+  .refine(({ inizio, fine }) => !inizio || !fine || confrontaDate(fine, inizio) >= 0, {
+    message: 'la fine precede l’inizio',
+    path: ['fine'],
+  });
+
+const utente = z.looseObject({
+  schema: versione,
+  login,
+  nome: z.string().transform(pulisci).pipe(z.string().min(1, 'il nome è obbligatorio')),
+  /** Id dei libri posseduti. È un insieme: ordinato, così lo stesso contenuto dà gli stessi byte. */
+  copie: z
+    .array(idLibro)
+    .default([])
+    .transform((id) => [...new Set(id)].sort()),
+});
+
+/** Toglie la firma `[campo: string]: unknown` di looseObject: nasconderebbe i refusi nei nomi. */
+type SoloNoti<T> = { [K in keyof T as string extends K ? never : K]: T[K] };
+
+export type Libro = SoloNoti<z.output<typeof libro>>;
+export type Lettura = SoloNoti<z.output<typeof lettura>>;
+export type Utente = SoloNoti<z.output<typeof utente>>;
+
+/** Gli oggetti sincronizzabili, con il nome della loro cartella nella repository dei dati. */
+export interface Dati {
+  libri: Libro;
+  letture: Lettura;
+  utenti: Utente;
+}
+export type Tipo = keyof Dati;
+export const TIPI = ['libri', 'letture', 'utenti'] as const satisfies Tipo[];
+
+export const SCHEMI: { [T in Tipo]: z.ZodType<Dati[T]> } = {
+  libri: libro,
+  letture: lettura,
+  utenti: utente,
+};
+
+export const CAMPI: Record<Tipo, string[]> = {
+  libri: Object.keys(libro.shape),
+  letture: Object.keys(lettura.shape),
+  utenti: Object.keys(utente.shape),
+};

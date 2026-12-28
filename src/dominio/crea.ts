@@ -1,0 +1,85 @@
+import { istante } from './date';
+import { assicuraModificabile, leggi } from './formato';
+import { normalizzaLogin, nuovoIdLettura, nuovoIdLibro } from './id';
+import { type Lettura, type Libro, type Utente, VERSIONE_SCHEMA } from './schemi';
+
+type Automatici = 'schema' | 'id' | 'creatoDa' | 'creatoIl' | 'modificatoDa' | 'modificatoIl';
+export type CampiLibro = Omit<Libro, Automatici>;
+export type CampiLettura = Omit<Lettura, Automatici | 'libroId' | 'utente'>;
+
+/** `login` è `null` finché l'utente non ha collegato GitHub. */
+export function creaLibro(
+  campi: Partial<CampiLibro> & Pick<Libro, 'titolo'>,
+  login: string | null,
+  quando = new Date(),
+): Libro {
+  const [chi, ora] = [login && normalizzaLogin(login), istante(quando)];
+  return leggi('libri', {
+    ...campi,
+    schema: VERSIONE_SCHEMA,
+    id: nuovoIdLibro(campi),
+    creatoDa: chi,
+    creatoIl: ora,
+    modificatoDa: chi,
+    modificatoIl: ora,
+  });
+}
+
+export function modificaLibro(
+  libro: Libro,
+  campi: Partial<CampiLibro>,
+  login: string | null,
+  quando = new Date(),
+): Libro {
+  assicuraModificabile(libro);
+  const { schema, id, creatoDa, creatoIl } = libro;
+  return leggi('libri', {
+    ...libro,
+    ...campi,
+    schema,
+    id,
+    creatoDa,
+    creatoIl,
+    modificatoDa: login && normalizzaLogin(login),
+    modificatoIl: istante(quando),
+  });
+}
+
+/** Una rilettura è una nuova lettura, con un id proprio. */
+export function creaLettura(
+  campi: Partial<CampiLettura> & Pick<Lettura, 'libroId' | 'utente' | 'stato'>,
+  quando = new Date(),
+): Lettura {
+  const ora = istante(quando);
+  return leggi('letture', {
+    ...campi,
+    utente: normalizzaLogin(campi.utente),
+    schema: VERSIONE_SCHEMA,
+    id: nuovoIdLettura(quando),
+    creatoIl: ora,
+    modificatoIl: ora,
+  });
+}
+
+export function modificaLettura(
+  lettura: Lettura,
+  campi: Partial<CampiLettura>,
+  quando = new Date(),
+): Lettura {
+  assicuraModificabile(lettura);
+  const { schema, id, libroId, utente, creatoIl } = lettura;
+  return leggi('letture', {
+    ...lettura,
+    ...campi,
+    schema,
+    id,
+    libroId,
+    utente,
+    creatoIl,
+    modificatoIl: istante(quando),
+  });
+}
+
+export function creaUtente(login: string, nome = login, copie: string[] = []): Utente {
+  return leggi('utenti', { schema: VERSIONE_SCHEMA, login: normalizzaLogin(login), nome, copie });
+}

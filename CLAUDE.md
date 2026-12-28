@@ -123,3 +123,6 @@ npm run ocr:bench    banco di prova OCR (dal piano 1)
 - Le foto dell'iPhone possono essere HEIC, ruotate via EXIF e molto grandi: normalizzale sempre prima dell'OCR.
 - `api.github.com` può rispondere dalla cache del browser: usa `cache: 'no-store'`.
 - GitHub risponde `404`, non `403`, se il token non vede una repository privata.
+- Zod usa `new Function`, vietato dalla CSP: importa `z` da `dominio/zod.ts`, che lo disattiva, mai da `'zod'`.
+- Dexie tiene aperta una transazione tra un `await` e l'altro solo se la funzione passata è dichiarata `async`. Il deposito in memoria non mostra questo errore: ciò che tocca IndexedDB va provato anche in `e2e/`.
+- WebKit scrive un blocco EXIF nei JPEG prodotti dal canvas: passa sempre da `senzaMetadati`.

@@ -3,6 +3,8 @@
 Stato: da fare
 Dipende da: 3
 
+Prima di partire leggere "Per i piani successivi" nelle note di chiusura del piano 3.
+
 ## Obiettivo
 
 Tenere allineati l'archivio locale e la repository privata `goodlibrary`, senza server e **senza mai perdere una modifica in silenzio**.

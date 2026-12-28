@@ -3,6 +3,8 @@
 Stato: da fare
 Dipende da: 2, 3
 
+Prima di partire leggere "Per i piani successivi" nelle note di chiusura del piano 3.
+
 ## Obiettivo
 
 Aggiungere un libro in meno di un minuto, con il telefono in una mano e il libro nell'altra.

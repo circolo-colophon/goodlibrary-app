@@ -1,0 +1,127 @@
+import { strFromU8, strToU8, unzipSync, type Zippable, zipSync } from 'fflate';
+import { assicuraModificabile, scriviJson } from '../dominio/formato';
+import { senzaMetadati } from '../dominio/jpeg';
+import {
+  analizzaPercorso,
+  FILE_SCHEMA,
+  leggiFile,
+  percorsoCopertina,
+  percorsoDi,
+} from '../dominio/percorsi';
+import { TIPI, VERSIONE_SCHEMA } from '../dominio/schemi';
+import { z } from '../dominio/zod';
+import type { Archivio, EsitoAggiunta, Oggetto } from './archivio';
+
+const PESO_MASSIMO_FILE = 5_000_000;
+const CARTELLE = /^(libri|letture|utenti|copertine)\//;
+
+const fileSchema = z.looseObject({ versione: z.number().int().min(1) });
+
+export interface Esportazione {
+  zip: Blob;
+  /** Percorsi rimasti fuori perché questa versione dell'app non sa leggerli. */
+  esclusi: string[];
+}
+
+export interface EsitoImportazione extends EsitoAggiunta {
+  scartati: { percorso: string; motivo: string }[];
+}
+
+/** Tutti i dati in uno .zip con la stessa struttura della repository. Bozze e token restano fuori. */
+export async function esporta(archivio: Archivio): Promise<Esportazione> {
+  const file: Zippable = {
+    [FILE_SCHEMA]: strToU8(`${JSON.stringify({ versione: VERSIONE_SCHEMA }, null, 2)}\n`),
+  };
+  const esclusi: string[] = [];
+  for (const tipo of TIPI) {
+    const { dati, illeggibili } = await archivio.elenca(tipo);
+    for (const oggetto of dati)
+      file[percorsoDi(tipo, oggetto)] = strToU8(scriviJson(tipo, oggetto));
+    esclusi.push(...illeggibili.map((id) => `${tipo}/${id}`));
+  }
+  for (const voce of await archivio.vociCopertine()) {
+    // I JPEG sono già compressi: riprovarci costa tempo e non toglie nulla.
+    if (!voce.cancellato) file[percorsoCopertina(voce.id)] = [voce.dati, { level: 0 }];
+  }
+  const zip = zipSync(file) as Uint8Array<ArrayBuffer>;
+  return { zip: new Blob([zip], { type: 'application/zip' }), esclusi };
+}
+
+/**
+ * Aggiunge il contenuto di uno .zip esportato dall'app o scaricato da GitHub, che mette tutto
+ * dentro una cartella in più. Non sovrascrive nulla: per un ripristino completo si parte da un
+ * archivio vuoto. Un file non valido non blocca gli altri.
+ */
+export async function importa(archivio: Archivio, zip: Blob): Promise<EsitoImportazione> {
+  const scartati: EsitoImportazione['scartati'] = [];
+  const file = estrai(new Uint8Array(await zip.arrayBuffer()), scartati);
+  controllaVersione(file.get(FILE_SCHEMA));
+
+  const oggetti: Oggetto[] = [];
+  const copertine = new Map<string, Uint8Array>();
+  for (const [percorso, byte] of file) {
+    if (percorso === FILE_SCHEMA) continue;
+    try {
+      const riferimento = analizzaPercorso(percorso);
+      if (!riferimento) throw new Error('Nome del file non previsto.');
+      if (riferimento.tipo === 'copertine') {
+        copertine.set(riferimento.id, senzaMetadati(byte));
+      } else {
+        const { tipo } = riferimento;
+        const testo = new TextDecoder('utf-8', { fatal: true }).decode(byte);
+        const dati = leggiFile(tipo, percorso, testo);
+        assicuraModificabile(dati);
+        oggetti.push({ tipo, dati } as Oggetto);
+      }
+    } catch (errore) {
+      scartati.push({ percorso, motivo: errore instanceof Error ? errore.message : 'Errore.' });
+    }
+  }
+  return { ...(await archivio.aggiungiMancanti(oggetti, copertine)), scartati };
+}
+
+function estrai(
+  byte: Uint8Array,
+  scartati: EsitoImportazione['scartati'],
+): Map<string, Uint8Array> {
+  let radice: string | undefined;
+  const file = new Map<string, Uint8Array>();
+  try {
+    // Primo passaggio sui soli nomi, per trovare la cartella che contiene schema.json.
+    unzipSync(byte, {
+      filter: ({ name }) => {
+        const trovato = /^([^/]+\/)?schema\.json$/.exec(name);
+        if (trovato) radice ??= trovato[1] ?? '';
+        return false;
+      },
+    });
+    if (radice === undefined) throw new Error();
+    const inizio = radice;
+    const contenuto = unzipSync(byte, {
+      filter: ({ name, originalSize }) => {
+        if (!name.startsWith(inizio) || name.endsWith('/')) return false;
+        const percorso = name.slice(inizio.length);
+        if (percorso !== FILE_SCHEMA && !CARTELLE.test(percorso)) return false;
+        if (originalSize <= PESO_MASSIMO_FILE) return true;
+        scartati.push({ percorso, motivo: 'File troppo grande.' });
+        return false;
+      },
+    });
+    for (const [nome, dati] of Object.entries(contenuto)) file.set(nome.slice(inizio.length), dati);
+  } catch {
+    throw new Error('Questo file non è una copia di GoodLibrary.');
+  }
+  return file;
+}
+
+function controllaVersione(byte: Uint8Array | undefined): void {
+  let versione: number;
+  try {
+    versione = fileSchema.parse(JSON.parse(strFromU8(byte ?? new Uint8Array()))).versione;
+  } catch {
+    throw new Error('Il file schema.json della copia è danneggiato.');
+  }
+  if (versione > VERSIONE_SCHEMA) {
+    throw new Error('Questa copia viene da una versione più recente: prima aggiorna l’app.');
+  }
+}

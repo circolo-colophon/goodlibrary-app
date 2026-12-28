@@ -1,0 +1,236 @@
+import { istante } from '../dominio/date';
+import { assicuraModificabile, leggi, scriviJson } from '../dominio/formato';
+import { normalizzaLogin } from '../dominio/id';
+import { senzaMetadati } from '../dominio/jpeg';
+import { idDi, percorsoCopertina, percorsoDi } from '../dominio/percorsi';
+import type { Dati, Tipo } from '../dominio/schemi';
+import type { z } from '../dominio/zod';
+import type { Bozza, Deposito, Tabella, Tabelle, Voce, VoceCopertina } from './deposito';
+
+export class ErroreLibroInUso extends Error {
+  override name = 'ErroreLibroInUso';
+  constructor(readonly utenti: string[]) {
+    super(`Il libro è ancora usato da: ${utenti.join(', ')}.`);
+  }
+}
+
+export interface Elenco<D> {
+  dati: D[];
+  /** Id delle righe che questa versione dell'app non sa leggere: vanno segnalate, non ignorate. */
+  illeggibili: string[];
+}
+
+export type Oggetto = { [T in Tipo]: { tipo: T; dati: Dati[T] } }[Tipo];
+
+export interface EsitoAggiunta {
+  aggiunti: number;
+  uguali: number;
+  /** Percorsi già presenti con un contenuto diverso: restano come sono nell'archivio. */
+  diversi: string[];
+}
+
+/** Le regole sui dati locali, indipendenti da dove sono conservati. */
+export class Archivio {
+  readonly #deposito: Deposito;
+
+  constructor(deposito: Deposito) {
+    this.#deposito = deposito;
+  }
+
+  // Libri, letture e utenti
+
+  async elenca<T extends Tipo>(tipo: T): Promise<Elenco<Dati[T]>> {
+    const voci = await this.voci(tipo);
+    const elenco: Elenco<Dati[T]> = { dati: [], illeggibili: [] };
+    for (const voce of voci) {
+      if (voce.cancellato) continue;
+      try {
+        elenco.dati.push(leggi(tipo, voce.dati));
+      } catch {
+        elenco.illeggibili.push(voce.id);
+      }
+    }
+    return elenco;
+  }
+
+  async leggi<T extends Tipo>(tipo: T, id: string): Promise<Dati[T] | null> {
+    const voce = await this.#deposito.transazione('lettura', (t) => tabella(t, tipo).leggi(id));
+    return voce && !voce.cancellato ? leggi(tipo, voce.dati) : null;
+  }
+
+  /** Aggiunge o sostituisce. Salvare di nuovo un oggetto cancellato lo ripristina. */
+  async salva<T extends Tipo>(tipo: T, dati: Dati[T]): Promise<void> {
+    const validi = daScrivere(tipo, dati);
+    await this.#deposito.transazione('scrittura', (t) => scriviVoce(t, tipo, validi));
+  }
+
+  async cancellaLettura(id: string): Promise<void> {
+    await this.#deposito.transazione('scrittura', (t) => segnaCancellata(t.letture, id));
+  }
+
+  /**
+   * Cancella il libro con la sua copertina, le letture di `login` e la copia che possiede.
+   * Se un'altra persona l'ha letto o lo possiede lancia `ErroreLibroInUso` e non tocca nulla.
+   */
+  async cancellaLibro(id: string, login: string): Promise<void> {
+    const mio = normalizzaLogin(login);
+    await this.#deposito.transazione('scrittura', async (t) => {
+      const letture = (await t.letture.tutte()).filter(
+        (voce) => !voce.cancellato && voce.dati.libroId === id,
+      );
+      const proprietari = (await t.utenti.tutte()).filter(
+        (voce) => !voce.cancellato && leggi('utenti', voce.dati).copie.includes(id),
+      );
+      const altri = [
+        ...letture.map((voce) => voce.dati.utente),
+        ...proprietari.map((voce) => voce.id),
+      ].filter((utente) => utente !== mio);
+      if (altri.length) throw new ErroreLibroInUso([...new Set(altri)].sort());
+
+      for (const voce of letture) await segnaCancellata(t.letture, voce.id);
+      for (const voce of proprietari) {
+        const utente = leggi('utenti', voce.dati);
+        const copie = utente.copie.filter((copia) => copia !== id);
+        await scriviVoce(t, 'utenti', daScrivere('utenti', { ...utente, copie }));
+      }
+      await segnaCancellata(t.copertine, id);
+      await segnaCancellata(t.libri, id);
+    });
+  }
+
+  /** Righe complete, comprese le cancellazioni ancora da inviare. */
+  voci<T extends Tipo>(tipo: T): Promise<Voce<Dati[T]>[]> {
+    return this.#deposito.transazione('lettura', (t) => tabella(t, tipo).tutte());
+  }
+
+  // Copertine
+
+  async leggiCopertina(libroId: string): Promise<Blob | null> {
+    const voce = await this.#deposito.transazione('lettura', (t) => t.copertine.leggi(libroId));
+    return voce && !voce.cancellato ? new Blob([voce.dati], { type: 'image/jpeg' }) : null;
+  }
+
+  /** Accetta solo JPEG e ne toglie comunque i metadati: è l'ultima barriera prima di GitHub. */
+  async salvaCopertina(libroId: string, immagine: Blob): Promise<void> {
+    percorsoCopertina(libroId); // rifiuta gli id non validi
+    const dati = senzaMetadati(new Uint8Array(await immagine.arrayBuffer()));
+    await this.#deposito.transazione('scrittura', (t) => scriviCopertina(t, libroId, dati));
+  }
+
+  vociCopertine(): Promise<VoceCopertina[]> {
+    return this.#deposito.transazione('lettura', (t) => t.copertine.tutte());
+  }
+
+  // Copie di sicurezza
+
+  /** Aggiunge ciò che manca, tutto insieme o niente. Non sovrascrive mai un dato già presente. */
+  async aggiungiMancanti(
+    oggetti: Oggetto[],
+    copertine: Map<string, Uint8Array> = new Map(),
+  ): Promise<EsitoAggiunta> {
+    const validi = oggetti.map(({ tipo, dati }) => ({ tipo, dati: daScrivere(tipo, dati) }));
+    const pulite = [...copertine].map(([id, jpeg]) => {
+      const percorso = percorsoCopertina(id);
+      return { id, percorso, dati: senzaMetadati(jpeg) };
+    });
+    return this.#deposito.transazione('scrittura', async (t) => {
+      const esito: EsitoAggiunta = { aggiunti: 0, uguali: 0, diversi: [] };
+      for (const { tipo, dati } of validi) {
+        const presente = await tabella(t, tipo).leggi(idDi(tipo, dati));
+        if (!presente || presente.cancellato) {
+          await scriviVoce(t, tipo, dati);
+          esito.aggiunti++;
+        } else if (uguali(tipo, presente.dati, dati)) esito.uguali++;
+        else esito.diversi.push(percorsoDi(tipo, dati));
+      }
+      for (const { id, percorso, dati } of pulite) {
+        const presente = await t.copertine.leggi(id);
+        if (!presente || presente.cancellato) {
+          await scriviCopertina(t, id, dati);
+          esito.aggiunti++;
+        } else if (stessiByte(presente.dati, dati)) esito.uguali++;
+        else esito.diversi.push(percorso);
+      }
+      return esito;
+    });
+  }
+
+  // Bozze e impostazioni: restano su questo dispositivo, mai sincronizzate né esportate
+
+  elencaBozze(): Promise<Bozza[]> {
+    return this.#deposito.transazione('lettura', (t) => t.bozze.tutte());
+  }
+
+  async salvaBozza(id: string, contenuto: unknown): Promise<void> {
+    const riga = { id, contenuto, modificatoIl: istante() };
+    await this.#deposito.transazione('scrittura', (t) => t.bozze.scrivi(riga));
+  }
+
+  async eliminaBozza(id: string): Promise<void> {
+    await this.#deposito.transazione('scrittura', (t) => t.bozze.elimina(id));
+  }
+
+  /** `null` se manca o se non corrisponde allo schema. */
+  async leggiMeta<V>(chiave: string, schema: z.ZodType<V>): Promise<V | null> {
+    const riga = await this.#deposito.transazione('lettura', (t) => t.meta.leggi(chiave));
+    const esito = schema.safeParse(riga?.valore);
+    return esito.success ? esito.data : null;
+  }
+
+  async scriviMeta(chiave: string, valore: unknown): Promise<void> {
+    await this.#deposito.transazione('scrittura', (t) => t.meta.scrivi({ id: chiave, valore }));
+  }
+
+  async eliminaMeta(chiave: string): Promise<void> {
+    await this.#deposito.transazione('scrittura', (t) => t.meta.elimina(chiave));
+  }
+}
+
+function tabella<T extends Tipo>(tabelle: Tabelle, tipo: T): Tabella<Voce<Dati[T]>> {
+  return tabelle[tipo] as unknown as Tabella<Voce<Dati[T]>>;
+}
+
+/** Ultimo controllo prima di scrivere: dati validi e non prodotti da un'app più recente. */
+function daScrivere<T extends Tipo>(tipo: T, dati: Dati[T]): Dati[T] {
+  assicuraModificabile(dati);
+  return leggi(tipo, dati);
+}
+
+/** Un dato conservato che non si riesce a leggere non è uguale a nulla. */
+function uguali<T extends Tipo>(tipo: T, conservato: Dati[T], altro: Dati[T]): boolean {
+  try {
+    return scriviJson(tipo, leggi(tipo, conservato)) === scriviJson(tipo, altro);
+  } catch {
+    return false;
+  }
+}
+
+async function scriviVoce<T extends Tipo>(t: Tabelle, tipo: T, dati: Dati[T]): Promise<void> {
+  const id = idDi(tipo, dati);
+  const base = (await tabella(t, tipo).leggi(id))?.base ?? null;
+  // Tornare alla versione già su GitHub significa non avere più nulla da inviare.
+  const modificato = !base || !uguali(tipo, base.dati, dati);
+  await tabella(t, tipo).scrivi({ id, dati, base, modificato, cancellato: false });
+}
+
+async function scriviCopertina(
+  t: Tabelle,
+  id: string,
+  dati: Uint8Array<ArrayBuffer>,
+): Promise<void> {
+  const base = (await t.copertine.leggi(id))?.base ?? null;
+  await t.copertine.scrivi({ id, dati, base, modificato: true, cancellato: false });
+}
+
+async function segnaCancellata<D>(tabella: Tabella<Voce<D, unknown>>, id: string): Promise<void> {
+  const voce = await tabella.leggi(id);
+  if (!voce) return;
+  if (voce.dati instanceof Object && 'schema' in voce.dati) {
+    assicuraModificabile(voce.dati as { schema: number });
+  }
+  await tabella.scrivi({ ...voce, modificato: true, cancellato: true });
+}
+
+function stessiByte(a: Uint8Array, b: Uint8Array): boolean {
+  return a.length === b.length && a.every((byte, i) => byte === b[i]);
+}

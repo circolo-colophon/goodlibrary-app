@@ -21,15 +21,15 @@ export interface Sito {
   pubblicaNuovaVersione(): void;
 }
 
-/** Serve dist/ come GitHub Pages: 404 per i file mancanti, nessuna riscrittura degli URL. */
-async function avvia(): Promise<Sito> {
+/** Serve una cartella compilata come GitHub Pages: 404 per i file mancanti, nessuna riscrittura degli URL. */
+async function avvia(cartella: string): Promise<Sito> {
   let suffisso = '';
   const server = createServer(async (richiesta, risposta) => {
     const percorso = new URL(richiesta.url ?? '/', 'http://localhost').pathname;
     const relativo = percorso === BASE ? 'index.html' : normalize(percorso).slice(BASE.length);
     try {
       if (!percorso.startsWith(BASE)) throw new Error('fuori dal sito');
-      const file = await readFile(join('dist', relativo));
+      const file = await readFile(join(cartella, relativo));
       // no-store: se una pagina si apre offline è merito del service worker, non della cache HTTP.
       risposta.writeHead(200, {
         'content-type': TIPI[extname(relativo)] ?? 'application/octet-stream',
@@ -54,11 +54,18 @@ async function avvia(): Promise<Sito> {
   };
 }
 
-export const test = base.extend<{ sito: Sito }>({
+export const test = base.extend<{ sito: Sito; banco: Sito }>({
   // biome-ignore lint/correctness/noEmptyPattern: Playwright richiede la destrutturazione.
   sito: async ({}, usa) => {
-    const sito = await avvia();
+    const sito = await avvia('dist');
     await usa(sito);
+    await sito.spegni();
+  },
+  /** La pagina di prova di e2e/banco.ts, con la stessa CSP del sito. */
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright richiede la destrutturazione.
+  banco: async ({}, usa) => {
+    const sito = await avvia('dist-prova');
+    await usa({ ...sito, url: `${sito.url}e2e/banco.html` });
     await sito.spegni();
   },
 });

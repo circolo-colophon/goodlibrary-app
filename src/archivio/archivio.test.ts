@@ -1,0 +1,165 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { creaLettura, creaLibro, creaUtente, modificaLibro } from '../dominio/crea';
+import { leggi } from '../dominio/formato';
+import type { Dati, Tipo } from '../dominio/schemi';
+import { z } from '../dominio/zod';
+import { Archivio, ErroreLibroInUso } from './archivio';
+import type { Voce } from './deposito';
+import { DepositoMemoria } from './depositoMemoria';
+
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 0, 4, 1, 2, 0xff, 0xda, 0, 2, 5, 0xff, 0xd9]);
+const JPEG_PULITO = [0xff, 0xd8, 0xff, 0xda, 0, 2, 5, 0xff, 0xd9];
+
+const libro = creaLibro({ titolo: 'Il faro di carta', autori: ['Anna Verdi'] }, 'anna');
+const mia = creaLettura({ libroId: libro.id, utente: 'anna', stato: 'letto' });
+const sua = creaLettura({ libroId: libro.id, utente: 'bruno', stato: 'da-leggere' });
+
+let deposito: DepositoMemoria;
+let archivio: Archivio;
+beforeEach(() => {
+  deposito = new DepositoMemoria();
+  archivio = new Archivio(deposito);
+});
+
+/** Come farà la sincronizzazione: segna la versione attuale come già presente su GitHub. */
+async function sincronizza<T extends Tipo>(tipo: T, id: string) {
+  await deposito.transazione('scrittura', async (t) => {
+    const tabella = t[tipo] as unknown as {
+      leggi(id: string): Promise<Voce<Dati[T]>>;
+      scrivi(voce: Voce<Dati[T]>): Promise<void>;
+    };
+    const voce = await tabella.leggi(id);
+    await tabella.scrivi({ ...voce, base: { sha: 'abc', dati: voce.dati }, modificato: false });
+  });
+}
+
+const voceLibro = async () => (await archivio.voci('libri'))[0];
+
+describe('modifiche da inviare', () => {
+  it('un oggetto nuovo è da inviare e non ha base', async () => {
+    await archivio.salva('libri', libro);
+    expect(await archivio.leggi('libri', libro.id)).toEqual(libro);
+    expect(await voceLibro()).toMatchObject({ base: null, modificato: true, cancellato: false });
+  });
+
+  it('una modifica conserva la base; annullarla la rende di nuovo pari', async () => {
+    await archivio.salva('libri', libro);
+    await sincronizza('libri', libro.id);
+    await archivio.salva('libri', modificaLibro(libro, { titolo: 'Altro' }, 'anna'));
+    expect(await voceLibro()).toMatchObject({
+      modificato: true,
+      base: { sha: 'abc', dati: libro },
+    });
+    await archivio.salva('libri', libro);
+    expect(await voceLibro()).toMatchObject({ modificato: false });
+  });
+
+  it('una cancellazione resta segnata e salvare di nuovo ripristina', async () => {
+    await archivio.salva('letture', mia);
+    await sincronizza('letture', mia.id);
+    await archivio.cancellaLettura(mia.id);
+    expect(await archivio.leggi('letture', mia.id)).toBeNull();
+    expect((await archivio.elenca('letture')).dati).toEqual([]);
+    const [voce] = await archivio.voci('letture');
+    expect(voce).toMatchObject({ cancellato: true, modificato: true, base: { sha: 'abc' } });
+    await archivio.salva('letture', mia);
+    expect(await archivio.leggi('letture', mia.id)).toEqual(mia);
+  });
+});
+
+describe('cancellazione di un libro', () => {
+  beforeEach(async () => {
+    await archivio.salva('libri', libro);
+    await archivio.salva('letture', mia);
+    await archivio.salva('utenti', creaUtente('anna', 'Anna', [libro.id]));
+    await archivio.salvaCopertina(libro.id, new Blob([JPEG]));
+  });
+
+  it('porta con sé le proprie letture, la propria copia e la copertina', async () => {
+    await archivio.cancellaLibro(libro.id, 'Anna');
+    expect(await archivio.leggi('libri', libro.id)).toBeNull();
+    expect(await archivio.leggi('letture', mia.id)).toBeNull();
+    expect(await archivio.leggiCopertina(libro.id)).toBeNull();
+    expect((await archivio.leggi('utenti', 'anna'))?.copie).toEqual([]);
+  });
+
+  it('è impedita se altri l’hanno letto o lo possiedono, e non tocca nulla', async () => {
+    const prova = () => archivio.cancellaLibro(libro.id, 'anna');
+    await archivio.salva('letture', sua);
+    await expect(prova()).rejects.toThrow(ErroreLibroInUso);
+    expect(await archivio.leggi('letture', mia.id)).toEqual(mia);
+
+    await archivio.cancellaLettura(sua.id);
+    await archivio.salva('utenti', creaUtente('carla', 'Carla', [libro.id]));
+    await expect(prova()).rejects.toMatchObject({ utenti: ['carla'] });
+    expect(await archivio.leggi('libri', libro.id)).toEqual(libro);
+
+    await archivio.salva('utenti', creaUtente('carla', 'Carla'));
+    await prova();
+    expect(await archivio.leggi('libri', libro.id)).toBeNull();
+  });
+});
+
+describe('protezione dei dati', () => {
+  it('una transazione fallita non lascia tracce', async () => {
+    const lavoro = deposito.transazione('scrittura', async (t) => {
+      await t.meta.scrivi({ id: 'x', valore: 1 });
+      throw new Error('interrotta');
+    });
+    await expect(lavoro).rejects.toThrow('interrotta');
+    expect(await archivio.leggiMeta('x', z.number())).toBeNull();
+  });
+
+  it('non scrive dati non validi né di versioni più recenti', async () => {
+    await expect(archivio.salva('libri', { ...libro, titolo: '' })).rejects.toThrow();
+    const futuro = leggi('libri', { ...libro, schema: 2 });
+    await expect(archivio.salva('libri', futuro)).rejects.toThrow('aggiorna l’app');
+    expect(await archivio.voci('libri')).toEqual([]);
+
+    // Arrivato dalla sincronizzazione: si legge, ma non si cancella.
+    await deposito.transazione('scrittura', (t) =>
+      t.libri.scrivi({
+        id: libro.id,
+        dati: futuro,
+        base: null,
+        modificato: false,
+        cancellato: false,
+      }),
+    );
+    expect(await archivio.leggi('libri', libro.id)).toEqual(futuro);
+    await expect(archivio.cancellaLibro(libro.id, 'anna')).rejects.toThrow('aggiorna l’app');
+  });
+
+  it('una riga illeggibile viene segnalata e non nasconde le altre', async () => {
+    await archivio.salva('libri', libro);
+    const dati = { ...libro, id: 'rotto-000000', titolo: 7 as unknown as string };
+    await deposito.transazione('scrittura', (t) =>
+      t.libri.scrivi({ id: dati.id, dati, base: null, modificato: false, cancellato: false }),
+    );
+    expect(await archivio.elenca('libri')).toEqual({ dati: [libro], illeggibili: [dati.id] });
+  });
+
+  it('le copertine entrano solo come JPEG e senza metadati', async () => {
+    await archivio.salvaCopertina(libro.id, new Blob([JPEG]));
+    const salvata = await archivio.leggiCopertina(libro.id);
+    expect(salvata?.type).toBe('image/jpeg');
+    expect([...new Uint8Array((await salvata?.arrayBuffer()) ?? [])]).toEqual(JPEG_PULITO);
+    await expect(archivio.salvaCopertina(libro.id, new Blob(['png']))).rejects.toThrow('JPEG');
+    await expect(archivio.salvaCopertina('../x', new Blob([JPEG]))).rejects.toThrow('Percorso');
+  });
+});
+
+it('bozze e impostazioni si salvano e si eliminano', async () => {
+  await archivio.salvaBozza('nuovo', { titolo: 'A metà' });
+  expect(await archivio.elencaBozze()).toMatchObject([
+    { id: 'nuovo', contenuto: { titolo: 'A metà' } },
+  ]);
+  await archivio.eliminaBozza('nuovo');
+  expect(await archivio.elencaBozze()).toEqual([]);
+
+  await archivio.scriviMeta('vista', 'griglia');
+  expect(await archivio.leggiMeta('vista', z.enum(['griglia', 'elenco']))).toBe('griglia');
+  expect(await archivio.leggiMeta('vista', z.number())).toBeNull();
+  await archivio.eliminaMeta('vista');
+  expect(await archivio.leggiMeta('vista', z.string())).toBeNull();
+});

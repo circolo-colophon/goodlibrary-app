@@ -42,8 +42,16 @@ function commitCorrente(): string {
   }
 }
 
-export default defineConfig({
+/**
+ * `--mode prova` compila in dist-prova/ la sola pagina e2e/banco.html, che espone ai test nel
+ * browser il codice senza interfaccia. Non finisce mai nel sito pubblicato.
+ */
+export default defineConfig(({ mode }) => ({
   base: BASE,
+  build:
+    mode === 'prova'
+      ? { outDir: 'dist-prova', rolldownOptions: { input: 'e2e/banco.html' } }
+      : { outDir: 'dist' },
   define: {
     __VERSIONE__: JSON.stringify(`${pacchetto.version} (${commitCorrente()})`),
     __COMPILATO_IL__: JSON.stringify(new Date().toISOString()),
@@ -52,6 +60,7 @@ export default defineConfig({
     react(),
     csp(),
     VitePWA({
+      disable: mode === 'prova',
       // La registrazione è in src/ui/aggiornamento.ts: nessuna ricarica automatica.
       registerType: 'prompt',
       injectRegister: false,
@@ -85,4 +94,4 @@ export default defineConfig({
     }),
   ],
   test: { include: ['src/**/*.test.{ts,tsx}'] },
-});
+}));
