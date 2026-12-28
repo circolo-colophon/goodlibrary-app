@@ -4,7 +4,12 @@ import { join } from 'node:path';
 import { carica, PRINCIPALI } from './punteggi.mjs';
 
 /** MB da scaricare la prima volta, compressi come li serve Pages: runtime, modelli e codice. */
-const PESI = { 'tesseract/best_int': 3.2, 'paddle/v6-tiny': 15.2, 'paddle/v5-latin': 21.4 };
+const PESI = {
+  'tesseract/best_int': 3.2,
+  'paddle/v6-tiny': 15.2,
+  'paddle/misto': 18.4,
+  'paddle/v5-latin': 21.4,
+};
 
 const quota = (parte, tutto) =>
   tutto ? `${Math.round((100 * parte) / tutto)}% (${parte}/${tutto})` : '-';
@@ -46,6 +51,40 @@ function differenze(letture, primo, secondo) {
     }
   }
   return righe.length ? tabella(['Libro', 'Campo', '`v5-latin`', '`v6-tiny`'], righe) : '';
+}
+
+const chiaviDi = (letture, prova) =>
+  letture
+    .filter((l) => l.prova === prova)
+    .flatMap((l) => l.chiave.map((c) => ({ ...c, libro: l.libro })));
+
+/** Per ogni tipo di riga: quante esatte e quante usabili. */
+function righeChiave(letture, prove) {
+  const generi = { primaEdizione: 'Prima edizione', ristampa: 'Ristampa', copyright: '©' };
+  const righe = Object.entries({ ...generi, traduzione: 'Traduzione', '': '**Tutte**' });
+  return tabella(
+    ['Riga', ...prove.flatMap((p) => [`\`${p}\` esatte`, 'usabili'])],
+    righe.map(([genere, nome]) => [
+      nome,
+      ...prove.flatMap((p) => {
+        const sue = chiaviDi(letture, p).filter((c) => !genere || c.genere === genere);
+        return ['esatta', 'usabile'].map((v) => quota(sue.filter((c) => c[v]).length, sue.length));
+      }),
+    ]),
+  );
+}
+
+function righeSbagliate(letture, prove) {
+  const [prima, ...altre] = prove.map((p) => chiaviDi(letture, p));
+  const righe = [];
+  for (const c of prima ?? []) {
+    const stessa = (d) => d.libro === c.libro && d.genere === c.genere && d.attesa === c.attesa;
+    const tutte = [c, ...altre.map((a) => a.find(stessa))];
+    if (tutte.every((d) => d?.usabile)) continue;
+    const cella = (d) => (d?.usabile ? 'sì' : `no: ${d?.letta.replaceAll('|', '/') || 'assente'}`);
+    righe.push([c.libro, c.attesa, ...tutte.map(cella)]);
+  }
+  return tabella(['Libro', 'Riga', ...prove.map((p) => `\`${p}\``)], righe);
 }
 
 export async function scriviRapporto() {
@@ -128,6 +167,15 @@ export async function scriviRapporto() {
 
     const confronto = differenze(principali, 'paddle/v5-latin/', 'paddle/v6-tiny/');
     if (confronto) pezzi.push('### Colophon: dove i due modelli PaddleOCR differiscono', confronto);
+
+    const conRighe = complete.filter((p) => p.startsWith('paddle/') && p.includes('/1600/'));
+    pezzi.push(
+      '### Righe chiave intere del colophon',
+      'Righe trascritte a mano dalle foto. **Esatta**: uguale, a parte maiuscole, accenti e punteggiatura. **Usabile**: al massimo il 10% di errori nelle lettere e nessuno nelle cifre.',
+      righeChiave(principali, conRighe),
+      '#### Righe non usabili con almeno un modello',
+      righeSbagliate(principali, conRighe),
+    );
 
     pezzi.push('### Foto extra, misurate a parte');
     if (!extra.length) pezzi.push('Nessuna foto extra tra i campioni.');

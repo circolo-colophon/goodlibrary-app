@@ -111,6 +111,19 @@ Risultati provvisori: 8 `verita.json` su 12 controllati, 3 titoli in cirillico e
 | Tesseract.js, prova migliore     | 87/105   | 42/47        | 24/51     | 0/23           | 3 MB         |
 | PaddleOCR.js, modello `v5-latin` | 100/105  | 46/47        | 50/51     | 22/23          | 21 MB        |
 | PaddleOCR.js, modello `v6-tiny`  | 104/105  | 45/47        | 50/51     | 16/23          | 15 MB        |
+| PaddleOCR.js, modello `misto`    | 99/105   | 45/47        | 49/51     | 21/23          | 18 MB        |
+
+`misto` trova le righe con PP-OCRv6_tiny e le legge con v5-latin. È quasi alla pari di `v5-latin` nei tempi (0,9 contro 1,0 s di mediana sul Mac) ma non lo supera in nessuna colonna: scartato.
+
+Righe chiave intere del colophon (prima edizione, ristampa, ©, traduzione), 64 trascritte dalle foto. "Usabile": al massimo il 10% di errori nelle lettere, nessuno nelle cifre. Chromium / WebKit:
+
+| Modello    | Esatte  | Usabili |
+| ---------- | ------- | ------- |
+| `v5-latin` | 58 / 57 | 60 / 59 |
+| `misto`    | 55 / 56 | 59 / 59 |
+| `v6-tiny`  | 55 / 54 | 59 / 60 |
+
+**Righe ad arco.** Una riga lunga che si incurva verso la rilegatura sfugge a tutti e tre i modelli. La libreria chiude ogni zona in un rettangolo dritto: con un arco dentro, il punteggio medio di `v5-latin` scende a 0,30-0,40, sotto la soglia di 0,40. Abbassarla non basta: la riga viene trovata, ma il ritaglio dritto si legge male. Succede a "Prima edizione nella collana…" in 3 colophon su 12: resta leggibile la data, sulla riga dopo, ma non che cosa indichi. Il piano 2 deve quindi accettare una data isolata subito prima di una tiratura come probabile prima edizione, da segnalare incerta.
 
 Scelte e scoperte:
 

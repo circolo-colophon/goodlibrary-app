@@ -67,6 +67,77 @@ export function valuta(verita, tipo, righe) {
   }));
 }
 
+/** Somiglianza tra due testi interi, da 0 a 1: conta anche ciò che manca o avanza ai lati. */
+function somiglianza(a, b) {
+  let prima = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const ora = [i];
+    for (let j = 1; j <= b.length; j++) {
+      ora[j] = Math.min(
+        prima[j] + 1,
+        ora[j - 1] + 1,
+        prima[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    }
+    prima = ora;
+  }
+  return 1 - prima[b.length] / Math.max(a.length, b.length, 1);
+}
+
+/** Le righe lette, più quelle ottenute unendo da sinistra a destra i pezzi della stessa riga. */
+function conPezziUniti(righe) {
+  const testi = righe.map((r) => r.testo);
+  const ordinate = righe.toSorted((a, b) => a.box.x - b.box.x);
+  const prolunga = (testo, ultima, dopo) => {
+    for (let i = dopo; i < ordinate.length; i++) {
+      const altra = ordinate[i];
+      const comune =
+        Math.min(ultima.box.y + ultima.box.h, altra.box.y + altra.box.h) -
+        Math.max(ultima.box.y, altra.box.y);
+      const accanto = altra.box.x >= ultima.box.x + ultima.box.w * 0.8;
+      if (!accanto || comune < 0.4 * Math.min(ultima.box.h, altra.box.h)) continue;
+      const unita = `${testo} ${altra.testo}`;
+      if (unita.length > 140) continue;
+      testi.push(unita);
+      prolunga(unita, altra, i + 1);
+    }
+  };
+  ordinate.forEach((r, i) => {
+    prolunga(r.testo, r, i + 1);
+  });
+  return testi;
+}
+
+const numeri = (testo) => (testo.match(/\d+/g) ?? []).join(' ');
+
+/**
+ * Le righe di `righeChiave`, trascritte dalla foto, cercate una per una tra quelle lette. `esatta`
+ * ignora solo maiuscole, accenti e punteggiatura; `usabile` ammette il 10% di errori nelle lettere
+ * ma nessuno nelle cifre.
+ */
+export function valutaRighe(verita, tipo, righe) {
+  if (tipo !== 'colophon') return [];
+  const lette = conPezziUniti(righe);
+  return Object.entries(verita.righeChiave ?? {}).flatMap(([genere, attese]) =>
+    attese.map((attesa) => {
+      let migliore = { quanto: 0, testo: '' };
+      for (const testo of lette) {
+        const quanto = somiglianza(perConfronto(attesa), perConfronto(testo));
+        if (quanto > migliore.quanto) migliore = { quanto, testo };
+      }
+      const cifre = numeri(attesa) === numeri(migliore.testo);
+      return {
+        genere,
+        attesa,
+        letta: migliore.quanto >= 0.4 ? migliore.testo : '',
+        quanto: migliore.quanto,
+        esatta: migliore.quanto === 1,
+        usabile: migliore.quanto >= SOGLIA && cifre,
+      };
+    }),
+  );
+}
+
 export async function carica(browser) {
   const radice = join('samples/.ocr', browser);
   const risultati = [];
@@ -77,7 +148,8 @@ export async function carica(browser) {
       const verita = JSON.parse(await readFile(join('samples', libro, 'verita.json'), 'utf8'));
       const esito = JSON.parse(await readFile(join(radice, prova, file), 'utf8'));
       const campi = valuta(verita, tipo, esito.righe);
-      risultati.push({ prova: prova.replaceAll('+', '/'), libro, tipo, ...esito, campi });
+      const chiave = valutaRighe(verita, tipo, esito.righe);
+      risultati.push({ prova: prova.replaceAll('+', '/'), libro, tipo, ...esito, campi, chiave });
     }
   }
   return risultati;
