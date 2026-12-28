@@ -29,6 +29,18 @@ export interface Elenco<D> {
   illeggibili: string[];
 }
 
+/** Un libro appena confermato, con ciò che lo accompagna. */
+export interface Nuovo {
+  libro: Dati['libri'];
+  copertina?: Blob | null | undefined;
+  lettura?: Dati['letture'] | null | undefined;
+  /** Da aggiungere al registro degli errori di lettura, che resta su questo dispositivo. */
+  registro?: unknown;
+}
+
+/** Dove sta, tra le impostazioni, il registro degli errori di lettura. */
+export const REGISTRO = 'errori-lettura';
+
 export type Oggetto = { [T in Tipo]: { tipo: T; dati: Dati[T] } }[Tipo];
 
 export interface EsitoAggiunta {
@@ -174,13 +186,36 @@ export class Archivio {
     return this.#deposito.transazione('lettura', (t) => t.bozze.tutte());
   }
 
-  async salvaBozza(id: string, contenuto: unknown): Promise<void> {
-    const riga = { id, contenuto, modificatoIl: istante() };
-    await this.#deposito.transazione('scrittura', (t) => t.bozze.scrivi(riga));
+  /** Scrive ed elimina più bozze insieme: una foto e i suoi dati non restano mai scompagnati. */
+  async aggiornaBozze(scritte: Record<string, unknown>, eliminate: string[] = []): Promise<void> {
+    const modificatoIl = istante();
+    await this.#deposito.transazione('scrittura', async (t) => {
+      for (const [id, contenuto] of Object.entries(scritte)) {
+        await t.bozze.scrivi({ id, contenuto, modificatoIl });
+      }
+      for (const id of eliminate) await t.bozze.elimina(id);
+    });
   }
 
-  async eliminaBozza(id: string): Promise<void> {
-    await this.#deposito.transazione('scrittura', (t) => t.bozze.elimina(id));
+  /**
+   * Salva un libro nuovo ed elimina le bozze da cui viene, tutto insieme o niente: se l'app si
+   * chiude a metà non restano né un libro doppio né le foto delle pagine interne.
+   */
+  async conferma({ libro, copertina, lettura, registro }: Nuovo, bozze: string[]): Promise<void> {
+    const valido = daScrivere('libri', libro);
+    const letta = lettura && daScrivere('letture', lettura);
+    const jpeg = copertina && senzaMetadati(new Uint8Array(await copertina.arrayBuffer()));
+    await this.#deposito.transazione('scrittura', async (t) => {
+      await scriviVoce(t, 'libri', valido);
+      if (jpeg) await scriviCopertina(t, valido.id, jpeg);
+      if (letta) await scriviVoce(t, 'letture', letta);
+      if (registro !== undefined) {
+        const prima = (await t.meta.leggi(REGISTRO))?.valore;
+        const valore = [...(Array.isArray(prima) ? prima : []), registro];
+        await t.meta.scrivi({ id: REGISTRO, valore });
+      }
+      for (const id of bozze) await t.bozze.elimina(id);
+    });
   }
 
   /** `null` se manca o se non corrisponde allo schema. */

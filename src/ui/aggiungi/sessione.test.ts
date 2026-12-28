@@ -1,0 +1,275 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Archivio, REGISTRO } from '../../archivio/archivio';
+import { DepositoMemoria } from '../../archivio/depositoMemoria';
+import type { TipoFoto } from '../../estrazione/tipi';
+import { Lettore } from '../../ocr/lettore';
+import type { RigaOcr } from '../../ocr/motore';
+import { riassumi, SCHEMA_REGISTRO } from './registro';
+import { Sessione, type Strumenti } from './sessione';
+
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 2, 5, 0xff, 0xd9]);
+const riga = (testo: string): RigaOcr => ({
+  testo,
+  confidenza: 0.98,
+  box: { x: 0.1, y: 0.1, w: 0.5, h: 0.02 },
+  altezza: 0.02,
+});
+
+let archivio: Archivio;
+/** Le letture in attesa di risposta: ogni test decide quando e come finiscono. */
+let letture: { foto: Blob; verso: number | undefined; finisci: (testo: string) => void }[];
+let rotazione: 0 | 90 | 180 | 270;
+let rompi: string | null;
+let ultima: number;
+
+function strumenti(): Strumenti {
+  const foto = (nome: string) => ({
+    jpeg: new Blob([JPEG, nome], { type: 'image/jpeg' }),
+    larghezza: 1200,
+    altezza: 1600,
+  });
+  return {
+    archivio,
+    lettore: {
+      riposa: () => {},
+      leggi: (blob, opzioni = {}) =>
+        new Promise((risolvi, rifiuta) => {
+          opzioni.segnale?.addEventListener('abort', () => rifiuta(new Error('annullata')));
+          opzioni.avanza?.('lettura');
+          if (rompi) return rifiuta(new Error(rompi));
+          letture.push({
+            foto: blob,
+            verso: opzioni.verso,
+            finisci: (testo) =>
+              risolvi({
+                righe: testo.split('\n').map(riga),
+                rotazione,
+                tentativi: [{ rotazione, credibile: 50 }],
+                ms: 4200,
+                avvio: null,
+              }),
+          });
+        }),
+    },
+    normalizza: async (file) => {
+      if ((await file.text()) === 'rotta') throw new Error('Questa immagine non si può aprire.');
+      return { ...foto(`n${++ultima}`), avvisi: ['sfocata'] };
+    },
+    giraFoto: async (_, gradi) => foto(`g${gradi}`),
+    ritagliaFoto: async () => foto('r'),
+    creaMiniatura: async () => new Blob([JPEG], { type: 'image/jpeg' }),
+  };
+}
+
+const nuova = async () => {
+  const sessione = new Sessione(strumenti());
+  await sessione.carica();
+  return sessione;
+};
+const scatta = (s: Sessione, tipo: TipoFoto, contenuto = 'foto') =>
+  s.aggiungiFoto(tipo, new Blob([contenuto]));
+const fotoDi = (s: Sessione, tipo: TipoFoto) => s.leggiStato().bozza.foto[tipo];
+const letta = (s: Sessione, tipo: TipoFoto) =>
+  vi.waitFor(() => expect(fotoDi(s, tipo)?.stato).toBe('letta'));
+
+beforeEach(() => {
+  archivio = new Archivio(new DepositoMemoria());
+  letture = [];
+  rotazione = 0;
+  rompi = null;
+  ultima = 0;
+});
+
+describe('lettura', () => {
+  it('parte da sola sulla foto originale e conserva righe e tempo', async () => {
+    const s = await nuova();
+    await scatta(s, 'colophon', 'originale');
+    expect(await letture[0]?.foto.text()).toBe('originale');
+    expect(fotoDi(s, 'colophon')).toMatchObject({ stato: 'lettura', avvisi: ['sfocata'] });
+    letture[0]?.finisci('© 1998 Garzanti');
+    await letta(s, 'colophon');
+    expect(fotoDi(s, 'colophon')).toMatchObject({ ms: 4200, tentativi: 1, dritta: true });
+    expect(fotoDi(s, 'colophon')?.righe[0]?.testo).toBe('© 1998 Garzanti');
+  });
+
+  it('raddrizza la foto nel verso trovato, con il ritaglio della copertina', async () => {
+    rotazione = 90;
+    const s = await nuova();
+    await scatta(s, 'copertina');
+    const prima = fotoDi(s, 'copertina')?.id;
+    await s.ritaglia('copertina', { x: 0.1, y: 0.2, w: 0.5, h: 0.6 });
+    letture[0]?.finisci('Il faro');
+    await letta(s, 'copertina');
+    expect(fotoDi(s, 'copertina')?.id).not.toBe(prima);
+    expect(await s.leggiStato().immagini.copertina?.text()).toContain('g90');
+    const { ritaglio } = s.leggiStato().bozza;
+    expect(ritaglio?.x).toBeCloseTo(0.2);
+    expect(ritaglio?.w).toBeCloseTo(0.6);
+    expect(letture).toHaveLength(1);
+  });
+
+  it('una foto girata a mano si rilegge solo in quel verso', async () => {
+    const s = await nuova();
+    await scatta(s, 'frontespizio');
+    await s.gira('frontespizio');
+    expect(letture.map((l) => l.verso)).toEqual([undefined, 0]);
+    letture[0]?.finisci('vecchia');
+    letture[1]?.finisci('nuova');
+    await letta(s, 'frontespizio');
+    expect(fotoDi(s, 'frontespizio')?.righe[0]?.testo).toBe('nuova');
+  });
+
+  it('rifare la foto scarta la lettura di prima', async () => {
+    const s = await nuova();
+    await scatta(s, 'colophon', 'prima');
+    await scatta(s, 'colophon', 'seconda');
+    letture[0]?.finisci('prima');
+    letture[1]?.finisci('seconda');
+    await letta(s, 'colophon');
+    expect(fotoDi(s, 'colophon')?.righe[0]?.testo).toBe('seconda');
+  });
+
+  it('si annulla e si può riprendere; un errore lascia la foto', async () => {
+    const s = await nuova();
+    await scatta(s, 'colophon');
+    s.annulla('colophon');
+    expect(fotoDi(s, 'colophon')?.stato).toBe('annullata');
+    rompi = 'Motore rotto.';
+    s.rileggi('colophon');
+    await vi.waitFor(() => expect(fotoDi(s, 'colophon')?.stato).toBe('errore'));
+    expect(fotoDi(s, 'colophon')?.errore).toBe('Motore rotto.');
+    expect(s.leggiStato().immagini.colophon).toBeDefined();
+  });
+
+  it('una foto illeggibile dal browser non toglie quella di prima', async () => {
+    const s = await nuova();
+    await scatta(s, 'colophon');
+    await scatta(s, 'colophon', 'rotta');
+    expect(s.leggiStato().rifiutate.colophon).toContain('non si può aprire');
+    expect(s.leggiStato().inArrivo).toEqual([]);
+    letture.at(-1)?.finisci('testo');
+    await letta(s, 'colophon');
+  });
+});
+
+describe('bozza', () => {
+  it('riaprendo l’app si riprende da dove si era, letture interrotte comprese', async () => {
+    const s = await nuova();
+    await scatta(s, 'frontespizio');
+    letture[0]?.finisci('Il faro');
+    await letta(s, 'frontespizio');
+    await scatta(s, 'colophon');
+    s.scegli('titolo', { testo: 'Il faro di carta', fonte: null });
+    s.imposta({ passo: 'scheda', stato: 'letto', voto: 4.5 });
+    await s.conservata();
+
+    letture = [];
+    const dopo = await nuova();
+    const { bozza, immagini, ripresa } = dopo.leggiStato();
+    expect(ripresa).toBe(true);
+    expect(bozza).toMatchObject({ passo: 'scheda', stato: 'letto', voto: 4.5 });
+    expect(bozza.scelte.titolo?.testo).toBe('Il faro di carta');
+    expect(bozza.foto.frontespizio?.righe[0]?.testo).toBe('Il faro');
+    expect(immagini.colophon?.size).toBeGreaterThan(0);
+    expect(letture).toHaveLength(1);
+    letture[0]?.finisci('© 1998');
+    await letta(dopo, 'colophon');
+  });
+
+  it('una bozza illeggibile non blocca la pagina', async () => {
+    await archivio.aggiornaBozze({ nuovo: { versione: 99 } });
+    const s = await nuova();
+    expect(s.leggiStato()).toMatchObject({ fase: 'aperta', ripresa: false });
+  });
+
+  it('ricominciare e togliere una foto cancellano anche dal dispositivo', async () => {
+    const s = await nuova();
+    await scatta(s, 'frontespizio');
+    await scatta(s, 'colophon');
+    s.togli('colophon');
+    await s.conservata();
+    const id = async () => (await archivio.elencaBozze()).map((b) => b.id);
+    expect(await id()).toEqual(['nuovo', 'nuovo/frontespizio']);
+    const inRitardo = scatta(s, 'colophon');
+    await s.ricomincia();
+    await inRitardo;
+    await s.conservata();
+    expect(await id()).toEqual([]);
+    expect(s.leggiStato().bozza.foto).toEqual({});
+  });
+
+  it('cambiando foto i valori scelti restano, ma senza un ritaglio sbagliato', async () => {
+    const s = await nuova();
+    await scatta(s, 'colophon');
+    s.scegli('editore', { testo: 'Garzanti', fonte: { foto: 'colophon', righe: [0] } });
+    await scatta(s, 'colophon');
+    expect(s.leggiStato().bozza.scelte.editore).toEqual({ testo: 'Garzanti', fonte: null });
+  });
+});
+
+describe('salvataggio', () => {
+  const esito = { proposti: 3, correzioni: [] };
+
+  it('salva libro, copertina e lettura e non lascia le foto delle pagine interne', async () => {
+    const s = await nuova();
+    for (const tipo of ['copertina', 'frontespizio', 'colophon'] as const) await scatta(s, tipo);
+    for (const l of letture) l.finisci('testo');
+    await letta(s, 'colophon');
+    s.imposta({ stato: 'letto', voto: 4 });
+    await s.salva({ titolo: 'Il faro', autori: ['Anna Verdi'] }, 'anna', esito);
+
+    const [libro] = (await archivio.elenca('libri')).dati;
+    expect(libro).toMatchObject({ titolo: 'Il faro', copertina: true, creatoDa: 'anna' });
+    expect((await archivio.elenca('letture')).dati).toMatchObject([
+      { libroId: libro?.id, stato: 'letto', voto: 4, utente: 'anna' },
+    ]);
+    expect(await archivio.leggiCopertina(libro?.id ?? '')).not.toBeNull();
+    expect(await archivio.elencaBozze()).toEqual([]);
+    expect(s.leggiStato()).toMatchObject({ fase: 'salvato', immagini: {} });
+    const registro = await archivio.leggiMeta(REGISTRO, SCHEMA_REGISTRO);
+    expect(registro?.[0]?.foto.map((f) => f.ms)).toEqual([4200, 4200, 4200]);
+    expect(riassumi(registro ?? [])).toMatchObject({ libri: 1, letturaMassima: 4200 });
+  });
+
+  it('ciò che si scrive durante il salvataggio non fa tornare la bozza', async () => {
+    const s = await nuova();
+    s.scegli('titolo', { testo: 'Il faro', fonte: null });
+    const salvataggio = s.salva({ titolo: 'Il faro' }, null, esito);
+    s.scegli('titolo', { testo: 'Il faro!', fonte: null });
+    await salvataggio;
+    await s.conservata();
+    expect(await archivio.elencaBozze()).toEqual([]);
+    // Scritto a mano, senza foto: nel registro non c'è nulla da imparare.
+    expect(await archivio.leggiMeta(REGISTRO, SCHEMA_REGISTRO)).toBeNull();
+  });
+
+  it('se non riesce, la bozza resta e lo dice', async () => {
+    const s = await nuova();
+    s.scegli('titolo', { testo: 'Il faro', fonte: null });
+    await s.salva({ titolo: ' ' }, null, esito);
+    expect(s.leggiStato().fase).toBe('aperta');
+    expect(s.leggiStato().errore).toContain('Non salvato');
+    await s.conservata();
+    expect(await archivio.elencaBozze()).toHaveLength(1);
+  });
+});
+
+describe('Lettore', () => {
+  it('se il motore non si avvia lo dice, e la volta dopo riprova', async () => {
+    let prove = 0;
+    const lettore = new Lettore(async () => {
+      prove++;
+      throw new Error('404');
+    });
+    await expect(lettore.leggi(new Blob())).rejects.toThrow('La prima volta serve la rete');
+    await expect(lettore.leggi(new Blob())).rejects.toThrow('non si è avviato');
+    expect(prove).toBe(2);
+  });
+
+  it('una lettura annullata prima del suo turno non avvia nulla', async () => {
+    const crea = vi.fn();
+    const segnale = AbortSignal.abort();
+    await expect(new Lettore(crea).leggi(new Blob(), { segnale })).rejects.toThrow();
+    expect(crea).not.toHaveBeenCalled();
+  });
+});

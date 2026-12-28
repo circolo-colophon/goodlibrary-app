@@ -9,6 +9,9 @@ export interface EsitoLettura extends Lettura {
   avvio: number | null;
 }
 
+/** `motore`: si sta preparando, e la prima volta scaricando. */
+export type Fase = 'motore' | 'lettura';
+
 /**
  * Legge le foto una alla volta, nell'ordine in cui arrivano: iOS chiude le pagine che usano troppa
  * memoria. Il motore si prepara alla prima foto e resta pronto per le successive.
@@ -25,11 +28,11 @@ export class Lettore {
   /** Si rifiuta con un `AbortError` se la lettura viene annullata. */
   leggi(
     foto: Blob,
-    { verso, segnale, inizia }: ComeLeggere & { inizia?: () => void } = {},
+    { verso, segnale, avanza }: ComeLeggere & { avanza?: (fase: Fase) => void } = {},
   ): Promise<EsitoLettura> {
     const esito = this.#coda.then(async () => {
       segnale?.throwIfAborted();
-      inizia?.();
+      avanza?.('motore');
       const partenza = performance.now();
       const daCreare = !this.#motore;
       this.#motore ??= this.#crea();
@@ -44,6 +47,7 @@ export class Lettore {
       }
       const avvio = daCreare ? performance.now() - partenza : null;
       segnale?.throwIfAborted();
+      avanza?.('lettura');
       const immagine = await apriFoto(foto);
       try {
         const inizio = performance.now();
@@ -59,6 +63,14 @@ export class Lettore {
     });
     this.#coda = esito.catch(() => {});
     return esito;
+  }
+
+  /** Chiude il motore quando ha finito le letture in coda. */
+  riposa(): void {
+    const ultima = this.#coda;
+    void ultima.then(() => {
+      if (this.#coda === ultima) this.chiudi();
+    });
   }
 
   /** Ferma il worker e libera la memoria. Una lettura successiva ne prepara uno nuovo. */

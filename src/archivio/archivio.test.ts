@@ -3,9 +3,10 @@ import { creaLettura, creaLibro, creaUtente, modificaLibro } from '../dominio/cr
 import { leggi } from '../dominio/formato';
 import type { Dati, Tipo } from '../dominio/schemi';
 import { z } from '../dominio/zod';
-import { Archivio, ErroreLibroInUso } from './archivio';
+import { Archivio, ErroreLibroInUso, REGISTRO } from './archivio';
 import type { Voce } from './deposito';
 import { DepositoMemoria } from './depositoMemoria';
+import { DepositoOsservato } from './depositoOsservato';
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 0, 4, 1, 2, 0xff, 0xda, 0, 2, 5, 0xff, 0xd9]);
 const JPEG_PULITO = [0xff, 0xd8, 0xff, 0xda, 0, 2, 5, 0xff, 0xd9];
@@ -150,11 +151,11 @@ describe('protezione dei dati', () => {
 });
 
 it('bozze e impostazioni si salvano e si eliminano', async () => {
-  await archivio.salvaBozza('nuovo', { titolo: 'A metà' });
+  await archivio.aggiornaBozze({ nuovo: { titolo: 'A metà' } });
   expect(await archivio.elencaBozze()).toMatchObject([
     { id: 'nuovo', contenuto: { titolo: 'A metà' } },
   ]);
-  await archivio.eliminaBozza('nuovo');
+  await archivio.aggiornaBozze({}, ['nuovo']);
   expect(await archivio.elencaBozze()).toEqual([]);
 
   await archivio.scriviMeta('vista', 'griglia');
@@ -162,4 +163,44 @@ it('bozze e impostazioni si salvano e si eliminano', async () => {
   expect(await archivio.leggiMeta('vista', z.number())).toBeNull();
   await archivio.eliminaMeta('vista');
   expect(await archivio.leggiMeta('vista', z.string())).toBeNull();
+});
+
+describe('conferma di un libro nuovo', () => {
+  const bozze = ['nuovo', 'nuovo/colophon'];
+  beforeEach(() => archivio.aggiornaBozze({ nuovo: 'dati', 'nuovo/colophon': JPEG, altra: 'x' }));
+
+  it('salva tutto ed elimina le bozze da cui viene', async () => {
+    for (const registro of ['primo', 'secondo']) {
+      await archivio.conferma(
+        { libro, copertina: new Blob([JPEG]), lettura: mia, registro },
+        bozze,
+      );
+    }
+    expect((await archivio.elenca('libri')).dati).toEqual([libro]);
+    expect((await archivio.elenca('letture')).dati).toEqual([mia]);
+    expect((await archivio.leggiCopertina(libro.id))?.size).toBe(JPEG_PULITO.length);
+    expect((await archivio.elencaBozze()).map((b) => b.id)).toEqual(['altra']);
+    expect(await archivio.leggiMeta(REGISTRO, z.array(z.string()))).toEqual(['primo', 'secondo']);
+  });
+
+  it('se qualcosa non è valido non salva nulla e la bozza resta', async () => {
+    const rotta = { ...mia, voto: 7 };
+    await expect(archivio.conferma({ libro, lettura: rotta }, bozze)).rejects.toThrow();
+    await expect(archivio.conferma({ libro, copertina: new Blob(['png']) }, bozze)).rejects.toThrow(
+      'JPEG',
+    );
+    expect((await archivio.elenca('libri')).dati).toEqual([]);
+    expect(await archivio.elencaBozze()).toHaveLength(3);
+  });
+});
+
+it('le bozze non avvisano chi ascolta i dati, i libri sì', async () => {
+  const osservato = new DepositoOsservato(deposito);
+  let avvisi = 0;
+  osservato.osserva(() => avvisi++);
+  const suo = new Archivio(osservato);
+  await suo.aggiornaBozze({ nuovo: 1 }, ['altra']);
+  expect(avvisi).toBe(0);
+  await suo.salva('libri', libro);
+  expect(avvisi).toBe(1);
 });

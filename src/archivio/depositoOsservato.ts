@@ -3,7 +3,10 @@ import { TABELLE } from './deposito';
 
 type Canale = Pick<BroadcastChannel, 'postMessage' | 'addEventListener'>;
 
-/** Avvisa quando i dati cambiano, anche se a cambiarli è stata un'altra scheda aperta. */
+/**
+ * Avvisa quando i dati cambiano, anche se a cambiarli è stata un'altra scheda aperta. Le bozze non
+ * contano: si riscrivono a ogni lettera, e ogni avviso fa rileggere l'intera libreria.
+ */
 export class DepositoOsservato implements Deposito {
   readonly #interno: Deposito;
   readonly #canale: Canale | null;
@@ -31,7 +34,12 @@ export class DepositoOsservato implements Deposito {
       cambiato = true;
     };
     const esito = await this.#interno.transazione(modo, async (tabelle) => {
-      const spiate = Object.fromEntries(TABELLE.map((nome) => [nome, spia(tabelle[nome], segna)]));
+      const spiate = Object.fromEntries(
+        TABELLE.map((nome) => [
+          nome,
+          nome === 'bozze' ? tabelle[nome] : spia(tabelle[nome], segna),
+        ]),
+      );
       return lavoro(spiate as unknown as Tabelle);
     });
     if (cambiato) {

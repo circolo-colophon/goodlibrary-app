@@ -43,7 +43,7 @@ describe('esportazione', () => {
   it('ha la struttura della repository e nient’altro', async () => {
     await archivio.salva('libri', cancellato);
     await archivio.cancellaLibro(cancellato.id, 'anna');
-    await archivio.salvaBozza('b', 'privata');
+    await archivio.aggiornaBozze({ b: 'privata' });
     await archivio.scriviMeta('token', 'segreto');
     const { zip, esclusi } = await esporta(archivio);
     const file = await apri(zip);

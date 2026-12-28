@@ -1,0 +1,106 @@
+import { STATI } from '../../dominio/schemi';
+import { z } from '../../dominio/zod';
+import { estrai } from '../../estrazione/estrai';
+import type { Estrazione, Noti, Pagine, TipoFoto } from '../../estrazione/tipi';
+import { CAMPI_SCHEDA, type Fonte } from './scheda';
+
+/** Un libro a metà, come si conserva su questo dispositivo. Le immagini stanno a parte. */
+
+export const TIPI_FOTO = [
+  'copertina',
+  'frontespizio',
+  'colophon',
+  'finito',
+] as const satisfies TipoFoto[];
+
+const quota = z.number().min(0).max(1);
+/** L'OCR può uscire di qualche pixel dal bordo della foto. */
+const misura = z.number().min(-0.5).max(1.5);
+const riquadro = z.object({ x: quota, y: quota, w: quota, h: quota });
+
+const riga = z.object({
+  testo: z.string(),
+  confidenza: z.number(),
+  box: z.object({ x: misura, y: misura, w: misura, h: misura }),
+  altezza: z.number(),
+});
+
+const foto = z.object({
+  /** Cambia ogni volta che cambia l'immagine. */
+  id: z.string(),
+  larghezza: z.number(),
+  altezza: z.number(),
+  avvisi: z.array(z.enum(['sfocata', 'scura'])),
+  /** Il verso è già deciso, da una lettura riuscita o dall'utente: non va più cercato. */
+  dritta: z.boolean(),
+  stato: z.enum(['attesa', 'motore', 'lettura', 'letta', 'annullata', 'errore']),
+  righe: z.array(riga),
+  ms: z.number().nullable(),
+  tentativi: z.number(),
+  errore: z.string().nullable(),
+});
+export type FotoBozza = z.infer<typeof foto>;
+
+const fonte = z.object({ foto: z.enum(TIPI_FOTO), righe: z.array(z.number()) });
+const scelta = z.object({ testo: z.string(), fonte: fonte.nullable() });
+
+export const SCHEMA_BOZZA = z.object({
+  versione: z.literal(1),
+  /** Il primo gesto, da cui si misura il tempo per libro. */
+  iniziata: z.number().nullable(),
+  passo: z.enum(['foto', 'scheda']),
+  foto: z.partialRecord(z.enum(TIPI_FOTO), foto),
+  /** Il testo del colophon incollato: se c'è, vale al posto della foto. */
+  testo: z.string(),
+  scelte: z.partialRecord(z.enum(CAMPI_SCHEDA), scelta),
+  stato: z.enum(STATI).nullable(),
+  voto: z.number().nullable(),
+  /** La parte della foto da conservare come copertina. */
+  ritaglio: riquadro.nullable(),
+  /** Millisecondi per preparare il motore, l'ultima volta che è servito. */
+  avvio: z.number().nullable(),
+});
+export type Bozza = z.infer<typeof SCHEMA_BOZZA>;
+
+export const BOZZA_VUOTA: Bozza = {
+  versione: 1,
+  iniziata: null,
+  passo: 'foto',
+  foto: {},
+  testo: '',
+  scelte: {},
+  stato: null,
+  voto: null,
+  ritaglio: null,
+  avvio: null,
+};
+
+export const daLeggere = (f: FotoBozza | undefined): boolean =>
+  f?.stato === 'attesa' || f?.stato === 'motore' || f?.stato === 'lettura';
+
+export const incollato = (bozza: Pick<Bozza, 'testo'>): boolean => Boolean(bozza.testo.trim());
+
+/** Le righe di ogni pagina, con le posizioni a cui si riferiscono le prove dell'estrazione. */
+export function pagineDi({ foto, testo }: Pick<Bozza, 'foto' | 'testo'>): Pagine {
+  const pagine: Pagine = {};
+  for (const tipo of TIPI_FOTO) {
+    const righe = foto[tipo]?.righe;
+    if (righe?.length) pagine[tipo] = righe;
+  }
+  if (incollato({ testo })) pagine.colophon = testo;
+  return pagine;
+}
+
+export const estraiDa = (bozza: Pick<Bozza, 'foto' | 'testo'>, noti: Noti): Estrazione =>
+  estrai(pagineDi(bozza), noti);
+
+/** I testi delle righe di una pagina, letti o incollati. */
+export function testiDi(bozza: Pick<Bozza, 'foto' | 'testo'>, tipo: TipoFoto): string[] {
+  const pagina = pagineDi(bozza)[tipo] ?? [];
+  return typeof pagina === 'string' ? pagina.split('\n') : pagina.map((r) => r.testo);
+}
+
+export const testiDellaFonte = (bozza: Pick<Bozza, 'foto' | 'testo'>, fonte: Fonte): string[] => {
+  const testi = testiDi(bozza, fonte.foto);
+  return fonte.righe.flatMap((i) => testi[i] ?? []);
+};
