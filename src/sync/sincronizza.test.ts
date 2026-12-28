@@ -274,8 +274,7 @@ describe('ricezione', () => {
     await telefono.sincronizza();
     finto.richieste.length = 0;
     await amico.sincronizza();
-    // schema.json e il libro cambiato (il telefono ha già ricevuto il profilo dell'amico).
-    expect(finto.richieste.filter((r) => r.startsWith('GET /git/blobs'))).toHaveLength(2);
+    expect(finto.richieste.filter((r) => r.startsWith('GET /git/blobs'))).toHaveLength(1);
   });
 
   it('le copertine si scaricano solo quando servono, poi restano', async () => {
@@ -479,7 +478,7 @@ it('la rete può cadere in ogni punto: nessuna perdita, nessun duplicato, nessun
       }
     }
   }
-  expect(punti).toBe(20); // 10 richieste, ognuna interrotta prima e dopo l'esecuzione
+  expect(punti).toBe(18); // 9 richieste, ognuna interrotta prima e dopo l'esecuzione
 });
 
 it('il token non compare in errori, indirizzi, corpi o esportazioni', async () => {

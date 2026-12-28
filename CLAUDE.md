@@ -128,3 +128,6 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - Zod usa `new Function`, vietato dalla CSP: importa `z` da `dominio/zod.ts`, che lo disattiva, mai da `'zod'`.
 - Dexie tiene aperta una transazione tra un `await` e l'altro solo se la funzione passata è dichiarata `async`. Il deposito in memoria non mostra questo errore: ciò che tocca IndexedDB va provato anche in `e2e/`.
 - WebKit scrive un blocco EXIF nei JPEG prodotti dal canvas: passa sempre da `senzaMetadati`.
+- Playwright, in WebKit, non intercetta con `route` le richieste di una pagina con un service worker attivo: finirebbero al vero GitHub. Nei test di sincronizzazione i service worker sono bloccati.
+- Dentro una transazione dell'archivio non si può usare `crypto.subtle`, che è asincrono: gli SHA di git si calcolano con `dominio/sha.ts`.
+- I test di sincronizzazione usano `sync/githubFinto.ts`. Per cercare più a fondo: `VITE_DAL=1000 VITE_SEMI=2000 npx vitest run casuale`.

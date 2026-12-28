@@ -1,0 +1,92 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Archivio } from '../archivio/archivio';
+import { DepositoMemoria } from '../archivio/depositoMemoria';
+import { DepositoOsservato } from '../archivio/depositoOsservato';
+import { creaLibro } from '../dominio/crea';
+import { z } from '../dominio/zod';
+import { descrivi } from '../ui/IndicatoreSync';
+import { GitHubFinto } from './githubFinto';
+import { Servizio } from './servizio';
+
+vi.mock('../ui/dati', () => ({ useSync: () => {} }));
+
+let finto: GitHubFinto;
+let archivio: Archivio;
+let servizio: Servizio;
+beforeEach(() => {
+  finto = new GitHubFinto();
+  const deposito = new DepositoOsservato(new DepositoMemoria());
+  archivio = new Archivio(deposito);
+  servizio = new Servizio(deposito, { fetch: finto.fetch, attendi: async () => {} });
+});
+
+const token = () => archivio.leggiMeta('accesso', z.object({ token: z.string() }));
+const indicatore = () => descrivi(servizio.leggiStato()).testo;
+
+describe('collegamento', () => {
+  it('conserva il token solo se tutto è a posto', async () => {
+    const lettore = finto.invita({ login: 'lettore', accesso: 'lettura' });
+    await expect(servizio.collega(lettore)).rejects.toMatchObject({ motivo: 'permesso' });
+    const fuori = finto.invita({ login: 'fuori', accesso: 'nessuno' });
+    await expect(servizio.collega(fuori)).rejects.toMatchObject({ motivo: 'non-visibile' });
+    const anna = finto.invita({ login: 'Anna', name: 'Anna V.' });
+    finto.privata = false;
+    await expect(servizio.collega(anna)).rejects.toMatchObject({ motivo: 'non-privata' });
+    expect(await token()).toBeNull();
+
+    finto.privata = true;
+    await servizio.collega(anna);
+    await servizio.sincronizza();
+    expect(await token()).toEqual({ token: anna });
+    expect(JSON.parse(finto.file['utenti/anna.json'] ?? '')).toMatchObject({ nome: 'Anna V.' });
+    expect(servizio.leggiStato()).toMatchObject({ fase: 'fermo', login: 'anna', errore: null });
+    expect(indicatore()).toBe('Aggiornato');
+  });
+
+  it('scollegarsi cancella il token e tiene i libri', async () => {
+    await servizio.collega(finto.invita({ login: 'anna' }));
+    await servizio.sincronizza();
+    await archivio.salva('libri', creaLibro({ titolo: 'Resta' }, 'anna'));
+    await servizio.scollega();
+    expect(await token()).toBeNull();
+    expect(indicatore()).toBe('Non collegato');
+    finto.richieste.length = 0;
+    await servizio.sincronizza();
+    expect(finto.richieste).toEqual([]);
+    expect((await archivio.elenca('libri')).dati).toHaveLength(1);
+  });
+});
+
+it('chiamate ravvicinate fanno una sincronizzazione sola', async () => {
+  await servizio.collega(finto.invita({ login: 'anna' }));
+  await servizio.sincronizza();
+  finto.richieste.length = 0;
+  await Promise.all([servizio.sincronizza(), servizio.sincronizza(), servizio.sincronizza()]);
+  expect(finto.richieste).toEqual(['GET /git/ref/heads/prova']);
+});
+
+it('un errore finisce nello stato, con le modifiche ancora da inviare', async () => {
+  await servizio.collega(finto.invita({ login: 'anna' }));
+  await servizio.sincronizza();
+  await archivio.salva('libri', creaLibro({ titolo: 'In attesa' }, 'anna'));
+  finto.persone.clear();
+  await servizio.sincronizza();
+  expect(servizio.leggiStato()).toMatchObject({
+    fase: 'fermo',
+    errore: { motivo: 'token-errato' },
+    conteggi: { daInviare: 1 },
+  });
+  expect(indicatore()).toBe('Errore di sincronizzazione');
+});
+
+it('l’indicatore conta al singolare e al plurale', () => {
+  const stato = { ...servizio.leggiStato(), fase: 'fermo' as const };
+  const con = (daInviare: number, conflitti = 0) =>
+    descrivi({ ...stato, conteggi: { daInviare, conflitti, soloQui: 0 } });
+  expect(con(1).testo).toBe('1 modifica da inviare');
+  expect(con(3).testo).toBe('3 modifiche da inviare');
+  expect(con(3, 2)).toMatchObject({ testo: '2 scelte da fare', meta: '#/conflitti' });
+  expect(
+    descrivi({ ...stato, fase: 'in-corso', avanzamento: { fatti: 3, totali: 20 } }).testo,
+  ).toBe('Sincronizzo… 3 di 20');
+});

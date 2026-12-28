@@ -1,8 +1,11 @@
 import { type ComponentType, useEffect } from 'react';
 import { AvvisoAggiornamento } from './AvvisoAggiornamento';
+import { IndicatoreSync } from './IndicatoreSync';
 import { Navigazione } from './Navigazione';
+import { Conflitti } from './pagine/Conflitti';
 import { Impostazioni } from './pagine/Impostazioni';
 import { ProvaOcr } from './pagine/ProvaOcr';
+import { ProvaSync } from './pagine/ProvaSync';
 import { Aggiungi, Amici, Libreria, NonTrovata } from './pagine/segnaposto';
 import { type Rotta, useRotta } from './rotte';
 
@@ -11,7 +14,9 @@ const PAGINE: Record<Rotta, { titolo: string; Pagina: ComponentType }> = {
   aggiungi: { titolo: 'Aggiungi', Pagina: Aggiungi },
   amici: { titolo: 'Amici', Pagina: Amici },
   impostazioni: { titolo: 'Impostazioni', Pagina: Impostazioni },
-  // Nascosta: non compare nella navigazione.
+  // Non compaiono nella navigazione: ci si arriva dall'indicatore e da Impostazioni.
+  conflitti: { titolo: 'Da decidere', Pagina: Conflitti },
+  'prova-sync': { titolo: 'Prova sincronizzazione', Pagina: ProvaSync },
   'prova-ocr': { titolo: 'Prova OCR', Pagina: ProvaOcr },
 };
 
@@ -29,7 +34,10 @@ export function App() {
     <div className="app">
       <Navigazione attuale={rotta} />
       <main>
-        <h1>{titolo}</h1>
+        <header className="testata">
+          <h1>{titolo}</h1>
+          <IndicatoreSync />
+        </header>
         <Pagina />
       </main>
       <AvvisoAggiornamento />

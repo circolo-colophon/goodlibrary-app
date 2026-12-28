@@ -2,6 +2,7 @@ import { CONFIG } from '../config';
 import { ErroreDati } from '../dominio/formato';
 import { FILE_SCHEMA, leggiFile } from '../dominio/percorsi';
 import { VERSIONE_SCHEMA } from '../dominio/schemi';
+import { shaDiGit } from '../dominio/sha';
 import { z } from '../dominio/zod';
 import { type Cambio, ErroreSync, type GitHub, RamoSuperato } from './github';
 import { type FileRemoto, type Locale, type Modifica, riconosci, type StatoSync } from './locale';
@@ -85,7 +86,10 @@ async function ricevi(lavoro: Lavoro, testa: string): Promise<StatoSync> {
   const alberoSha = await github.alberoDelCommit(testa);
   const albero = await github.albero(alberoSha);
   const schema = albero.find(({ path }) => path === FILE_SCHEMA);
-  if (schema) await controllaVersione(github, schema.sha);
+  // Quasi sempre è il file che scriviamo noi: riconoscerlo evita di scaricarlo ogni volta.
+  if (schema && schema.sha !== shaDiGit(CONTENUTO_SCHEMA)) {
+    await controllaVersione(github, schema.sha);
+  }
 
   const { file, scarti } = riconosci(albero);
   const daScaricare = await locale.daScaricare(file);
