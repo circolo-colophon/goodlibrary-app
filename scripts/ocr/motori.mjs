@@ -36,6 +36,7 @@ for (const [uscita, origine] of Object.entries(COPIE)) {
   await mkdir(dirname(file), { recursive: true });
   await copyFile(join('node_modules', origine), file);
 }
+await mkdir(join(USCITA, 'paddle'), { recursive: true });
 await Promise.all(
   Object.entries(MODELLI).map(async ([nome, attesa]) => {
     if (!serve(nome)) return;
