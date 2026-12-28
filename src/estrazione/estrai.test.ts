@@ -90,6 +90,87 @@ Tricesima edizione: maggio 2025`,
   });
 });
 
+describe('la prova comprende tutte le righe usate', () => {
+  const testo = (righe: string[], campo: { prova: { righe: number[] } }[] | undefined) =>
+    campo?.[0]?.prova.righe.map((i) => righe[i]);
+
+  it('titolo, sottotitolo e autori su più righe', () => {
+    const righe = pagina(
+      ['Davide Montecchi', 180, 26],
+      ['e Nives Cadorin', 208, 26],
+      ['QUELLO CHE', 260, 42],
+      ['RESTA', 307, 42],
+      ['DELLA NEVE', 354, 42],
+      ['Viaggio a piedi', 420, 22],
+      ['nelle Alpi orientali', 444, 22],
+      ['Ponte alle Grazie', 870, 18],
+    );
+    const testi = righe.map((r) => r.testo);
+    const e = estrai({ frontespizio: righe });
+    expect(testo(testi, e.titolo)).toEqual(['QUELLO CHE', 'RESTA', 'DELLA NEVE']);
+    expect(testo(testi, e.sottotitolo)).toEqual(['Viaggio a piedi', 'nelle Alpi orientali']);
+    expect(testo(testi, e.editore)).toEqual(['Ponte alle Grazie']);
+  });
+
+  it('formule del colophon che continuano sulla riga dopo', () => {
+    const righe = [
+      'Titolo originale:',
+      'The Paper Lighthouse',
+      'Traduzione dall’inglese di',
+      'Livia Pasini',
+      '© 1998 Garzanti Libri s.r.l., Milano',
+      'Prima edizione nella collana',
+      'Gli Elefanti',
+      'marzo 2004',
+      'Finito di stampare',
+      'nel mese di maggio 2011',
+      'Ristampa',
+      '3 4 5 6 7',
+      '2011 2012 2013',
+    ];
+    const e = estrai({ colophon: righe.join('\n') });
+    expect(testo(righe, e.titoloOriginale)).toEqual(righe.slice(0, 2));
+    expect(testo(righe, e.traduttori)).toEqual(righe.slice(2, 4));
+    expect(testo(righe, e.annoEdizione)).toEqual(righe.slice(5, 8));
+    expect(testo(righe, e.ristampa)).toEqual(righe.slice(10, 13));
+    expect(testo(righe, e.annoStampa)?.length).toBeGreaterThan(1);
+  });
+
+  it('una riga che l’OCR ha spezzato in più pezzi', () => {
+    const pezzo = (t: string, x: number, w: number, y: number) => ({
+      testo: t,
+      confidenza: 0.98,
+      box: { x, y, w, h: 0.02 },
+    });
+    const colophon = [
+      pezzo('marzo 2004', 0.42, 0.15, 0.5),
+      pezzo('© 2004 Garzanti Libri s.r.l., Milano', 0.1, 0.5, 0.4),
+      pezzo('Prima edizione:', 0.1, 0.3, 0.5),
+    ];
+    const prova = estrai({ colophon }).annoEdizione?.[0]?.prova;
+    expect(prova?.righe.toSorted()).toEqual([0, 2]);
+  });
+
+  it('nome e cognome ai due lati del titolo', () => {
+    const copertina = pagina(['NIVES', 150, 40], ['LA BARCA FERMA', 300, 60], ['CADORIN', 500, 40]);
+    const e = estrai({ copertina, colophon: '© 2004 Nives Cadorin' });
+    const { foto, righe } = e.autori?.[0]?.prova ?? {};
+    expect({ foto, righe }).toEqual({ foto: 'copertina', righe: [0, 2] });
+  });
+
+  it.each(CASI)('$nome: ogni valore ha almeno una riga, la prima è quella principale', (caso) => {
+    for (const candidati of Object.values(estrai(caso.pagine))) {
+      for (const { prova } of candidati) {
+        const pagina = caso.pagine[prova.foto] ?? [];
+        const quante = typeof pagina === 'string' ? pagina.split('\n').length : pagina.length;
+        expect(prova.righe).toContain(prova.riga);
+        expect(new Set(prova.righe).size).toBe(prova.righe.length);
+        for (const r of prova.righe) expect(r).toBeLessThan(quante);
+      }
+    }
+  });
+});
+
 describe('cura editoriale', () => {
   const curatori = (riga: string) => precompila(estrai({ colophon: riga })).valori.curatori;
 

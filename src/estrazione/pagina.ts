@@ -10,7 +10,7 @@ import { type Credito, leggiCrediti, sembraCredito } from './crediti';
 import { nomeEditore, sembraEditore, soloCitta, trovaEditore } from './editori';
 import { unisciFrasi } from './frasi';
 import { leggiPersona, leggiPersone } from './nomi';
-import { preparaRighe, type Riga } from './righe';
+import { posto, preparaRighe, type Riga } from './righe';
 import type { RigaIngresso } from './tipi';
 
 /** Ciò che si sa già da altre fonti quando si legge una copertina o un frontespizio. */
@@ -72,7 +72,12 @@ export function leggiPagina(
   ingresso: RigaIngresso[] | string,
   contesto: Contesto,
 ): PaginaLetta {
-  const righe = preparaRighe(riunisciNome(ingresso, contesto), 0.75, true);
+  const { riunite, pezzi } = riunisciNome(ingresso, contesto);
+  const righe = preparaRighe(riunite, 0.75, true).map((r) =>
+    pezzi[0] !== undefined && r.indici.includes(pezzi[0])
+      ? { ...r, indici: [...new Set([...r.indici, ...pezzi])] }
+      : r,
+  );
   const frasi = unisciFrasi(righe);
   const crediti = leggiCrediti(frasi);
   const escluse = new Set<Riga>();
@@ -124,13 +129,13 @@ export function leggiPagina(
     }
     if (diCollana.has(riga)) continue;
     if (sembraEditore(testo) && testo.split(' ').length <= 6 && riga.y > 0.3) {
-      editoriIgnoti.push(fatto(nomeEditore(testo), 0.75, riga, 'riga-editore'));
+      editoriIgnoti.push(fatto(nomeEditore(testo), 0.75, [riga], 'riga-editore'));
       continue;
     }
     // In fondo al frontespizio c'è l'editore, anche se il nome non lo dice.
     if (riga === ultima && foto === 'frontespizio' && riga.y > 0.7 && voci.length > 1) {
       if (testo.split(' ').length <= 4) {
-        editoriIgnoti.push(fatto(nomeEditore(testo), 0.55, riga, 'fondo-frontespizio'));
+        editoriIgnoti.push(fatto(nomeEditore(testo), 0.55, [riga], 'fondo-frontespizio'));
       }
       continue;
     }
@@ -151,20 +156,14 @@ export function leggiPagina(
   for (const i of ipotesi) {
     // La distanza dalla prima ipotesi dice quanto la scelta è contesa.
     const quanto = base - Math.min(0.5, 0.6 * ((migliore?.punti ?? 0) - i.punti));
-    const prima = i.titolo[0];
     const testo = i.titolo.map((v) => v.riga.testo).join(' ');
-    if (prima && !titoli.some((t) => compatto(t.valore) === compatto(testo))) {
-      titoli.push(fatto(testo, quanto, prima.riga, 'caratteri-grandi'));
+    if (!titoli.some((t) => compatto(t.valore) === compatto(testo))) {
+      titoli.push(fatto(testo, quanto, righeDi(i.titolo), 'caratteri-grandi'));
     }
     const nomi = i.autore?.persone ?? [];
-    const primo = i.autore?.voci[0];
-    if (
-      i.autore &&
-      primo &&
-      !autori.some((a) => compatto(a.valore.join()) === compatto(nomi.join()))
-    ) {
+    if (i.autore && !autori.some((a) => compatto(a.valore.join()) === compatto(nomi.join()))) {
       const forma = Math.min(1, 0.7 + 0.3 * i.autore.personalita);
-      autori.push(fatto(nomi, quanto * forma, primo.riga, 'nome-di-persona'));
+      autori.push(fatto(nomi, quanto * forma, righeDi(i.autore.voci), 'nome-di-persona'));
     }
   }
 
@@ -178,32 +177,41 @@ export function leggiPagina(
     cima.riga.y < Math.min(...[...usate].map((v) => v.riga.y))
   ) {
     if (cima.riga.testo.split(' ').length <= 4 && lettere(cima.riga.testo) > 4) {
-      testate.push(fatto(cima.riga.testo, 0.35, cima.riga, 'testata'));
+      testate.push(fatto(cima.riga.testo, 0.35, [cima.riga], 'testata'));
     }
   }
   return { righe, crediti, titoli, autori, sottotitoli, editoriIgnoti, testate };
 }
 
-function fatto<T>(valore: T, peso: number, riga: Riga, regola: string): Fatto<T> {
-  return { valore, peso, riga: riga.indice, regola };
+const righeDi = (voci: Voce[]) => voci.map((v) => v.riga);
+
+function fatto<T>(valore: T, peso: number, righe: Riga[], regola: string): Fatto<T> {
+  const [prima, ...altre] = righe;
+  if (!prima) throw new Error(`Nessuna riga per la regola ${regola}.`);
+  return { valore, peso, regola, ...posto(prima, ...altre) };
 }
 
 /**
  * In copertina nome e cognome dell'autore possono stare su righe diverse, anche ai due lati del
- * titolo: se l'autore è già noto si rimettono insieme prima di unire le righe.
+ * titolo: se l'autore è già noto si rimettono insieme prima di unire le righe. `pezzi` dice quali
+ * righe formano il nome, che da qui in poi sta tutto nella prima.
  */
-function riunisciNome(ingresso: RigaIngresso[] | string, contesto: Contesto) {
-  if (typeof ingresso === 'string') return ingresso;
+function riunisciNome(
+  ingresso: RigaIngresso[] | string,
+  contesto: Contesto,
+): { riunite: RigaIngresso[] | string; pezzi: number[] } {
+  if (typeof ingresso === 'string') return { riunite: ingresso, pezzi: [] };
   for (const nome of [...contesto.persone, ...contesto.autoriNoti]) {
     const parole = perConfronto(nome).split(' ');
     const pezzi = parole.map((p) => ingresso.findIndex((r) => perConfronto(r.testo) === p));
     if (parole.length < 2 || pezzi.includes(-1) || new Set(pezzi).size < pezzi.length) continue;
-    return ingresso.map((r, i) => {
+    const riunite = ingresso.map((r, i) => {
       if (i === pezzi[0]) return { ...r, testo: nome };
       return pezzi.includes(i) ? { ...r, testo: '' } : r;
     });
+    return { riunite, pezzi };
   }
-  return ingresso;
+  return { riunite: ingresso, pezzi: [] };
 }
 
 /** La grafia già nota di un nome, se è lo stesso a meno di qualche lettera. */
@@ -368,13 +376,12 @@ function sottotitolo(
     sopra = riga;
     if (blocco.length === 3) break;
   }
-  const prima = blocco[0];
-  if (!prima) return [];
+  if (!blocco.length) return [];
   const testo = blocco.map((v) => v.riga.testo).join(' ');
   if (
     testo.length > 100 ||
     compatto(titolo.map((v) => v.riga.testo).join('')).includes(compatto(testo))
   )
     return [];
-  return [fatto(testo, foto === 'frontespizio' ? 0.65 : 0.5, prima.riga, 'sotto-il-titolo')];
+  return [fatto(testo, foto === 'frontespizio' ? 0.65 : 0.5, righeDi(blocco), 'sotto-il-titolo')];
 }

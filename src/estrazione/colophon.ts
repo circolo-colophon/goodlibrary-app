@@ -5,13 +5,15 @@ import { FORMULA, type Frase, unisciFrasi } from './frasi';
 import { leggiIsbn } from './isbn';
 import { leggiPersona, leggiPersone } from './nomi';
 import { leggiData, leggiOrdinale, leggiSequenza, soloData, soloNumeri } from './numeri';
-import type { Riga } from './righe';
+import { posto, type Riga } from './righe';
 
 /** Qualcosa letto in una riga, con la fiducia che merita da solo. */
 export interface Fatto<T> {
   valore: T;
   peso: number;
   riga: number;
+  /** Tutte le righe che servono a ricavarlo, compresa `riga`. */
+  righe: number[];
   regola: string;
 }
 
@@ -19,6 +21,7 @@ export interface Copyright {
   anni: number[];
   intestatario: string;
   riga: number;
+  righe: number[];
 }
 
 /** Un'edizione con la sua data: `Prima edizione nell'"Universale" marzo 1961`. */
@@ -73,7 +76,7 @@ export function leggiColophon(righe: Riga[]): Colophon {
       const isbn = leggiIsbn(r.testo);
       if (!isbn) return [];
       const peso = isbn.conEtichetta ? 0.97 : 0.8;
-      return [{ valore: isbn.valore, peso, riga: r.indice, regola: 'isbn' }];
+      return [{ valore: isbn.valore, peso, ...posto(r), regola: 'isbn' }];
     }),
     ...schedaBibliografica(frasi),
   };
@@ -93,7 +96,7 @@ function titoliOriginali(righe: Riga[]): Fatto<string>[] {
       return accanto.map((valore, n) => ({
         valore,
         peso: (raccolta ? 0.35 : 0.88) - n * 0.6,
-        riga: riga.indice,
+        ...posto(riga),
         regola: 'titolo-originale',
       }));
     }
@@ -102,7 +105,8 @@ function titoliOriginali(righe: Riga[]): Fatto<string>[] {
       const [valore] = pulisciOriginale(dopo.testo);
       if (!valore || lettere(valore) < 4 || dopo.confidenza < 0.8) continue;
       const peso = (raccolta ? 0.35 : 0.85) - salti * 0.1;
-      return [{ valore, peso, riga: dopo.indice, regola: 'titolo-originale-riga-dopo' }];
+      const usate = posto(riga, ...righe.slice(i + 1, i + 2 + salti));
+      return [{ valore, peso, ...usate, regola: 'titolo-originale-riga-dopo' }];
     }
     return [];
   }
@@ -145,15 +149,19 @@ function copyright(righe: Riga[]): Copyright[] {
         resto = resto.replace(/(?<!\d)(?:1[5-9]|20)\d\d(?!\d)/g, '');
       }
       let intestatario = senzaBordi(resto.replace(/^[\s,.:–-]*(?:by|di)\s+/i, ''));
-      const dopo = righe[i + 1]?.testo ?? '';
-      if (!lettere(intestatario) && dopo && (!FORMULA.test(dopo) || trovaEditore(dopo))) {
+      const rigaDopo = righe[i + 1];
+      const dopo = rigaDopo?.testo ?? '';
+      let usate = posto(riga);
+      if (rigaDopo && !lettere(intestatario) && (!FORMULA.test(dopo) || trovaEditore(dopo))) {
         intestatario = senzaBordi(dopo.replace(/^by\s+/i, ''));
+        usate = posto(riga, rigaDopo);
       }
       // `Edizioni Inventate © 2002 - Milano`
       if (n === 0 && lettere(prima) > 2 && (!lettere(intestatario) || soloCitta(intestatario))) {
         intestatario = senzaBordi(prima);
+        usate = posto(riga);
       }
-      if (lettere(intestatario)) trovati.push({ anni, intestatario, riga: riga.indice });
+      if (lettere(intestatario)) trovati.push({ anni, intestatario, ...usate });
     }
   }
   return trovati;
@@ -175,6 +183,7 @@ interface Trovata {
   anno: number | null;
   conMese: boolean;
   riga: number;
+  righe: number[];
 }
 
 function edizioni(righe: Riga[]): Pick<Colophon, 'edizioni' | 'tirature'> {
@@ -192,7 +201,7 @@ function edizioni(righe: Riga[]): Pick<Colophon, 'edizioni' | 'tirature'> {
   const elenco: Fatto<EdizioneLetta>[] = [];
   const tirature: Fatto<TiraturaLetta>[] = [];
   for (const t of trovate) {
-    const { riga } = t;
+    const { riga, righe: usate } = t;
     // `Quinta edizione maggio 2025` è una tiratura. Lo è anche senza mese se il numero è alto o
     // se c'è una prima edizione datata; non lo è se le ristampe sono contate a parte.
     const tiratura =
@@ -213,6 +222,7 @@ function edizioni(righe: Riga[]): Pick<Colophon, 'edizioni' | 'tirature'> {
         },
         peso: 0.88,
         riga,
+        righe: usate,
         regola: t.esatto ? 'tiratura' : 'ordinale-incerto',
       });
       continue;
@@ -223,7 +233,8 @@ function edizioni(righe: Riga[]): Pick<Colophon, 'edizioni' | 'tirature'> {
       anno: t.anno,
       collana: collanaNominata(t.resto),
     };
-    elenco.push({ valore, peso: t.esatto ? 0.88 : 0.6, riga, regola: `${valore.genere}-edizione` });
+    const peso = t.esatto ? 0.88 : 0.6;
+    elenco.push({ valore, peso, riga, righe: usate, regola: `${valore.genere}-edizione` });
   }
 
   const sequenza = leggiZonaTiratura(
@@ -246,7 +257,7 @@ function edizioni(righe: Riga[]): Pick<Colophon, 'edizioni' | 'tirature'> {
     elenco.push({
       valore: { genere: 'prima', etichetta: '', anno: data.anno, collana: null },
       peso: primaDiTiratura ? 0.5 : 0.45,
-      riga: riga.indice,
+      ...posto(riga),
       regola: 'data-isolata',
     });
   }
@@ -282,7 +293,7 @@ function leggiRigaEdizione(righe: Riga[], i: number, usate: Set<Riga>): Trovata[
       const anno = data?.anno ?? null;
       const conMese = data?.conMese ?? false;
       const comune = { esatto: false, nuova: false, etichetta: inizio, resto: '', anno, conMese };
-      return [{ ...comune, tipo: 'edizione', numero, riga: riga.indice }];
+      return [{ ...comune, tipo: 'edizione', numero, ...posto(riga) }];
     }
     if (somiglianza(perConfronto(inizio), 'prima edizione') < 0.8) return [];
     corrispondenze.push({
@@ -300,13 +311,16 @@ function leggiRigaEdizione(righe: Riga[], i: number, usate: Set<Riga>): Trovata[
     if (NON_QUESTA.test(resto)) return [];
     const davanti = n === 0 ? testo.slice(0, c.inizio) : '';
     let data = leggiData(resto) ?? soloData(davanti);
+    let conData: Riga[] = [];
     // La data può essere sulla riga dopo, o due righe sotto se il nome della collana va a capo.
     for (let j = i + 1; !data && n === corrispondenze.length - 1 && j <= i + 2; j++) {
       const dopo = righe[j];
       if (!dopo || FORMULA.test(dopo.testo)) break;
       data = soloData(dopo.testo);
-      if (data) usate.add(dopo);
-      else if (dopo.testo.split(' ').length > 3) break;
+      if (data) {
+        usate.add(dopo);
+        conData = righe.slice(i + 1, j + 1);
+      } else if (dopo.testo.split(' ').length > 3) break;
     }
     const taglio = leggiData(resto);
     return [
@@ -319,7 +333,7 @@ function leggiRigaEdizione(righe: Riga[], i: number, usate: Set<Riga>): Trovata[
         resto: taglio ? resto.slice(0, taglio.inizio) : resto,
         anno: data?.anno ?? null,
         conMese: data?.conMese ?? false,
-        riga: riga.indice,
+        ...posto(riga, ...conData),
       },
     ];
   });
@@ -346,7 +360,9 @@ const ETICHETTE = /\b(?:anno|ristamp[ae]|edizion[ei]|tiratur[ae]|stampa)\b[\s:.�
 function leggiZonaTiratura(righe: Riga[]): Fatto<TiraturaLetta> | null {
   let numeri: number[] = [];
   let etichette = '';
-  let riga = -1;
+  /** Le righe con i numeri, e quelle con le sole etichette. */
+  let conNumeri: Riga[] = [];
+  let conEtichette: Riga[] = [];
   let vuote = 0;
   const chiudi = (): Fatto<TiraturaLetta> | null => {
     const utili = numeri.filter((n) => n < 200 || (n >= 1900 && n < 2100));
@@ -358,7 +374,8 @@ function leggiZonaTiratura(righe: Riga[]): Fatto<TiraturaLetta> | null {
     if (!letta && conEtichetta && piccoli.length === 1 && anni.length <= 1) {
       letta = { numero: piccoli[0] ?? null, numeroCerto: true, anno: anni[0] ?? null };
     }
-    if (!letta) return null;
+    const prima = conNumeri[0];
+    if (!letta || !prima) return null;
     const { numero, numeroCerto, anno } = letta;
     // Se si legge "Ristampa" il numero è solo quello, anche con la parola "Edizione" lì vicino.
     const chiamataEdizione = /edizion/i.test(etichette) && !/ristamp/i.test(etichette);
@@ -367,7 +384,15 @@ function leggiZonaTiratura(righe: Riga[]): Fatto<TiraturaLetta> | null {
     return {
       valore: { numero, certo: numeroCerto, anno, etichetta },
       peso,
-      riga,
+      riga: prima.indice,
+      // Un'etichetta lontana vale lo stesso, ma nel ritaglio porterebbe mezza pagina.
+      righe: righe
+        .filter((r, i) => {
+          const accanto = [righe[i - 1], righe[i + 1], righe[i + 2]];
+          const vicina = accanto.some((a) => a && conNumeri.includes(a));
+          return conNumeri.includes(r) || (conEtichette.includes(r) && vicina);
+        })
+        .flatMap((r) => r.indici),
       regola: 'sequenza-tirature',
     };
   };
@@ -375,16 +400,19 @@ function leggiZonaTiratura(righe: Riga[]): Fatto<TiraturaLetta> | null {
     const nudo = r.testo.replace(ETICHETTE, ' ').trim();
     const trovati = nudo ? soloNumeri(nudo) : [];
     if (trovati && (trovati.length || r.testo.length < 30)) {
-      if (trovati.length && riga < 0) riga = r.indice;
+      const sue = r.testo.match(ETICHETTE) ?? [];
+      if (trovati.length) conNumeri.push(r);
+      else if (sue.length) conEtichette.push(r);
       numeri.push(...trovati);
-      etichette += ` ${(r.testo.match(ETICHETTE) ?? []).join(' ')}`;
+      etichette += ` ${sue.join(' ')}`;
       vuote = 0;
     } else if (numeri.length && ++vuote > 1) {
       const letta = chiudi();
       if (letta) return letta;
       numeri = [];
       etichette = '';
-      riga = -1;
+      conNumeri = [];
+      conEtichette = [];
     }
   }
   return numeri.length ? chiudi() : null;
@@ -397,7 +425,8 @@ function finito(righe: Riga[]): Fatto<number>[] {
       if (distanza && /©|\(c\)|copyright|isbn|edizione/i.test(r.testo)) return [];
       const data = leggiData(r.testo);
       if (!data) continue;
-      return [{ valore: data.anno, peso: 0.9, riga: r.indice, regola: 'finito-di-stampare' }];
+      const usate = posto(r, ...righe.slice(i, i + distanza));
+      return [{ valore: data.anno, peso: 0.9, ...usate, regola: 'finito-di-stampare' }];
     }
     return [];
   });
@@ -408,11 +437,12 @@ function schedaBibliografica(frasi: Frase[]): Pick<Colophon, 'collane' | 'titoli
   const collane: Colophon['collane'] = [];
   const titoli: Colophon['titoli'] = [];
   const autori: Colophon['autori'] = [];
-  for (const { testo, indice: riga } of frasi) {
+  for (const { testo, righe } of frasi) {
+    const dove = posto(...righe);
     const collana = /^\(([^()]{3,}?)\s*;\s*(\d+[^()]*?)\)/.exec(testo);
     if (collana?.[1]) {
       const valore = { nome: collana[1], numero: collana[2] ?? null };
-      collane.push({ valore, peso: 0.9, riga, regola: 'scheda-bibliografica' });
+      collane.push({ valore, peso: 0.9, ...dove, regola: 'scheda-bibliografica' });
     }
     const dichiarata =
       /^(?:in\s+)?collana\s*[:"«]?\s*(\p{Lu}[^"»;,]{2,40}?)["»]?(?:[\s,]+n\.?\s*(\d+))?$/iu.exec(
@@ -420,19 +450,19 @@ function schedaBibliografica(frasi: Frase[]): Pick<Colophon, 'collane' | 'titoli
       );
     if (dichiarata?.[1] && !/dirett|a cura/i.test(testo)) {
       const valore = { nome: senzaBordi(dichiarata[1]), numero: dichiarata[2] ?? null };
-      collane.push({ valore, peso: 0.7, riga, regola: 'collana-dichiarata' });
+      collane.push({ valore, peso: 0.7, ...dove, regola: 'collana-dichiarata' });
     }
     const intestazione = /^([\p{L}' -]+), ([\p{L}. -]+?)\s*[<(]\d{4}/u.exec(testo);
     const persona = intestazione && leggiPersona(`${intestazione[2]} ${intestazione[1]}`);
     if (persona)
-      autori.push({ valore: [persona.nome], peso: 0.75, riga, regola: 'scheda-bibliografica' });
+      autori.push({ valore: [persona.nome], peso: 0.75, ...dove, regola: 'scheda-bibliografica' });
     const scheda = /^(.{2,120}?)\s\/\s(.+?)\s*(?:;|\.\s+[-–—])/.exec(testo);
     if (scheda && /;|\s[-–—]\s/.test(testo)) {
       const persone = leggiPersone(scheda[2] ?? '').map((p) => p.nome);
       const titolo = (scheda[1] ?? '').split(/\s:\s/)[0] ?? '';
       if (persone.length) {
-        autori.push({ valore: persone, peso: 0.75, riga, regola: 'scheda-bibliografica' });
-        titoli.push({ valore: titolo, peso: 0.75, riga, regola: 'scheda-bibliografica' });
+        autori.push({ valore: persone, peso: 0.75, ...dove, regola: 'scheda-bibliografica' });
+        titoli.push({ valore: titolo, peso: 0.75, ...dove, regola: 'scheda-bibliografica' });
       }
     }
   }
@@ -441,12 +471,17 @@ function schedaBibliografica(frasi: Frase[]): Pick<Colophon, 'collane' | 'titoli
 
 /** L'anno di pubblicazione nella scheda di catalogo: `- Palermo : Sellerio, 2013.` */
 export function annoDellaScheda(righe: Riga[]): Fatto<number> | null {
-  for (const { testo, indice } of unisciFrasi(righe)) {
+  for (const { testo, righe: usate } of unisciFrasi(righe)) {
     const anno = /[-–—]\s*[\p{L}' ]+\s:\s[^:]+,\s*(?:c|cop\.\s*)?((?:19|20)\d\d)\b/u.exec(
       testo,
     )?.[1];
     if (anno)
-      return { valore: Number(anno), peso: 0.85, riga: indice, regola: 'scheda-bibliografica' };
+      return {
+        valore: Number(anno),
+        peso: 0.85,
+        ...posto(...usate),
+        regola: 'scheda-bibliografica',
+      };
   }
   return null;
 }

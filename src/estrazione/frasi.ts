@@ -3,7 +3,7 @@ import type { Riga } from './righe';
 /** Una o più righe che formano una frase sola. */
 export interface Frase {
   testo: string;
-  righe: Riga[];
+  righe: [Riga, ...Riga[]];
   /** Posizione della prima riga nell'elenco ricevuto. */
   indice: number;
 }

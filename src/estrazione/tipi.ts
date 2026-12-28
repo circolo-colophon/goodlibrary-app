@@ -42,8 +42,10 @@ export type CampoLibro = (typeof CAMPI_ESTRATTI)[number];
 
 export interface Prova {
   foto: TipoFoto;
-  /** Posizione della riga nell'elenco ricevuto per quella foto. */
+  /** Posizione della riga principale nell'elenco ricevuto per quella foto. */
   riga: number;
+  /** Tutte le righe usate, compresa la principale: servono a mostrare il ritaglio della foto. */
+  righe: number[];
   regola: string;
 }
 

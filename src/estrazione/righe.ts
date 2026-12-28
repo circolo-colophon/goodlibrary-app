@@ -4,6 +4,8 @@ export interface Riga {
   testo: string;
   /** Posizione nell'elenco ricevuto; se la riga unisce più pezzi, quella del primo. */
   indice: number;
+  /** Le posizioni di tutti i pezzi che formano la riga. */
+  indici: number[];
   confidenza: number;
   /** Bordi da 0 a 1. Senza posizioni le righe occupano fasce uguali, una sotto l'altra. */
   x: number;
@@ -13,6 +15,11 @@ export interface Riga {
   /** Dimensione stimata dei caratteri: confrontabile solo tra righe della stessa foto. */
   corpo: number;
   conPosizione: boolean;
+}
+
+/** Dove si legge un valore: la riga principale e tutte quelle che servono a ricavarlo. */
+export function posto(...righe: [Riga, ...Riga[]]): { riga: number; righe: number[] } {
+  return { riga: righe[0].indice, righe: [...new Set(righe.flatMap((r) => r.indici))] };
 }
 
 /** Uniforma spazi e segni che l'OCR attacca alle parole. */
@@ -91,7 +98,8 @@ export function preparaRighe(
         conPosizione && testo.length > 3
           ? Math.sqrt(box.h * Math.min(altezzaAttesa(testo, box.w), 2 * box.h))
           : box.h;
-      return { testo, indice, confidenza: r.confidenza ?? 1, ...box, corpo, conPosizione };
+      const confidenza = r.confidenza ?? 1;
+      return { testo, indice, indici: [indice], confidenza, ...box, corpo, conPosizione };
     })
     .filter((r) => r.testo && r.confidenza >= confidenzaMinima);
   if (!conPosizione) return lette;
@@ -132,6 +140,7 @@ function unisci(a: Riga, b: Riga): Riga {
   return {
     ...a,
     testo: `${a.testo} ${b.testo}`,
+    indici: [...a.indici, ...b.indici],
     confidenza: Math.min(a.confidenza, b.confidenza),
     x,
     y,

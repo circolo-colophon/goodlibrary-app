@@ -19,7 +19,7 @@ import {
 import { leggiPersone } from './nomi';
 import { soloData } from './numeri';
 import { leggiPagina, type PaginaLetta, riconosci } from './pagina';
-import { preparaRighe, type Riga } from './righe';
+import { posto, preparaRighe, type Riga } from './righe';
 import {
   CAMPI_ESTRATTI,
   type CampoLibro,
@@ -33,8 +33,11 @@ import {
 
 /** Sotto questo punteggio il campo resta vuoto: meglio vuoto che sbagliato. */
 export const SOGLIA = 0.4;
-/** Tra le due soglie il campo si compila, ma va segnalato come incerto. */
-export const SOGLIA_SICURA = 0.65;
+/**
+ * Tra le due soglie il campo si compila, ma va segnalato come incerto. Sopra non è "sicuro": nel
+ * piano 2 nessuno dei valori sbagliati era sotto questa soglia.
+ */
+export const SOGLIA_INCERTO = 0.65;
 
 interface Voto<T> extends Fatto<T> {
   foto: TipoFoto;
@@ -144,7 +147,7 @@ export function precompila(estrazione: Estrazione): {
   });
   return {
     valori: Object.fromEntries(scelti.map((c) => [c.campo, c.valore])) as Precompilati,
-    incerti: scelti.filter((c) => c.punteggio < SOGLIA_SICURA).map((c) => c.campo),
+    incerti: scelti.filter((c) => c.punteggio < SOGLIA_INCERTO).map((c) => c.campo),
   };
 }
 
@@ -173,10 +176,9 @@ function combina<T>(tutti: Voto<T>[], chiave: (valore: T) => string, simili = 1)
       const perFoto = new Map<TipoFoto, number>();
       for (const v of suoi) perFoto.set(v.foto, Math.max(perFoto.get(v.foto) ?? 0, v.peso));
       const dubbio = [...perFoto.values()].reduce((d, p) => d * (1 - p), 1);
-      const { foto, riga, regola, valore } = primo;
-      return [
-        { valore, punteggio: arrotonda(Math.min(0.99, 1 - dubbio)), prova: { foto, riga, regola } },
-      ];
+      const { foto, riga, righe, regola, valore } = primo;
+      const punteggio = arrotonda(Math.min(0.99, 1 - dubbio));
+      return [{ valore, punteggio, prova: { foto, riga, righe, regola } }];
     })
     .sort((a, b) => b.punteggio - a.punteggio);
 }
@@ -250,10 +252,10 @@ function autoriDelCopyright(intestatario: string): string[] {
 
 function autoriDaCopyright(colophon: Colophon): Fatto<string[]>[] {
   const traduttori = new Set(colophon.crediti.flatMap((c) => c.nomi).map(compatto));
-  return colophon.copyright.flatMap(({ intestatario, riga }) => {
+  return colophon.copyright.flatMap(({ intestatario, riga, righe }) => {
     const valore = autoriDelCopyright(intestatario);
     if (!valore.length || valore.some((n) => traduttori.has(compatto(n)))) return [];
-    return [{ valore, peso: 0.55, riga, regola: 'copyright-persona' }];
+    return [{ valore, peso: 0.55, riga, righe, regola: 'copyright-persona' }];
   });
 }
 
@@ -301,7 +303,7 @@ function scegliEditore(
       const prefisso = trovato?.editore.isbn?.replace(/\D/g, '');
       const conferma = prefisso && (isbn.startsWith(prefisso) || `978${isbn}`.startsWith(prefisso));
       if (conferma) peso = Math.min(0.95, peso + 0.1);
-      tutti.push({ valore: nome, peso, foto, riga: r.indice, regola: 'editore-noto' });
+      tutti.push({ valore: nome, peso, foto, ...posto(r), regola: 'editore-noto' });
     }
   }
   for (const c of colophon.copyright) {
@@ -310,7 +312,15 @@ function scegliEditore(
     // Una società senza altro indizio può essere l'agenzia o il gruppo.
     const dichiarato = /\b(?:edizioni|editore|editori|editrice)\b/i.test(c.intestatario);
     const peso = dichiarato ? 0.6 : 0.38;
-    tutti.push({ valore: nome, peso, foto: 'colophon', riga: c.riga, regola: 'copyright-editore' });
+    const { riga, righe: usate } = c;
+    tutti.push({
+      valore: nome,
+      peso,
+      foto: 'colophon',
+      riga,
+      righe: usate,
+      regola: 'copyright-editore',
+    });
   }
   // L'editore fuori elenco si cerca nelle pagine solo con le regole generali.
   const vuoto = {
@@ -370,7 +380,7 @@ function crediti(
             valore: c.nomi,
             peso: c.secondario ? 0.3 : peso,
             foto,
-            riga: c.frase.indice,
+            ...posto(...c.frase.righe),
             regola: ruolo === 'traduttori' ? 'traduzione-di' : 'a-cura-di',
           })),
       ),
@@ -411,7 +421,8 @@ function collana(
         // Il nome può comparire per caso dentro il titolo: conta di più se è quasi tutta la riga.
         const quota = compatto(valore.nome).length / Math.max(1, compatto(testo).length);
         const peso = (quota > 0.5 ? 0.8 : 0.45) - n * 0.02;
-        tutti.push({ valore, peso, foto, riga: r.indice, regola: 'collana-nota' });
+        const usate = posto(r, ...(n && dopo ? [dopo] : []));
+        tutti.push({ valore, peso, foto, ...usate, regola: 'collana-nota' });
       }
     }
     // Una testata uguale in copertina e frontespizio è una collana anche se non è nell'elenco.
@@ -444,6 +455,7 @@ function collana(
         peso,
         foto,
         riga: e.riga,
+        righe: e.righe,
         regola: 'edizione-nella-collana',
       });
     }
@@ -457,7 +469,7 @@ function collana(
             valore: { ...trovata, numero: null },
             peso: 0.6,
             foto,
-            riga: r.indice,
+            ...posto(r),
             regola: 'collana-della-tiratura',
           });
         }
@@ -492,7 +504,7 @@ function edizione(
 
   // Il © vale come prima edizione solo se è intestato all'editore del libro.
   const copyright = note.flatMap(([foto, c]) =>
-    c.copyright.flatMap(({ anni, intestatario, riga }): Voto<number>[] => {
+    c.copyright.flatMap(({ anni, intestatario, riga, righe: usate }): Voto<number>[] => {
       if (!anni.length || !nome) return [];
       const quale = trovaEditore(intestatario)?.editore;
       const stesso = editore.scheda
@@ -501,7 +513,16 @@ function edizione(
       const gruppo = quale !== undefined && quale.nome === editore.scheda?.gruppo;
       if (!stesso && !gruppo) return [];
       const peso = stesso ? 0.8 : 0.3;
-      return [{ valore: Math.min(...anni), peso, foto, riga, regola: 'copyright-editore' }];
+      return [
+        {
+          valore: Math.min(...anni),
+          peso,
+          foto,
+          riga,
+          righe: usate,
+          regola: 'copyright-editore',
+        },
+      ];
     }),
   );
   const datate = edizioni.flatMap((e): Voto<number>[] =>
@@ -556,7 +577,7 @@ function edizione(
           valore: anno.anno,
           peso: 0.5,
           foto: 'frontespizio',
-          riga: r.indice,
+          ...posto(r),
           regola: 'anno-frontespizio',
         },
       ];
