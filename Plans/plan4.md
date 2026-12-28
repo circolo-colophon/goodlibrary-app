@@ -13,7 +13,7 @@ Tenere allineati l'archivio locale e la repository privata `goodlibrary`, senza 
 
 - [x] Verificare che `goodlibrary` sia nell'organizzazione e sia **privata**.
 - [x] Creare in `goodlibrary` un primo commit dal sito (un README): su una repository vuota le API usate qui rispondono con errore.
-- [ ] Creare in `goodlibrary` il ramo `prova`.
+- [x] Creare in `goodlibrary` il ramo `prova`.
 - [ ] Creare un token su GitHub → Settings → Developer settings → **Fine-grained tokens**:
   - Resource owner: l'organizzazione, non il proprio account;
   - Repository access: solo `goodlibrary`;
@@ -103,7 +103,7 @@ Accesso con "Login con GitHub": richiederebbe un server per lo scambio delle cre
 
 ## Note di chiusura
 
-Codice pronto e provato con il GitHub simulato il 2026-12-28. **Mancano le tre prove con l'utente**, che richiedono il ramo `prova` (al 2026-12-28 in `goodlibrary` c'è solo `main`), la pubblicazione e il token.
+Codice pronto e provato con il GitHub simulato il 2026-12-28. **Mancano le tre prove con l'utente**, che richiedono il token. Il sito è pubblicato e il ramo `prova` esiste.
 
 Come è fatto:
 
