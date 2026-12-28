@@ -13,6 +13,8 @@ const INIZIO_RUOLO =
   /^(?:e |con |nuova |prima |edizione |testo |testi |introduzion|prefazion|postfazion|presentazion|premessa|saggio|un saggio|uno scritto|scritt[oi]|not[ae]\b|traduz|trad\b|tradott|traduttor|traduttrice|version|a cura|cura\b|curat|scelta|revision|comment|apparat|cronologi|antologi|illustrazion|disegn|immagin|copertina|progetto|grafic)/i;
 const TRADUCE = /\b(?:traduz\p{L}*|trad\b|tradott\p{L}*|traduttor\p{L}*|traduttrice|version[ei])/iu;
 const CURA = /\bcura\b|\bcurat[oaei]\b|\bcurat(?:ore|ori|rice)\b/i;
+/** È il lavoro della redazione, non quello di un curatore. */
+const CURA_EDITORIALE = /\bcura editoriale\b/gi;
 const ALTRO_LAVORO =
   /grafic|copertina|immagin|redazion|redazional|impaginazion|stampa|foto|illustrazion|disegn|logo|collana|ufficio|editing/i;
 
@@ -59,7 +61,7 @@ export function leggiCrediti(frasi: Frase[]): Credito[] {
         const ruoli: Credito['ruoli'] = [];
         if (!ALTRO_LAVORO.test(ruolo) && ruolo.split(' ').length <= 9) {
           if (TRADUCE.test(ruolo)) ruoli.push('traduttori');
-          if (CURA.test(ruolo)) ruoli.push('curatori');
+          if (CURA.test(ruolo.replace(CURA_EDITORIALE, ''))) ruoli.push('curatori');
         }
         if (ruoli.length) crediti.push({ ruoli, nomi, frase, secondario: contesto > 0 });
         break;

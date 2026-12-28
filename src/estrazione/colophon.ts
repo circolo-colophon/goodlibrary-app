@@ -360,7 +360,9 @@ function leggiZonaTiratura(righe: Riga[]): Fatto<TiraturaLetta> | null {
     }
     if (!letta) return null;
     const { numero, numeroCerto, anno } = letta;
-    const etichetta = /edizion/i.test(etichette) && numero ? String(numero) : null;
+    // Se si legge "Ristampa" il numero è solo quello, anche con la parola "Edizione" lì vicino.
+    const chiamataEdizione = /edizion/i.test(etichette) && !/ristamp/i.test(etichette);
+    const etichetta = chiamataEdizione && numero ? String(numero) : null;
     const peso = conEtichetta || anno ? 0.92 : 0.75;
     return {
       valore: { numero, certo: numeroCerto, anno, etichetta },

@@ -1,6 +1,6 @@
 # Piano 5 - Aggiunta di un libro dalle foto
 
-Stato: da fare
+Stato: in corso
 Dipende da: 2, 3
 
 Prima di partire leggere "Per i piani successivi" nelle note di chiusura del piano 3.
@@ -13,8 +13,8 @@ Aggiungere un libro in meno di un minuto, con il telefono in una mano e il libro
 
 ## Prima di iniziare (utente)
 
-- [ ] Tenere pronti 5 libri **non** usati nei piani 1 e 2, per la prova finale.
-- [ ] Avere a portata di mano un iPhone e un Android per le prove qui sotto.
+- [x] Tenere pronti 5 libri **non** usati nei piani 1 e 2, per la prova finale.
+- [ ] Avere a portata di mano un iPhone e un Android per le prove qui sotto. _Android sì, iPhone non ancora: l'utente ha autorizzato a procedere (vedi note)._
 
 ## Attività
 
@@ -22,9 +22,9 @@ Aggiungere un libro in meno di un minuto, con il telefono in una mano e il libro
 
 Decise dall'utente dopo aver visto gli errori del piano 2. Ognuna con test su colophon **inventati**, scritti prima della correzione.
 
-- [ ] "Cura editoriale di ..." non indica un curatore: `curatori` resta vuoto. "A cura di" e "Edizione a cura di" continuano a valere.
-- [ ] Il numero di una "Ristampa" va solo in `ristampa`, mai in `edizione`, anche quando la parola "edizione" compare altrove nella pagina. Resta valida la convenzione del piano 2: una sequenza sotto la parola "Edizione" riempie entrambi.
-- [ ] Tutti i test del piano 2 passano ancora e `npm run ocr:bench -- --campi sviluppo` non peggiora.
+- [x] "Cura editoriale di ..." non indica un curatore: `curatori` resta vuoto. "A cura di" e "Edizione a cura di" continuano a valere.
+- [x] Il numero di una "Ristampa" va solo in `ristampa`, mai in `edizione`, anche quando la parola "edizione" compare altrove nella pagina. Resta valida la convenzione del piano 2: una sequenza sotto la parola "Edizione" riempie entrambi.
+- [x] Tutti i test del piano 2 passano ancora e `npm run ocr:bench -- --campi sviluppo` non peggiora.
 
 **I risultati del piano 2 restano l'ultima misura valida** (76 campi giusti, 5 sbagliati, 2 vuoti da riempire su 7 libri, con Chromium). I libri di verifica ormai sono noti: rieseguirli dopo queste correzioni non dice quanto l'algoritmo funzioni su libri nuovi, e un numero migliore non va riportato come progresso. Per una nuova misura servono libri mai visti.
 
@@ -99,4 +99,11 @@ Elenco dei libri, statistiche, lettura del codice a barre.
 
 ## Note di chiusura
 
-_(da compilare al termine)_
+**Piano ancora aperto: manca la prova su iPhone.** Per decisione dell'utente (2026-12-28) il lavoro procede senza, ma il piano non si chiude finché non è fatta.
+
+### Prove sui telefoni, annotate prima di scrivere l'interfaccia
+
+- Android: `#/prova-ocr` funziona. L'utente non ha riportato secondi per foto, modello provato, numero di libri né eventuali ricariche della pagina: il limite dei 15 secondi **resta da misurare**, nella prova finale, dove la schermata mostra i secondi di ogni foto.
+- iPhone: nessuna prova, il telefono non è disponibile. Restano aperte tutte le voci "iPhone" qui sopra.
+- `v6-tiny` resta come riserva fino alla prova su iPhone. Per cambiare motore basta una riga: `modelloOcr` in `src/config.ts`.
+- In evidenza nella scheda tutti e tre gli anni: edizione, prima edizione, stampa (confermato dall'utente).

@@ -90,6 +90,66 @@ Tricesima edizione: maggio 2025`,
   });
 });
 
+describe('cura editoriale', () => {
+  const curatori = (riga: string) => precompila(estrai({ colophon: riga })).valori.curatori;
+
+  it('non indica un curatore', () => {
+    expect(curatori('Cura editoriale di Livia Pasini')).toBeUndefined();
+    expect(curatori('Cura editoriale: Livia Pasini')).toBeUndefined();
+    expect(curatori('CURA EDITORIALE DI LIVIA PASINI')).toBeUndefined();
+  });
+
+  it('non toglie il traduttore né il vero curatore dalla stessa pagina', () => {
+    const { valori } = precompila(
+      estrai({
+        colophon: `Traduzione e cura editoriale di Livia Pasini
+A cura di Dario Benassi`,
+      }),
+    );
+    expect(valori).toMatchObject({ traduttori: ['Livia Pasini'], curatori: ['Dario Benassi'] });
+  });
+
+  it('"A cura di" e "Edizione a cura di" continuano a valere', () => {
+    expect(curatori('A cura di Dario Benassi')).toEqual(['Dario Benassi']);
+    expect(curatori('Edizione a cura di Dario Benassi')).toEqual(['Dario Benassi']);
+  });
+
+  it('sul frontespizio non diventa né titolo né autore', () => {
+    const frontespizio = pagina(
+      ['Nives Cadorin', 180, 26],
+      ['La barca ferma', 250, 40],
+      ['Cura editoriale di Livia Pasini', 400, 20],
+    );
+    expect(precompila(estrai({ frontespizio })).valori).toEqual({
+      titolo: 'La barca ferma',
+      autori: ['Nives Cadorin'],
+    });
+  });
+});
+
+describe('ristampa ed edizione', () => {
+  const letti = (colophon: string) => {
+    const { edizione, ristampa, annoStampa } = precompila(estrai({ colophon })).valori;
+    return { edizione, ristampa, annoStampa };
+  };
+
+  it('il numero di una "Ristampa" non finisce in edizione, ovunque sia la parola "edizione"', () => {
+    const attesi = { edizione: undefined, ristampa: 20, annoStampa: 2024 };
+    expect(letti('Edizione\nRistampa\n20 21 22 23   2024 2025 2026')).toEqual(attesi);
+    expect(letti('Ristampa\n20 21 22 23   2024 2025 2026\nEdizione')).toEqual(attesi);
+    expect(letti('Edizione\nAnno 2024 - Ristampa 20')).toEqual(attesi);
+    expect(letti('20 21 22 23\nRistampa\nEdizione\n2024 2025 2026')).toEqual(attesi);
+  });
+
+  it('una sequenza sotto la parola "Edizione" riempie entrambi', () => {
+    expect(letti('Edizione\n20 21 22 23   2024 2025 2026')).toEqual({
+      edizione: '20',
+      ristampa: 20,
+      annoStampa: 2024,
+    });
+  });
+});
+
 describe('isbn', () => {
   it('accetta solo quelli con la cifra di controllo giusta', () => {
     expect(isbnValido('9788899999018')).toBe(true);
