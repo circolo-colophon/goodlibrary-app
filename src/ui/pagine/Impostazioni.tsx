@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { chiediPersistenza, type EsitoPersistenza } from '../../archivio/persistenza';
 import { Collegamento } from './Collegamento';
+import { ErroriLettura } from './ErroriLettura';
 
 const TESTI: Record<EsitoPersistenza, string> = {
   concessa: 'Sì: il browser non cancellerà i dati da solo.',
@@ -23,6 +24,7 @@ export function Impostazioni() {
   return (
     <>
       <Collegamento />
+      <ErroriLettura />
       <h2>Informazioni</h2>
       <dl className="dati">
         <dt>Versione</dt>

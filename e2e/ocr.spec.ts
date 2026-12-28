@@ -1,4 +1,6 @@
 import type { Page } from '@playwright/test';
+import { CONFIG } from '../src/config';
+import { foto } from './libroInventato';
 import { expect, test } from './sito';
 
 /** I file del motore OCR scaricati finora, conservati dal service worker. */
@@ -6,6 +8,16 @@ const scaricati = (pagina: Page) =>
   pagina.evaluate(async () =>
     (await (await caches.open('ocr')).keys()).map((r) => r.url.split('/').pop() ?? ''),
   );
+
+const MODELLI = {
+  'v5-latin': { famiglia: 'v5', riconosci: 'latin_PP-OCRv5_mobile_rec_onnx_infer.tar' },
+  'v6-tiny': { famiglia: 'v6', riconosci: 'PP-OCRv6_tiny_rec_onnx_infer.tar' },
+};
+// Cambiando `modelloOcr` in config.ts i due si scambiano, e questi test restano validi.
+const scelto: string = CONFIG.modelloOcr;
+const MODELLO = MODELLI[CONFIG.modelloOcr];
+const nomeRiserva = scelto === 'v5-latin' ? 'v6-tiny' : 'v5-latin';
+const RISERVA = { nome: nomeRiserva, ...MODELLI[nomeRiserva] } as const;
 
 const RIGHE = [
   'Titolo originale: Der Leuchtturm',
@@ -60,13 +72,13 @@ test('l’OCR legge una pagina, anche girata e poi senza rete, senza rivolgersi 
     await navigator.serviceWorker.ready;
   });
   await page.goto(`${sito.url}#/prova-ocr`);
-  await expect(page.getByLabel('Modello')).toHaveValue('v5-latin');
+  await expect(page.getByLabel('Modello')).toHaveValue(CONFIG.modelloOcr);
   expect(await scaricati(page)).toEqual([]);
   await scegliFoto(page);
   await controllaLetto(page);
   const file = await scaricati(page);
-  expect(file).toContain('latin_PP-OCRv5_mobile_rec_onnx_infer.tar');
-  expect(file.filter((nome) => nome.includes('v6'))).toEqual([]);
+  expect(file).toContain(MODELLO.riconosci);
+  expect(file.filter((nome) => nome.includes(RISERVA.famiglia))).toEqual([]);
   for (const [gradi, rimedio] of [
     [90, 270],
     [180, 180],
@@ -91,11 +103,46 @@ test('il modello di riserva si scarica solo quando lo si sceglie', async ({ page
     await navigator.serviceWorker.ready;
   });
   await page.goto(`${sito.url}#/prova-ocr`);
-  await page.getByLabel('Modello').selectOption('v6-tiny');
+  await page.getByLabel('Modello').selectOption(RISERVA.nome);
   expect(await scaricati(page)).toEqual([]);
   await scegliFoto(page);
   await controllaLetto(page);
   const file = await scaricati(page);
-  expect(file).toContain('PP-OCRv6_tiny_rec_onnx_infer.tar');
-  expect(file.filter((nome) => nome.includes('v5'))).toEqual([]);
+  expect(file).toContain(RISERVA.riconosci);
+  expect(file.filter((nome) => nome.includes(MODELLO.famiglia))).toEqual([]);
+});
+
+test('in modalità aereo si aggiunge un libro dalle foto, con il motore vero', async ({
+  page,
+  sito,
+}) => {
+  test.setTimeout(60_000);
+  await page.goto(sito.url);
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.goto(`${sito.url}#/aggiungi`);
+  const scatta = async (tipo: 'frontespizio' | 'colophon', nome: string) => {
+    const immagine = await foto(page, tipo);
+    const scelta = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: new RegExp(`^(Scatta|Scegli file): ${nome}`) }).click();
+    await (await scelta).setFiles(immagine);
+  };
+  const lette = page.getByText(/^Letta in \d+,\d s/);
+  // La prima foto, con la rete, scarica il motore. La bozza resta.
+  await scatta('frontespizio', 'Frontespizio');
+  await expect(lette).toHaveCount(1, { timeout: 30_000 });
+
+  await sito.spegni();
+  await page.reload();
+  await expect(lette).toHaveCount(1);
+  await scatta('colophon', 'Colophon');
+  await expect(lette).toHaveCount(2, { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Continua' }).click();
+  await expect(page.getByRole('textbox', { name: /^Titolo/ })).toHaveValue(
+    'Quello che resta della neve',
+  );
+  await expect(page.getByRole('textbox', { name: 'Anno di stampa' })).toHaveValue('2025');
+  await page.getByRole('button', { name: 'Salva in libreria' }).click();
+  await expect(page.getByRole('heading', { name: /è in libreria$/ })).toBeVisible();
 });

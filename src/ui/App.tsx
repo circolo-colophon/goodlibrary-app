@@ -2,11 +2,12 @@ import { type ComponentType, useEffect } from 'react';
 import { AvvisoAggiornamento } from './AvvisoAggiornamento';
 import { IndicatoreSync } from './IndicatoreSync';
 import { Navigazione } from './Navigazione';
+import { Aggiungi } from './pagine/Aggiungi';
 import { Conflitti } from './pagine/Conflitti';
 import { Impostazioni } from './pagine/Impostazioni';
 import { ProvaOcr } from './pagine/ProvaOcr';
 import { ProvaSync } from './pagine/ProvaSync';
-import { Aggiungi, Amici, Libreria, NonTrovata } from './pagine/segnaposto';
+import { Amici, Libreria, NonTrovata } from './pagine/segnaposto';
 import { type Rotta, useRotta } from './rotte';
 
 const PAGINE: Record<Rotta, { titolo: string; Pagina: ComponentType }> = {

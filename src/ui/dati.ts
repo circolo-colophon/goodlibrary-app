@@ -2,7 +2,11 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Archivio } from '../archivio/archivio';
 import { DepositoDexie } from '../archivio/depositoDexie';
 import { DepositoOsservato } from '../archivio/depositoOsservato';
+import { creaMiniatura } from '../archivio/miniatura';
+import { giraFoto, normalizza, ritagliaFoto } from '../ocr/foto';
+import { nuovoLettore } from '../ocr/lettore';
 import { Servizio, type StatoServizio } from '../sync/servizio';
+import { Sessione, type StatoSessione } from './aggiungi/sessione';
 
 const canale =
   typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('goodlibrary-dati');
@@ -10,6 +14,19 @@ const deposito = new DepositoOsservato(new DepositoDexie(), canale);
 
 export const archivio = new Archivio(deposito);
 export const servizio = new Servizio(deposito);
+/** Il libro che si sta aggiungendo: uno solo, anche cambiando pagina. */
+export const sessione = new Sessione({
+  archivio,
+  lettore: nuovoLettore(),
+  normalizza,
+  giraFoto,
+  ritagliaFoto,
+  creaMiniatura,
+});
+
+export function useSessione(): StatoSessione {
+  return useSyncExternalStore(sessione.osserva, sessione.leggiStato);
+}
 
 export function useSync(): StatoServizio {
   return useSyncExternalStore(servizio.osserva, servizio.leggiStato);

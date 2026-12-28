@@ -80,8 +80,14 @@ export const daLeggere = (f: FotoBozza | undefined): boolean =>
 
 export const incollato = (bozza: Pick<Bozza, 'testo'>): boolean => Boolean(bozza.testo.trim());
 
+/** Ciò che serve per ricavare i campi: le righe lette e il testo incollato. */
+export interface Letto {
+  foto: { [T in TipoFoto]?: Pick<FotoBozza, 'righe'> | undefined };
+  testo: string;
+}
+
 /** Le righe di ogni pagina, con le posizioni a cui si riferiscono le prove dell'estrazione. */
-export function pagineDi({ foto, testo }: Pick<Bozza, 'foto' | 'testo'>): Pagine {
+export function pagineDi({ foto, testo }: Letto): Pagine {
   const pagine: Pagine = {};
   for (const tipo of TIPI_FOTO) {
     const righe = foto[tipo]?.righe;
@@ -91,16 +97,15 @@ export function pagineDi({ foto, testo }: Pick<Bozza, 'foto' | 'testo'>): Pagine
   return pagine;
 }
 
-export const estraiDa = (bozza: Pick<Bozza, 'foto' | 'testo'>, noti: Noti): Estrazione =>
-  estrai(pagineDi(bozza), noti);
+export const estraiDa = (bozza: Letto, noti: Noti): Estrazione => estrai(pagineDi(bozza), noti);
 
 /** I testi delle righe di una pagina, letti o incollati. */
-export function testiDi(bozza: Pick<Bozza, 'foto' | 'testo'>, tipo: TipoFoto): string[] {
+export function testiDi(bozza: Letto, tipo: TipoFoto): string[] {
   const pagina = pagineDi(bozza)[tipo] ?? [];
   return typeof pagina === 'string' ? pagina.split('\n') : pagina.map((r) => r.testo);
 }
 
-export const testiDellaFonte = (bozza: Pick<Bozza, 'foto' | 'testo'>, fonte: Fonte): string[] => {
+export const testiDellaFonte = (bozza: Letto, fonte: Fonte): string[] => {
   const testi = testiDi(bozza, fonte.foto);
   return fonte.righe.flatMap((i) => testi[i] ?? []);
 };
