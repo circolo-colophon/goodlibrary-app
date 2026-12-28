@@ -104,7 +104,8 @@ npm run test:e2e     test nel browser
 npm run check        tipi, lint e test: deve passare prima di ogni commit
 npm run format       corregge formattazione e lint
 npm run icone        rigenera le icone in public/icone/
-npm run ocr:bench    banco di prova OCR (dal piano 1)
+npm run ocr:motori   mette motori e modelli OCR in public/ocr/ (esclusa da git)
+npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-latin/1600/zone0.4`
 ```
 
 ## Git

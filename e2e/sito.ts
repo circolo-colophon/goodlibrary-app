@@ -8,6 +8,8 @@ const BASE = '/goodlibrary-app/';
 const TIPI: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript',
+  '.mjs': 'text/javascript',
+  '.wasm': 'application/wasm',
   '.css': 'text/css',
   '.png': 'image/png',
   '.webmanifest': 'application/manifest+json',

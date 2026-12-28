@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -43,14 +44,23 @@ function commitCorrente(): string {
 }
 
 /**
- * `--mode prova` compila in dist-prova/ la sola pagina e2e/banco.html, che espone ai test nel
- * browser il codice senza interfaccia. Non finisce mai nel sito pubblicato.
+ * `--mode prova` compila in dist-prova/ solo le pagine di prova, che espongono ai test e al banco
+ * OCR il codice senza interfaccia. Non finisce mai nel sito pubblicato.
  */
 export default defineConfig(({ mode }) => ({
   base: BASE,
+  resolve: {
+    alias: {
+      '@techstark/opencv-js': fileURLToPath(new URL('./src/ocr/vuoto.ts', import.meta.url)),
+      'onnxruntime-web': fileURLToPath(new URL('./src/ocr/vuoto.ts', import.meta.url)),
+    },
+  },
   build:
     mode === 'prova'
-      ? { outDir: 'dist-prova', rolldownOptions: { input: 'e2e/banco.html' } }
+      ? {
+          outDir: 'dist-prova',
+          rolldownOptions: { input: ['e2e/banco.html', 'scripts/ocr/banco.html'] },
+        }
       : { outDir: 'dist' },
   define: {
     __VERSIONE__: JSON.stringify(`${pacchetto.version} (${commitCorrente()})`),
@@ -66,6 +76,17 @@ export default defineConfig(({ mode }) => ({
       injectRegister: false,
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg}'],
+        // Il motore OCR è grande: si scarica al primo uso e poi resta, anche senza rete.
+        globIgnores: ['ocr/**', 'assets/worker-entry-*'],
+        runtimeCaching: [
+          {
+            urlPattern: /\/(ocr\/.+|assets\/worker-entry-[^/]+)$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'ocr', cacheableResponse: { statuses: [200] } },
+          },
+        ],
+        // Già alla prima visita, così il motore OCR scaricato subito dopo resta conservato.
+        clientsClaim: true,
         cleanupOutdatedCaches: true,
       },
       manifest: {

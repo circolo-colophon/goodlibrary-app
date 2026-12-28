@@ -2,6 +2,7 @@ import { type ComponentType, useEffect } from 'react';
 import { AvvisoAggiornamento } from './AvvisoAggiornamento';
 import { Navigazione } from './Navigazione';
 import { Impostazioni } from './pagine/Impostazioni';
+import { ProvaOcr } from './pagine/ProvaOcr';
 import { Aggiungi, Amici, Libreria, NonTrovata } from './pagine/segnaposto';
 import { type Rotta, useRotta } from './rotte';
 
@@ -10,6 +11,8 @@ const PAGINE: Record<Rotta, { titolo: string; Pagina: ComponentType }> = {
   aggiungi: { titolo: 'Aggiungi', Pagina: Aggiungi },
   amici: { titolo: 'Amici', Pagina: Amici },
   impostazioni: { titolo: 'Impostazioni', Pagina: Impostazioni },
+  // Nascosta: non compare nella navigazione.
+  'prova-ocr': { titolo: 'Prova OCR', Pagina: ProvaOcr },
 };
 
 export function App() {

@@ -1,6 +1,6 @@
 # Piano 1 - Prova degli OCR su foto vere
 
-Stato: da fare
+Stato: in corso
 Dipende da: 0
 
 ## Obiettivo
@@ -9,8 +9,8 @@ Rispondere con dei numeri alla domanda più rischiosa del progetto: **un OCR gra
 
 ## Prima di iniziare (utente)
 
-- [ ] Fotografare almeno 12 libri, meglio 20-30, **vari**: editori diversi, tascabili e rilegati, vecchi e nuovi, copertine grafiche e tipografiche, qualche traduzione e qualche ristampa.
-- [ ] Per ogni libro creare una cartella in `samples/`:
+- [x] Fotografare almeno 12 libri, meglio 20-30, **vari**: editori diversi, tascabili e rilegati, vecchi e nuovi, copertine grafiche e tipografiche, qualche traduzione e qualche ristampa.
+- [x] Per ogni libro creare una cartella in `samples/`:
 
 ```
 samples/
@@ -21,7 +21,7 @@ samples/
     finito.jpg         facoltativa: ultima pagina, "Finito di stampare..."
 ```
 
-- [ ] Scattare come si farebbe davvero: telefono, luce di casa, niente scanner.
+- [x] Scattare come si farebbe davvero: telefono, luce di casa, niente scanner.
 
 Le foto restano sul computer: `samples/` è esclusa da git.
 
@@ -29,14 +29,14 @@ Le foto restano sul computer: `samples/` è esclusa da git.
 
 ### Valori corretti
 
-- [ ] Per ogni libro Claude guarda le foto e prepara `verita.json` con i campi del piano 3, usando `null` per ciò che non compare.
+- [x] Per ogni libro Claude guarda le foto e prepara `verita.json` con i campi del piano 3, usando `null` per ciò che non compare.
 - [ ] **L'utente controlla ogni `verita.json` con il libro in mano.** Senza questo controllo i numeri non valgono nulla.
-- [ ] Aggiungere `"gruppo": "sviluppo"` o `"verifica"`: circa due terzi e un terzo, a caso. Il gruppo di verifica non si guarda mai mentre si scrivono le regole nel piano 2.
+- [x] Aggiungere `"gruppo": "sviluppo"` o `"verifica"`: circa due terzi e un terzo, a caso. Il gruppo di verifica non si guarda mai mentre si scrivono le regole nel piano 2.
 
 ### Preparazione delle immagini (`src/ocr/prepara.ts`)
 
-- [ ] Orientamento EXIF, conversione in JPEG/PNG, riduzione del lato lungo (provare 1600, 2200, 3000 px).
-- [ ] Scala di grigi, aumento del contrasto locale e correzione della pendenza, ciascuno attivabile separatamente.
+- [x] Orientamento EXIF, conversione in JPEG/PNG, riduzione del lato lungo (provare 1600, 2200, 3000 px).
+- [x] Scala di grigi, aumento del contrasto locale e correzione della pendenza, ciascuno attivabile separatamente.
 - [ ] Per le foto HEIC locali, conversione nello script con gli strumenti di sistema (`sips` su macOS, ImageMagick su Linux).
 
 ### Motori, con interfaccia comune (`src/ocr/motore.ts`)
@@ -54,20 +54,20 @@ interface MotoreOcr {
 }
 ```
 
-- [ ] **Tesseract.js** con `ita`. Provare i due modelli di `@tesseract.js-data/ita`: `4.0.0_best_int` (1,7 MB) e `4.0.0` (6,9 MB), e più modalità di segmentazione della pagina: la copertina non è un paragrafo.
-- [ ] **PaddleOCR.js** (`@paddleocr/paddleocr-js`), con `lang: "it"` e `numThreads: 1`.
-- [ ] Servire tutto da `public/ocr/`: worker, WASM, modelli. Per Tesseract.js impostare `workerPath`, `corePath`, `langPath` e `workerBlobURL: false`; per PaddleOCR.js i percorsi dei modelli e di `wasmPaths`.
-- [ ] Verificare che ogni motore funzioni **con la CSP del piano 0**. PaddleOCR.js usa OpenCV.js, che potrebbe richiedere `unsafe-eval`: in quel caso è un punto a sfavore, non un motivo per allargare la CSP senza chiedere.
+- [x] **Tesseract.js** con `ita`. Provare i due modelli di `@tesseract.js-data/ita`: `4.0.0_best_int` (1,7 MB) e `4.0.0` (6,9 MB), e più modalità di segmentazione della pagina: la copertina non è un paragrafo.
+- [x] **PaddleOCR.js** (`@paddleocr/paddleocr-js`), con `lang: "it"` e `numThreads: 1`.
+- [x] Servire tutto da `public/ocr/`: worker, WASM, modelli. Per Tesseract.js impostare `workerPath`, `corePath`, `langPath` e `workerBlobURL: false`; per PaddleOCR.js i percorsi dei modelli e di `wasmPaths`.
+- [x] Verificare che ogni motore funzioni **con la CSP del piano 0**. PaddleOCR.js usa OpenCV.js, che potrebbe richiedere `unsafe-eval`: in quel caso è un punto a sfavore, non un motivo per allargare la CSP senza chiedere.
 
 ### Banco di prova (`npm run ocr:bench`)
 
-- [ ] Eseguire i motori in Chromium e WebKit tramite Playwright, non in Node: è l'ambiente reale.
-- [ ] Per ogni campo di `verita.json` misurare se il testo **compare** tra le righe lette, con somiglianza di almeno 0,9 dopo la normalizzazione. È il limite massimo che il piano 2 potrà raggiungere.
-- [ ] Rapporto in `samples/rapporto-ocr.md`: percentuali per motore, tipo di foto e campo; tempi per foto; peso da scaricare; conteggi assoluti accanto a ogni percentuale (con 12 libri un solo libro vale 8 punti).
+- [x] Eseguire i motori in Chromium e WebKit tramite Playwright, non in Node: è l'ambiente reale.
+- [x] Per ogni campo di `verita.json` misurare se il testo **compare** tra le righe lette, con somiglianza di almeno 0,9 dopo la normalizzazione. È il limite massimo che il piano 2 potrà raggiungere.
+- [x] Rapporto in `samples/rapporto-ocr.md`: percentuali per motore, tipo di foto e campo; tempi per foto; peso da scaricare; conteggi assoluti accanto a ogni percentuale (con 12 libri un solo libro vale 8 punti).
 
 ### Prova sui telefoni
 
-- [ ] Pagina nascosta `#/prova-ocr`: si sceglie una foto e si vedono righe, riquadri e tempo impiegato.
+- [x] Pagina nascosta `#/prova-ocr`: si sceglie una foto e si vedono righe, riquadri e tempo impiegato.
 - [ ] L'utente la prova su un iPhone e un Android veri, con almeno 3 libri.
 
 ## Come si decide
@@ -86,9 +86,9 @@ A parità di risultati vince il motore più leggero.
 
 ## Criteri di accettazione
 
-- [ ] Rapporto completo per entrambi i motori, o spiegazione del perché uno è stato escluso.
+- [x] Rapporto completo per entrambi i motori, o spiegazione del perché uno è stato escluso.
 - [ ] Tutti i `verita.json` controllati dall'utente.
-- [ ] Il motore scelto funziona offline, senza alcuna richiesta di rete verso terzi.
+- [x] Il motore scelto funziona offline, senza alcuna richiesta di rete verso terzi.
 - [ ] Meno di 15 secondi per foto su un telefono reale.
 - [ ] **La scelta del motore è approvata dall'utente** e riportata in `CLAUDE.md`.
 - [ ] Il motore scartato è rimosso dalle dipendenze.
@@ -100,4 +100,26 @@ Assegnare le righe ai campi, interfaccia definitiva.
 
 ## Note di chiusura
 
-_(da compilare al termine)_
+_(provvisorie: il piano è in corso)_
+
+Fatto il 2026-12-28 con 12 libri e 36 foto. Mancano ancora il tredicesimo libro e i tre extra (`colophon-obliqua`, `colophon-buia`, `colophon-curva`): il banco li riconosce dal nome e li riporta in una sezione a parte.
+
+Risultati provvisori, prima del controllo dei `verita.json`:
+
+| Motore                           | Colophon | Frontespizio | Copertina | Accenti esatti | Da scaricare |
+| -------------------------------- | -------- | ------------ | --------- | -------------- | ------------ |
+| Tesseract.js, prova migliore     | 80/100   | 42/47        | 24/51     | 0/23           | 3 MB         |
+| PaddleOCR.js, modello `v5-latin` | 93/100   | 46/47        | 50/51     | 22/23          | 21 MB        |
+| PaddleOCR.js, modello `v6-tiny`  | 96/100   | 45/47        | 50/51     | 16/23          | 15 MB        |
+
+Scelte e scoperte:
+
+- PaddleOCR.js importa OpenCV anche nella pagina, dove la CSP lo blocca. Un alias in `vite.config.ts` lo sostituisce con un file vuoto; la copia che serve sta nel worker, a cui la CSP della pagina non si applica. La CSP non è cambiata.
+- `lang: "it"` non basta: il modello adatto (`latin_PP-OCRv5_mobile_rec`) va indicato per nome.
+- La soglia di rilevamento passa da 0,6 a 0,4: prima saltavano intere righe curve.
+- Contrasto e raddrizzamento non migliorano PaddleOCR; restano disponibili ma spenti. Lato lungo di 1600 px.
+- 5 foto su 36 erano girate di 90 gradi senza dirlo nell'EXIF: `leggiFoto` riprova negli altri versi.
+- Il cirillico (3 titoli originali) non è leggibile con questi modelli.
+- Nessuna foto HEIC tra i campioni: la conversione nello script non è servita e non è stata scritta.
+
+Da fare: controllo dei `verita.json`, prova sui telefoni, scelta del modello, poi rimozione di Tesseract.js e del modello scartato.
