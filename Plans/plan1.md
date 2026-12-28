@@ -146,7 +146,7 @@ Problemi aperti:
 
 ### Aggiunta: 8 libri nuovi (2026-12-28)
 
-I campioni sono ora 20 libri e 60 foto, 13 di sviluppo e 7 di verifica. Con `v5-latin`, sui soli libri nuovi, che non sono serviti a scegliere la configurazione: colophon 57/57 in Chromium e 56/57 in WebKit, frontespizio 31/31, copertina 28/30. Su tutti e 20, in Chromium: 156/161, 77/78 e 78/81. Un campo in meno nel colophon dei primi 12 (99/104 invece di 100/105): per la convenzione sul © scritta nel piano 2, un `annoEdizione` è diventato `null`.
+I campioni sono ora 20 libri e 60 foto, 13 di sviluppo e 7 di verifica. Con `v5-latin`, sui soli libri nuovi, che non sono serviti a scegliere la configurazione: colophon 55/55 in Chromium e 54/55 in WebKit, frontespizio 31/31, copertina 28/30. Su tutti e 20, in Chromium: 153/158, 77/78 e 78/81. Due campi in meno nel colophon dei primi 12 (98/103 invece di 100/105): per la convenzione sul © scritta nel piano 2, due `annoEdizione` sono diventati `null`. Tutti i `verita.json` sono controllati.
 
 **Verso delle foto.** 23 foto su 60 sono girate di 90 gradi e l'EXIF non lo dice. `leggiFoto` le raddrizza tutte, 22 al primo tentativo e una al secondo. Mancava la pagina capovolta, mai riconosciuta: aggiunto il tentativo a 180 gradi. Su copie capovolte delle 60 foto, `v5-latin` ora trova il verso giusto in 60 casi su 60, in Chromium e WebKit. Nei versi sbagliati il testo credibile arriva al massimo a 10, in quello giusto parte da 26; la soglia è 25. Una copertina con meno testo di così costa quattro tentativi.
 
