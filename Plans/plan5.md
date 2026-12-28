@@ -5,7 +5,7 @@ Dipende da: 2, 3
 
 Prima di partire leggere "Per i piani successivi" nelle note di chiusura del piano 3.
 
-**La prima attività è bloccante:** senza le prove sui telefoni non si comincia il resto.
+**Ordine:** prima le due correzioni alle regole, poi le prove sui telefoni. Le prove sono **bloccanti**: senza non si comincia il resto.
 
 ## Obiettivo
 
@@ -18,9 +18,19 @@ Aggiungere un libro in meno di un minuto, con il telefono in una mano e il libro
 
 ## Attività
 
+### Due correzioni alle regole di estrazione (prima attività)
+
+Decise dall'utente dopo aver visto gli errori del piano 2. Ognuna con test su colophon **inventati**, scritti prima della correzione.
+
+- [ ] "Cura editoriale di ..." non indica un curatore: `curatori` resta vuoto. "A cura di" e "Edizione a cura di" continuano a valere.
+- [ ] Il numero di una "Ristampa" va solo in `ristampa`, mai in `edizione`, anche quando la parola "edizione" compare altrove nella pagina. Resta valida la convenzione del piano 2: una sequenza sotto la parola "Edizione" riempie entrambi.
+- [ ] Tutti i test del piano 2 passano ancora e `npm run ocr:bench -- --campi sviluppo` non peggiora.
+
+**I risultati del piano 2 restano l'ultima misura valida** (76 campi giusti, 5 sbagliati, 2 vuoti da riempire su 7 libri, con Chromium). I libri di verifica ormai sono noti: rieseguirli dopo queste correzioni non dice quanto l'algoritmo funzioni su libri nuovi, e un numero migliore non va riportato come progresso. Per una nuova misura servono libri mai visti.
+
 ### Prove sui telefoni (bloccante, dai piani 1 e 4)
 
-Il limite di 15 secondi per foto non è mai stato verificato su un telefono. Claude dà i passi esatti, l'utente prova e riporta l'esito; Claude lo annota nelle note di chiusura **prima** di scrivere altro codice.
+Il limite di 15 secondi per foto non è mai stato verificato su un telefono. Claude dà i passi esatti, l'utente prova e riporta l'esito; Claude lo annota nelle note di chiusura **prima** di scrivere altro codice oltre alle due correzioni qui sopra.
 
 - [ ] Su un iPhone e un Android, da `#/prova-ocr`, almeno 3 libri con `v5-latin` e poi con `v6-tiny`: **secondi per foto**, separati dalla preparazione del motore.
 - [ ] Annotare se la **pagina si chiude o si ricarica da sola**: su iPhone indica memoria insufficiente.
@@ -46,9 +56,15 @@ Il limite di 15 secondi per foto non è mai stato verificato su un telefono. Cla
 
 ### Conferma
 
-- [ ] Scheda precompilata. In evidenza titolo, autori, editore, anno; gli altri campi sotto "Altri dettagli".
-- [ ] Tre stati visibili, non solo tramite il colore: sicuro, da controllare, vuoto.
-- [ ] Toccando un campo compaiono le **alternative** trovate e il ritaglio della foto da cui viene il dato.
+Nel piano 2 nessuno dei valori sbagliati era segnalato come incerto: il punteggio non basta a dire che un campo è giusto. La schermata deve quindi rendere immediato il controllo di **tutti** i valori.
+
+- [ ] Scheda precompilata. In evidenza titolo, autori, editore e anni (edizione, prima edizione, stampa).
+- [ ] Gli altri campi stanno sotto "Altri dettagli", ma i loro valori **restano visibili senza aprire nulla**: aprire la sezione serve solo a modificarli. Anche lì si vedono stato e ritaglio.
+- [ ] Tre stati, distinguibili non solo dal colore: **letto**, **da controllare** (punteggio basso), **vuoto**. **Nessun campo è mai mostrato come "sicuro"**, né a parole né con segni che lo suggeriscano, come una spunta verde. Rinominare di conseguenza `SOGLIA_SICURA` nel codice.
+- [ ] Accanto a ogni valore letto o da controllare si vede **sempre**, senza toccare nulla, il **ritaglio della foto** da cui viene. Il ritaglio segue il verso della pagina scelto da `leggiFoto` e si ingrandisce con un tocco.
+- [ ] Il ritaglio comprende tutte le righe usate: un titolo su tre righe, o "Prima edizione..." con la data sulla riga dopo. Oggi `prova` indica solo la prima riga: va estesa.
+- [ ] Se il valore viene dal testo incollato, al posto del ritaglio si vede la riga di testo.
+- [ ] Toccando un campo compaiono le **alternative** trovate, ciascuna con il proprio ritaglio. Un campo vuoto con dei suggerimenti lo dice.
 - [ ] Funzione "Prendi dal testo": elenco delle righe lette, un tocco assegna la riga al campo.
 - [ ] Completamento automatico di autori, editori, collane e traduttori già in libreria.
 - [ ] Titolo obbligatorio, tutto il resto no.
@@ -71,10 +87,11 @@ Il limite di 15 secondi per foto non è mai stato verificato su un telefono. Cla
 
 - [ ] Test e2e del percorso completo con un motore OCR finto, in Chromium e WebKit, a 375 px e 1280 px di larghezza.
 - [ ] Test: chiusura e riapertura a metà, bozza ripristinata.
+- [ ] Test: ogni valore proposto ha accanto il suo ritaglio, o la riga di testo incollato; i valori di "Altri dettagli" si leggono a sezione chiusa; nessun campo è presentato come sicuro.
 - [ ] Usabile da tastiera, con etichette lette dagli screen reader e testo ingrandito al 200%.
 - [ ] Utente, 5 libri nuovi con il telefono: tempo per libro sotto il minuto (mediana), numero di correzioni annotato nelle note di chiusura.
 - [ ] Tutto il percorso funziona in modalità aereo, a parte la sincronizzazione.
-- [ ] Dopo il salvataggio, nell'archivio locale non restano foto di frontespizio e colophon.
+- [ ] Dopo il salvataggio, nell'archivio locale non restano foto di frontespizio e colophon, né i loro ritagli.
 
 ## Fuori ambito
 
