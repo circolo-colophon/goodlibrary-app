@@ -91,7 +91,8 @@ Lavorare su righe unite con la successiva quando la frase continua. Almeno quest
 
 ## Criteri di accettazione
 
-Misurati sul gruppo `verifica`, riportando anche i conteggi assoluti:
+Misurati sul gruppo `verifica`, riportando anche i conteggi assoluti. I campi elencati in `nonNelleFoto` dei `verita.json` non compaiono nelle foto: lasciarli vuoti è la risposta giusta, non un errore.
+
 
 - [ ] Titolo, autore ed editore corretti in almeno il 70% dei libri ciascuno.
 - [ ] Mediana di 2 campi o meno da correggere a mano per libro.

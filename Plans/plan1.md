@@ -30,7 +30,7 @@ Le foto restano sul computer: `samples/` è esclusa da git.
 ### Valori corretti
 
 - [x] Per ogni libro Claude guarda le foto e prepara `verita.json` con i campi del piano 3, usando `null` per ciò che non compare.
-- [ ] **L'utente controlla ogni `verita.json` con il libro in mano.** Senza questo controllo i numeri non valgono nulla.
+- [x] **L'utente controlla ogni `verita.json` con il libro in mano.** Senza questo controllo i numeri non valgono nulla.
 - [x] Aggiungere `"gruppo": "sviluppo"` o `"verifica"`: circa due terzi e un terzo, a caso. Il gruppo di verifica non si guarda mai mentre si scrivono le regole nel piano 2.
 
 ### Preparazione delle immagini (`src/ocr/prepara.ts`)
@@ -87,7 +87,7 @@ A parità di risultati vince il motore più leggero.
 ## Criteri di accettazione
 
 - [x] Rapporto completo per entrambi i motori, o spiegazione del perché uno è stato escluso.
-- [ ] Tutti i `verita.json` controllati dall'utente.
+- [x] Tutti i `verita.json` controllati dall'utente.
 - [x] Il motore scelto funziona offline, senza alcuna richiesta di rete verso terzi.
 - [ ] Meno di 15 secondi per foto su un telefono reale.
 - [ ] **La scelta del motore è approvata dall'utente** e riportata in `CLAUDE.md`.
@@ -104,7 +104,7 @@ _(provvisorie: il piano è in corso)_
 
 Fatto il 2026-12-28 con 12 libri e 36 foto. Mancano ancora il tredicesimo libro e i tre extra (`colophon-obliqua`, `colophon-buia`, `colophon-curva`): il banco li riconosce dal nome e li riporta in una sezione a parte.
 
-Risultati provvisori: 8 `verita.json` su 12 controllati, 3 titoli in cirillico esclusi (nessun motore li legge), `altro` escluso. Dove la tiratura è chiamata "edizione", `edizione` e `ristampa` valgono due campi:
+Tutti i 12 `verita.json` sono controllati. Due valori presi dal libro non compaiono nelle foto (un ISBN e un traduttore) e sono elencati a parte in `nonNelleFoto`, senza contare come errori. Risultati, 3 titoli in cirillico esclusi (nessun motore li legge), `altro` escluso. Dove la tiratura è chiamata "edizione", `edizione` e `ristampa` valgono due campi:
 
 | Motore                           | Colophon | Frontespizio | Copertina | Accenti esatti | Da scaricare |
 | -------------------------------- | -------- | ------------ | --------- | -------------- | ------------ |

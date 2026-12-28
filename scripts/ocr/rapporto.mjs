@@ -93,9 +93,10 @@ export async function scriviRapporto() {
     (v) => v.isDirectory() && !v.name.startsWith('.') && v.name !== 'da-ordinare',
   );
   const verita = await Promise.all(
-    cartelle.map(async (v) =>
-      JSON.parse(await readFile(join('samples', v.name, 'verita.json'), 'utf8')),
-    ),
+    cartelle.map(async (v) => ({
+      libro: v.name,
+      ...JSON.parse(await readFile(join('samples', v.name, 'verita.json'), 'utf8')),
+    })),
   );
   const daControllare = verita.filter((v) => !v.controllato).length;
   pezzi.push(
@@ -104,6 +105,22 @@ export async function scriviRapporto() {
   if (daControllare) {
     pezzi.push(
       `**Numeri provvisori: ${daControllare} \`verita.json\` su ${verita.length} non sono ancora stati controllati con il libro in mano.**`,
+    );
+  }
+
+  const assenti = verita.flatMap((v) =>
+    Object.entries(v.nonNelleFoto ?? {}).map(([campo, motivo]) => [
+      v.libro,
+      campo,
+      [v[campo]].flat().join(', '),
+      motivo,
+    ]),
+  );
+  if (assenti.length) {
+    pezzi.push(
+      '## Valori che non compaiono nelle foto',
+      'Presi dal libro. Nessun OCR può leggerli, quindi non contano nelle percentuali.',
+      tabella(['Libro', 'Campo', 'Valore', 'Motivo'], assenti),
     );
   }
 
