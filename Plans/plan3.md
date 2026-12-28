@@ -1,6 +1,6 @@
 # Piano 3 - Modello dati e archivio locale
 
-Stato: da fare
+Stato: in corso
 Dipende da: 0
 
 ## Obiettivo
@@ -9,7 +9,7 @@ Definire una volta per tutte come sono fatti libri e letture, e conservarli nel 
 
 ## Prima di iniziare (utente)
 
-- [ ] Leggere la sezione "Schemi" e dire se manca un campo che interessa. Cambiarli dopo costa di più.
+- [x] Leggere la sezione "Schemi" e dire se manca un campo che interessa. Cambiarli dopo costa di più.
 
 ## Schemi
 
@@ -36,6 +36,7 @@ Definire una volta per tutte come sono fatti libri e letture, e conservarli nel 
   "pagine": null,
   "isbn": null, // facoltativo, mai usato come chiave
   "altro": "Copertina rigida", // testo libero
+  "generi": ["Romanzo"], // facoltativo, compilato a mano
   "operaId": null, // collega edizioni diverse della stessa opera
   "copertina": true, // esiste copertine/<id>.jpg
   "creatoDa": "login",
@@ -58,12 +59,22 @@ Definire una volta per tutte come sono fatti libri e letture, e conservarli nel 
   "fine": "2026-12-20",
   "voto": 4.5, // da 0,5 a 5 a passi di 0,5, oppure null
   "recensione": "",
+  "etichette": ["da rileggere"], // facoltative, compilate a mano; di chi legge, non del libro
   "creatoIl": "...",
   "modificatoIl": "..."
 }
 ```
 
-**Utente**: `{ "schema": 1, "login": "...", "nome": "..." }`
+**Utente**:
+
+```jsonc
+{
+  "schema": 1,
+  "login": "...",
+  "nome": "...",
+  "copie": ["verdi-il-faro-di-carta-1994-k7x2m9"] // facoltativo, a mano: id dei libri che possiede
+}
+```
 
 Struttura nella repository `goodlibrary`:
 
