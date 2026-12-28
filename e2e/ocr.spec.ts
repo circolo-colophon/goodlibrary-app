@@ -15,25 +15,23 @@ const RIGHE = [
 ];
 
 /** Disegna un colophon inventato e lo dà alla pagina come se fosse una foto. */
-async function scegliFoto(pagina: Page, { girata = false } = {}) {
+async function scegliFoto(pagina: Page, gradi: 0 | 90 | 180 = 0) {
   const dati = await pagina.evaluate(
-    ({ righe, girata }) => {
+    ({ righe, gradi }) => {
       const tela = document.createElement('canvas');
-      [tela.width, tela.height] = girata ? [1600, 1000] : [1000, 1600];
+      [tela.width, tela.height] = gradi === 90 ? [1600, 1000] : [1000, 1600];
       const disegno = tela.getContext('2d');
       if (!disegno) throw new Error('canvas');
       disegno.fillStyle = '#e9e2d0';
       disegno.fillRect(0, 0, tela.width, tela.height);
-      if (girata) {
-        disegno.translate(1600, 0);
-        disegno.rotate(Math.PI / 2);
-      }
+      if (gradi) disegno.translate(tela.width, gradi === 180 ? tela.height : 0);
+      disegno.rotate((gradi * Math.PI) / 180);
       disegno.fillStyle = '#222';
       disegno.font = '40px Georgia, serif';
       for (const [i, riga] of righe.entries()) disegno.fillText(riga, 100, 300 + i * 90);
       return tela.toDataURL('image/png').split(',')[1] ?? '';
     },
-    { righe: RIGHE, girata },
+    { righe: RIGHE, gradi },
   );
   const foto = { name: 'colophon.png', mimeType: 'image/png', buffer: Buffer.from(dati, 'base64') };
   await pagina.getByLabel('Scegli una foto').setInputFiles(foto);
@@ -69,9 +67,14 @@ test('l’OCR legge una pagina, anche girata e poi senza rete, senza rivolgersi 
   const file = await scaricati(page);
   expect(file).toContain('latin_PP-OCRv5_mobile_rec_onnx_infer.tar');
   expect(file.filter((nome) => nome.includes('v6'))).toEqual([]);
-  await scegliFoto(page, { girata: true });
-  await expect(page.getByText('pagina girata di 270°')).toBeVisible();
-  await controllaLetto(page);
+  for (const [gradi, rimedio] of [
+    [90, 270],
+    [180, 180],
+  ] as const) {
+    await scegliFoto(page, gradi);
+    await expect(page.getByText(`pagina girata di ${rimedio}°`)).toBeVisible();
+    await controllaLetto(page);
+  }
 
   await sito.spegni();
   await page.reload();

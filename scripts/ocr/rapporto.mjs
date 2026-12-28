@@ -78,16 +78,51 @@ function righeChiave(letture, prove) {
 }
 
 function righeSbagliate(letture, prove) {
-  const [prima, ...altre] = prove.map((p) => chiaviDi(letture, p));
+  // Non tutte le prove coprono gli stessi libri: si parte dall'unione delle righe.
+  const id = (c) => JSON.stringify([c.libro, c.genere, c.attesa]);
+  const perProva = prove.map((p) => new Map(chiaviDi(letture, p).map((c) => [id(c), c])));
+  const cella = (d) => {
+    if (!d) return 'non provata';
+    return d.usabile ? 'sì' : `no: ${d.letta.replaceAll('|', '/') || 'assente'}`;
+  };
   const righe = [];
-  for (const c of prima ?? []) {
-    const stessa = (d) => d.libro === c.libro && d.genere === c.genere && d.attesa === c.attesa;
-    const tutte = [c, ...altre.map((a) => a.find(stessa))];
-    if (tutte.every((d) => d?.usabile)) continue;
-    const cella = (d) => (d?.usabile ? 'sì' : `no: ${d?.letta.replaceAll('|', '/') || 'assente'}`);
-    righe.push([c.libro, c.attesa, ...tutte.map(cella)]);
+  for (const chiave of [...new Set(perProva.flatMap((m) => [...m.keys()]))].sort()) {
+    const tutte = perProva.map((m) => m.get(chiave));
+    if (tutte.every((d) => !d || d.usabile)) continue;
+    const [libro, , attesa] = JSON.parse(chiave);
+    righe.push([libro, attesa, ...tutte.map(cella)]);
   }
   return tabella(['Libro', 'Riga', ...prove.map((p) => `\`${p}\``)], righe);
+}
+
+/** Quante foto erano girate senza dirlo nell'EXIF e quanti tentativi è costato accorgersene. */
+function versi(letture, prove) {
+  return tabella(
+    [
+      'Prova',
+      'Foto',
+      'Già dritte',
+      'Girate',
+      'Girate, giuste al primo tentativo',
+      'Al secondo',
+      'Oltre',
+    ],
+    prove.map((prova) => {
+      const sue = letture.filter((l) => l.prova === prova);
+      const girate = sue.filter((l) => l.rotazione !== 0);
+      const dopo = (n) => girate.filter((l) => l.tentativi.length === n).length;
+      const oltre = girate.length - dopo(1) - dopo(2);
+      return [
+        `\`${prova}\``,
+        sue.length,
+        sue.length - girate.length,
+        girate.length,
+        dopo(1),
+        dopo(2),
+        oltre,
+      ];
+    }),
+  );
 }
 
 export async function scriviRapporto() {
@@ -138,6 +173,7 @@ export async function scriviRapporto() {
       tabella(
         [
           'Prova',
+          'Foto',
           'Colophon',
           'Frontespizio',
           'Copertina',
@@ -152,6 +188,7 @@ export async function scriviRapporto() {
           const tempi = sue.map((l) => l.ms);
           return [
             `\`${prova}\``,
+            sue.length,
             letti(di('colophon')),
             letti(di('frontespizio')),
             letti(di('copertina')),
@@ -162,6 +199,10 @@ export async function scriviRapporto() {
           ];
         }),
       ),
+    );
+
+    pezzi.push(
+      'Le prove con meno foto coprono solo i primi 12 libri, o solo i colophon: le loro percentuali non si confrontano con le altre.',
     );
 
     // Il dettaglio per campo solo per le prove fatte su tutte le foto.
@@ -183,6 +224,12 @@ export async function scriviRapporto() {
           ),
         ]),
       ),
+    );
+
+    pezzi.push(
+      '### Verso delle foto',
+      'Nessuna foto dichiara nell’EXIF di essere girata. Il verso è quello scelto da `leggiFoto`; se fosse sbagliato, i campi di quella foto risulterebbero non letti.',
+      versi(principali, complete),
     );
 
     const confronto = differenze(principali, 'paddle/v5-latin/', 'paddle/v6-tiny/');

@@ -33,7 +33,8 @@ const TESTO_SUFFICIENTE = 25;
  * fotografando dall'alto il telefono sbaglia spesso l'orientamento e non lo scrive nell'EXIF.
  *
  * Le pagine dei libri sono alte: una foto larga è quasi certamente girata, e si parte da lì
- * perché ogni tentativo sul telefono costa secondi.
+ * perché ogni tentativo sul telefono costa secondi. Una foto alta che non si legge è più
+ * probabilmente capovolta che sdraiata.
  */
 export async function leggiFoto(
   motore: MotoreOcr,
@@ -41,7 +42,7 @@ export async function leggiFoto(
   opzioni: Omit<Preparazione, 'rotazione'> = PREPARAZIONE,
 ): Promise<Lettura> {
   const larga = foto.naturalWidth > foto.naturalHeight;
-  const versi: Rotazione[] = larga ? [270, 90, 0] : [0, 270, 90];
+  const versi: Rotazione[] = larga ? [270, 90, 0, 180] : [0, 180, 270, 90];
   const tentativi: Lettura['tentativi'] = [];
   let migliore: { righe: RigaOcr[]; rotazione: Rotazione; credibile: number } | undefined;
   for (const rotazione of versi) {

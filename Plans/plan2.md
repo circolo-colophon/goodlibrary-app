@@ -48,9 +48,11 @@ Lavorare su righe unite con la successiva quando la frase continua. Almeno quest
 | Edizione         | `Prima edizione`, `I edizione`, `1ª edizione`, `Nuova edizione`, con mese, anno e collana |
 | Ristampa         | `Quinta ristampa`, `5ª ristampa`, `Quinta edizione <mese anno>` se è una tiratura, e la sequenza numerica (sotto) |
 | Anno di stampa   | `Finito di stampare nel mese di ... <anno>`                                               |
-| ISBN             | solo se la cifra di controllo è valida                                                    |
+| ISBN             | a 13 o a 10 cifre (anche con `X` finale), con trattini o spazi in mezzo, solo se la cifra di controllo è valida |
 
 - [ ] **Più righe ©**: distinguere opera originale, traduzione ed edizione italiana. L'anno dell'edizione italiana è quello accanto all'editore riconosciuto; il © intestato a una persona è un indizio per l'autore.
+- [ ] **Il © come prima edizione** (deciso dall'utente): vale per `annoPrimaEdizione` solo se è intestato all'editore del libro. Il © di un altro editore, anche più vecchio, non conta.
+- [ ] **Solo il ©, nessuna "prima edizione" nella collana** (deciso dall'utente): `annoEdizione` resta `null`. L'anno del © va soltanto in `annoPrimaEdizione`.
 - [ ] **Più edizioni elencate**: conservarle tutte. `annoPrimaEdizione` è la più vecchia indicata nel libro, `annoEdizione` quella della collana che si ha in mano.
 - [ ] **Tirature chiamate edizioni**: `ristampa` è il numero di tiratura come stampato, anche se l'editore lo chiama "edizione". Con `Prima edizione nella collana: 2007` e `Tredicesima edizione: maggio 2025` si ha `annoEdizione` 2007, `edizione` "Tredicesima edizione", `ristampa` 13, `annoStampa` 2025. Lo stesso vale per una sequenza numerica sotto la parola `Edizione`.
 - [ ] I numeri in lettere si accettano solo se esatti: `tricesima` somiglia a `tredicesima` per oltre il 90%, ma è un errore dell'OCR da segnalare come incerto.
