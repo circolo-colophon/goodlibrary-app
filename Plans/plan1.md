@@ -1,6 +1,6 @@
 # Piano 1 - Prova degli OCR su foto vere
 
-Stato: in corso
+Stato: completato
 Dipende da: 0
 
 ## Obiettivo
@@ -37,7 +37,7 @@ Le foto restano sul computer: `samples/` è esclusa da git.
 
 - [x] Orientamento EXIF, conversione in JPEG/PNG, riduzione del lato lungo (provare 1600, 2200, 3000 px).
 - [x] Scala di grigi, aumento del contrasto locale e correzione della pendenza, ciascuno attivabile separatamente.
-- [ ] Per le foto HEIC locali, conversione nello script con gli strumenti di sistema (`sips` su macOS, ImageMagick su Linux).
+- [ ] _(non serviva: nessuna foto HEIC tra i campioni)_ Per le foto HEIC locali, conversione nello script con gli strumenti di sistema (`sips` su macOS, ImageMagick su Linux).
 
 ### Motori, con interfaccia comune (`src/ocr/motore.ts`)
 
@@ -68,7 +68,7 @@ interface MotoreOcr {
 ### Prova sui telefoni
 
 - [x] Pagina nascosta `#/prova-ocr`: si sceglie una foto e si vedono righe, riquadri e tempo impiegato.
-- [ ] L'utente la prova su un iPhone e un Android veri, con almeno 3 libri.
+- _Spostata nel piano 5 per decisione dell'utente:_ prova su un iPhone e un Android veri, con almeno 3 libri.
 
 ## Come si decide
 
@@ -89,10 +89,10 @@ A parità di risultati vince il motore più leggero.
 - [x] Rapporto completo per entrambi i motori, o spiegazione del perché uno è stato escluso.
 - [x] Tutti i `verita.json` controllati dall'utente.
 - [x] Il motore scelto funziona offline, senza alcuna richiesta di rete verso terzi.
-- [ ] Meno di 15 secondi per foto su un telefono reale.
-- [ ] **La scelta del motore è approvata dall'utente** e riportata in `CLAUDE.md`.
-- [ ] Il motore scartato è rimosso dalle dipendenze.
-- [ ] Utente (dal piano 0): su iPhone l'app si installa (Safari → Condividi → Aggiungi alla schermata Home), si apre dall'icona e funziona in modalità aereo. Annotare cosa riporta "Archivio protetto" in Impostazioni.
+- _Spostato nel piano 5 per decisione dell'utente, **non verificato**:_ meno di 15 secondi per foto su un telefono reale.
+- [x] **La scelta del motore è approvata dall'utente** e riportata in `CLAUDE.md`.
+- [x] Il motore scartato è rimosso dalle dipendenze.
+- _Spostato nel piano 5 per decisione dell'utente, **non verificato**:_ (dal piano 0) su iPhone l'app si installa (Safari → Condividi → Aggiungi alla schermata Home), si apre dall'icona e funziona in modalità aereo. Annotare cosa riporta "Archivio protetto" in Impostazioni.
 
 ## Fuori ambito
 
@@ -100,16 +100,18 @@ Assegnare le righe ai campi, interfaccia definitiva.
 
 ## Note di chiusura
 
-_(provvisorie: il piano è in corso)_
+**Il limite di 15 secondi per foto NON è stato verificato.** Nessuna prova è stata fatta su un telefono: tutti i tempi qui sotto sono di un Mac. Per decisione dell'utente le prove su iPhone e Android (secondi per foto, chiusure della pagina, installazione e modalità aereo su iPhone, "Archivio protetto") sono la prima attività del piano 5, bloccante.
 
-Fatto il 2026-12-28 con 12 libri e 36 foto. Mancano ancora il tredicesimo libro e i tre extra (`colophon-obliqua`, `colophon-buia`, `colophon-curva`): il banco li riconosce dal nome e li riporta in una sezione a parte.
+**Scelta dell'utente: PaddleOCR.js con `v5-latin`.** Tesseract.js, `misto` e `v6-small` sono stati rimossi. `v6-tiny` resta come riserva, solo in `#/prova-ocr` e scaricato solo se lo si sceglie: si tiene o si toglie nel piano 5, visti i tempi.
+
+Fatto il 2026-12-28 con 12 libri e 36 foto. Il tredicesimo libro e i tre extra non sono mai arrivati (`colophon-obliqua`, `colophon-buia`, `colophon-curva`): il banco li riconosce dal nome e li riporta in una sezione a parte.
 
 Tutti i 12 `verita.json` sono controllati. Due valori presi dal libro non compaiono nelle foto (un ISBN e un traduttore) e sono elencati a parte in `nonNelleFoto`, senza contare come errori. Risultati, 3 titoli in cirillico esclusi (nessun motore li legge), `altro` escluso. Dove la tiratura è chiamata "edizione", `edizione` e `ristampa` valgono due campi:
 
 | Motore                           | Colophon | Frontespizio | Copertina | Accenti esatti | Da scaricare |
 | -------------------------------- | -------- | ------------ | --------- | -------------- | ------------ |
 | Tesseract.js, prova migliore     | 87/105   | 42/47        | 24/51     | 0/23           | 3 MB         |
-| PaddleOCR.js, modello `v5-latin` | 100/105  | 46/47        | 50/51     | 22/23          | 21 MB        |
+| **PaddleOCR.js, `v5-latin`**     | 100/105  | 46/47        | 50/51     | 22/23          | 21 MB        |
 | PaddleOCR.js, modello `v6-tiny`  | 104/105  | 45/47        | 50/51     | 16/23          | 15 MB        |
 | PaddleOCR.js, modello `misto`    | 99/105   | 45/47        | 49/51     | 21/23          | 18 MB        |
 
@@ -135,4 +137,9 @@ Scelte e scoperte:
 - Il cirillico (3 titoli originali) non è leggibile con questi modelli.
 - Nessuna foto HEIC tra i campioni: la conversione nello script non è servita e non è stata scritta.
 
-Da fare: controllo dei `verita.json`, prova sui telefoni, scelta del modello, poi rimozione di Tesseract.js e del modello scartato.
+Problemi aperti:
+
+- Tempi e memoria sui telefoni sconosciuti (piano 5).
+- La configurazione è stata scelta sugli stessi 12 libri su cui è misurata: su libri nuovi aspettarsi qualcosa di meno.
+- `npm run build` scarica i modelli dal server di PaddlePaddle, controllandone l'impronta. Se quel server sparisse, la pubblicazione si fermerebbe; il sito già online no.
+- Foto oblique, buie e curve non misurate.

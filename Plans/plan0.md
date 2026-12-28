@@ -59,7 +59,7 @@ Un'app vuota ma vera: si apre da un indirizzo pubblico, si installa su telefono 
 - [x] L'app si apre all'indirizzo `https://<organizzazione>.github.io/goodlibrary-app/` e un ricaricamento su una pagina interna non dà 404.
 - [x] Con la rete staccata, l'app già aperta una volta si riapre.
 - [x] La console non mostra violazioni della CSP.
-- [x] Utente: installazione riuscita su Android e su Mac (Safari → Aggiungi al Dock). La prova su iPhone è spostata nel piano 1.
+- [x] Utente: installazione riuscita su Android e su Mac (Safari → Aggiungi al Dock). La prova su iPhone è spostata nel piano 5.
 - [x] `git ls-files` non contiene foto, token o file `.env`.
 
 ## Fuori ambito
@@ -72,7 +72,7 @@ Sito pubblicato il 2026-12-28 e provato in Chromium e WebKit: ricaricamento di u
 
 Prove dell'utente, 2026-12-28: su Android e su Mac (Safari, Aggiungi al Dock) l'app si installa, si apre dall'icona e funziona senza rete. Su entrambi l'avviso "Nuova versione disponibile" compare e l'aggiornamento riesce; "Archivio protetto" riporta Sì.
 
-Deviazione: la prova di installazione su iPhone non era possibile ora. Per decisione dell'utente è diventata un criterio di accettazione del piano 1.
+Deviazione: la prova di installazione su iPhone non era possibile ora. Per decisione dell'utente è diventata un criterio di accettazione del piano 1, poi spostato nel piano 5.
 
 Scelte fatte:
 
@@ -83,6 +83,6 @@ Scelte fatte:
 
 Problemi aperti:
 
-- iPhone non ancora provato: installazione, uso offline e "Archivio protetto" vanno verificati nel piano 1.
+- iPhone non ancora provato: installazione, uso offline e "Archivio protetto" vanno verificati nel piano 5.
 - Vitest 5 dichiara supporto per Node 22, 24 e 26 ma non 25: in locale con Node 25 funziona, con un avviso. In CI si usa Node 24.
 - `npm audit` segnala 4 vulnerabilità moderate in `workbox-build` e dipendenze (`glob`, `minimatch`). Servono solo a compilare: nell'app pubblicata non entrano.

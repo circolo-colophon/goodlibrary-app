@@ -3,7 +3,10 @@ import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { carica, PRINCIPALI } from './punteggi.mjs';
 
-/** MB da scaricare la prima volta, compressi come li serve Pages: runtime, modelli e codice. */
+/**
+ * MB da scaricare la prima volta, compressi come li serve Pages: runtime, modelli e codice.
+ * Tesseract e `misto` sono stati scartati e tolti: restano le loro letture in samples/.ocr/.
+ */
 const PESI = {
   'tesseract/best_int': 3.2,
   'paddle/v6-tiny': 15.2,

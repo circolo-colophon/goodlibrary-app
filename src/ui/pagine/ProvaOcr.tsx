@@ -59,8 +59,8 @@ export function ProvaOcr() {
               setModello(evento.target.value as ModelloPaddle);
             }}
           >
-            <option value="v5-latin">v5-latin (accenti migliori)</option>
-            <option value="v6-tiny">v6-tiny (più veloce)</option>
+            <option value="v5-latin">v5-latin (quello dell’app)</option>
+            <option value="v6-tiny">v6-tiny (riserva, più veloce)</option>
           </select>
         </label>
       </p>

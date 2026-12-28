@@ -5,6 +5,8 @@ Dipende da: 2, 3
 
 Prima di partire leggere "Per i piani successivi" nelle note di chiusura del piano 3.
 
+**La prima attività è bloccante:** senza le prove sui telefoni non si comincia il resto.
+
 ## Obiettivo
 
 Aggiungere un libro in meno di un minuto, con il telefono in una mano e il libro nell'altra.
@@ -12,8 +14,20 @@ Aggiungere un libro in meno di un minuto, con il telefono in una mano e il libro
 ## Prima di iniziare (utente)
 
 - [ ] Tenere pronti 5 libri **non** usati nei piani 1 e 2, per la prova finale.
+- [ ] Avere a portata di mano un iPhone e un Android per le prove qui sotto.
 
 ## Attività
+
+### Prove sui telefoni (bloccante, dal piano 1)
+
+Il limite di 15 secondi per foto non è mai stato verificato su un telefono. Claude dà i passi esatti, l'utente prova e riporta l'esito; Claude lo annota nelle note di chiusura **prima** di scrivere altro codice.
+
+- [ ] Su un iPhone e un Android, da `#/prova-ocr`, almeno 3 libri con `v5-latin` e poi con `v6-tiny`: **secondi per foto**, separati dalla preparazione del motore.
+- [ ] Annotare se la **pagina si chiude o si ricarica da sola**: su iPhone indica memoria insufficiente.
+- [ ] iPhone: l'app **si installa** (Safari → Condividi → Aggiungi alla schermata Home) e si apre dall'icona.
+- [ ] iPhone: l'app installata funziona in **modalità aereo**. L'OCR va provato in Safari, perché l'app installata non ha la barra degli indirizzi per aprire `#/prova-ocr`.
+- [ ] iPhone: annotare cosa riporta **"Archivio protetto"** in Impostazioni.
+- [ ] Decidere con l'utente. `v5-latin` entro 15 secondi e senza chiusure: si tiene e si toglie `v6-tiny`. Altrimenti si passa a `v6-tiny`. Se nemmeno quello basta, fermarsi: la via principale diventa il testo incollato e il piano va rivisto. Riportare la scelta in `CLAUDE.md`.
 
 ### Foto
 

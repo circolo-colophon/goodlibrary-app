@@ -1,10 +1,12 @@
 import { PaddleOCR } from '@paddleocr/paddleocr-js';
 import { CARTELLA_OCR, type MotoreOcr } from './motore';
 
+/**
+ * `v5-latin` è il modello dell'app. `v6-tiny` è la riserva, offerta solo da `#/prova-ocr` finché
+ * non ci sono i tempi sui telefoni (piano 5): ogni modello si scarica quando lo si usa.
+ */
 export const MODELLI_PADDLE = {
-  misto: ['PP-OCRv6_tiny_det', 'latin_PP-OCRv5_mobile_rec'],
   'v5-latin': ['PP-OCRv5_mobile_det', 'latin_PP-OCRv5_mobile_rec'],
-  'v6-small': ['PP-OCRv6_small_det', 'PP-OCRv6_small_rec'],
   'v6-tiny': ['PP-OCRv6_tiny_det', 'PP-OCRv6_tiny_rec'],
 } as const;
 export type ModelloPaddle = keyof typeof MODELLI_PADDLE;

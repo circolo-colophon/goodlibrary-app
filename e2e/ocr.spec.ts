@@ -1,6 +1,12 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './sito';
 
+/** I file del motore OCR scaricati finora, conservati dal service worker. */
+const scaricati = (pagina: Page) =>
+  pagina.evaluate(async () =>
+    (await (await caches.open('ocr')).keys()).map((r) => r.url.split('/').pop() ?? ''),
+  );
+
 const RIGHE = [
   'Titolo originale: Der Leuchtturm',
   'Traduzione di Anna Verdi',
@@ -56,8 +62,13 @@ test('l’OCR legge una pagina, anche girata e poi senza rete, senza rivolgersi 
     await navigator.serviceWorker.ready;
   });
   await page.goto(`${sito.url}#/prova-ocr`);
+  await expect(page.getByLabel('Modello')).toHaveValue('v5-latin');
+  expect(await scaricati(page)).toEqual([]);
   await scegliFoto(page);
   await controllaLetto(page);
+  const file = await scaricati(page);
+  expect(file).toContain('latin_PP-OCRv5_mobile_rec_onnx_infer.tar');
+  expect(file.filter((nome) => nome.includes('v6'))).toEqual([]);
   await scegliFoto(page, { girata: true });
   await expect(page.getByText('pagina girata di 270°')).toBeVisible();
   await controllaLetto(page);
@@ -68,4 +79,20 @@ test('l’OCR legge una pagina, anche girata e poi senza rete, senza rivolgersi 
   await controllaLetto(page);
   expect(esterne).toEqual([]);
   expect(errori).toEqual([]);
+});
+
+test('il modello di riserva si scarica solo quando lo si sceglie', async ({ page, sito }) => {
+  test.setTimeout(60_000);
+  await page.goto(sito.url);
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.goto(`${sito.url}#/prova-ocr`);
+  await page.getByLabel('Modello').selectOption('v6-tiny');
+  expect(await scaricati(page)).toEqual([]);
+  await scegliFoto(page);
+  await controllaLetto(page);
+  const file = await scaricati(page);
+  expect(file).toContain('PP-OCRv6_tiny_rec_onnx_infer.tar');
+  expect(file.filter((nome) => nome.includes('v5'))).toEqual([]);
 });

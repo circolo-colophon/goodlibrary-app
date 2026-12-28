@@ -2,24 +2,13 @@ import { leggiFoto } from '../../src/ocr/leggi';
 import type { MotoreOcr } from '../../src/ocr/motore';
 import { creaPaddle, type ModelloPaddle } from '../../src/ocr/paddle';
 import { apriFoto } from '../../src/ocr/prepara';
-import { creaTesseract, type Segmentazione } from '../../src/ocr/tesseract';
 
-/**
- * Una prova si descrive con una stringa, per esempio `tesseract/best_int/3/2200/contrasto` o
- * `paddle/v5-latin/2200/zone0.4`: motore, modello, segmentazione (solo Tesseract), lato e ritocchi.
- */
+/** Una prova si descrive con una stringa, `paddle/v5-latin/1600/zone0.4`: modello, lato, ritocchi. */
 async function crea(prova: string): Promise<{ motore: MotoreOcr; resto: string[] }> {
-  const [motore, modello, ...resto] = prova.split('/');
-  if (motore === 'paddle') {
-    const soglia = resto.find((parte) => parte.startsWith('zone'))?.slice(4);
-    const paddle = await creaPaddle(modello as ModelloPaddle, soglia ? Number(soglia) : undefined);
-    return { motore: paddle, resto };
-  }
-  const segmentazione = resto.shift() as Segmentazione;
-  return {
-    motore: await creaTesseract(modello as 'best_int' | 'completo', segmentazione),
-    resto,
-  };
+  const [, modello, ...resto] = prova.split('/');
+  const soglia = resto.find((parte) => parte.startsWith('zone'))?.slice(4);
+  const motore = await creaPaddle(modello as ModelloPaddle, soglia ? Number(soglia) : undefined);
+  return { motore, resto };
 }
 
 let attuale: { prova: string; motore: MotoreOcr; resto: string[]; avvio: number } | undefined;

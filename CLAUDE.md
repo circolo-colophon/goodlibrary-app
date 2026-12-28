@@ -57,7 +57,7 @@ Prima di ogni commit guarda `git status` e `git diff --staged`. Nei test usa col
 - Vite, React, TypeScript in modalità `strict`
 - `vite-plugin-pwa` per installazione e offline
 - Dexie (IndexedDB) per l'archivio locale, Zod per validare i dati
-- Tesseract.js con modello `ita`; PaddleOCR.js come alternativa (si decide nel piano 1)
+- PaddleOCR.js con il modello `v5-latin` (PP-OCRv5_mobile_det + latin_PP-OCRv5_mobile_rec), scelto nel piano 1. `v6-tiny` è la riserva: solo in `#/prova-ocr`, mai scaricata in anticipo, finché il piano 5 non misura i tempi sui telefoni
 - Vitest per i test unitari, Playwright (Chromium e WebKit) per quelli nel browser
 - Biome per lint e formattazione
 
@@ -104,7 +104,7 @@ npm run test:e2e     test nel browser
 npm run check        tipi, lint e test: deve passare prima di ogni commit
 npm run format       corregge formattazione e lint
 npm run icone        rigenera le icone in public/icone/
-npm run ocr:motori   mette motori e modelli OCR in public/ocr/ (esclusa da git)
+npm run ocr:motori   mette motore e modelli OCR in public/ocr/ (esclusa da git)
 npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-latin/1600/zone0.4`
 ```
 
@@ -119,7 +119,8 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 
 - Pages non riscrive gli URL: usa il routing con hash (`#/libri/...`) e `base: '/goodlibrary-app/'`.
 - Pages non permette di impostare header HTTP: niente `SharedArrayBuffer`, quindi WASM a thread singolo. La CSP va in un tag `<meta>`.
-- Tesseract.js restituisce posizioni e altezze delle righe solo chiedendo `{ blocks: true }` come terzo argomento di `recognize`. Di default scarica worker, core e lingua da un CDN: vanno serviti da `public/ocr/`.
+- PaddleOCR.js di default scarica motore e modelli da terzi: ogni percorso va indicato e servito da `public/ocr/`. Importa OpenCV anche nella pagina, dove la CSP lo blocca: gli alias in `vite.config.ts` lo sostituiscono, quello vero sta nel worker.
+- Le righe lunghe che si incurvano verso la rilegatura sfuggono all'OCR (vedi le note del piano 1): il testo di un colophon può mancare di una riga intera.
 - Safari può cancellare i dati dei siti non usati per 7 giorni; le app aggiunte alla schermata Home hanno un conteggio proprio e un archivio separato da Safari. Su iPhone: prima si installa, poi si inserisce il token.
 - Le foto dell'iPhone possono essere HEIC, ruotate via EXIF e molto grandi: normalizzale sempre prima dell'OCR.
 - `api.github.com` può rispondere dalla cache del browser: usa `cache: 'no-store'`.
