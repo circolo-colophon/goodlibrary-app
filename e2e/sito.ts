@@ -1,0 +1,66 @@
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { extname, join, normalize } from 'node:path';
+import { test as base } from '@playwright/test';
+
+const BASE = '/goodlibrary-app/';
+const TIPI: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.png': 'image/png',
+  '.webmanifest': 'application/manifest+json',
+};
+
+export interface Sito {
+  url: string;
+  /** Stacca la rete per davvero: il server smette di rispondere. */
+  spegni(): Promise<void>;
+  /** Da qui in poi il service worker risulta diverso, come dopo una pubblicazione. */
+  pubblicaNuovaVersione(): void;
+}
+
+/** Serve dist/ come GitHub Pages: 404 per i file mancanti, nessuna riscrittura degli URL. */
+async function avvia(): Promise<Sito> {
+  let suffisso = '';
+  const server = createServer(async (richiesta, risposta) => {
+    const percorso = new URL(richiesta.url ?? '/', 'http://localhost').pathname;
+    const relativo = percorso === BASE ? 'index.html' : normalize(percorso).slice(BASE.length);
+    try {
+      if (!percorso.startsWith(BASE)) throw new Error('fuori dal sito');
+      const file = await readFile(join('dist', relativo));
+      // no-store: se una pagina si apre offline è merito del service worker, non della cache HTTP.
+      risposta.writeHead(200, {
+        'content-type': TIPI[extname(relativo)] ?? 'application/octet-stream',
+        'cache-control': 'no-store',
+      });
+      risposta.end(relativo === 'sw.js' ? file.toString() + suffisso : file);
+    } catch {
+      risposta.writeHead(404).end();
+    }
+  });
+  await new Promise<void>((pronto) => server.listen(0, '127.0.0.1', pronto));
+  return {
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}${BASE}`,
+    spegni: () =>
+      new Promise((fatto) => {
+        server.close(() => fatto());
+        server.closeAllConnections();
+      }),
+    pubblicaNuovaVersione: () => {
+      suffisso = `\n// versione successiva ${Date.now()}`;
+    },
+  };
+}
+
+export const test = base.extend<{ sito: Sito }>({
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright richiede la destrutturazione.
+  sito: async ({}, usa) => {
+    const sito = await avvia();
+    await usa(sito);
+    await sito.spegni();
+  },
+});
+
+export { expect } from '@playwright/test';
