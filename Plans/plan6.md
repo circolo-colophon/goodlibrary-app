@@ -10,7 +10,7 @@ Trasformare l'app da strumento di prova in qualcosa che si apre volentieri ogni 
 ## Prima di iniziare (utente)
 
 - [x] Copiare la cartella `samples/stile/` consegnata con questo piano. Contiene le bozze approvate e titoli di libri personali: **resta fuori da git**.
-- [ ] Avere nel ramo `prova` almeno 10 libri aggiunti con l'app. _(7 il 29/12/2026: l'utente ha autorizzato a partire e aggiunge gli altri nel frattempo)_
+- [x] Avere nel ramo `prova` almeno 10 libri aggiunti con l'app. _(10, ricontrollati il 29/12/2026; alla partenza erano 7, con l'autorizzazione dell'utente)_
 
 Il piano 5 può essere ancora `in corso` se mancano solo la prova su iPhone e il tempo per libro. L'utente lo autorizza quando lancia questo piano.
 
@@ -237,6 +237,8 @@ Confermate dall'utente le due scelte su libri abbandonati e riletture.
 - Su telefono alle Statistiche si arriva dal Diario, come in `stile.md`; su computer dalla barra.
 
 ### Parte C, punto 3: Amici (29/12/2026)
+
+Confermate dall'utente le due scelte su ordine delle attività e libri di una persona. Il piano resta in corso per qualche giorno d'uso con un amico sul ramo `prova`.
 
 Provato solo con utenti inventati, in locale: finché nessun altro si collega, sul telefono si vede solo la pagina di chi è solo.
 
