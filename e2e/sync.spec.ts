@@ -175,7 +175,10 @@ test('lo stesso campo cambiato su due dispositivi: decide l’utente', async ({
   await entra(telefono, sito, finto.invita({ login: 'anna' }));
   await apriProva(telefono);
   await aggiungi(telefono, 'Titolo iniziale');
-  await expect(indicatore(telefono)).toHaveText('Aggiornato', { timeout: 10_000 });
+  // Subito dopo il salvataggio l'indicatore può dire ancora "Aggiornato": si guarda su GitHub.
+  await expect
+    .poll(() => finto.cronologia[0], { timeout: 10_000 })
+    .toBe('aggiunge "Titolo iniziale"');
   await entra(computer, sito, finto.invita({ login: 'bruno' }));
   await apriProva(computer);
   // Il computer è senza rete: altrimenti potrebbe ricevere la modifica prima di fare la sua.
