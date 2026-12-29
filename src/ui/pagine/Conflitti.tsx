@@ -30,6 +30,7 @@ const CAMPI: Record<string, string> = {
   isbn: 'ISBN',
   altro: 'Altro',
   copertina: 'Ha la copertina',
+  daCompletare: 'Da completare',
   stato: 'Stato',
   inizio: 'Inizio',
   fine: 'Fine',

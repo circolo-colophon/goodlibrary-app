@@ -58,27 +58,44 @@ export function componiLibreria(
   });
 }
 
-export const FILTRI = ['tutti', 'in-lettura', 'da-leggere', 'letto', 'abbandonato'] as const;
+export const FILTRI = [
+  'tutti',
+  'in-lettura',
+  'da-leggere',
+  'letto',
+  'abbandonato',
+  'da-completare',
+] as const;
 export type Filtro = (typeof FILTRI)[number];
 
 export const statoDi = ({ lettura }: VoceLibreria): Stato | null => lettura?.stato ?? null;
 
 export function conta(voci: VoceLibreria[]): Record<Filtro, number> {
-  const conti = { tutti: voci.length, 'in-lettura': 0, 'da-leggere': 0, letto: 0, abbandonato: 0 };
+  const conti = {
+    tutti: voci.length,
+    'in-lettura': 0,
+    'da-leggere': 0,
+    letto: 0,
+    abbandonato: 0,
+    'da-completare': 0,
+  };
   for (const voce of voci) {
     const stato = statoDi(voce);
     if (stato) conti[stato]++;
+    if (voce.libro.daCompletare) conti['da-completare']++;
   }
   return conti;
 }
+
+const passa = (voce: VoceLibreria, filtro: Filtro): boolean =>
+  filtro === 'tutti' ||
+  (filtro === 'da-completare' ? voce.libro.daCompletare : statoDi(voce) === filtro);
 
 /** Tutte le parole cercate devono esserci, in qualunque ordine e anche solo in parte. */
 export function filtra(voci: VoceLibreria[], filtro: Filtro, cercato = ''): VoceLibreria[] {
   const parole = perConfronto(cercato).split(' ').filter(Boolean);
   return voci.filter(
-    (voce) =>
-      (filtro === 'tutti' || statoDi(voce) === filtro) &&
-      parole.every((parola) => voce.testo.includes(parola)),
+    (voce) => passa(voce, filtro) && parole.every((parola) => voce.testo.includes(parola)),
   );
 }
 

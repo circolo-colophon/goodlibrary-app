@@ -76,6 +76,8 @@ const libro = z.looseObject({
   copertinaDa: login.nullable().default(null),
   /** Ritagliata sui bordi del libro; `false` se è la foto intera, `null` se non si sa. */
   copertinaDritta: z.boolean().nullable().default(null),
+  /** Salvato in fretta: mancano ancora i dati di frontespizio e colophon. Lo vede solo il padrone. */
+  daCompletare: z.boolean().default(false),
   /** Di chi è il libro: solo lui lo modifica. Manca finché non ci si è collegati la prima volta. */
   creatoDa: login.nullable().default(null),
   creatoIl: momento,

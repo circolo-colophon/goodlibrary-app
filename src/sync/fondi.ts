@@ -38,7 +38,8 @@ const AUTOMATICI = [
   'modificatoIl',
   'recensitoIl',
 ];
-const SULLA_COPERTINA = ['copertinaDa', 'copertinaDritta'];
+/** Non si chiedono: vale la modifica più recente. */
+const PIU_RECENTI = ['copertinaDa', 'copertinaDritta', 'daCompletare'];
 
 export function fondi<T extends Tipo>(
   tipo: T,
@@ -58,8 +59,8 @@ export function fondi<T extends Tipo>(
       dati[campo] = fondiInsieme(b[campo], l[campo], r[campo]);
     else if (stessoValore(l[campo], r[campo]) || invariato(b[campo], r[campo])) metti(campo, l);
     else if (invariato(b[campo], l[campo])) metti(campo, r);
-    // Chi ha messo la copertina e se è dritta non si chiedono: si chiede quale delle due immagini tenere.
-    else if (tipo === 'libri' && SULLA_COPERTINA.includes(campo)) metti(campo, piuRecente(l, r));
+    // Della copertina si chiede solo quale delle due immagini tenere.
+    else if (tipo === 'libri' && PIU_RECENTI.includes(campo)) metti(campo, piuRecente(l, r));
     else conflitti.push({ campo, locale: l[campo], remoto: r[campo] });
   }
   fondiAutomatici(dati, l, r);

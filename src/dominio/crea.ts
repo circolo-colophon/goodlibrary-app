@@ -71,21 +71,39 @@ export const conCopertina = (
 export const giaDritta = ({ copertinaDritta, copertinaDa }: Libro): boolean =>
   copertinaDritta ?? copertinaDa !== null;
 
+/** Ciò che vale per ogni edizione di un'opera. */
+export const datiOpera = ({ titolo, autori, titoloOriginale, generi }: Libro) => ({
+  titolo,
+  autori,
+  titoloOriginale,
+  generi,
+});
+
 /**
  * La copia di un libro di un altro, per la libreria di `login`: stessi dati, ma da qui in poi
- * indipendente. `copertina` dice se c'è un'immagine da portare con sé.
+ * indipendente. Ristampa e anno di stampa restano vuoti: sono della copia di carta dell'altro.
+ * `copertina` dice se c'è un'immagine da portare con sé, `dritta` se è già ritagliata sui bordi.
  */
 export function copiaLibro(
   libro: Libro,
   copertina: boolean,
   login: string,
   quando = new Date(),
+  dritta = giaDritta(libro),
 ): Libro {
   // Una versione più recente può avere dati che questa non saprebbe copiare bene.
   assicuraModificabile(libro);
   const copiaDi = origineDi(libro);
   return creaLibro(
-    { ...libro, copiaDi, copertina, copertinaDritta: giaDritta(libro) },
+    {
+      ...libro,
+      ristampa: null,
+      annoStampa: null,
+      copiaDi,
+      copertina,
+      copertinaDritta: dritta,
+      daCompletare: false,
+    },
     login,
     quando,
   );

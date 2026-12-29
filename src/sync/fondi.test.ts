@@ -55,6 +55,18 @@ describe('fusione campo per campo', () => {
     }
   });
 
+  it('completare un libro mentre un altro dispositivo lo modifica non chiede nulla', () => {
+    const veloce = { ...base, daCompletare: true };
+    const completo = { ...veloce, editore: 'Del Molo', daCompletare: false };
+    const altro = { ...veloce, pagine: 100, modificatoIl: '2026-12-28T11:00:00Z' };
+    for (const prima of [veloce, null]) {
+      const { dati, conflitti } = fondi('libri', prima, completo, altro);
+      expect(conflitti.map(({ campo }) => campo)).not.toContain('daCompletare');
+      if (prima)
+        expect(dati).toMatchObject({ editore: 'Del Molo', pagine: 100, daCompletare: false });
+    }
+  });
+
   it('la data della recensione segue la recensione che resta, e non si chiede', () => {
     const prima = creaLettura({ libroId: base.id, utente: 'anna', stato: 'letto' }, ieri);
     const [alle10, alle11] = [new Date('2026-12-28T10:00:00Z'), new Date('2026-12-28T11:00:00Z')];

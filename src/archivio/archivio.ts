@@ -6,7 +6,7 @@ import { senzaMetadati } from '../dominio/jpeg';
 import { idDi, percorsoCopertina, percorsoDi } from '../dominio/percorsi';
 import type { Dati, Lettura, Libro, Stato, Tipo, Utente } from '../dominio/schemi';
 import { shaDiGit } from '../dominio/sha';
-import { eMio, trovaStesso } from '../dominio/stesso';
+import { eMio, origineDi, trovaStesso } from '../dominio/stesso';
 import type { z } from '../dominio/zod';
 import { copiaCopertina, ripristinaCopertina } from './copertine';
 import {
@@ -23,6 +23,7 @@ import { attivi, dimenticaCopertine, vede } from './visibili';
 
 const DI_ALTRI = 'Questo è di un’altra persona: puoi solo guardarlo.';
 const CANCELLATO = 'Nel frattempo questo libro è stato cancellato.';
+const GIA_MIO = 'Questo libro è già tra i tuoi.';
 
 /** Ognuno modifica solo la propria libreria. */
 export class ErroreNonTuo extends Error {
@@ -50,6 +51,8 @@ export interface Cancellazione {
 export interface Nuovo {
   libro: Dati['libri'];
   copertina?: Blob | null | undefined;
+  /** A che punto è chi lo aggiunge, se l'ha già detto. */
+  lettura?: Dati['letture'] | null | undefined;
   /** Da aggiungere al registro degli errori di lettura, che resta su questo dispositivo. */
   registro?: unknown;
 }
@@ -155,23 +158,10 @@ export class Archivio {
     quando = new Date(),
   ): Promise<{ libro: Libro; lettura: Lettura }> {
     return this.#deposito.transazione('scrittura', async (t) => {
-      const io = await chiUsa(t);
-      if (!io) throw new Error('Per aggiungere questo libro ai tuoi, prima collegati.');
-      const righe = (await t.libri.tutte()).filter((voce) => !voce.cancellato);
-      const riga = righe.find((voce) => voce.id === id);
-      if (!riga) throw new Error(CANCELLATO);
-      const originale = leggi('libri', riga.dati);
-      // L'amicizia può essere finita mentre si guardava la pagina.
-      if (!(await vede(t, originale.creatoDa))) throw new Error(CANCELLATO);
-      const miei = leggibili('libri', righe).dati.filter((libro) => eMio(libro, io));
-      if (trovaStesso(miei)(originale).length) throw new Error('Questo libro è già tra i tuoi.');
-
-      const immagine = await t.copertine.leggi(id);
-      const copertina = immagine && !immagine.cancellato ? immagine : null;
-      const libro = daScrivere('libri', copiaLibro(originale, copertina !== null, io, quando));
+      const { originale, io, miei } = await daCopiare(t, id);
+      if (trovaStesso(miei)(originale).length) throw new Error(GIA_MIO);
+      const libro = await scriviCopia(t, originale, io, quando, null);
       const lettura = creaLettura({ libroId: libro.id, utente: io, stato, inizio }, quando);
-      await scriviVoce(t, 'libri', libro);
-      if (copertina) await copiaCopertina(t, copertina, libro.id);
       await scriviVoce(t, 'letture', lettura);
       return { libro, lettura };
     });
@@ -409,19 +399,67 @@ export class Archivio {
    * Salva un libro nuovo ed elimina le bozze da cui viene, tutto insieme o niente: se l'app si
    * chiude a metà non restano né un libro doppio né le foto delle pagine interne.
    */
-  async conferma({ libro, copertina, registro }: Nuovo, bozze: string[]): Promise<void> {
+  async conferma({ libro, copertina, lettura, registro }: Nuovo, bozze: string[]): Promise<void> {
     const valido = daScrivere('libri', libro);
     const jpeg = copertina && senzaMetadati(new Uint8Array(await copertina.arrayBuffer()));
     await this.#deposito.transazione('scrittura', async (t) => {
       await assicuraMio(t, 'libri', valido);
       await scriviVoce(t, 'libri', valido);
       if (jpeg) await scriviCopertina(t, valido.id, jpeg);
-      if (registro !== undefined) {
-        const prima = (await t.meta.leggi(REGISTRO))?.valore;
-        const valore = [...(Array.isArray(prima) ? prima : []), registro];
-        await t.meta.scrivi({ id: REGISTRO, valore });
+      if (lettura) await scriviVoce(t, 'letture', daScrivere('letture', lettura));
+      await chiudiBozze(t, registro, bozze);
+    });
+  }
+
+  /**
+   * Come «Anch'io», ma partendo dalla foto della propria copia: `copertina` è quella foto, oppure
+   * `'sua'` per tenere quella dell'amico. Di un'altra edizione che ho già non dice nulla: chi
+   * arriva qui ha guardato le due copertine.
+   */
+  async confermaCopia(
+    id: string,
+    {
+      copertina,
+      lettura,
+      registro,
+    }: {
+      copertina: { jpeg: Blob; dritta: boolean } | 'sua';
+      lettura: { stato: Stato; inizio: string | null; voto: number | null } | null;
+      registro: (libro: Libro) => unknown;
+    },
+    bozze: string[],
+    quando = new Date(),
+  ): Promise<{ libro: Libro; lettura: Lettura | null }> {
+    const mia = copertina !== 'sua' && {
+      dati: senzaMetadati(new Uint8Array(await copertina.jpeg.arrayBuffer())),
+      dritta: copertina.dritta,
+    };
+    return this.#deposito.transazione('scrittura', async (t) => {
+      const { originale, io, miei } = await daCopiare(t, id);
+      if (miei.some((libro) => origineDi(libro) === origineDi(originale))) {
+        throw new Error(GIA_MIO);
       }
-      for (const id of bozze) await t.bozze.elimina(id);
+      const libro = await scriviCopia(t, originale, io, quando, mia || null);
+      const sua = lettura && creaLettura({ ...lettura, libroId: libro.id, utente: io }, quando);
+      if (sua) await scriviVoce(t, 'letture', sua);
+      await chiudiBozze(t, registro(libro), bozze);
+      return { libro, lettura: sua };
+    });
+  }
+
+  /** Aggiorna un proprio libro con ciò che si è letto dalle foto, ed elimina la bozza. */
+  async completa(
+    id: string,
+    cambia: (attuale: Libro) => Libro,
+    registro: unknown,
+    bozze: string[],
+  ): Promise<void> {
+    await this.#deposito.transazione('scrittura', async (t) => {
+      await mioLibro(t, id, await chiUsa(t));
+      const riga = await t.libri.leggi(id);
+      if (!riga) throw new Error(CANCELLATO);
+      await scriviVoce(t, 'libri', daScrivere('libri', cambia(leggi('libri', riga.dati))));
+      await chiudiBozze(t, registro, bozze);
     });
   }
 
@@ -452,6 +490,48 @@ function leggibili<T extends Tipo>(tipo: T, voci: Voce<Dati[T]>[]): Elenco<Dati[
     }
   }
   return elenco;
+}
+
+/** Il libro di un altro che si vuole copiare, se si può vedere, e i miei. */
+async function daCopiare(t: Tabelle, id: string) {
+  const io = await chiUsa(t);
+  if (!io) throw new Error('Per aggiungere questo libro ai tuoi, prima collegati.');
+  const righe = (await t.libri.tutte()).filter((voce) => !voce.cancellato);
+  const riga = righe.find((voce) => voce.id === id);
+  if (!riga) throw new Error(CANCELLATO);
+  const originale = leggi('libri', riga.dati);
+  // L'amicizia può essere finita mentre si guardava la pagina.
+  if (!(await vede(t, originale.creatoDa))) throw new Error(CANCELLATO);
+  const miei = leggibili('libri', righe).dati.filter((libro) => eMio(libro, io));
+  return { originale, io, miei };
+}
+
+/** Senza una foto mia si porta dietro la copertina dell'originale. */
+async function scriviCopia(
+  t: Tabelle,
+  originale: Libro,
+  io: string,
+  quando: Date,
+  mia: { dati: Uint8Array<ArrayBuffer>; dritta: boolean } | null,
+): Promise<Libro> {
+  const sua = mia ? undefined : await t.copertine.leggi(originale.id);
+  const immagine = sua && !sua.cancellato ? sua : null;
+  const presente = mia !== null || immagine !== null;
+  const libro = daScrivere('libri', copiaLibro(originale, presente, io, quando, mia?.dritta));
+  await scriviVoce(t, 'libri', libro);
+  if (mia) await scriviCopertina(t, libro.id, mia.dati);
+  else if (immagine) await copiaCopertina(t, immagine, libro.id);
+  return libro;
+}
+
+/** Il libro è salvato: si annota com'è andata e si buttano le foto. */
+async function chiudiBozze(t: Tabelle, registro: unknown, bozze: string[]): Promise<void> {
+  if (registro !== undefined) {
+    const prima = (await t.meta.leggi(REGISTRO))?.valore;
+    const valore = [...(Array.isArray(prima) ? prima : []), registro];
+    await t.meta.scrivi({ id: REGISTRO, valore });
+  }
+  for (const id of bozze) await t.bozze.elimina(id);
 }
 
 /** Perché su un libro non si può scrivere; `null` se è mio e c'è ancora. */

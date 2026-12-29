@@ -1,6 +1,7 @@
 import { type Cerchia, cerchia, incerto, maiEntrato, type Relazione } from '../dominio/amicizie';
 import { leggi } from '../dominio/formato';
 import type { Dati, Lettura, Libro, Tipo, Utente } from '../dominio/schemi';
+import { eMio } from '../dominio/stesso';
 import { z } from '../dominio/zod';
 import type { Deposito, Tabelle, Voce } from './deposito';
 import { chiUsa, STATO_SYNC } from './identita';
@@ -35,6 +36,10 @@ async function gestoreNoto(t: Tabelle): Promise<string | null> {
   const riga = await t.meta.leggi(STATO_SYNC);
   return statoSync.safeParse(riga?.valore).data?.circolo.dati.gestisce ?? null;
 }
+
+/** Che un libro sia da completare riguarda solo chi ce l'ha. */
+const daMostrare = (libro: Libro, io: string | null): Libro =>
+  libro.daCompletare && !eMio(libro, io) ? { ...libro, daCompletare: false } : libro;
 
 const vive = <D>(voci: Voce<D>[]) => voci.filter((voce) => !voce.cancellato);
 
@@ -137,7 +142,7 @@ export class Visibili {
       return {
         io,
         gestisce,
-        libri: dati.libri.flatMap((voce) => voce.dati ?? []),
+        libri: dati.libri.flatMap((voce) => (voce.dati ? daMostrare(voce.dati, io) : [])),
         letture: dati.letture.flatMap((voce) => voce.dati ?? []),
         // `copie` parla di libri: di chi non è un amico non deve uscire da qui.
         utenti: utenti.map((u) => (cerchia.vede(u.login) ? u : { ...u, copie: [] })),
@@ -165,13 +170,22 @@ export class Visibili {
     return this.#deposito.transazione('lettura', async (t) => {
       const riga = await t.libri.leggi(id);
       if (!riga || riga.cancellato || !(await vede(t, riga.dati.creatoDa))) return null;
-      return leggi('libri', riga.dati);
+      return daMostrare(leggi('libri', riga.dati), await chiUsa(t));
     });
   }
 
   /** Se si può mostrare la copertina di questo libro. */
   copertina(libroId: string): Promise<boolean> {
     return this.#deposito.transazione('lettura', (t) => vedeCopertina(t, libroId));
+  }
+
+  /** L'immagine, se è già su questo dispositivo: non la scarica. */
+  immagine(libroId: string): Promise<Blob | null> {
+    return this.#deposito.transazione('lettura', async (t) => {
+      const voce = await t.copertine.leggi(libroId);
+      if (!voce?.dati || voce.cancellato || !(await vedeCopertina(t, libroId))) return null;
+      return new Blob([voce.dati], { type: 'image/jpeg' });
+    });
   }
 
   /** Una mia lettura, com'è adesso. */

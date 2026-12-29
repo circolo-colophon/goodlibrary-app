@@ -7,10 +7,13 @@ type Ascoltatore = (cambiate: ReadonlySet<NomeTabella>) => void;
 
 /** Riga di `meta` con i colori ricavati dalle copertine: si possono sempre ricalcolare. */
 export const COLORI = 'colori-copertine';
+/** Riga di `meta` con le impronte delle copertine, per riconoscere un libro già presente. */
+export const IMPRONTE = 'impronte-copertine';
+const SILENZIOSE = [COLORI, IMPRONTE];
 
 /**
  * Avvisa quando i dati cambiano, e in quali tabelle, anche se a cambiarli è stata un'altra scheda
- * aperta. Le bozze e i colori delle copertine non contano: si riscrivono spesso, e ogni avviso fa
+ * aperta. Le bozze, i colori e le impronte delle copertine non contano: si riscrivono spesso, e ogni avviso fa
  * rileggere l'intera libreria.
  */
 export class DepositoOsservato implements Deposito {
@@ -47,7 +50,7 @@ export class DepositoOsservato implements Deposito {
           nome === 'bozze'
             ? tabelle[nome]
             : spia(tabelle[nome], (id) => {
-                if (nome !== 'meta' || id !== COLORI) cambiate.add(nome);
+                if (nome !== 'meta' || !SILENZIOSE.includes(id)) cambiate.add(nome);
               }),
         ]),
       );

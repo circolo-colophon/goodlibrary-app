@@ -7,6 +7,7 @@ export const NOMI_FILTRI: Record<Filtro, string> = {
   'da-leggere': 'Da leggere',
   letto: 'Letti',
   abbandonato: 'Abbandonati',
+  'da-completare': 'Da completare',
 };
 
 export const NOMI_ORDINI: Record<Ordine, string> = {
