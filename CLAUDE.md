@@ -78,14 +78,14 @@ library/
   public/aspetto.js    sceglie l'aspetto prima del primo disegno; blocca la pagina, tenerlo minimo
   scripts/             banco di prova e strumenti da riga di comando
   src/
-    dominio/           tipi, schemi Zod, normalizzazione. Codice puro. `stesso.ts`: di chi è un libro, e se due sono lo stesso. `amicizie.ts`: chi è amico di chi
+    dominio/           tipi, schemi Zod, normalizzazione. Codice puro. `stesso.ts`: di chi è un libro, e se due sono lo stesso. `ritrova.ts`: se un libro appena fotografato c'è già, dal testo o dall'`impronta.ts` della copertina. `amicizie.ts`: chi è amico di chi
     ocr/               adattatori OCR e preparazione delle immagini
     estrazione/        da righe OCR a campi candidati. Codice puro
     archivio/          Dexie; `identita.ts` dice chi usa il dispositivo, `visibili.ts` è l'unico filtro su ciò che è di altri
     sync/              client GitHub e fusione; `invito.ts` (codice dei link), `chiave.ts` (rinnovo cifrato), `circolo.ts` (`circolo.json`)
     ui/                componenti e pagine
       amici/           «Anch'io», richieste di amicizia, frase su chi gestisce; attività in `dominio/amici.ts`
-      aggiungi/        libro dalle foto: `sessione.ts` (bozza e letture), `scheda.ts` (campi, codice puro)
+      aggiungi/        libro dalle foto: `sessione.ts` (bozza e letture), `scheda.ts` (campi, codice puro), `modulo.tsx` (campi e barra comuni ai passi), `GiaPresente.tsx` (avviso «ce l'hai già»), `impronte.ts` (impronte conservate)
       copertina/       editor degli angoli, anteprima; `elabora.ts` va dalla foto alla copertina da salvare
       diario/          ciò che Diario e Statistiche hanno in comune; i conti stanno in `dominio/diario.ts`
       inviti/          link, codice QR, chiave del circolo; `codice.ts` toglie l'invito dall'indirizzo
@@ -122,6 +122,7 @@ npm run ocr:motori   mette motore e modelli OCR in public/ocr/ (esclusa da git)
 npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-latin/1600/zone0.4`
                      precisione dei campi estratti: `npm run ocr:bench -- --campi sviluppo`
                      solo un gruppo di libri: `--gruppo sviluppo`
+                     doppioni trovati e falsi allarmi: `npm run ocr:bench -- --doppioni`; `--rifai` se cambia la ricerca dei bordi
 ```
 
 ## Git
@@ -148,6 +149,11 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - Dentro una transazione dell'archivio non si può usare `crypto.subtle`, che è asincrono: gli SHA di git si calcolano con `dominio/sha.ts`.
 - La prima lettura OCR usa la foto originale, non il JPEG ridotto della bozza: leggere quello peggiora un po' i campi estratti.
 - Le scritture nella tabella `bozze` non avvisano le altre schede e non ridisegnano la pagina: la bozza si legge solo attraverso `ui/aggiungi/sessione.ts`.
+- Ci sono due sessioni: `sessione` per un libro nuovo e `completamento` per uno già salvato. I componenti di `ui/aggiungi/` usano `useSessioneAttuale()`, mai `sessione` direttamente.
+- Le soglie di `dominio/ritrova.ts` e i pesi di `dominio/impronta.ts` sono misurati: chi li cambia rifà `--doppioni`. Cambiando la forma dell'impronta deve cambiare la sua lunghezza, così quelle conservate si scartano.
+- L'immagine da sola non fa scattare l'avviso se titolo e autore si leggono bene e sono di un altro libro: le collane hanno la stessa grafica.
+- `daCompletare` di un amico esce da `visibili` sempre falso. `ristampa` e `annoStampa` non si copiano mai da un altro libro.
+- Dopo il salvataggio `PrendiFoto` non deve chiamare `sessione.inizia()` al tocco: la pagina cambierebbe e la foto andrebbe persa. L'ora del tocco si passa ad `aggiungiFoto`.
 - I test e2e di Aggiungi usano il motore finto di `e2e/libroInventato.ts`. Prima di un `page.evaluate` che cerca un elemento, aspettalo: `evaluate` non attende che la pagina sia disegnata.
 - I test di sincronizzazione usano `sync/githubFinto.ts`. Per cercare più a fondo: `VITE_DAL=1000 VITE_SEMI=2000 npx vitest run casuale`.
 - La CSP vieta gli script in linea e i font `data:`: per questo l'aspetto si legge in `public/aspetto.js` e Vite non incorpora i `.woff2`.
@@ -182,6 +188,7 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - La ricerca dei bordi (`dominio/bordi.ts`) va usata sulle foto, non sulle copertine già ritagliate: lì scambia le cornici stampate per il bordo. Le soglie sono tarate sulle 20 foto di `samples/`.
 - Safari non dà il fuoco ai pulsanti con un clic: nei test e2e sul ritorno del fuoco apri con `press('Enter')`.
 - I colori dei dorsi stanno solo in locale (tabella `meta`) e si ricalcolano quando cambia `modificatoIl` del libro: chi cambia una copertina deve aggiornarlo.
+- Anche le impronte delle copertine stanno solo in `meta` e seguono `modificatoIl`. Le righe elencate in `SILENZIOSE` (`depositoOsservato.ts`) non fanno ridisegnare la pagina.
 - `#/prova-libreria` mostra 2.000 libri inventati, solo in memoria: serve a provare la fluidità senza toccare l'archivio.
 - Griglia e mensole disegnano solo ciò che è vicino allo schermo: nei test e2e che contano i libri serve uno schermo alto.
 - `test.use({ serviceWorkers: 'block' })` fa scrivere all'app "Service worker non registrato": nei test non è un errore.
