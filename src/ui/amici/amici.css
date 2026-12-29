@@ -58,3 +58,49 @@
 .invita {
   margin-top: 2rem;
 }
+
+/* Persone con cui non si è amici: solo il nome e ciò che si può fare. */
+.legami {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legami > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--bordo);
+}
+
+.legami strong {
+  overflow-wrap: anywhere;
+}
+
+.legami .azioni {
+  margin: 0;
+}
+
+.altre-persone {
+  margin: 2rem 0 1rem;
+}
+
+.sotto-amico {
+  margin-bottom: 1.25rem;
+}
+
+.esito:focus {
+  outline: none;
+}
+
+.da-sapere {
+  max-width: 40rem;
+  margin-top: 0;
+}
+
+.da-sapere p {
+  margin-top: 0;
+}

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import type { Lettura, Libro } from '../src/dominio/schemi';
+import type { Amicizie, Lettura, Libro } from '../src/dominio/schemi';
 import type { Sito } from './sito';
 
 // Libri inventati scritti direttamente nell'archivio, come se ci fossero già da tempo.
@@ -69,11 +69,17 @@ export async function apriLibreria(
     rotta = '#/libri',
     collegato = true,
     amici = { bea: 'Bea' },
+    amicizie = {},
+    gestisce = null,
   }: {
     rotta?: string;
     collegato?: boolean;
     /** Login e nome di chi altro usa la libreria; `{}` per essere soli. */
     amici?: Record<string, string>;
+    /** Che cosa ha deciso ognuno, per login. Chi non c'è è amico di tutti quelli come lui. */
+    amicizie?: Record<string, Amicizie>;
+    /** Chi amministra il circolo. */
+    gestisce?: string | null;
   } = {},
 ) {
   await pagina.context().route('https://api.github.com/**', (r) => r.abort('internetdisconnected'));
@@ -87,7 +93,7 @@ export async function apriLibreria(
     .first()
     .waitFor();
   await pagina.evaluate(
-    async ({ libri, collegato, login, amici }) => {
+    async ({ libri, collegato, login, amici, amicizie, gestisce }) => {
       const attendi = <T>(richiesta: IDBRequest<T>) =>
         new Promise<T>((risolvi, rifiuta) => {
           richiesta.onsuccess = () => risolvi(richiesta.result);
@@ -153,9 +159,24 @@ export async function apriLibreria(
         }
       });
       for (const [chi, nome] of Object.entries({ [login]: 'Anna', ...amici })) {
-        t.objectStore('utenti').put(voce(chi, { schema: 1, login: chi, nome, copie: [] }));
+        const sue = amicizie[chi] ?? { diPrima: true, verso: {} };
+        const utente = { schema: 1, login: chi, nome, copie: [], amicizie: sue };
+        t.objectStore('utenti').put(voce(chi, utente));
       }
       for (const [id, dati] of copertine) t.objectStore('copertine').put(voce(id, dati));
+      if (gestisce) {
+        const dati = { versione: 1, servizio: 'circolo-bot', impronta: '0'.repeat(16), gestisce };
+        const valore = {
+          ramo: 'prova',
+          commit: '0',
+          albero: '0',
+          schema: 1,
+          conSchema: true,
+          scarti: [],
+          circolo: { sha: '0', dati },
+        };
+        t.objectStore('meta').put({ id: 'sync', valore });
+      }
       if (collegato) {
         const valore = { token: `github_pat_${'x'.repeat(40)}`, login, nome: 'Anna' };
         t.objectStore('meta').put({ id: 'accesso', valore });
@@ -165,7 +186,7 @@ export async function apriLibreria(
       });
       db.close();
     },
-    { libri, collegato, login: LOGIN, amici },
+    { libri, collegato, login: LOGIN, amici, amicizie, gestisce },
   );
   await pagina.goto(`${sito.url}${rotta}`);
   await pagina.reload();

@@ -1,17 +1,20 @@
 import { useMemo, useState } from 'react';
 import { type Amico, type Attivita, amiciDi, attivita } from '../../dominio/amici';
+import type { Relazione } from '../../dominio/amicizie';
 import { dataInParole } from '../../dominio/date';
 import { primeParole } from '../../dominio/diario';
 import type { Libro } from '../../dominio/schemi';
 import { eMio, trovaStesso } from '../../dominio/stesso';
 import { AnchIo } from '../amici/AnchIo';
-import { useTutti } from '../amici/dati';
+import { ChiGestisce } from '../amici/ChiGestisce';
+import { type Decidi, Legame, useDecidi } from '../amici/Legame';
 import { colori, servizio, useSync } from '../dati';
 import { Copertina } from '../libreria/Copertina';
 import type { Fonte } from '../libreria/colori';
 import { autoriDi, quantiLibri, votoInTesto } from '../libreria/testi';
 import { indirizzoAmico, indirizzoLibro } from '../rotte';
 import { Stelle } from '../Voto';
+import { useVisibili } from '../visibili';
 import '../libreria/libreria.css';
 import '../diario/diario.css';
 import '../amici/amici.css';
@@ -20,38 +23,110 @@ const fonte: Fonte = { copertina: (id) => servizio.copertina(id), colori };
 /** Quante attività si mostrano per volta: ognuna ha la sua copertina da caricare. */
 const PER_VOLTA = 30;
 
+/** Una persona del circolo che non è un amico: se ne sa solo il nome. */
+interface Altro {
+  login: string;
+  nome: string;
+  relazione: Exclude<Relazione, 'amici'>;
+}
+
 export function Amici() {
   const { login, fase, ultima, circolo } = useSync();
-  const dati = useTutti();
+  const dati = useVisibili();
+  const { decidi, messaggio } = useDecidi();
   const pronti = useMemo(() => {
     if (!dati) return null;
-    const { libri, letture, utenti } = dati;
+    const { libri, letture, utenti, relazioni } = dati;
+    const altri: Altro[] = [];
+    for (const { login, nome } of utenti) {
+      const relazione = relazioni.get(login);
+      if (!relazione || relazione === 'amici') continue;
+      if (!circolo?.usciti.includes(login)) altri.push({ login, nome, relazione });
+    }
+    altri.sort((a, b) => a.nome.localeCompare(b.nome, 'it') || (a.login < b.login ? -1 : 1));
+    const amici = utenti.filter((u) => relazioni.get(u.login) === 'amici');
     return {
-      amici: amiciDi(libri, letture, utenti, login),
+      amici: amiciDi(libri, letture, amici, login),
+      ricevute: altri.filter(({ relazione }) => relazione === 'ricevuta'),
+      altri: altri.filter(({ relazione }) => relazione !== 'ricevuta'),
       notizie: attivita(libri, letture, login),
       miei: trovaStesso(libri.filter((libro) => eMio(libro, login))),
     };
-  }, [dati, login]);
+  }, [dati, login, circolo]);
   if (!pronti || fase === 'avvio') return null;
   if (!login) return <DaCollegare />;
-  const { amici, notizie, miei } = pronti;
-  if (!amici.length) return <Solo scaricata={ultima !== null} />;
+  const { amici, ricevute, altri, notizie, miei } = pronti;
+  const solo = !amici.length && !ricevute.length && !altri.length;
   return (
     <>
-      <ul className="amici">
-        {amici.map((amico) => (
-          <li key={amico.login}>
-            <a href={indirizzoAmico(amico.login)}>
-              <strong>{amico.nome}</strong>
-              <span>{quantiInComune(amico)}</span>
-              {circolo?.usciti.includes(amico.login) && <small>Non è più nel circolo</small>}
-            </a>
-          </li>
-        ))}
-      </ul>
-      <Notizie notizie={notizie} amici={amici} miei={miei} />
+      {messaggio}
+      {ricevute.length > 0 && <Richieste ricevute={ricevute} decidi={decidi} />}
+      {solo ? (
+        <Solo scaricata={ultima !== null} />
+      ) : amici.length ? (
+        <>
+          <h2>I tuoi amici</h2>
+          <ul className="amici">
+            {amici.map((amico) => (
+              <li key={amico.login}>
+                <a href={indirizzoAmico(amico.login)}>
+                  <strong>{amico.nome}</strong>
+                  <span>{quantiInComune(amico)}</span>
+                  {circolo?.usciti.includes(amico.login) && <small>Non è più nel circolo</small>}
+                </a>
+              </li>
+            ))}
+          </ul>
+          <Notizie notizie={notizie} amici={amici} miei={miei} />
+        </>
+      ) : (
+        <>
+          <h2>Ancora nessun amico</h2>
+          <p>
+            Chiedi l’amicizia a chi conosci: se accetta, qui trovi la sua libreria, che cosa sta
+            leggendo, i voti e le recensioni.
+          </p>
+        </>
+      )}
+      {altri.length > 0 && <AltrePersone altri={altri} decidi={decidi} />}
+      <ChiGestisce />
       <Invita />
     </>
+  );
+}
+
+function Richieste({ ricevute, decidi }: { ricevute: Altro[]; decidi: Decidi }) {
+  return (
+    <section aria-labelledby="richieste" className="scheda">
+      <h2 id="richieste">
+        {ricevute.length === 1 ? 'Una richiesta di amicizia' : 'Richieste di amicizia'}
+      </h2>
+      <p>Se accetti, vi vedete a vicenda: libri, voti, recensioni e attività.</p>
+      <Persone persone={ricevute} decidi={decidi} />
+    </section>
+  );
+}
+
+function AltrePersone({ altri, decidi }: { altri: Altro[]; decidi: Decidi }) {
+  return (
+    <section aria-labelledby="altre-persone" className="altre-persone">
+      <h2 id="altre-persone">Altre persone</h2>
+      <p>Di loro vedi solo il nome, e loro solo il tuo.</p>
+      <Persone persone={altri} decidi={decidi} />
+    </section>
+  );
+}
+
+function Persone({ persone, decidi }: { persone: Altro[]; decidi: Decidi }) {
+  return (
+    <ul className="legami">
+      {persone.map(({ relazione, ...persona }) => (
+        <li key={persona.login}>
+          <strong>{persona.nome}</strong>
+          <Legame persona={persona} relazione={relazione} decidi={decidi} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -87,16 +162,11 @@ function Solo({ scaricata }: { scaricata: boolean }) {
     <>
       <h2>{scaricata ? 'Per ora ci sei solo tu' : 'Ancora nessun amico'}</h2>
       <p>
-        Quando un’altra persona si collega, qui trovi la sua libreria: che cosa sta leggendo, i voti
-        e le recensioni. Se un suo libro ce l’hai anche tu, lo copi nella tua senza rifare le foto.
+        Quando entra un’altra persona, qui trovi il suo nome e puoi chiederle l’amicizia. Tra amici
+        si vedono le librerie, i voti e le recensioni, e un libro che avete tutti e due si copia
+        senza rifare le foto.
       </p>
-      {!scaricata && (
-        <p>
-          Questo dispositivo non ha ancora scaricato i libri degli altri: se qualcuno c’è già,
-          comparirà dopo il primo aggiornamento.
-        </p>
-      )}
-      <Invita />
+      {!scaricata && <p>Se qualcuno c’è già, comparirà dopo il primo aggiornamento.</p>}
     </>
   );
 }

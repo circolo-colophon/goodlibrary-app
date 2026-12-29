@@ -1,9 +1,9 @@
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
-import { esporta } from '../../archivio/copia';
 import { istante } from '../../dominio/date';
 import { ErroreSync, testoErrore } from '../../sync/github';
 import { type Invito as DatiInvito, leggiInvito, trovaCodice } from '../../sync/invito';
-import { archivio, servizio, useDati, useSync } from '../dati';
+import { FraseGestore } from '../amici/ChiGestisce';
+import { archivio, esportaLibreria, servizio, useDati, useSync, visibili } from '../dati';
 import { Copia } from '../inviti/Copia';
 import { linkInvito, mettiCodice, useCodice } from '../inviti/codice';
 import { ambiente, useInstalla } from '../inviti/dispositivo';
@@ -45,7 +45,10 @@ export function Invito() {
     <Pagina titolo={`Ciao ${invito.nome}`}>
       <p>Qui tieni i libri che leggi: per aggiungerne uno basta fotografarlo.</p>
       <p>Dai un voto, scrivi due righe, e ritrovi tutto anche senza rete.</p>
-      <p>Vedi che cosa leggono gli amici. Loro vedono i tuoi libri, ma li modifichi solo tu.</p>
+      <p>
+        Chiedi l’amicizia a chi conosci: se accetta, vedete i libri l’uno dell’altro. I tuoi li
+        modifichi solo tu.
+      </p>
       <Entra invito={invito} dopo={dopo} />
     </Pagina>
   );
@@ -97,6 +100,10 @@ function Entra({
   };
   return (
     <>
+      {/* Qui e non più su: nessuno deve poter entrare senza averlo davanti. */}
+      <p>
+        <FraseGestore nome={invito.gestore} />
+      </p>
       {errore && (
         <p role="alert" className="errore">
           {errore}
@@ -172,6 +179,9 @@ function SuIPhone({
       <p>
         GoodLibrary è la libreria tua e dei tuoi amici. Prima mettila sulla schermata Home: sono
         quattro passi, nell’ordine.
+      </p>
+      <p>
+        <FraseGestore nome={invito.gestore} />
       </p>
       <ol className="passi">
         <li>
@@ -254,7 +264,7 @@ function CambiaPersona({ invito, io, dopo }: { invito: DatiInvito; io: string; d
   const salva = async () => {
     setErrore(null);
     try {
-      const { zip } = await esporta(archivio);
+      const { zip } = await esportaLibreria();
       scarica(zip, `goodlibrary-${io}-${istante().slice(0, 10)}.zip`);
       setSalvata(true);
     } catch {
@@ -265,8 +275,7 @@ function CambiaPersona({ invito, io, dopo }: { invito: DatiInvito; io: string; d
     <Pagina titolo={`Entrare come ${invito.nome}?`}>
       <p>
         Su questo dispositivo c’è già la libreria di <strong>{nome}</strong>. Se continui, da qui in
-        poi lo userà <strong>{invito.nome}</strong>. I libri di {nome} restano suoi, e si vedono tra
-        gli amici.
+        poi lo userà <strong>{invito.nome}</strong>. I libri di {nome} restano suoi.
       </p>
       {sospese > 0 && (
         <>
@@ -310,7 +319,7 @@ function CambiaPersona({ invito, io, dopo }: { invito: DatiInvito; io: string; d
 const leggiSospese = () => servizio.inSospeso();
 const leggiNome = async () => {
   const io = await archivio.chiUsa();
-  return (io && (await archivio.leggi('utenti', io))?.nome) || io;
+  return (await visibili.mioProfilo())?.nome || io;
 };
 
 /** Su Android si propone dopo: l'archivio è lo stesso, dentro e fuori dall'app installata. */

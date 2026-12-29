@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { modificaLettura } from '../../dominio/crea';
 import type { Lettura } from '../../dominio/schemi';
-import { archivio, servizio } from '../dati';
+import { archivio, servizio, visibili } from '../dati';
 
 /** Si salva sul dispositivo poco dopo l'ultima lettera, e comunque ogni tanto a chi non si ferma. */
 const DOPO_L_ULTIMA_LETTERA = 800;
@@ -110,7 +110,7 @@ function Editor({ lettura, chiudi }: { lettura: Lettura; chiudi: () => void }) {
       if (!nuovo) return true;
       inSospeso.current = null;
       try {
-        const attuale = await archivio.leggi('letture', id);
+        const attuale = await visibili.miaLettura(id);
         if (!attuale) throw new Error('Nel frattempo questa lettura è stata tolta.');
         if (attuale.recensione !== nota.current) setCambiata(true);
         await archivio.salva('letture', modificaLettura(attuale, nuovo));

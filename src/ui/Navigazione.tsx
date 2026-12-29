@@ -2,9 +2,10 @@ import { type ComponentProps, useCallback, useState } from 'react';
 import type { NomeTabella } from '../archivio/deposito';
 import { eMio } from '../dominio/stesso';
 import { useLargo } from './aspetto';
-import { archivio, useDati, useSync } from './dati';
+import { useDati, useSync, visibili } from './dati';
 import { Icona } from './Icona';
 import type { Rotta } from './rotte';
+import { useRichieste } from './visibili';
 
 interface Voce {
   rotta: Rotta;
@@ -38,7 +39,7 @@ const TABELLE: NomeTabella[] = ['libri'];
 function useMadreDelLibro(libroId: string | null): Rotta | undefined {
   const { io, fase } = useSync();
   const carica = useCallback(
-    async () => ({ libroId, libro: libroId ? await archivio.leggi('libri', libroId) : null }),
+    async () => ({ libroId, libro: libroId ? await visibili.libro(libroId) : null }),
     [libroId],
   );
   const letto = useDati(carica, TABELLE);
@@ -56,6 +57,7 @@ export function Navigazione({
 }) {
   const largo = useLargo();
   const voci = largo ? SU_COMPUTER : SU_TELEFONO;
+  const richieste = useRichieste();
   const madreDelLibro = useMadreDelLibro(libroId);
   // La scheda di un libro sta con la libreria di chi lo ha; su telefono le Statistiche nel Diario.
   const madri: Partial<Record<Rotta, Rotta>> = {
@@ -73,6 +75,14 @@ export function Navigazione({
         <a key={rotta} href={`#/${rotta}`} aria-current={rotta === accesa ? 'page' : undefined}>
           <Icona nome={icona} />
           <span>{nome}</span>
+          {rotta === 'amici' && richieste > 0 && (
+            <span className="richieste">
+              {richieste}
+              <span className="nascosto">
+                {richieste === 1 ? ' richiesta di amicizia' : ' richieste di amicizia'}
+              </span>
+            </span>
+          )}
         </a>
       ))}
     </nav>

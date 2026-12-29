@@ -50,7 +50,12 @@ export async function sincronizza(lavoro: Lavoro): Promise<void> {
     if (stato && stato.ramo !== CONFIG.ramoDati) throw new ErroreSync('altro-ramo');
 
     const nuovo =
-      stato?.commit !== testa || stato.schema !== VERSIONE_SCHEMA || stato.circolo === undefined;
+      stato?.commit !== testa ||
+      stato.schema !== VERSIONE_SCHEMA ||
+      stato.circolo === undefined ||
+      // Finché non si sa chi gestisce si guarda ogni volta: può averlo letto una versione dell'app
+      // che non lo capiva, e chi vede tutto non deve restare nascosto.
+      (stato.circolo !== null && !stato.circolo.dati.gestisce);
     if (nuovo) {
       await github.controllaRepository();
       stato = await ricevi(lavoro, testa);
@@ -99,7 +104,8 @@ async function ricevi(lavoro: Lavoro, testa: string): Promise<StatoSync> {
   const noto = (await locale.stato())?.circolo;
   const { file, scarti } = riconosci(albero);
   let circolo: StatoSync['circolo'] = null;
-  if (suo && noto?.sha === suo.sha) circolo = noto;
+  // Una versione precedente dell'app può averlo letto senza capire chi amministra: lo si rilegge.
+  if (suo && noto?.sha === suo.sha && noto.dati.gestisce) circolo = noto;
   else if (suo) {
     const testo = new TextDecoder().decode(await github.blob(suo.sha));
     try {

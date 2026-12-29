@@ -1,3 +1,4 @@
+import { amicoDi, decidi, maiEntrato } from '../dominio/amicizie';
 import { copiaLibro, creaLettura } from '../dominio/crea';
 import { istante } from '../dominio/date';
 import { assicuraModificabile, leggi, scriviJson } from '../dominio/formato';
@@ -18,6 +19,7 @@ import {
   type VoceCopertina,
 } from './deposito';
 import { chiUsa } from './identita';
+import { attivi, dimenticaCopertine, vede } from './visibili';
 
 const DI_ALTRI = 'Questo è di un’altra persona: puoi solo guardarlo.';
 const CANCELLATO = 'Nel frattempo questo libro è stato cancellato.';
@@ -159,6 +161,8 @@ export class Archivio {
       const riga = righe.find((voce) => voce.id === id);
       if (!riga) throw new Error(CANCELLATO);
       const originale = leggi('libri', riga.dati);
+      // L'amicizia può essere finita mentre si guardava la pagina.
+      if (!(await vede(t, originale.creatoDa))) throw new Error(CANCELLATO);
       const miei = leggibili('libri', righe).dati.filter((libro) => eMio(libro, io));
       if (trovaStesso(miei)(originale).length) throw new Error('Questo libro è già tra i tuoi.');
 
@@ -183,18 +187,51 @@ export class Archivio {
   }
 
   /**
-   * Annota nel mio profilo quale chiave usa un dispositivo. Dice se è cambiato qualcosa; senza un
-   * profilo, che nasce con la prima sincronizzazione, non fa nulla.
+   * «Sì» chiede o accetta un'amicizia; «no» rifiuta, annulla o toglie. Vale subito: le copertine di
+   * chi non è più un amico si eliminano qui, senza aspettare la rete.
    */
-  async segnaDispositivo(dispositivo: string, impronta: string): Promise<boolean> {
+  async decidiAmicizia(login: string, si: boolean): Promise<void> {
+    await this.#deposito.transazione('scrittura', async (t) => {
+      const mio = await mioProfilo(t, await chiUsa(t));
+      if (login === mio.login) throw new Error('Non serve chiedere l’amicizia a se stessi.');
+      const riga = await t.utenti.leggi(login);
+      // Chi è appena stato invitato non è ancora arrivato qui, ed è una persona nuova.
+      const suo =
+        riga && !riga.cancellato ? leggi('utenti', riga.dati) : { login, amicizie: amicoDi([]) };
+      const nuovo = decidi(mio, suo, si, await attivi(t));
+      if (nuovo === mio) return;
+      await scriviVoce(t, 'utenti', daScrivere('utenti', nuovo));
+      if (!si) await dimenticaCopertine(t);
+    });
+  }
+
+  /**
+   * Completa il mio profilo dopo una sincronizzazione. Annota quale chiave usa questo dispositivo,
+   * se si è entrati con un invito, e se si era qui da prima delle amicizie: chi apre solo ora un
+   * invito di allora è invece una persona nuova, amica di chi amministra. Dice se è cambiato
+   * qualcosa; senza un profilo, che nasce con la prima sincronizzazione, non fa nulla.
+   */
+  async segnaPresenza(
+    dispositivo: { nome: string; impronta: string } | null,
+    gestisce: string | null,
+  ): Promise<boolean> {
     return this.#deposito.transazione('scrittura', async (t) => {
       const io = await chiUsa(t);
       const riga = io ? await t.utenti.leggi(io) : null;
       if (!riga || riga.cancellato) return false;
       const utente = leggi('utenti', riga.dati);
-      const altri = utente.dispositivi.filter((voce) => !voce.startsWith(`${dispositivo}-`));
-      const dispositivi = [...altri, `${dispositivo}-${impronta}`];
-      const nuovo = daScrivere('utenti', { ...utente, dispositivi });
+      let { dispositivi, amicizie } = utente;
+      if (!amicizie) {
+        const nuovo = dispositivo !== null && maiEntrato(utente, await attivi(t));
+        const conosce = gestisce && gestisce !== io ? [gestisce] : [];
+        amicizie = nuovo ? amicoDi(conosce) : { diPrima: true, verso: {} };
+      }
+      if (dispositivo) {
+        const { nome, impronta } = dispositivo;
+        const altri = dispositivi.filter((voce) => !voce.startsWith(`${nome}-`));
+        dispositivi = [...altri, `${nome}-${impronta}`];
+      }
+      const nuovo = daScrivere('utenti', { ...utente, dispositivi, amicizie });
       if (uguali('utenti', utente, nuovo)) return false;
       await scriviVoce(t, 'utenti', nuovo);
       return true;

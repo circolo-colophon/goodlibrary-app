@@ -89,7 +89,7 @@ const linkIn = (messaggio: string) => /https?:\/\/\S+/.exec(messaggio)?.[0] ?? '
 
 /** L'invito di chi c'è già, senza passare dalle schermate di chi amministra. */
 const invitoDi = (finto: GitHubFinto, id: string, nome: string, segno = 'a') =>
-  scriviInvito({ token: finto.invita({ login: SERVIZIO }, segno), id, nome });
+  scriviInvito({ token: finto.invita({ login: SERVIZIO }, segno), id, nome, gestore: 'Anna' });
 
 async function aggiungiLibro(pagina: Page, sito: Sito, nome: string) {
   await pagina.goto(`${sito.url}#/aggiungi`);
@@ -306,8 +306,8 @@ test('link troncati, manomessi, malevoli o con la chiave scaduta', async ({ brow
   const rotti = [
     codice.slice(0, 60),
     `${codice.slice(0, 50)}${codice[50] === 'A' ? 'B' : 'A'}${codice.slice(51)}`,
-    scriviInvito({ token, id: '../libri/x', nome: 'Marco' }),
-    scriviInvito({ token, id: 'marco', nome: '' }),
+    scriviInvito({ token, id: '../libri/x', nome: 'Marco', gestore: null }),
+    scriviInvito({ token, id: 'marco', nome: '', gestore: null }),
     '%E0%A4%A',
     '<img src=x onerror=alert(1)>',
   ];
@@ -540,10 +540,14 @@ test('rinnovo e rimozione: chi amministra è guidato, gli altri vedono il messag
   await pulsante(bea, 'Continua').click();
   await pulsante(bea, 'Entra').click();
   await expect(indicatore(bea)).toHaveText('Aggiornato');
-  await bea.goto(`${sito.url}#/amici`);
-  await expect(bea.locator('.amici li', { hasText: 'Marco' })).toContainText(
+  // Chi gestisce lo vede ancora tra gli amici, segnato; a chi non lo era non si propone più.
+  await anna.goto(`${sito.url}#/amici`);
+  await expect(anna.locator('.amici li', { hasText: 'Marco' })).toContainText(
     'Non è più nel circolo',
   );
+  await bea.goto(`${sito.url}#/amici`);
+  await expect(bea.locator('.amici li')).toHaveCount(1);
+  await expect(bea.getByRole('main')).not.toContainText('Marco');
 });
 
 test('se il browser non lascia copiare, il testo si seleziona a mano', async ({

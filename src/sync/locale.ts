@@ -7,6 +7,9 @@ import {
   type Voce,
   type VoceCopertina,
 } from '../archivio/deposito';
+import { STATO_SYNC } from '../archivio/identita';
+import { dimenticaCopertine, vedeCopertina } from '../archivio/visibili';
+import { amicoDi } from '../dominio/amicizie';
 import { creaUtente } from '../dominio/crea';
 import { istante } from '../dominio/date';
 import { leggi, scriviJson, stessoValore } from '../dominio/formato';
@@ -157,7 +160,7 @@ export class Locale {
   // Stato
 
   stato(): Promise<StatoSync | null> {
-    return this.#meta('sync', statoSync);
+    return this.#meta(STATO_SYNC, statoSync);
   }
 
   /** Commit creato ma di cui non si sa ancora se il ramo l'ha raggiunto. */
@@ -225,7 +228,9 @@ export class Locale {
         if (!stessaCopertina(voce, nuova)) await metti(t.copertine, id, nuova);
       }
       await this.#ripristinaLibri(t, tornate);
-      await t.meta.scrivi({ id: 'sync', valore: stato });
+      await t.meta.scrivi({ id: STATO_SYNC, valore: stato });
+      // Ora si sa anche chi ha tolto l'amicizia.
+      await dimenticaCopertine(t);
     });
   }
 
@@ -317,9 +322,12 @@ export class Locale {
     }
   }
 
-  /** Il file `utenti/<login>.json` nasce al primo collegamento, se non esiste già. */
+  /**
+   * Il file `utenti/<login>.json` nasce al primo collegamento, se non esiste già. Chi arriva ora
+   * non è amico di nessuno, a parte chi amministra.
+   */
   async assicuraProfilo(nome: string, scarti: Scarto[]): Promise<void> {
-    const dati = creaUtente(this.#login, nome);
+    const dati = creaUtente(this.#login, nome, [], amicoDi([]));
     if (scarti.some(({ percorso }) => percorso === percorsoDi('utenti', dati))) return;
     await this.#deposito.transazione('scrittura', async (t) => {
       if (await t.utenti.leggi(this.#login)) return;
@@ -344,7 +352,7 @@ export class Locale {
 
   #esamina(): Promise<{ modifiche: Modifica[]; conflitti: number; soloQui: number }> {
     return this.#deposito.transazione('lettura', async (t) => {
-      const stato = statoSync.safeParse((await t.meta.leggi('sync'))?.valore).data;
+      const stato = statoSync.safeParse((await t.meta.leggi(STATO_SYNC))?.valore).data;
       // Di un file scartato non si conosce la versione su GitHub: inviare la nostra la perderebbe.
       const fermi = new Set(stato?.scarti.map(({ percorso }) => percorso));
       const modifiche: Modifica[] = [];
@@ -401,7 +409,7 @@ export class Locale {
         if (tipo === 'copertine') await segnaCopertina(t.copertine, id, sha);
         else await segnaOggetto(t, tipo, id, sha, dati);
       }
-      if (stato) await t.meta.scrivi({ id: 'sync', valore: stato });
+      if (stato) await t.meta.scrivi({ id: STATO_SYNC, valore: stato });
       await t.meta.elimina('invio');
     });
   }
@@ -521,9 +529,10 @@ export class Locale {
 
   // Copertine
 
-  /** SHA della copertina che c'è solo su GitHub, `null` se è già qui o non esiste. */
+  /** SHA della copertina che c'è solo su GitHub, `null` se è già qui, non esiste o non si può vedere. */
   copertinaMancante(id: string): Promise<string | null> {
     return this.#deposito.transazione('lettura', async (t) => {
+      if (!(await vedeCopertina(t, id))) return null;
       const voce = await t.copertine.leggi(id);
       return voce && !voce.cancellato && !voce.dati ? (voce.base?.sha ?? null) : null;
     });
@@ -532,6 +541,8 @@ export class Locale {
   async conservaCopertina(id: string, sha: string, byte: Uint8Array): Promise<void> {
     const dati = senzaMetadati(byte);
     await this.#deposito.transazione('scrittura', async (t) => {
+      // Mentre si scaricava l'amicizia può essere finita.
+      if (!(await vedeCopertina(t, id))) return;
       const voce = await t.copertine.leggi(id);
       if (voce && !voce.dati && voce.base?.sha === sha) await t.copertine.scrivi({ ...voce, dati });
     });

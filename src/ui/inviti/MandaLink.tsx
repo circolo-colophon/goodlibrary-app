@@ -11,8 +11,9 @@ export function MandaLink({ id, nome }: { id: string; nome: string }) {
   // Se la chiave cambia mentre si guarda la pagina, il link va rifatto.
   const { circolo } = useSync();
   const impronta = circolo?.impronta;
+  const gestisce = circolo?.gestisce;
   const [codice, setCodice] = useState<string | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: l'impronta dice che la chiave è cambiata.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: l'impronta dice che la chiave è cambiata, e nel link c’è chi gestisce.
   useEffect(() => {
     let attivo = true;
     // Pronto prima del tocco: Safari apre la condivisione solo se parte subito.
@@ -20,7 +21,7 @@ export function MandaLink({ id, nome }: { id: string; nome: string }) {
     return () => {
       attivo = false;
     };
-  }, [id, nome, impronta]);
+  }, [id, nome, impronta, gestisce]);
   if (!codice) return null;
   const testo = messaggio(nome, linkInvito(codice));
   return (

@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { profiliDiPrima } from '../src/sync/dispositivoDiProva';
 import { GitHubFinto } from '../src/sync/githubFinto';
 import { apriLibreria, LIBRI, type LibroFinto } from './libreriaInventata';
 import { collegaRete, entra, indicatore } from './rete';
@@ -148,6 +149,7 @@ test('aggiungo, inizio, finisco, voto e recensisco: arriva tutto su un secondo d
 }) => {
   test.setTimeout(60_000);
   const finto = new GitHubFinto();
+  finto.scriviAMano(profiliDiPrima('anna', 'bea'));
   await collegaRete(context, finto);
   await entra(page, sito, finto.invita({ login: 'anna' }));
   await page.goto(`${sito.url}#/aggiungi`);

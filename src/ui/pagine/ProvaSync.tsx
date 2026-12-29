@@ -5,18 +5,14 @@ import { type Lettura, type Libro, STATI } from '../../dominio/schemi';
 import { eMio } from '../../dominio/stesso';
 import { BottoneConferma } from '../BottoneConferma';
 import { Copertina } from '../Copertina';
-import { archivio, useDati, useSync } from '../dati';
+import { archivio, useSync } from '../dati';
+import { useVisibili } from '../visibili';
 
 // Modulo essenziale per provare la sincronizzazione. Sparirà con l'interfaccia vera (piani 5 e 6).
 
-const carica = async () => ({
-  libri: (await archivio.elenca('libri')).dati,
-  letture: (await archivio.elenca('letture')).dati,
-});
-
 export function ProvaSync() {
   const { io } = useSync();
-  const dati = useDati(carica);
+  const dati = useVisibili();
   const [errore, setErrore] = useState<string | null>(null);
   if (!dati) return null;
 

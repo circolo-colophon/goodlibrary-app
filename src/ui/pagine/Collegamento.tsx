@@ -9,7 +9,7 @@ import { NomeVisibile } from './NomeVisibile';
 /** GitHub apre il modulo già compilato: resta da scegliere la repository, che il link non può dire. */
 const NUOVO_TOKEN = `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({
   name: 'GoodLibrary',
-  description: 'Accesso dell’app GoodLibrary alle librerie degli amici',
+  description: 'Accesso dell’app GoodLibrary alle librerie del circolo',
   target_name: CONFIG.organizzazione,
   expires_in: '365',
   contents: 'write',
@@ -164,7 +164,7 @@ function Collegato({ login, conInvito }: { login: string; conInvito: boolean }) 
           <a href="#/invito">Hai ricevuto un invito nuovo? Incollalo qui</a>
         </p>
       )}
-      <NomeVisibile login={login} />
+      <NomeVisibile />
       {daInviare > 0 && <p>Modifiche da inviare: {daInviare}.</p>}
       {conflitti > 0 && (
         <p>

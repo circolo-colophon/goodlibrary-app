@@ -8,7 +8,7 @@ import {
   modificaLibro,
 } from '../dominio/crea';
 import { leggi, scriviJson } from '../dominio/formato';
-import { Dispositivo } from './dispositivoDiProva';
+import { Dispositivo, profiliDiPrima } from './dispositivoDiProva';
 import { GitHub } from './github';
 import { GitHubFinto } from './githubFinto';
 import { COPERTINE_PER_INVIO } from './sincronizza';
@@ -284,6 +284,7 @@ describe('librerie separate', () => {
   const tutti = () => [telefono, amico, carla, telefono, computer, amico, carla];
 
   beforeEach(async () => {
+    finto.scriviAMano(profiliDiPrima('anna', 'bruno', 'carla'));
     carla = new Dispositivo(finto, 'carla');
     await amico.archivio.salva('libri', diBruno);
     await amico.archivio.salvaCopertina(diBruno.id, jpeg(9));
@@ -433,6 +434,7 @@ describe('ricezione', () => {
   });
 
   it('le copertine si scaricano solo quando servono, poi restano', async () => {
+    finto.scriviAMano(profiliDiPrima('anna', 'bruno'));
     await condiviso(7);
     expect(await amico.archivio.leggiCopertina(libro.id)).toBeNull();
     const sha = await amico.locale.copertinaMancante(libro.id);

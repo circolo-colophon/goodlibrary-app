@@ -6,8 +6,7 @@ import { dallaPiuRecente } from '../../dominio/libreria';
 import type { Lettura } from '../../dominio/schemi';
 import { eMio, trovaStesso } from '../../dominio/stesso';
 import type { Valori } from '../aggiungi/scheda';
-import { useTutti } from '../amici/dati';
-import { archivio, colori, servizio, useSync } from '../dati';
+import { archivio, colori, servizio, useSync, visibili } from '../dati';
 import { Copertina } from '../libreria/Copertina';
 import type { Fonte } from '../libreria/colori';
 import { autoriDi } from '../libreria/testi';
@@ -19,6 +18,7 @@ import { LibroAmico } from '../libro/LibroAmico';
 import { MieLetture } from '../libro/MieLetture';
 import { ModuloLibro } from '../libro/ModuloLibro';
 import { Testata } from '../Testata';
+import { useVisibili } from '../visibili';
 import '../libreria/libreria.css';
 import '../libro/libro.css';
 import '../amici/amici.css';
@@ -30,7 +30,7 @@ const cancellati = new Map<string, Cancellazione>();
 
 export function PaginaLibro({ id }: { id: string }) {
   const { io, fase } = useSync();
-  const dati = useTutti();
+  const dati = useVisibili();
   const [modifica, setModifica] = useState(false);
   const [tolte, setTolte] = useState<Lettura[]>([]);
   const [copertina, setCopertina] = useState<CopertinaCambiata | null>(null);
@@ -99,7 +99,14 @@ export function PaginaLibro({ id }: { id: string }) {
             <p className="nota">Si può annullare finché non chiudi l’app.</p>
           </>
         ) : (
-          <p>Questo libro non c’è, o è stato cancellato. {indietro}</p>
+          // Uguale se il libro c'è ma è di chi non è un amico: l'indirizzo non deve rivelarlo.
+          <>
+            <p>
+              Questo libro non c’è, o non è di un tuo amico. Se te ne hanno mandato l’indirizzo, in{' '}
+              <a href="#/amici">Amici</a> puoi chiedere l’amicizia a chi te l’ha mandato.
+            </p>
+            <p>{indietro}</p>
+          </>
         )}
         {avviso}
       </div>
@@ -146,7 +153,7 @@ export function PaginaLibro({ id }: { id: string }) {
   const salva = async (cambiati: Valori) => {
     const riuscito = await prova(async () => {
       if (!Object.keys(cambiati).length) return;
-      const attuale = await archivio.leggi('libri', id);
+      const attuale = await visibili.libro(id);
       if (!attuale) throw new Error('Nel frattempo questo libro è stato cancellato.');
       await archivio.salva('libri', modificaLibro(attuale, cambiati, io));
     });

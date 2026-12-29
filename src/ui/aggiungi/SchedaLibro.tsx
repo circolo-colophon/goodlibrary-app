@@ -7,8 +7,9 @@ import type { Estrazione } from '../../estrazione/tipi';
 import { CopertinaPronta } from '../copertina/CopertinaPronta';
 import { EditorCopertina } from '../copertina/EditorCopertina';
 import { RITOCCO_INIZIALE } from '../copertina/ritocco';
-import { archivio, sessione, useDati, useSync } from '../dati';
+import { sessione, useSync } from '../dati';
 import { Finestra } from '../Finestra';
+import { useVisibili } from '../visibili';
 import { type Bozza, daLeggere, estraiDa, TIPI_FOTO, testiDellaFonte } from './bozza';
 import { Campo, idCampo, Stato } from './Campo';
 import { AzioniLettura, StatoLettura } from './PassoFoto';
@@ -30,7 +31,6 @@ import {
 import type { StatoSessione } from './sessione';
 import { PAGINE } from './testi';
 
-const caricaLibri = async () => (await archivio.elenca('libri')).dati;
 const NESSUNO: Libro[] = [];
 
 /** Nomi già noti, anche dai libri degli amici, per il completamento e per correggere la grafia di quelli letti. */
@@ -76,7 +76,7 @@ function useEstrazione({ foto, testo }: Bozza, noti: Noti): Estrazione {
 export function SchedaLibro({ stato }: { stato: StatoSessione }) {
   const { bozza, fase, errore } = stato;
   const { io } = useSync();
-  const libri = useDati(caricaLibri) ?? NESSUNO;
+  const libri = useVisibili()?.libri ?? NESSUNO;
   const noti = useMemo(() => notiDa(libri), [libri]);
   const estrazione = useEstrazione(bozza, noti);
   const viste = useMemo(() => componi(estrazione, bozza.scelte), [estrazione, bozza.scelte]);

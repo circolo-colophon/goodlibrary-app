@@ -298,7 +298,12 @@ describe('ognuno scrive solo nella propria libreria', () => {
 });
 
 describe('«Anch’io»', () => {
-  beforeEach(arrivaDaBruno);
+  beforeEach(async () => {
+    await arrivaDaBruno();
+    // Tutti e due usavano l'app prima delle amicizie.
+    const amicizie = { diPrima: true, verso: {} };
+    await archivio.salva('utenti', { ...creaUtente('anna'), amicizie });
+  });
   const copia = () =>
     archivio.copiaLibro(diBruno.id, { stato: 'in-lettura', inizio: '2026-12-29' });
   const copertina = (id: string) => deposito.transazione('lettura', (t) => t.copertine.leggi(id));
@@ -341,6 +346,11 @@ describe('«Anch’io»', () => {
     await archivio.cancellaLibro(mio.id);
     expect((await archivio.elenca('letture')).dati).toEqual([sua]);
     await copia();
+  });
+
+  it('non si copia il libro di chi non è più un amico', async () => {
+    await archivio.decidiAmicizia('bruno', false);
+    await expect(copia()).rejects.toThrow('cancellato');
   });
 
   it('non si copia un libro cancellato, né senza sapere chi si è', async () => {

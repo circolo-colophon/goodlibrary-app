@@ -7,7 +7,7 @@ import { eMio } from '../../dominio/stesso';
 import { EditorCopertina } from '../copertina/EditorCopertina';
 import { cercaBordi, ricavaCopertina } from '../copertina/elabora';
 import { RITOCCO_INIZIALE, type Ritocco } from '../copertina/ritocco';
-import { archivio, servizio, useSync } from '../dati';
+import { archivio, servizio, useSync, visibili } from '../dati';
 import { indirizzoLibro } from '../rotte';
 import { useBlob } from '../useBlob';
 import '../copertina/raddrizza.css';
@@ -91,8 +91,8 @@ export function Raddrizza() {
     let attiva = true;
     const cerca = async () => {
       setCerco({ fatte: 0, totali: 0 });
-      const { dati } = await archivio.elenca('libri');
-      const libri = dati
+      const { libri: tutti } = await visibili.tutto();
+      const libri = tutti
         .filter((libro) => libro.copertina && eMio(libro, io))
         .sort((a, b) => inOrdine(a.titolo, b.titolo));
       const daSaltare: Saltata[] = libri

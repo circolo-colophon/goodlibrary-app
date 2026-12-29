@@ -6,6 +6,9 @@ export const ACCESSO = 'accesso';
 /** Chi si è scollegato: i libri rimasti qui sono ancora suoi. */
 export const ULTIMO_LOGIN = 'ultimo-login';
 
+/** Com'era GitHub all'ultima sincronizzazione. Lo scrive `sync/locale.ts`. */
+export const STATO_SYNC = 'sync';
+
 const conLogin = z.object({ login: z.string() });
 
 /**

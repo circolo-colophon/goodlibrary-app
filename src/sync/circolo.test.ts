@@ -1,49 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Archivio } from '../archivio/archivio';
 import { esporta } from '../archivio/copia';
-import { DepositoMemoria } from '../archivio/depositoMemoria';
-import { DepositoOsservato } from '../archivio/depositoOsservato';
 import { creaLettura, creaLibro, creaUtente } from '../dominio/crea';
 import type { Utente } from '../dominio/schemi';
-import { z } from '../dominio/zod';
 import { descrivi } from '../ui/IndicatoreSync';
 import { impronta } from './chiave';
 import { type Circolo, FILE_CIRCOLO, leggiCircolo, nuovaPersona, passaggio } from './circolo';
 import { GitHubFinto } from './githubFinto';
 import { leggiInvito } from './invito';
 import { Servizio } from './servizio';
+import { Telefono } from './telefonoDiProva';
 
 vi.mock('../ui/dati', () => ({ useSync: () => {} }));
 
 const SCADENZA = '2027-12-29';
 const SERVIZIO = 'circolo-bot';
-
-/** Un telefono con la sua app, come lo vede chi la usa. */
-class Telefono {
-  readonly deposito = new DepositoOsservato(new DepositoMemoria());
-  readonly archivio = new Archivio(this.deposito);
-  readonly servizio: Servizio;
-  inRete = true;
-  constructor(finto: GitHubFinto) {
-    this.servizio = new Servizio(this.deposito, {
-      fetch: (r) => (this.inRete ? finto.fetch(r) : Promise.reject(new TypeError('rete'))),
-      attendi: async () => {},
-    });
-  }
-  async entra(codice: string | null) {
-    const invito = leggiInvito(codice ?? '');
-    if (!invito) throw new Error('invito non valido');
-    await this.servizio.collega(invito);
-    await this.servizio.sincronizza();
-  }
-  get stato() {
-    return this.servizio.leggiStato();
-  }
-  token = async () =>
-    (await this.archivio.leggiMeta('accesso', z.object({ token: z.string() })))?.token;
-  miei = async () =>
-    (await this.archivio.elenca('libri')).dati.filter((l) => l.creatoDa === this.stato.io);
-}
 
 let finto: GitHubFinto;
 let anna: Telefono;
@@ -117,7 +87,12 @@ describe('identità', () => {
   it('una chiave che non vale non fa entrare, e chi era già dentro lo resta', async () => {
     const marco = await entra('Marco');
     const falsa = `github_pat_${'z'.repeat(40)}`;
-    const collega = marco.servizio.collega({ token: falsa, id: 'marco', nome: 'Marco' });
+    const collega = marco.servizio.collega({
+      token: falsa,
+      id: 'marco',
+      nome: 'Marco',
+      gestore: null,
+    });
     await expect(collega).rejects.toMatchObject({ motivo: 'token-errato' });
     expect(await marco.token()).toBe(chiave);
   });
@@ -145,7 +120,8 @@ describe('identità', () => {
 
 describe('invitare', () => {
   it('ogni nome ha un id libero, e i profili che esistono non si toccano', async () => {
-    const prima = { ...finto.file };
+    // Nel proprio profilo chi invita scrive solo l'amicizia con chi arriva.
+    const { 'utenti/anna.json': _, ...prima } = finto.file;
     const ids = [];
     for (const nome of ['Marco', 'marco', 'Anna', 'Circolo Bot', '李雷', '李雷']) {
       ids.push((await anna.servizio.invita(nome)).id);
@@ -237,9 +213,9 @@ describe('invitare', () => {
 
   it('un nome lungo resta un id valido', () => {
     const nome = 'Maria Vittoria Benedetta Clementina';
-    const { login } = nuovaPersona(nome, new Set());
+    const { login } = nuovaPersona(nome, new Set(), 'anna');
     expect(login).toBe('maria-vittoria-benedetta-cleme');
-    expect(nuovaPersona(nome, new Set([login])).login).toBe(`${login}-2`);
+    expect(nuovaPersona(nome, new Set([login]), 'anna').login).toBe(`${login}-2`);
   });
 
   it('un altro dispositivo entra con il proprio invito', async () => {

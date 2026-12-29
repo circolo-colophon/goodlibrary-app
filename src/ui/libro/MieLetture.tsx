@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { creaLettura, modificaLettura } from '../../dominio/crea';
 import type { Lettura, Libro } from '../../dominio/schemi';
-import { archivio } from '../dati';
+import { archivio, visibili } from '../dati';
 import { ModuloLettura, type SceltaLettura } from './ModuloLettura';
 import { MiaRecensione } from './Recensione';
 import { Etichette, riassunto } from './riassunto';
@@ -40,7 +40,7 @@ export function MieLetture({
         return;
       }
       // La recensione resta: si parte da com'è adesso nell'archivio.
-      const attuale = await archivio.leggi('letture', lettura.id);
+      const attuale = await visibili.miaLettura(lettura.id);
       if (!attuale) throw new Error('Nel frattempo questa lettura è stata tolta.');
       await archivio.salva('letture', modificaLettura(attuale, scelta));
     });

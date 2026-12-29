@@ -1,12 +1,13 @@
-import { type FormEvent, useCallback, useState } from 'react';
+import { type FormEvent, useState } from 'react';
 import type { NomeTabella } from '../../archivio/deposito';
-import { archivio, useDati } from '../dati';
+import { archivio, useDati, visibili } from '../dati';
 
 const TABELLE: NomeTabella[] = ['utenti'];
 
-/** Come ci chiamano gli amici nell'app. L'id non cambia. */
-export function NomeVisibile({ login }: { login: string }) {
-  const carica = useCallback(() => archivio.leggi('utenti', login), [login]);
+const carica = () => visibili.mioProfilo();
+
+/** Il nome con cui ci vedono tutti gli iscritti. L'id non cambia. */
+export function NomeVisibile() {
   const io = useDati(carica, TABELLE);
   const [scritto, setScritto] = useState<string | null>(null);
   const [esito, setEsito] = useState<{ testo: string; errore?: boolean } | null>(null);
@@ -23,7 +24,7 @@ export function NomeVisibile({ login }: { login: string }) {
     try {
       await archivio.cambiaNome(nome);
       setScritto(null);
-      setEsito({ testo: `Fatto: per gli amici sei ${nome}.` });
+      setEsito({ testo: `Fatto: per gli altri sei ${nome}.` });
     } catch (problema) {
       const testo = problema instanceof Error ? problema.message : 'Non riuscito.';
       setEsito({ testo, errore: true });
@@ -33,11 +34,12 @@ export function NomeVisibile({ login }: { login: string }) {
   return (
     <form className="modulo" onSubmit={salva}>
       <label>
-        Il tuo nome per gli amici
+        Il tuo nome
         <input
           type="text"
           value={scritto ?? io.nome}
           maxLength={40}
+          aria-describedby="nota-nome"
           autoComplete="nickname"
           onChange={(evento) => {
             setScritto(evento.target.value);
@@ -45,6 +47,9 @@ export function NomeVisibile({ login }: { login: string }) {
           }}
         />
       </label>
+      <p id="nota-nome" className="nota">
+        Lo vedono tutti gli iscritti. Con il cognome non ti confondono con chi si chiama come te.
+      </p>
       <div role="status">{esito && !esito.errore && <p className="nota">{esito.testo}</p>}</div>
       {esito?.errore && (
         <p role="alert" className="errore">

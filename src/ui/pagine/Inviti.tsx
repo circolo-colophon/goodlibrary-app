@@ -1,15 +1,15 @@
 import { type FormEvent, useMemo, useState } from 'react';
 import { dataInParole, giorniA } from '../../dominio/date';
 import type { Utente } from '../../dominio/schemi';
-import { type Circolo, maiEntrato, passaggio, stessoNome } from '../../sync/circolo';
+import { type Circolo, passaggio, stessoNome } from '../../sync/circolo';
 import { NOME_MASSIMO } from '../../sync/invito';
 import type { StatoServizio } from '../../sync/servizio';
-import { useTutti } from '../amici/dati';
 import { BottoneConferma } from '../BottoneConferma';
 import { servizio, useSync } from '../dati';
 import { PREAVVISO } from '../IndicatoreSync';
 import { MandaLink } from '../inviti/MandaLink';
 import { Esterno, ModuloChiave } from '../inviti/ModuloChiave';
+import { useVisibili } from '../visibili';
 import { DaCollegare } from './Amici';
 import '../inviti/inviti.css';
 
@@ -21,7 +21,7 @@ const TOKEN = 'https://github.com/settings/personal-access-tokens';
 /** Per chi amministra: persone, link e chiave del circolo. */
 export function Inviti() {
   const { fase, login, tramite, chiave, circolo } = useSync();
-  const dati = useTutti();
+  const dati = useVisibili();
   const [annullato, setAnnullato] = useState<string | null>(null);
   if (!dati || fase === 'avvio') return null;
   if (!login) return <DaCollegare />;
@@ -29,10 +29,7 @@ export function Inviti() {
     return <p>Gli inviti li manda chi ha creato il circolo: chiedi a chi ti ha invitato.</p>;
   }
   if (!chiave || !circolo) return <PrimaVolta />;
-  const attivi = new Set([
-    ...dati.libri.map((l) => l.creatoDa),
-    ...dati.letture.map((l) => l.utente),
-  ]);
+  const { maiEntrati } = dati;
   const altri = dati.utenti
     .filter((utente) => utente.login !== login)
     .sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
@@ -40,8 +37,10 @@ export function Inviti() {
   const usciti = altri.filter((utente) => circolo.usciti.includes(utente.login));
   return (
     <>
-      {chiave.daEliminare && <DopoIlCambio persone={dentro} circolo={circolo} attivi={attivi} />}
-      <NuovaPersona utenti={dati.utenti} circolo={circolo} io={login} attivi={attivi} />
+      {chiave.daEliminare && (
+        <DopoIlCambio persone={dentro} circolo={circolo} maiEntrati={maiEntrati} />
+      )}
+      <NuovaPersona utenti={dati.utenti} circolo={circolo} io={login} maiEntrati={maiEntrati} />
       <p role="status">{annullato && `L’invito per ${annullato} è annullato.`}</p>
       {dentro.length > 0 && (
         <section aria-labelledby="persone">
@@ -51,7 +50,7 @@ export function Inviti() {
               <Persona
                 key={utente.login}
                 utente={utente}
-                attivi={attivi}
+                maiEntrati={maiEntrati}
                 annullato={() => setAnnullato(utente.nome)}
               />
             ))}
@@ -129,12 +128,12 @@ function NuovaPersona({
   utenti,
   circolo,
   io,
-  attivi,
+  maiEntrati,
 }: {
   utenti: Utente[];
   circolo: Circolo;
   io: string;
-  attivi: Set<string | null>;
+  maiEntrati: ReadonlySet<string>;
 }) {
   /** Il nome per cui si è trovato un omonimo, finché non si decide o lo si cambia. */
   const [doppio, setDoppio] = useState<string | null>(null);
@@ -173,9 +172,13 @@ function NuovaPersona({
               setNome(evento.target.value);
               setDoppio(null);
             }}
+            aria-describedby="nota-cognome"
             required
           />
         </label>
+        <p id="nota-cognome" className="nota">
+          Meglio anche il cognome: gli altri vedono solo questo, e devono capire chi è.
+        </p>
         {avviso}
         <div className="azioni">
           <button type="submit" disabled={attesa || !nome.trim()}>
@@ -191,7 +194,7 @@ function NuovaPersona({
               utente={utente}
               sonoIo={utente.login === io}
               uscito={circolo.usciti.includes(utente.login)}
-              mai={maiEntrato(utente, attivi)}
+              mai={maiEntrati.has(utente.login)}
             />
           ))}
           <p>Se è un’altra persona, conviene aggiungere il cognome per distinguerle.</p>
@@ -280,17 +283,17 @@ function Omonimo({
 
 function Persona({
   utente,
-  attivi,
+  maiEntrati,
   annullato,
 }: {
   utente: Utente;
-  attivi: Set<string | null>;
+  maiEntrati: ReadonlySet<string>;
   annullato: () => void;
 }) {
   const { login: id, nome, dispositivi } = utente;
   const [aperto, setAperto] = useState<'link' | 'rimuovi' | null>(null);
   const { attesa, prova, avviso } = useLavoro();
-  const mai = maiEntrato(utente, attivi);
+  const mai = maiEntrati.has(utente.login);
   const stato = dispositivi.length
     ? dispositivi.length === 1
       ? 'Usa l’app su un dispositivo.'
@@ -399,21 +402,21 @@ function Usciti({ persone }: { persone: Utente[] }) {
 function DopoIlCambio({
   persone,
   circolo,
-  attivi,
+  maiEntrati,
 }: {
   persone: Utente[];
   circolo: Circolo;
-  attivi: Set<string | null>;
+  maiEntrati: ReadonlySet<string>;
 }) {
   const { passano, conLink } = useMemo(() => {
     const stati = persone.map((utente) => ({ utente, stato: passaggio(utente, circolo) }));
     return {
       passano: stati.filter(({ stato }) => stato === 'passa').map(({ utente }) => utente),
       conLink: stati
-        .filter(({ utente, stato }) => stato === 'link' || maiEntrato(utente, attivi))
+        .filter(({ utente, stato }) => stato === 'link' || maiEntrati.has(utente.login))
         .map(({ utente }) => utente),
     };
-  }, [persone, circolo, attivi]);
+  }, [persone, circolo, maiEntrati]);
   // Con un rinnovo ci si passa da soli; dopo aver tolto qualcuno la vecchia va chiusa subito.
   const rinnovata = circolo.rinnovi.length > 0;
   return (

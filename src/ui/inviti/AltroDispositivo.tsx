@@ -10,8 +10,8 @@ export function AltroDispositivo() {
   const { circolo, chiave, tramite } = useSync();
   const [codice, setCodice] = useState<string | null>(null);
   const [mostra, setMostra] = useState(false);
-  const segno = circolo?.impronta;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: si rifà quando cambia la chiave.
+  const segno = circolo && `${circolo.impronta} ${circolo.gestisce}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: si rifà quando cambia la chiave o chi gestisce.
   useEffect(() => {
     let attivo = true;
     servizio.mioInvito().then((nuovo) => attivo && setCodice(nuovo));

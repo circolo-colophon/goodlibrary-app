@@ -1,26 +1,16 @@
 import { useCallback, useMemo } from 'react';
-import type { NomeTabella } from '../../archivio/deposito';
 import { modificaLettura } from '../../dominio/crea';
 import { oggi } from '../../dominio/date';
 import { componiLibreria } from '../../dominio/libreria';
 import { eMio } from '../../dominio/stesso';
-import { archivio, colori, servizio, useDati, useSync } from '../dati';
+import { archivio, colori, servizio, useSync, visibili } from '../dati';
 import type { Fonte } from '../libreria/colori';
 import { type AzioniLibreria, nuovaMemoria, VistaLibreria } from '../libreria/VistaLibreria';
 import { Testata } from '../Testata';
+import { useVisibili } from '../visibili';
 
-const TABELLE: NomeTabella[] = ['libri', 'letture'];
 const memoria = nuovaMemoria();
 const fonte: Fonte = { copertina: (id) => servizio.copertina(id), colori };
-
-const carica = async () => {
-  const [libri, letture] = await Promise.all([
-    archivio.elenca('libri'),
-    archivio.elenca('letture'),
-    colori.carica(),
-  ]);
-  return { libri, letture: letture.dati };
-};
 
 const azioni: AzioniLibreria = {
   async finisci({ lettura }) {
@@ -28,7 +18,7 @@ const azioni: AzioniLibreria = {
     await archivio.salva('letture', modificaLettura(lettura, { stato: 'letto', fine: oggi() }));
     return async () => {
       // Si parte da com'è adesso: nel frattempo può essere arrivato altro da un altro dispositivo.
-      const attuale = await archivio.leggi('letture', lettura.id);
+      const attuale = await visibili.miaLettura(lettura.id);
       if (!attuale) return;
       const { stato, fine } = lettura;
       await archivio.salva('letture', modificaLettura(attuale, { stato, fine }));
@@ -39,12 +29,12 @@ const azioni: AzioniLibreria = {
 /** Solo i miei libri: quelli degli amici stanno nelle loro pagine. */
 export function Libreria() {
   const { io, fase } = useSync();
-  const dati = useDati(carica, TABELLE);
+  const dati = useVisibili();
   const voci = useMemo(
     () =>
       dati &&
       componiLibreria(
-        dati.libri.dati.filter((libro) => eMio(libro, io)),
+        dati.libri.filter((libro) => eMio(libro, io)),
         dati.letture,
         io,
       ),
@@ -53,7 +43,7 @@ export function Libreria() {
   const riprova = useCallback(() => window.location.reload(), []);
   // Prima di sapere chi usa l'app, la libreria sembrerebbe vuota.
   if (!voci || !dati || fase === 'avvio') return null;
-  if (!io && !voci.length && dati.libri.dati.length) {
+  if (!voci.length && dati.daRitrovare) {
     return (
       <div className="pagina">
         <Testata titolo="Libreria" aggiungi={false} />
@@ -64,7 +54,7 @@ export function Libreria() {
       </div>
     );
   }
-  const illeggibili = dati.libri.illeggibili.length;
+  const { illeggibili } = dati;
   return (
     <>
       <VistaLibreria voci={voci} fonte={fonte} memoria={memoria} azioni={azioni} />

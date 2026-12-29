@@ -5,6 +5,19 @@ import { expect, test } from './sito';
 // Leggibilità di ogni pagina in ogni aspetto e tema, senza strumenti esterni.
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
 
+/** Bea gestisce, Carlo ha chiesto l'amicizia, a Dora l'ho chiesta io, Elio non sa nulla. */
+const si = { detto: 'si', volta: 1, chiuse: 0 } as const;
+const CIRCOLO = {
+  amici: { bea: 'Bea', carlo: 'Carlo Precipitevolissimevolmente', dora: 'Dora', elio: 'Elio' },
+  amicizie: {
+    anna: { diPrima: false, verso: { dora: si } },
+    carlo: { diPrima: false, verso: { anna: si } },
+    dora: { diPrima: false, verso: {} },
+    elio: { diPrima: false, verso: {} },
+  },
+  gestisce: 'bea',
+};
+
 /** La scheda del primo libro con tutto ciò che può contenere. */
 const COMPLETI: LibroFinto[] = LIBRI.map((libro, i) => {
   if (i) return libro;
@@ -25,6 +38,7 @@ const PAGINE = [
   '#/aggiungi',
   '#/amici',
   '#/amici/bea',
+  '#/amici/carlo',
   '#/diario',
   '#/statistiche',
   '#/impostazioni',
@@ -114,7 +128,7 @@ for (const { aspetto, tema } of MODI) {
     await page.emulateMedia({ colorScheme: tema });
     await page.addInitScript((a) => localStorage.setItem('aspetto', a), aspetto);
     await page.setViewportSize({ width: 390, height: 2400 });
-    await apriLibreria(page, sito, TUTTI_I_COLORI);
+    await apriLibreria(page, sito, TUTTI_I_COLORI, CIRCOLO);
     for (const [schermo, misure] of Object.entries(SCHERMI)) {
       await page.setViewportSize({ ...misure, height: 2400 });
       for (const rotta of PAGINE) {
@@ -162,7 +176,7 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
         document.documentElement.style.fontSize = '200%';
       });
     }, aspetto);
-    await apriLibreria(page, sito, COMPLETI);
+    await apriLibreria(page, sito, COMPLETI, CIRCOLO);
     for (const misure of Object.values(SCHERMI)) {
       await page.setViewportSize(misure);
       for (const rotta of PAGINE) {
@@ -308,7 +322,7 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
 
   test(`${aspetto}: ciò che si tocca è alto almeno 44 px`, async ({ page, sito }) => {
     await page.addInitScript((a) => localStorage.setItem('aspetto', a), aspetto);
-    await apriLibreria(page, sito, LIBRI);
+    await apriLibreria(page, sito, LIBRI, CIRCOLO);
     for (const rotta of [
       '#/libri',
       '#/aggiungi',
@@ -316,6 +330,7 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
       '#/raddrizza',
       '#/amici',
       '#/amici/bea',
+      '#/amici/carlo',
       '#/diario',
       '#/statistiche',
       '#/invito',

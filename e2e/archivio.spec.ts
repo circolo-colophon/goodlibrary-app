@@ -70,6 +70,9 @@ test('le regole dell’archivio valgono anche su IndexedDB', async ({ page, banc
     const mia = creaLettura({ libroId: libro.id, utente: 'anna', stato: 'letto' });
     await archivio.salva('libri', libro);
     await archivio.salva('letture', mia);
+    // Bruno è un amico, ma il suo profilo qui non si può scrivere: basta che sia lui a gestire.
+    const gestisce = { circolo: { dati: { gestisce: 'bruno' } } };
+    await archivio.scriviMeta('sync', gestisce);
     await archivio.salva('utenti', creaUtente('anna', 'Anna', [libro.id]));
     const rifiuto = await archivio.cancellaLibro(suo.id).catch((e: Error) => e.name);
     const copia = await archivio.copiaLibro(suo.id, { stato: 'da-leggere' });

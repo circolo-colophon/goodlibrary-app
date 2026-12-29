@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
+import { profiliDiPrima } from '../src/sync/dispositivoDiProva';
 import { GitHubFinto } from '../src/sync/githubFinto';
 import { collegaRete, entra, indicatore } from './rete';
 import { expect, test } from './sito';
@@ -104,6 +105,7 @@ test('un libro con copertina passa da un dispositivo all’altro, e viceversa', 
   sito,
 }) => {
   const finto = new GitHubFinto();
+  finto.scriviAMano(profiliDiPrima('anna', 'bruno'));
   const errori: string[] = [];
   const altro = await browser.newContext({ serviceWorkers: 'block' });
   const computer = await altro.newPage();

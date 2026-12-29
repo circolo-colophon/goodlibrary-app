@@ -7,7 +7,7 @@ import { BottoneConferma } from '../BottoneConferma';
 import { EditorCopertina } from '../copertina/EditorCopertina';
 import { cercaAngoli, preparaCopertina } from '../copertina/elabora';
 import { RITOCCO_INIZIALE, type Ritocco } from '../copertina/ritocco';
-import { archivio, servizio } from '../dati';
+import { archivio, servizio, visibili } from '../dati';
 import { Finestra } from '../Finestra';
 import { conFotocamera, immagineIn, PrendiFoto } from '../PrendiFoto';
 
@@ -18,7 +18,7 @@ export interface CopertinaCambiata {
 }
 
 const attuale = async (id: string): Promise<Libro> => {
-  const libro = await archivio.leggi('libri', id);
+  const libro = await visibili.libro(id);
   if (!libro) throw new Error('Nel frattempo questo libro è stato cancellato.');
   return libro;
 };

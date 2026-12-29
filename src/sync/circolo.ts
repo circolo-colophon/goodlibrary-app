@@ -1,3 +1,4 @@
+import { amicoDi } from '../dominio/amicizie';
 import { creaUtente } from '../dominio/crea';
 import { scriviJson } from '../dominio/formato';
 import { LOGIN } from '../dominio/id';
@@ -29,6 +30,11 @@ export const circolo = z.object({
    * vecchio link entrerebbe al posto di un'altra persona.
    */
   annullati: z.array(login).default([]),
+  /**
+   * Chi amministra: è amico di tutti, e tutti lo sanno prima di entrare. Uno solo. `null` finché la
+   * sua app non lo scrive: fino ad allora valgono le regole di chiunque.
+   */
+  gestisce: login.nullable().default(null),
 });
 export type Circolo = z.infer<typeof circolo>;
 
@@ -136,25 +142,20 @@ export function passaggio({ dispositivi }: Utente, { impronta, rinnovi }: Circol
   return vecchie.every((sua) => rinnovi.some(({ da }) => da === sua)) ? 'passa' : 'link';
 }
 
-/**
- * Un invito mai usato. `attivi` è chi ha almeno un libro o una lettura: può essere entrato con un
- * proprio token, che non lascia traccia nei `dispositivi`.
- */
-export const maiEntrato = (
-  { login, dispositivi, copie }: Utente,
-  attivi: ReadonlySet<string | null>,
-): boolean => !dispositivi.length && !copie.length && !attivi.has(login);
-
 /** Due nomi che si leggono uguali: `Marco` e ` marco `. */
 export function stessoNome(a: string, b: string): boolean {
   const [x, y] = [a, b].map((nome) => perConfronto(nome) || nome.trim());
   return x === y;
 }
 
-/** `Marco Rossi` → `marco-rossi`, oppure `marco-rossi-2` se c'è già. */
-export function nuovaPersona(nome: string, occupati: ReadonlySet<string>): Utente {
+/** `Marco Rossi` → `marco-rossi`, oppure `marco-rossi-2` se c'è già. Nasce amico di chi lo invita. */
+export function nuovaPersona(
+  nome: string,
+  occupati: ReadonlySet<string>,
+  invitante: string,
+): Utente {
   const base = slug(nome).slice(0, 30).replace(/-$/, '') || 'amico';
   let id = base;
   for (let n = 2; occupati.has(id); n++) id = `${base}-${n}`;
-  return creaUtente(id, nome);
+  return creaUtente(id, nome, [], amicoDi([invitante]));
 }

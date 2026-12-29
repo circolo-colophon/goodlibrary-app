@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { creaLettura, creaLibro, creaUtente } from '../src/dominio/crea';
 import { scriviJson } from '../src/dominio/formato';
 import { percorsoDi } from '../src/dominio/percorsi';
+import { profiliDiPrima } from '../src/sync/dispositivoDiProva';
 import { GitHubFinto } from '../src/sync/githubFinto';
 import { apriLibreria, type LibroFinto } from './libreriaInventata';
 import { collegaRete, entra, indicatore } from './rete';
@@ -217,6 +218,7 @@ test('la pagina di chi non c’è', async ({ page, sito }) => {
 
 test('nome e «Anch’io» arrivano all’amico, su GitHub', async ({ browser, context, page, sito }) => {
   const finto = new GitHubFinto();
+  finto.scriviAMano(profiliDiPrima('anna', 'bruno'));
   await collegaRete(context, finto);
   const altro = await browser.newContext({ serviceWorkers: 'block' });
   await collegaRete(altro, finto);
@@ -227,12 +229,12 @@ test('nome e «Anch’io» arrivano all’amico, su GitHub', async ({ browser, c
   await bruno.locator('details[open] form').getByLabel('Titolo').fill('Il faro di carta');
   await bruno.locator('details[open] form').getByRole('button', { name: 'Salva' }).click();
   await bruno.goto(`${sito.url}#/impostazioni`);
-  const nome = bruno.getByLabel('Il tuo nome per gli amici');
+  const nome = bruno.getByLabel('Il tuo nome');
   await expect(nome).toHaveValue('bruno');
   await expect(pulsante(bruno, 'Salva il nome')).toBeDisabled();
   await nome.fill('  Bruno il Vecchio ');
   await pulsante(bruno, 'Salva il nome').click();
-  await expect(bruno.getByText('per gli amici sei Bruno il Vecchio')).toBeVisible();
+  await expect(bruno.getByText('per gli altri sei Bruno il Vecchio')).toBeVisible();
   await pulsante(bruno, 'Aggiorna ora').click();
   await expect(bruno.getByText(/Modifiche da inviare/)).toHaveCount(0);
   await expect(indicatore(bruno)).toHaveText('Aggiornato');

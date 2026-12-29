@@ -1,11 +1,13 @@
 import { useEffect, useMemo } from 'react';
 import { amiciDi } from '../../dominio/amici';
 import { componiLibreria } from '../../dominio/libreria';
-import { useTutti } from '../amici/dati';
+import { Legame, useDecidi } from '../amici/Legame';
+import { BottoneConferma } from '../BottoneConferma';
 import { colori, servizio, useSync } from '../dati';
 import type { Fonte } from '../libreria/colori';
 import { type Memoria, nuovaMemoria, VistaLibreria } from '../libreria/VistaLibreria';
 import { Testata } from '../Testata';
+import { useVisibili } from '../visibili';
 import { DaCollegare, quantiInComune } from './Amici';
 
 const fonte: Fonte = { copertina: (id) => servizio.copertina(id), colori };
@@ -17,26 +19,52 @@ const memoriaDi = (login: string) => {
   return sua;
 };
 
-/** I libri di un amico, nell'aspetto scelto da chi guarda. */
+/** I libri di un amico, nell'aspetto scelto da chi guarda. Di chi non lo è, solo il nome. */
 export function PaginaAmico({ utente }: { utente: string }) {
   const { login, fase, circolo } = useSync();
-  const dati = useTutti();
+  const dati = useVisibili();
+  const { decidi, messaggio } = useDecidi();
+  const relazione = dati?.relazioni.get(utente);
   const amico = useMemo(
     () =>
-      dati && amiciDi(dati.libri, dati.letture, dati.utenti, login).find((a) => a.login === utente),
-    [dati, login, utente],
+      dati && relazione === 'amici'
+        ? amiciDi(dati.libri, dati.letture, dati.utenti, login).find((a) => a.login === utente)
+        : undefined,
+    [dati, login, utente, relazione],
   );
   const voci = useMemo(
     () => (dati && amico ? componiLibreria(amico.libri, dati.letture, utente) : []),
     [dati, amico, utente],
   );
-  const nome = amico?.nome;
+  const nome = dati?.utenti.find((u) => u.login === utente)?.nome ?? amico?.nome;
   useEffect(() => {
     document.title = `${nome ?? 'Amici'} - GoodLibrary`;
   }, [nome]);
   if (!dati || fase === 'avvio') return null;
 
   const indietro = <a href="#/amici">Torna agli amici</a>;
+  const uscito = circolo?.usciti.includes(utente) ?? false;
+  if (login && nome && !amico && relazione && relazione !== 'amici') {
+    return (
+      <div className="pagina">
+        <Testata titolo={nome} aggiungi={false} />
+        {messaggio}
+        {uscito ? (
+          <p>Non è più nel circolo.</p>
+        ) : (
+          <>
+            <p>
+              {relazione === 'ricevuta'
+                ? `${nome} ti ha chiesto l’amicizia. Se accetti, vi vedete a vicenda: libri, voti, recensioni e attività.`
+                : 'Non siete amici, quindi non vedete l’uno i libri dell’altro. Con l’amicizia vi vedete a vicenda.'}
+            </p>
+            <Legame persona={{ login: utente, nome }} relazione={relazione} decidi={decidi} />
+          </>
+        )}
+        <p>{indietro}</p>
+      </div>
+    );
+  }
   if (!login || !amico) {
     return (
       <div className="pagina">
@@ -55,10 +83,26 @@ export function PaginaAmico({ utente }: { utente: string }) {
   }
   const titolo = `I libri di ${amico.nome}`;
   const sotto = (
-    <p>
-      {quantiInComune(amico)}.{circolo?.usciti.includes(utente) && ' Non è più nel circolo.'}{' '}
-      {indietro}
-    </p>
+    <div className="sotto-amico">
+      {messaggio}
+      <p>
+        {quantiInComune(amico)}.{uscito && ' Non è più nel circolo.'} {indietro}
+      </p>
+      {dati.gestisce === utente ? (
+        <p>Gestisce il circolo, quindi vede tutte le librerie e tutti vedono la sua.</p>
+      ) : dati.gestisce === login ? (
+        <p>Gestisci il circolo, quindi vi vedete sempre.</p>
+      ) : (
+        <BottoneConferma
+          domanda={`Da subito tu e ${amico.nome} non vedrete più l’uno i libri dell’altro. Non parte nessun avviso, e i libri aggiunti con «Anch’io» restano a chi li ha.`}
+          conferma="Sì, togli l’amicizia"
+          rinuncia="No, resta"
+          esegui={() => decidi({ login: utente, nome: amico.nome }, 'amici', false)}
+        >
+          Togli l’amicizia
+        </BottoneConferma>
+      )}
+    </div>
   );
   if (!voci.length) {
     return (

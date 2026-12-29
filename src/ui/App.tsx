@@ -1,5 +1,6 @@
 import { type ComponentType, useEffect } from 'react';
 import { AvvisoAggiornamento } from './AvvisoAggiornamento';
+import { AvvisoGestore } from './amici/ChiGestisce';
 import { useAspetto, useLargo } from './aspetto';
 import { Icona } from './Icona';
 import { IndicatoreSync } from './IndicatoreSync';
@@ -108,6 +109,7 @@ export function App() {
         )}
       </div>
       <main>
+        <AvvisoGestore />
         {rotta === 'libro' && libroId ? (
           <PaginaLibro key={libroId} id={libroId} />
         ) : rotta === 'amico' && utente ? (

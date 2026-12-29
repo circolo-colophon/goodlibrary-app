@@ -1,6 +1,8 @@
 import { Archivio } from '../archivio/archivio';
 import type { DepositoOsservato } from '../archivio/depositoOsservato';
 import { ACCESSO, ULTIMO_LOGIN } from '../archivio/identita';
+import { Visibili } from '../archivio/visibili';
+import { maiEntrato } from '../dominio/amicizie';
 import { istante } from '../dominio/date';
 import { normalizzaLogin } from '../dominio/id';
 import type { Utente } from '../dominio/schemi';
@@ -10,7 +12,6 @@ import {
   type Circolo,
   type Decisione,
   guardaCircolo,
-  maiEntrato,
   nuovaPersona,
   type Situazione,
   scriviCircolo,
@@ -50,9 +51,13 @@ const CHIAVE = 'chiave-circolo';
 /** Riga di `meta` con il nome casuale di questo dispositivo. */
 const DISPOSITIVO = 'dispositivo';
 
+/** Riga di `meta`: a chi, e di chi, si è già detto che amministra e vede la libreria di tutti. */
+export const DETTO_GESTORE = 'detto-gestore';
+/** `gestisce` è `null` se lo ha detto l'invito, che conosce solo il nome. */
+export const dettoGestore = z.object({ io: z.string(), gestisce: z.string().nullable() });
+
 /** Il nome visibile può essere più lungo di quanto un invito ammette. */
-const invito = (token: string, id: string, nome: string): string =>
-  scriviInvito({ token, id, nome: nome.trim().slice(0, NOME_MASSIMO).trim() || id });
+const accorcia = (nome: string) => nome.trim().slice(0, NOME_MASSIMO).trim();
 
 const conservata = chiaveDelCircolo.extend({
   /** Dopo un cambio la chiave di prima va eliminata a mano, dall'account di servizio. */
@@ -105,6 +110,7 @@ const INIZIALE: StatoServizio = {
 export class Servizio {
   readonly #deposito: DepositoOsservato;
   readonly #archivio: Archivio;
+  readonly #visibili: Visibili;
   readonly #opzioni: Opzioni;
   readonly #ascoltatori = new Set<() => void>();
   #stato = INIZIALE;
@@ -119,6 +125,7 @@ export class Servizio {
   constructor(deposito: DepositoOsservato, opzioni: Opzioni = {}) {
     this.#deposito = deposito;
     this.#archivio = new Archivio(deposito);
+    this.#visibili = new Visibili(deposito);
     this.#opzioni = opzioni;
   }
 
@@ -246,7 +253,8 @@ export class Servizio {
         await this.#passaAllaNuova();
         if (!(await this.#unGiro())) return;
         const passato = await this.#passaAllaNuova();
-        if ((await this.#segnaDispositivo()) || passato) await this.#unGiro();
+        const presenza = await this.#segnaPresenza();
+        if ((await this.#segnaGestore()) || presenza || passato) await this.#unGiro();
         await this.#archivio.scriviMeta('ultima-sync', istante());
       });
       this.#cambia({ errore: null, avanzamento: null });
@@ -313,6 +321,9 @@ export class Servizio {
   async collega(chi: string | Invito): Promise<void> {
     const valore = typeof chi === 'string' ? await this.#conToken(chi) : await this.#conInvito(chi);
     await this.#archivio.scriviMeta(ACCESSO, valore);
+    if (typeof chi !== 'string' && chi.gestore) {
+      await this.#archivio.scriviMeta(DETTO_GESTORE, { io: chi.id, gestisce: null });
+    }
     this.#cambia({ errore: null });
     await this.#aggiorna();
     void this.sincronizza();
@@ -356,7 +367,19 @@ export class Servizio {
     if (!mio) return null;
     if (mio.tramite === 'token') return this.invitoPer(mio.login, mio.nome);
     const nome = (await this.#firma(mio))?.name ?? mio.nome;
-    return invito(mio.token, mio.login, nome);
+    return this.#invito(mio.token, mio.login, nome);
+  }
+
+  /** Dentro c'è anche il nome di chi amministra: chi entra deve saperlo prima. */
+  async #invito(token: string, id: string, nome: string): Promise<string> {
+    const { utenti, gestisce } = await this.#visibili.tutto();
+    const gestore = gestisce && (utenti.find(({ login }) => login === gestisce)?.nome ?? gestisce);
+    return scriviInvito({
+      token,
+      id,
+      nome: accorcia(nome) || id,
+      gestore: gestore && (accorcia(gestore) || gestisce),
+    });
   }
 
   /** Cancella il token. Libri, letture e modifiche da inviare restano su questo dispositivo. */
@@ -412,24 +435,46 @@ export class Servizio {
     });
   }
 
-  /** Scrive nel proprio profilo quale chiave usa questo dispositivo. Dice se è cambiato qualcosa. */
-  async #segnaDispositivo(): Promise<boolean> {
+  /** Completa il proprio profilo: dispositivo e amicizie. Dice se è cambiato qualcosa. */
+  async #segnaPresenza(): Promise<boolean> {
     const attuale = await this.#archivio.leggiMeta(ACCESSO, accesso);
-    if (attuale?.tramite !== 'invito') return false;
+    if (!attuale) return false;
+    const gestisce = (await this.#locale()?.stato())?.circolo?.dati.gestisce ?? null;
+    if (attuale.tramite !== 'invito') return this.#archivio.segnaPresenza(null, gestisce);
     let nome = await this.#archivio.leggiMeta(DISPOSITIVO, z.string().regex(/^[0-9a-f]{8}$/));
     if (!nome) {
       nome = crypto.randomUUID().slice(0, 8);
       await this.#archivio.scriviMeta(DISPOSITIVO, nome);
     }
-    return this.#archivio.segnaDispositivo(nome, await impronta(attuale.token));
+    const dispositivo = { nome, impronta: await impronta(attuale.token) };
+    return this.#archivio.segnaPresenza(dispositivo, gestisce);
   }
 
   // La chiave del circolo, dalla parte di chi amministra
 
+  /**
+   * Chi amministra lo dice nel file comune, dove tutti lo leggono: da lì viene l'amicizia con tutti.
+   * Lo scrive la sua app, che si riconosce perché ha la chiave in uso. Se c'è già qualcuno, resta.
+   */
+  async #segnaGestore(): Promise<boolean> {
+    const mia = await this.#archivio.leggiMeta(CHIAVE, chiaveDelCircolo);
+    const io = this.#accesso?.login;
+    const noto = (await this.#locale()?.stato())?.circolo?.dati;
+    if (!mia || !io || !noto || noto.gestisce) return false;
+    const segno = await impronta(mia.chiave);
+    if (noto.impronta !== segno) return false;
+    await this.#amministra(async ({ circolo }) =>
+      !circolo || circolo.gestisce || circolo.impronta !== segno
+        ? null
+        : { messaggio: `${io} gestisce il circolo`, circolo: { ...circolo, gestisce: io } },
+    );
+    return true;
+  }
+
   /** Un invito da mandare; `null` se su questo dispositivo non c'è la chiave. */
   async invitoPer(id: string, nome: string): Promise<string | null> {
     const mia = await this.#archivio.leggiMeta(CHIAVE, chiaveDelCircolo);
-    return mia && invito(mia.chiave, id, nome);
+    return mia && this.#invito(mia.chiave, id, nome);
   }
 
   /**
@@ -442,14 +487,7 @@ export class Servizio {
       if (circolo?.impronta === segno) return null;
       return {
         messaggio: 'imposta la chiave del circolo',
-        circolo: {
-          versione: 1,
-          servizio,
-          impronta: segno,
-          rinnovi: [],
-          usciti: circolo?.usciti ?? [],
-          annullati: circolo?.annullati ?? [],
-        },
+        circolo: { ...this.#comune(circolo), servizio, impronta: segno, rinnovi: [] },
       };
     });
   }
@@ -467,12 +505,10 @@ export class Servizio {
       return {
         messaggio: 'rinnova la chiave del circolo',
         circolo: {
-          versione: 1,
+          ...this.#comune(circolo),
           servizio,
           impronta: segno,
           rinnovi: [...(circolo?.rinnovi ?? []), passaggio],
-          usciti: circolo?.usciti ?? [],
-          annullati: circolo?.annullati ?? [],
         },
       };
     });
@@ -491,18 +527,25 @@ export class Servizio {
         if (circolo.usciti.includes(id)) return null;
         throw new ErroreSync('chiave-uguale');
       }
+      const comune = this.#comune(
+        circolo?.gestisce === id ? { ...circolo, gestisce: null } : circolo,
+      );
       return {
         messaggio: `toglie ${id} dal circolo`,
-        circolo: {
-          versione: 1,
-          servizio,
-          impronta: segno,
-          rinnovi: [],
-          usciti,
-          annullati: circolo?.annullati ?? [],
-        },
+        circolo: { ...comune, servizio, impronta: segno, rinnovi: [], usciti },
       };
     });
+  }
+
+  /** Ciò che resta quando cambia la chiave. Se nessuno gestisce ancora il circolo, è chi la cambia. */
+  #comune(circolo: Circolo | null) {
+    const { usciti = [], annullati = [], gestisce = null } = circolo ?? {};
+    return {
+      versione: 1 as const,
+      usciti,
+      annullati,
+      gestisce: gestisce ?? this.#accesso?.login ?? null,
+    };
   }
 
   /** Prova la chiave, scrive il file comune e solo alla fine la conserva qui. */
@@ -554,16 +597,22 @@ export class Servizio {
     await scriviCircolo(github, await this.#firma(mio), decidi, this.#attendi);
   }
 
-  /** Crea il profilo di una persona nuova. Il nome può essere già usato: l'id sarà diverso. */
+  /**
+   * Crea il profilo di una persona nuova, già amica di chi la invita. Il nome può essere già usato:
+   * l'id sarà diverso.
+   */
   async invita(nome: string): Promise<{ id: string; nome: string }> {
+    const io = this.#accesso?.login;
+    if (!io) throw new Error('Prima collegati.');
     const { dati: libri } = await this.#archivio.elenca('libri');
     const proprietari = libri.flatMap(({ creatoDa }) => creatoDa ?? []);
     let creato = { id: '', nome: '' };
     await this.#amministra(async ({ occupati }) => {
-      const nuovo = nuovaPersona(nome, new Set([...occupati, ...proprietari]));
+      const nuovo = nuovaPersona(nome, new Set([...occupati, ...proprietari]), io);
       creato = { id: nuovo.login, nome: nuovo.nome };
       return { messaggio: `invita ${nuovo.login}`, nuovo };
     });
+    await this.#archivio.decidiAmicizia(creato.id, true);
     await this.sincronizza();
     return creato;
   }
@@ -650,8 +699,12 @@ export class Servizio {
     await this.#locale()?.risolvi(conflitto, scelta);
   }
 
-  /** Dall'archivio, oppure da GitHub la prima volta che serve. `null` se non c'è o manca la rete. */
+  /**
+   * Dall'archivio, oppure da GitHub la prima volta che serve. `null` se non c'è, se manca la rete o
+   * se il libro è di chi non è un amico.
+   */
   async copertina(libroId: string): Promise<Blob | null> {
+    if (!(await this.#visibili.copertina(libroId))) return null;
     const presente = await this.#archivio.leggiCopertina(libroId);
     const locale = this.#locale();
     if (presente || !locale || !this.#accesso) return presente;

@@ -1,8 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Archivio } from '../archivio/archivio';
+import { esporta } from '../archivio/copia';
 import type { NomeTabella } from '../archivio/deposito';
 import { DepositoDexie } from '../archivio/depositoDexie';
 import { COLORI, DepositoOsservato } from '../archivio/depositoOsservato';
+import { Visibili } from '../archivio/visibili';
 import { giraFoto, normalizza, ritagliaFoto } from '../ocr/foto';
 import { nuovoLettore } from '../ocr/lettore';
 import { Servizio, type StatoServizio } from '../sync/servizio';
@@ -14,11 +16,17 @@ const canale =
   typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('goodlibrary-dati');
 const deposito = new DepositoOsservato(new DepositoDexie(), canale);
 
-export const archivio = new Archivio(deposito);
+const interno = new Archivio(deposito);
+/** I modi di leggere tutto ciò che c'è sul dispositivo, anche di chi non è un amico. */
+type Letture = 'elenca' | 'leggi' | 'voci' | 'leggiCopertina' | 'vociCopertine';
+/** Per scrivere. Per leggere libri, letture e persone c'è solo `visibili`. */
+export const archivio: Omit<Archivio, Letture> = interno;
+export const visibili = new Visibili(deposito);
+export const esportaLibreria = () => esporta(interno);
 export const servizio = new Servizio(deposito);
 /** Il libro che si sta aggiungendo: uno solo, anche cambiando pagina. */
 export const sessione = new Sessione({
-  archivio,
+  archivio: interno,
   lettore: nuovoLettore(),
   normalizza,
   giraFoto,

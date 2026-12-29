@@ -8,27 +8,30 @@ export interface Invito {
   token: string;
   id: string;
   nome: string;
+  /** Come si chiama chi amministra: va detto prima di entrare. `null` nei link più vecchi. */
+  gestore: string | null;
 }
 
-const VERSIONE = 1;
+const VERSIONE = 2;
 export const NOME_MASSIMO = 40;
 /** Un nome lungo e pieno di accenti resta comunque sotto: oltre non è un nostro codice. */
 const CODICE_MASSIMO = 1_000;
 
-const contenuto = z.tuple([
-  z.literal(VERSIONE),
-  z.string().refine(tokenPlausibile),
-  z.string().regex(LOGIN),
-  z.string().trim().min(1).max(NOME_MASSIMO),
-  z.string(),
+const token = z.string().refine(tokenPlausibile);
+const id = z.string().regex(LOGIN);
+const nome = z.string().trim().min(1).max(NOME_MASSIMO);
+const contenuto = z.union([
+  z.tuple([z.literal(VERSIONE), token, id, nome, nome.nullable(), z.string()]),
+  // I link mandati prima delle amicizie valgono ancora.
+  z.tuple([z.literal(1), token, id, nome, z.string()]),
 ]);
 
 /** Riconosce un codice copiato male prima di provarlo in rete. Non è una firma. */
 const controllo = (parti: unknown[]): string =>
   sha1(new TextEncoder().encode(JSON.stringify(parti))).slice(0, 8);
 
-export function scriviInvito({ token, id, nome }: Invito): string {
-  const parti = [VERSIONE, token, id, nome];
+export function scriviInvito({ token, id, nome, gestore }: Invito): string {
+  const parti = [VERSIONE, token, id, nome, gestore];
   return inBase64url(new TextEncoder().encode(JSON.stringify([...parti, controllo(parti)])));
 }
 
@@ -44,8 +47,10 @@ export function leggiInvito(testo: string): Invito | null {
   if (!codice || codice.length > CODICE_MASSIMO) return null;
   try {
     const letto = new TextDecoder('utf-8', { fatal: true }).decode(daBase64url(codice));
-    const [versione, token, id, nome, somma] = contenuto.parse(JSON.parse(letto));
-    return somma === controllo([versione, token, id, nome]) ? { token, id, nome } : null;
+    const parti = contenuto.parse(JSON.parse(letto));
+    if (parti.at(-1) !== controllo(parti.slice(0, -1))) return null;
+    const [, token, id, nome] = parti;
+    return { token, id, nome, gestore: parti[0] === VERSIONE ? parti[4] : null };
   } catch {
     return null;
   }
