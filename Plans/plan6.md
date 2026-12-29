@@ -173,7 +173,7 @@ Commenti alle recensioni, notifiche, Obiettivi, Atlante, ricerca automatica dell
 
 ### Parte B (29/12/2026)
 
-**Approvata dall'utente il 29/12/2026**, provata sul telefono. Mancavano solo le copertine salvate prima, ancora a foto intera: vedi "Raddrizza le copertine" qui sotto.
+**Approvata dall'utente il 29/12/2026**, provata sul telefono, compreso "Raddrizza le copertine" (qui sotto), aggiunto dopo la prima prova.
 
 **Misure**
 - **Angoli proposti giusti senza correzioni: 19 foto su 20** di `samples/`, giudicate a occhio sulle sovrapposizioni. In quella sbagliata il lato in basso taglia un angolo della copertina. Le soglie sono state scelte sulle stesse 20 foto, tutte sullo stesso tavolo: su altri sfondi il risultato può essere peggiore.
@@ -206,3 +206,9 @@ Commenti alle recensioni, notifiche, Obiettivi, Atlante, ricerca automatica dell
 - Una copertina cambiata da un amico mentre si guarda la griglia non si tocca, e lo si dice. Lo stesso vale annullando.
 - "Annulla" resta finché l'app è aperta, anche se la modifica è già su GitHub.
 - Verificato il percorso di un libro nuovo: in Libreria e su GitHub arriva la copertina raddrizzata, con gli stessi byte. Il test e2e è stato provato anche rompendo apposta il salvataggio, e se ne accorge.
+
+### Titolo incompleto (29/12/2026)
+
+- Un libro era stato salvato senza le prime parole del titolo. Rileggendo la sua copertina in locale: l'OCR le aveva lette, ma `SE`, da solo su una riga, è anche il nome di un editore e veniva scartato. Ora un editore che si chiama come una parola comune, scritto grande e non in fondo alla pagina, resta nel titolo.
+- Controllo aggiunto per gli altri casi (`titoloIntero` in `estrazione/pagina.ts`): se attaccato al titolo c'è altro testo grande che non è autore, sottotitolo, collana, credito, editore o slogan, il titolo diventa "Da controllare" e la versione completa è il primo suggerimento. Guarda anche le righe lette con poca sicurezza.
+- Gruppo sviluppo: tutti i campi identici a prima, in Chromium e WebKit, e nessun titolo giusto segnalato a torto.

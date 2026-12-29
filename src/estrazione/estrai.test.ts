@@ -506,3 +506,74 @@ describe('confini del modulo', () => {
     }
   });
 });
+
+describe('titolo incompleto', () => {
+  const titoloDi = (pagine: Pagine) => {
+    const estrazione = estrai(pagine);
+    const { valori, incerti } = precompila(estrazione);
+    const altri = (estrazione.titolo ?? []).slice(1).map((c) => c.valore);
+    return { titolo: valori.titolo, daControllare: incerti.includes('titolo'), altri };
+  };
+  const autrice: [string, number, number] = ['NIVES CADORIN', 80, 60];
+
+  it('una parola che è anche il nome di un editore resta nel titolo', () => {
+    const copertina = pagina(autrice, ['SE', 330, 90], ['LA NEVE', 440, 90], ['TACE', 550, 90]);
+    expect(titoloDi({ copertina }).titolo).toBe('Se la neve tace');
+    expect(estrai({ copertina }).editore).toBeUndefined();
+    // In piccolo, in fondo alla pagina, è l'editore.
+    const marchio = pagina(autrice, ['LA NEVE TACE', 330, 60], ['SE', 900, 20]);
+    expect(precompila(estrai({ copertina: marchio })).valori).toMatchObject({
+      titolo: 'La neve tace',
+      editore: 'SE',
+    });
+  });
+
+  it('se una riga grande vicina resta fuori, il titolo è da controllare', () => {
+    // La prima riga è letta male: da sola non basta per entrare nel titolo.
+    const righe = pagina(autrice, ['QUANDO LA NEVE', 380, 70], ['TACE', 480, 100]);
+    const copertina = righe.map((r, i) => (i === 1 ? { ...r, confidenza: 0.6 } : r));
+    expect(titoloDi({ copertina })).toMatchObject({ titolo: 'Tace', daControllare: true });
+    expect(titoloDi({ copertina }).altri[0]).toBe('Quando la neve tace');
+    const prova = estrai({ copertina }).titolo?.[1]?.prova;
+    expect(prova).toMatchObject({ foto: 'copertina', righe: [1, 2], regola: 'titolo-intero' });
+  });
+
+  it('basta una delle due pagine, anche se il titolo viene dall’altra', () => {
+    const frontespizio = pagina(['Nives Cadorin', 180, 26], ['Tace', 300, 40]);
+    const righe = pagina(autrice, ['QUANDO LA NEVE', 380, 70], ['TACE', 480, 80]);
+    const copertina = righe.map((r, i) => (i === 1 ? { ...r, confidenza: 0.6 } : r));
+    expect(titoloDi({ frontespizio, copertina })).toMatchObject({
+      titolo: 'Tace',
+      daControllare: true,
+    });
+    expect(titoloDi({ frontespizio, copertina }).altri[0]).toBe('Quando la neve tace');
+  });
+
+  it('autore, sottotitolo, collana, slogan e righe piccole o lontane non contano', () => {
+    const pagine: Pagine[] = [
+      { copertina: pagina(['NIVES CADORIN', 300, 70], ['LA NEVE TACE', 390, 70]) },
+      {
+        copertina: pagina(autrice, ['LA NEVE TACE', 390, 70], ['Un inverno in montagna', 480, 45]),
+        frontespizio: pagina(
+          ['Nives Cadorin', 180, 26],
+          ['La neve tace', 300, 40],
+          ['Un inverno in montagna', 350, 26],
+        ),
+      },
+      { copertina: pagina(autrice, ['LA NEVE TACE', 390, 70], ['UN MILIONE DI COPIE', 470, 50]) },
+      { copertina: pagina(autrice, ['LA NEVE TACE', 390, 70], ['ROMANZO', 470, 50]) },
+      { copertina: pagina(autrice, ['LA NEVE TACE', 390, 70], ['Edizioni del Molo', 900, 45]) },
+    ];
+    for (const p of pagine) {
+      const { titolo } = estrai(p);
+      expect(titolo?.[0]?.valore).toBe('La neve tace');
+      expect(titolo?.map((c) => c.prova.regola)).not.toContain('titolo-intero');
+    }
+  });
+
+  it('senza posizioni non si può sapere, e non si segnala nulla', () => {
+    const testo = 'NIVES CADORIN\nLA NEVE\nTACE';
+    const regole = estrai({ copertina: testo }).titolo?.map((c) => c.prova.regola);
+    expect(regole).not.toContain('titolo-intero');
+  });
+});

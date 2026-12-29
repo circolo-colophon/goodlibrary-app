@@ -128,7 +128,7 @@ function versi(letture, prove) {
 export async function scriviRapporto() {
   const pezzi = ['# Rapporto OCR'];
   const cartelle = (await readdir('samples', { withFileTypes: true })).filter(
-    (v) => v.isDirectory() && !v.name.startsWith('.') && v.name !== 'da-ordinare',
+    (v) => v.isDirectory() && !v.name.startsWith('.') && !['da-ordinare', 'stile'].includes(v.name),
   );
   const verita = await Promise.all(
     cartelle.map(async (v) => ({

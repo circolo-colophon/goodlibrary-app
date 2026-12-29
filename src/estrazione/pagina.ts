@@ -7,7 +7,7 @@ import {
 } from '../dominio/normalizza';
 import type { Fatto } from './colophon';
 import { type Credito, leggiCrediti, sembraCredito } from './crediti';
-import { nomeEditore, sembraEditore, soloCitta, trovaEditore } from './editori';
+import { nomeEditore, parolaDelTitolo, sembraEditore, soloCitta, trovaEditore } from './editori';
 import { unisciFrasi } from './frasi';
 import { leggiPersona, leggiPersone } from './nomi';
 import { posto, preparaRighe, type Riga } from './righe';
@@ -133,7 +133,8 @@ export function leggiPagina(
   for (const riga of righe) {
     if (escluse.has(riga)) continue;
     const { testo } = riga;
-    const noto = trovaEditore(testo);
+    const trovato = trovaEditore(testo);
+    const noto = trovato && parolaDelTitolo(trovato, riga, massimo) ? null : trovato;
     if (fuoriColonna.has(riga) || /^[.,;:)\]]/.test(testo)) continue;
     if (!titoloInCifre(riga, massimo, foto)) {
       if (lettere(testo) < 1 || PROMOZIONE.test(testo) || soloCitta(testo)) continue;
@@ -362,6 +363,54 @@ function valutaCoppia(
     punti -= 0.45 * (voce.riga.corpo / massimo) ** 2;
   }
   return punti;
+}
+
+/**
+ * Il titolo insieme alle righe grandi che gli stanno attaccate, se ce ne sono che non si spiegano in
+ * altro modo: forse ne è rimasta fuori una parte. Guarda anche le righe che `leggiPagina` scarta e
+ * quelle lette con poca sicurezza, che sono il motivo più probabile di un titolo monco.
+ */
+export function titoloIntero(
+  ingresso: RigaIngresso[] | string,
+  titolo: Pick<Fatto<string>, 'valore' | 'righe'> | string,
+  spiegate: string[],
+): Fatto<string> | null {
+  const righe = preparaRighe(ingresso, 0.5, true);
+  const contiene = (testo: string, riga: Riga) => {
+    const nudo = perConfronto(riga.testo);
+    return Boolean(nudo) && ` ${perConfronto(testo)} `.includes(` ${nudo} `);
+  };
+  const sue = righe.filter((r) =>
+    typeof titolo === 'string'
+      ? contiene(titolo, r)
+      : r.indici.some((i) => titolo.righe.includes(i)),
+  );
+  const [prima, ultima] = [sue[0], sue.at(-1)];
+  if (!prima?.conPosizione || !ultima) return null;
+  const corpo = sue.reduce((t, r) => t + r.corpo, 0) / sue.length;
+  const ancora = (riga: Riga | undefined, vicina: Riga): riga is Riga => {
+    if (!riga || riga.corpo < 0.6 * corpo || lettere(riga.testo) < 2) return false;
+    const [sopra, sotto] = riga.y < vicina.y ? [riga, vicina] : [vicina, riga];
+    if (!vicine(sopra, sotto) || !incolonnate(sopra, sotto)) return false;
+    const { testo } = riga;
+    const editore = trovaEditore(testo);
+    return !(
+      spiegate.some((s) => contiene(s, riga)) ||
+      PROMOZIONE.test(testo) ||
+      GENERE.test(testo) ||
+      sembraCredito(testo) ||
+      sembraEditore(testo) ||
+      (editore?.daSolo && !editore.editore.ambiguo)
+    );
+  };
+  let [da, a] = [righe.indexOf(prima), righe.indexOf(ultima)];
+  const lunghezza = a - da;
+  for (let r = righe[da - 1]; ancora(r, righe[da] ?? prima); r = righe[da - 1]) da--;
+  for (let r = righe[a + 1]; ancora(r, righe[a] ?? ultima); r = righe[a + 1]) a++;
+  const intero = righe.slice(da, a + 1);
+  const testo = intero.map((r) => r.testo).join(' ');
+  if (a - da === lunghezza || testo.length > 90) return null;
+  return fatto(testo, 0.5, intero, 'titolo-intero');
 }
 
 /** Il blocco subito sotto il titolo, in caratteri più piccoli. */

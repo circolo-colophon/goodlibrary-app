@@ -7,6 +7,8 @@ import { createServer } from 'vite';
 const PROVA = 'paddle+v5-latin+1600+zone0.4';
 const PRINCIPALI = ['copertina', 'frontespizio', 'colophon', 'finito'];
 const GRUPPI = ['sviluppo', 'verifica'];
+/** Cartelle di samples/ che non sono un libro. */
+const NON_LIBRI = /^(?:\..*|da-ordinare|stile)$/;
 
 const quota = (parte, tutto) =>
   tutto ? `${Math.round((100 * parte) / tutto)}% (${parte}/${tutto})` : '-';
@@ -26,7 +28,7 @@ async function libriDi(gruppo, browser, prova) {
   const file = await readdir(cartella).catch(() => []);
   const libri = [];
   for (const voce of await readdir('samples', { withFileTypes: true })) {
-    if (!voce.isDirectory() || voce.name.startsWith('.') || voce.name === 'da-ordinare') continue;
+    if (!voce.isDirectory() || NON_LIBRI.test(voce.name)) continue;
     const verita = JSON.parse(await readFile(join('samples', voce.name, 'verita.json'), 'utf8'));
     if (verita.gruppo !== gruppo) continue;
     const pagine = {};

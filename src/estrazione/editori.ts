@@ -46,6 +46,16 @@ export interface EditoreTrovato {
   daSolo: boolean;
 }
 
+/**
+ * `SE` o `Garzanti` in caratteri da titolo: alcuni editori si chiamano come una parola comune, ma il
+ * loro marchio è piccolo o sta in fondo. `massimo` è la riga più grande della pagina.
+ */
+export const parolaDelTitolo = (
+  { editore }: EditoreTrovato,
+  riga: { corpo: number; y: number; conPosizione: boolean },
+  massimo: number,
+): boolean => editore.ambiguo && riga.conPosizione && riga.y < 0.7 && riga.corpo > 0.6 * massimo;
+
 /** L'editore nominato in una riga. A parità vince la forma più lunga: `Einaudi scuola`. */
 export function trovaEditore(riga: string): EditoreTrovato | null {
   const testo = perConfronto(riga);

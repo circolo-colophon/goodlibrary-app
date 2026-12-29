@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { pagina } from '../../estrazione/colophonInventati';
 import { estrai } from '../../estrazione/estrai';
 import type { TipoFoto } from '../../estrazione/tipi';
 import {
@@ -54,6 +55,17 @@ describe('componi', () => {
   it('segnala i valori incerti', () => {
     const incerta = componi(estrai({ colophon: '© 1998\nmarzo 1998\nQuinta edizione 2003' }), {});
     expect(incerta.find((v) => v.campo === 'annoPrimaEdizione')?.stato).toBe('da-controllare');
+  });
+
+  it('un titolo forse incompleto è da controllare, con quello intero tra i suggerimenti', () => {
+    const righe = pagina(['NIVES CADORIN', 80, 60], ['LA NEVE', 380, 70], ['TACE', 480, 100]);
+    const copertina = righe.map((r, i) => (i === 1 ? { ...r, confidenza: 0.6 } : r));
+    expect(componi(estrai({ copertina }), {})[0]).toMatchObject({
+      campo: 'titolo',
+      testo: 'Tace',
+      stato: 'da-controllare',
+      alternative: [{ testo: 'La neve tace', fonte: { foto: 'copertina', righe: [1, 2] } }, {}, {}],
+    });
   });
 
   it('ciò che scrive l’utente vince, e svuotare un campo è una scelta', () => {

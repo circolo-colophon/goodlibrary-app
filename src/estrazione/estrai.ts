@@ -12,6 +12,7 @@ import {
   EDITORI,
   type Editore,
   nomeEditore,
+  parolaDelTitolo,
   sembraEditore,
   stessaLinea,
   trovaCollana,
@@ -19,7 +20,7 @@ import {
 } from './editori';
 import { leggiPersone } from './nomi';
 import { soloData } from './numeri';
-import { leggiPagina, type PaginaLetta, riconosci } from './pagina';
+import { leggiPagina, type PaginaLetta, riconosci, titoloIntero } from './pagina';
 import { posto, preparaRighe, type Riga } from './righe';
 import {
   CAMPI_ESTRATTI,
@@ -134,9 +135,49 @@ export function estrai(pagine: Pagine, noti: Noti = {}): Estrazione {
     ),
   };
   Object.assign(estrazione, edizione(righe, note, frontespizio, editore, estrazione.collana ?? []));
+  controllaTitolo(estrazione, pagine, { frontespizio, copertina }, (t) => titoloLeggibile(t, nomi));
 
   for (const campo of CAMPI_ESTRATTI) if (!estrazione[campo]?.length) delete estrazione[campo];
   return estrazione;
+}
+
+/**
+ * Se accanto al titolo scelto c'è altro testo grande, il titolo va controllato e la versione
+ * completa diventa il primo suggerimento. Non la si sceglie da soli: può essere uno slogan.
+ */
+function controllaTitolo(
+  estrazione: Estrazione,
+  pagine: Pagine,
+  lette: { frontespizio: PaginaLetta; copertina: PaginaLetta },
+  sistema: (testo: string) => string,
+): void {
+  const [scelto, ...altri] = estrazione.titolo ?? [];
+  if (!scelto || scelto.punteggio < SOGLIA) return;
+  const { autori, curatori, traduttori, sottotitolo, collana: serie } = estrazione;
+  const spiegate = [
+    ...[autori, curatori, traduttori].flatMap((c) => c?.[0]?.valore ?? []),
+    ...[sottotitolo, serie].flatMap((c) => c?.[0]?.valore ?? []),
+  ];
+  const interi = (['frontespizio', 'copertina'] as const).flatMap((foto) => {
+    const suo = lette[foto].titoli.find((t) => compatto(t.valore) === compatto(scelto.valore));
+    const intero = titoloIntero(pagine[foto] ?? [], suo ?? scelto.valore, spiegate);
+    if (!intero) return [];
+    const { riga, righe, regola } = intero;
+    return [{ valore: sistema(intero.valore), prova: { foto, riga, righe, regola } }];
+  });
+  const nuovi = interi.filter(
+    (i, n) => interi.findIndex((x) => compatto(x.valore) === compatto(i.valore)) === n,
+  );
+  if (!nuovi.length) return;
+  const punteggio = Math.min(scelto.punteggio, SOGLIA_INCERTO - 0.05);
+  const secondo = arrotonda(punteggio - 0.01);
+  estrazione.titolo = [
+    { ...scelto, punteggio },
+    ...nuovi.map((n) => ({ ...n, punteggio: secondo })),
+    ...altri
+      .filter((a) => !nuovi.some((n) => compatto(n.valore) === compatto(a.valore)))
+      .map((a) => ({ ...a, punteggio: Math.min(a.punteggio, secondo) })),
+  ];
 }
 
 /** I valori con cui riempire la scheda, e quali di questi vanno controllati con più attenzione. */
@@ -299,8 +340,12 @@ function scegliEditore(
   const isbn = (colophon.isbn[0] ?? finito.isbn[0])?.valore.replace(/\D/g, '') ?? '';
   const tutti: Voto<string>[] = [];
   for (const foto of ['frontespizio', 'copertina', 'colophon', 'finito'] as const) {
+    const massimo = Math.max(0, ...righe[foto].map((r) => r.corpo));
+    const suPagina = foto === 'frontespizio' || foto === 'copertina';
     for (const r of righe[foto]) {
-      const trovato = trovaEditore(r.testo);
+      const nominato = trovaEditore(r.testo);
+      const nelTitolo = suPagina && nominato && parolaDelTitolo(nominato, r, massimo);
+      const trovato = nelTitolo ? null : nominato;
       const conosciuto = noti.editori?.find((e) => {
         const parola = perConfronto(e);
         return parola.length > 2 && ` ${perConfronto(r.testo)} `.includes(` ${parola} `);

@@ -34,7 +34,12 @@ const delGruppo = async (libro) =>
   JSON.parse(await readFile(join('samples', libro, 'verita.json'), 'utf8')).gruppo ===
     values.gruppo;
 const tutte = (await readdir('samples', { withFileTypes: true }))
-  .filter((voce) => voce.isDirectory() && !voce.name.startsWith('.') && voce.name !== 'da-ordinare')
+  .filter(
+    (voce) =>
+      voce.isDirectory() &&
+      !voce.name.startsWith('.') &&
+      !['da-ordinare', 'stile'].includes(voce.name),
+  )
   .map((voce) => voce.name)
   .sort();
 const scelte = await Promise.all(tutte.map(delGruppo));
