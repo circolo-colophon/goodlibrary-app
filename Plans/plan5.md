@@ -151,12 +151,12 @@ Verificato in Chromium e WebKit, a 375 e 1280 px: percorso completo con motore f
 
 Correzioni fatte dall'utente: **5** (3 valori sbagliati, 2 vuoti). Gli altri **2 valori sbagliati sono stati salvati senza che nessuno se ne accorgesse**: il registro non li contiene, si sono visti rileggendo i libri sincronizzati. "Accettati" non vuol dire quindi verificati: senza le foto delle pagine interne non si possono ricontrollare, né si sa se i campi rimasti vuoti fossero stampati sul libro. Titoli, autori ed editori salvati concordano con le copertine e i 5 ISBN hanno la cifra di controllo giusta. Quattro libri su cinque sono dello stesso editore: il campione è poco vario.
 
-**Errori per causa** (regole non ancora modificate; le prime tre riprodotte con pagine inventate):
+**Errori per causa** (corretti dopo la prova, vedi sotto; le prime tre riprodotte con pagine inventate):
 
 1. **Titolo di sole cifre** (libro D: titolo e autori, gravi). Le righe senza lettere si scartano, quindi il titolo vero non è nemmeno tra le alternative. Il nome dell'autore prende il posto del titolo e come autore resta la persona del copyright, un'erede. L'autore era "da controllare", il titolo sbagliato no (punteggio 0,92).
 2. **Nome con una particella non prevista**, come la "i" catalana (libro C: titolo, autori e sottotitolo, gravi). Il nome non è riconosciuto come persona: l'autore resta vuoto. La riga del nome è finita anche dentro il titolo; con le pagine inventate si riproduce solo la mancanza dell'autore. Il titolo giusto era tra le alternative, ed è anche rimasto come sottotitolo: **errore non notato**.
 3. **Titolo originale seguito sulla stessa riga da anno ed editore senza "©"** (libro D, dal testo incollato): il valore si porta dietro tutta la riga. **Errore non notato.** Con "©" o con un a capo la regola funziona.
-4. **Anno di edizione lasciato vuoto** pur avendo il valore giusto tra le alternative (libro E). La causa precisa non è registrata.
+4. **Anno di edizione lasciato vuoto** pur avendo il valore giusto tra le alternative (libro E). Causa ricostruita dopo, vedi sotto.
 
 **Errori gravi su titolo, autori o editore:** 2 libri su 5, con titolo e autori sbagliati o mancanti in entrambi. Editore sempre accettato. Tutti corretti prima del salvataggio.
 
@@ -171,3 +171,18 @@ Correzioni fatte dall'utente: **5** (3 valori sbagliati, 2 vuoti). Gli altri **2
 - Tutte le prove su iPhone.
 
 **Difetto corretto:** dopo il salvataggio "Vai alla libreria" apriva una pagina senza libri. Ora la Libreria mostra un elenco essenziale (titolo, autori, editore, anno), in attesa del piano 6.
+
+### Regole corrette dopo la prova su Android (2026-12-29)
+
+Ogni regola ha test su libri inventati, scritti prima e visti fallire, compresi i casi in cui **non** deve scattare.
+
+- **Titolo di sole cifre:** ammesso se è grande almeno 0,6 volte la riga maggiore e, sul frontespizio, non sta in fondo, dove c'è l'anno di stampa. Prezzi, codici a barre e numeri di collana restano fuori.
+- **Particelle straniere** nei nomi: aggiunte `i`, `do`, `das`, `ter`, `te`, `zum`, `zur`, `vom`, `av` (le altre c'erano già). La `i` vale solo dopo nome e cognome, perché altrove è un articolo. In un nome tutto maiuscolo tornano minuscole, tranne `DE` e `DA`, ambigue con l'italiano.
+- **Titolo originale:** si ferma prima di un anno o di un editore, anche senza "©". Un anno dentro il titolo resta. Un editore straniero fuori elenco si riconosce solo se c'è anche una data.
+- **Anno di edizione vuoto:** nel codice un anno può restare tra i suggerimenti solo se la riga dell'edizione nomina una collana diversa da quella in copertina. Il testo del colophon non è conservato, quindi il nome esatto non si può vedere. La regola resta per le collane davvero diverse (piano 2); se invece sono della **stessa linea**, cioè il nome di una collana dell'elenco apre entrambe, l'anno si compila **"da controllare"**.
+- **Sottotitolo:** scartato se è contenuto nel titolo o quasi uguale, anche quando il titolo si corregge a mano nella scheda.
+- **Eredi nel ©:** se copertina o frontespizio indicano un altro nome non si propongono, nemmeno tra i suggerimenti. Altrimenti restano, "da controllare": a volte la formula nomina proprio l'autore.
+
+**Verifica:** gruppo sviluppo identico a prima, campo per campo: 139 giusti e 0 sbagliati con Chromium, 137 e 2 con WebKit. Le righe vere conservate nel registro, riprovate solo in locale, ora danno i valori giusti. **Non è una nuova misura:** quei libri ormai sono noti, per saperlo servono libri mai visti. Il gruppo di verifica non è stato rieseguito.
+
+**Tempo per libro, proposte non ancora decise.** Il registro misura solo il totale: prima di cambiare conviene registrare anche quanto durano le foto e quanto il controllo. Il frontespizio non si può togliere: sul gruppo sviluppo, senza, i campi giusti scendono da 139 a 127 su 13 libri e un titolo viene sbagliato; senza la lettura della copertina a 132, senza colophon a 68.
