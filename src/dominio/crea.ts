@@ -1,7 +1,7 @@
 import { istante } from './date';
 import { assicuraModificabile, leggi } from './formato';
 import { normalizzaLogin, nuovoIdLettura, nuovoIdLibro } from './id';
-import { type Lettura, type Libro, type Utente, VERSIONE_SCHEMA } from './schemi';
+import { type Amicizie, type Lettura, type Libro, type Utente, VERSIONE_SCHEMA } from './schemi';
 import { origineDi } from './stesso';
 
 type Automatici = 'schema' | 'id' | 'creatoDa' | 'creatoIl' | 'modificatoDa' | 'modificatoIl';
@@ -133,6 +133,13 @@ export function modificaLettura(
   });
 }
 
-export function creaUtente(login: string, nome = login, copie: string[] = []): Utente {
-  return leggi('utenti', { schema: VERSIONE_SCHEMA, login: normalizzaLogin(login), nome, copie });
+/** Senza `amicizie` il profilo è come quelli di prima che esistessero. */
+export function creaUtente(
+  login: string,
+  nome = login,
+  copie: string[] = [],
+  amicizie?: Amicizie,
+): Utente {
+  const dati = { schema: VERSIONE_SCHEMA, login: normalizzaLogin(login), nome, copie };
+  return leggi('utenti', amicizie ? { ...dati, amicizie } : dati);
 }

@@ -108,6 +108,22 @@ const lettura = z
     path: ['fine'],
   });
 
+/** Che cosa una persona ha detto a un'altra. Come si legge lo spiega `amicizie.ts`. */
+const parola = z.looseObject({
+  /** `rifiuto` e `tolta` sono due «no»: solo il primo lascia credere all'altro di essere in attesa. */
+  detto: z.enum(['si', 'rifiuto', 'tolta']),
+  /** Quanti «sì» si sono detti, uno per ogni richiesta o accettazione. */
+  volta: z.number().int().min(0),
+  /** Fino a quale «sì» dell'altro si è risposto di no. */
+  chiuse: z.number().int().min(0),
+});
+
+const amicizie = z.looseObject({
+  /** Usava l'app quando tutti vedevano tutti: con gli altri come lei è amica senza averlo detto. */
+  diPrima: z.boolean(),
+  verso: z.record(login, parola),
+});
+
 const utente = z.looseObject({
   schema: versione,
   login,
@@ -128,6 +144,8 @@ const utente = z.looseObject({
     .array(z.string())
     .default([])
     .transform((voci) => [...new Set(voci)].sort()),
+  /** Se manca, il profilo è di prima delle amicizie: l'assenza ha un significato, niente default. */
+  amicizie: amicizie.optional(),
 });
 
 /** Toglie la firma `[campo: string]: unknown` di looseObject: nasconderebbe i refusi nei nomi. */
@@ -135,7 +153,14 @@ type SoloNoti<T> = { [K in keyof T as string extends K ? never : K]: T[K] };
 
 export type Libro = SoloNoti<z.output<typeof libro>>;
 export type Lettura = SoloNoti<z.output<typeof lettura>>;
-export type Utente = SoloNoti<z.output<typeof utente>>;
+export type Utente = Omit<SoloNoti<z.output<typeof utente>>, 'amicizie'> & {
+  amicizie?: Amicizie | undefined;
+};
+export type Parola = SoloNoti<z.output<typeof parola>>;
+export interface Amicizie {
+  diPrima: boolean;
+  verso: Record<string, Parola>;
+}
 
 /** Gli oggetti sincronizzabili, con il nome della loro cartella nella repository dei dati. */
 export interface Dati {

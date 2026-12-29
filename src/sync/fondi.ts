@@ -1,7 +1,8 @@
 import { shaCopertina } from '../archivio/copertine';
 import type { Voce, VoceCopertina } from '../archivio/deposito';
+import { fondiAmicizie } from '../dominio/amicizie';
 import { ErroreDati, leggi, solaLettura, stessoValore } from '../dominio/formato';
-import type { Dati, Tipo } from '../dominio/schemi';
+import type { Dati, Tipo, Utente } from '../dominio/schemi';
 
 // Fusione a tre: `base` è l'ultima versione che questo dispositivo ha visto su GitHub, `locale`
 // quella di questo dispositivo, `remoto` quella che c'è ora su GitHub. Codice puro: niente rete,
@@ -50,7 +51,11 @@ export function fondi<T extends Tipo>(
   const conflitti: Conflitto[] = [];
   for (const campo of new Set([...Object.keys(l), ...Object.keys(r)])) {
     if (AUTOMATICI.includes(campo)) continue;
-    if (INSIEMI[tipo].includes(campo)) dati[campo] = fondiInsieme(b[campo], l[campo], r[campo]);
+    if (tipo === 'utenti' && campo === 'amicizie') {
+      const [prima, mie, sue] = [base, locale, remoto] as [Utente | null, Utente, Utente];
+      dati[campo] = fondiAmicizie(prima, mie.amicizie, sue.amicizie);
+    } else if (INSIEMI[tipo].includes(campo))
+      dati[campo] = fondiInsieme(b[campo], l[campo], r[campo]);
     else if (stessoValore(l[campo], r[campo]) || invariato(b[campo], r[campo])) metti(campo, l);
     else if (invariato(b[campo], l[campo])) metti(campo, r);
     // Chi ha messo la copertina e se è dritta non si chiedono: si chiede quale delle due immagini tenere.
