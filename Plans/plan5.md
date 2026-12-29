@@ -69,7 +69,7 @@ Nel piano 2 nessuno dei valori sbagliati era segnalato come incerto: il punteggi
 - [x] Completamento automatico di autori, editori, collane e traduttori già in libreria.
 - [x] Titolo obbligatorio, tutto il resto no.
 - [x] Ritaglio della copertina con angoli trascinabili. Si salva solo quella: **le foto di frontespizio e colophon si eliminano dopo la conferma**.
-- [x] Nella stessa schermata, in modo facoltativo: stato della lettura e voto.
+- [x] In modo facoltativo: stato della lettura e voto. _Dal 2026-12-29 si chiedono dopo il salvataggio, per decisione dell'utente (vedi note)._
 
 ### Robustezza
 
@@ -185,4 +185,15 @@ Ogni regola ha test su libri inventati, scritti prima e visti fallire, compresi 
 
 **Verifica:** gruppo sviluppo identico a prima, campo per campo: 139 giusti e 0 sbagliati con Chromium, 137 e 2 con WebKit. Le righe vere conservate nel registro, riprovate solo in locale, ora danno i valori giusti. **Non è una nuova misura:** quei libri ormai sono noti, per saperlo servono libri mai visti. Il gruppo di verifica non è stato rieseguito.
 
-**Tempo per libro, proposte non ancora decise.** Il registro misura solo il totale: prima di cambiare conviene registrare anche quanto durano le foto e quanto il controllo. Il frontespizio non si può togliere: sul gruppo sviluppo, senza, i campi giusti scendono da 139 a 127 su 13 libri e un titolo viene sbagliato; senza la lettura della copertina a 132, senza colophon a 68.
+**Tempo per libro:** le modifiche decise sono qui sotto. Il frontespizio non si può togliere: sul gruppo sviluppo, senza, i campi giusti scendono da 139 a 127 su 13 libri e un titolo viene sbagliato; senza la lettura della copertina a 132, senza colophon a 68.
+
+### Meno tempo per libro (2026-12-29)
+
+Delle sei proposte l'utente ha scelto queste quattro. Restano fuori, per sua decisione, l'eliminazione di "Continua" e la fotocamera dentro l'app. L'estetica è rimandata al piano 6.
+
+- **Tempi separati.** Il registro aggiunge i secondi per le foto (o il testo incollato) e quelli per il controllo, visibili dopo il salvataggio e, come mediane, in Impostazioni. Chi torna alle foto somma il tempo a quello delle foto. L'attesa delle letture dopo "Continua" conta come controllo; stato e voto non contano. Bozze e voci di prima si leggono ancora, senza i tempi separati.
+- **Un pulsante solo**, "Scatta la prossima", in una barra fissa con "Galleria" e "Continua". Propone copertina, frontespizio, colophon e "Finito di stampare"; "Passa a questa" cambia ordine. I riquadri restano per rivedere, rifare, ruotare e ritagliare. La foto va sempre alla pagina chiesta al tocco. La barra ripete quali foto sono da rivedere, perché il riquadro con l'avviso può essere fuori dallo schermo. Su schermi molto bassi la barra non è fissa.
+- **Un ritaglio per riga**, con accanto tutti i valori letti lì. Un dettaglio che viene dalla stessa riga di un campo in evidenza (per esempio la collana, con gli anni) sale tra i dati principali e si modifica senza aprire la sezione. I gruppi seguono i valori proposti: un campo non si sposta mentre lo si scrive. Se si sceglie un'altra possibilità, il suo ritaglio compare sotto il campo.
+- **Stato e voto dopo il salvataggio**, salvati a ogni scelta. Passando oltre non si possono più indicare fino al piano 6.
+
+Con il libro inventato dei test, su uno schermo da Pixel 7, la scheda passa da 3,6 a 3,2 schermate e da 13 a 11 ritagli e miniature: meno di quanto sperato, perché lì solo una riga si ripeteva. **Il tempo vero non è ancora misurato:** il criterio "sotto il minuto" resta aperto fino a una nuova prova con il telefono.
