@@ -9,8 +9,8 @@ Trasformare l'app da strumento di prova in qualcosa che si apre volentieri ogni 
 
 ## Prima di iniziare (utente)
 
-- [ ] Copiare la cartella `samples/stile/` consegnata con questo piano. Contiene le bozze approvate e titoli di libri personali: **resta fuori da git**.
-- [ ] Avere nel ramo `prova` almeno 10 libri aggiunti con l'app.
+- [x] Copiare la cartella `samples/stile/` consegnata con questo piano. Contiene le bozze approvate e titoli di libri personali: **resta fuori da git**.
+- [ ] Avere nel ramo `prova` almeno 10 libri aggiunti con l'app. _(7 il 29/12/2026: l'utente ha autorizzato a partire e aggiunge gli altri nel frattempo)_
 
 Il piano 5 può essere ancora `in corso` se mancano solo la prova su iPhone e il tempo per libro. L'utente lo autorizza quando lancia questo piano.
 
@@ -35,33 +35,33 @@ Il lavoro è diviso in tre parti. **Alla fine di ogni parte fermarsi, chiedere l
 ### Parte A - Aspetto e Libreria
 
 **Fondamenta**
-- [ ] Variabili CSS per tutti i colori e le misure di `stile.md`, attivate da `data-aspetto` sulla radice. Nessun colore scritto direttamente nei componenti.
-- [ ] Caratteri dai pacchetti `@fontsource`, serviti dal nostro sito: niente Google Fonts. La licenza OFL è ammessa per i caratteri. Solo i pesi e i sottoinsiemi usati, `latin` e `latin-ext` (servono č, š, ł, ř).
-- [ ] Applicare lo stile a **tutte** le pagine esistenti, compresi Aggiungi, scheda di conferma, Impostazioni, conflitti e collegamento a GitHub.
-- [ ] Icona dell'app ridisegnata nello stesso stile: originale, semplice, leggibile a 48 px.
+- [x] Variabili CSS per tutti i colori e le misure di `stile.md`, attivate da `data-aspetto` sulla radice. Nessun colore scritto direttamente nei componenti.
+- [x] Caratteri dai pacchetti `@fontsource`, serviti dal nostro sito: niente Google Fonts. La licenza OFL è ammessa per i caratteri. Solo i pesi e i sottoinsiemi usati, `latin` e `latin-ext` (servono č, š, ł, ř).
+- [x] Applicare lo stile a **tutte** le pagine esistenti, compresi Aggiungi, scheda di conferma, Impostazioni, conflitti e collegamento a GitHub.
+- [x] Icona dell'app ridisegnata nello stesso stile: originale, semplice, leggibile a 48 px.
 
 **Scelta dell'aspetto**
-- [ ] Pulsante in Libreria e voce in Impostazioni. Cambia subito, senza ricaricare.
-- [ ] È una preferenza del dispositivo: resta in locale e non si sincronizza.
-- [ ] Il primo disegno della pagina usa già l'aspetto scelto, senza lampi dell'altro.
+- [x] Pulsante in Libreria e voce in Impostazioni. Cambia subito, senza ricaricare.
+- [x] È una preferenza del dispositivo: resta in locale e non si sincronizza.
+- [x] Il primo disegno della pagina usa già l'aspetto scelto, senza lampi dell'altro.
 
 **Vetrina**
-- [ ] In alto il libro in lettura, grande, con "L'ho finito" e "Apri la scheda". Se sono più di uno, gli altri accanto; se non ce n'è nessuno, il riquadro non compare.
-- [ ] Griglia di copertine 2:3 con titolo e autore sotto, segnalibro sui libri letti.
+- [x] In alto il libro in lettura, grande, con "L'ho finito" e "Apri la scheda". Se sono più di uno, gli altri accanto; se non ce n'è nessuno, il riquadro non compare.
+- [x] Griglia di copertine 2:3 con titolo e autore sotto, segnalibro sui libri letti.
 
 **Scaffale**
-- [ ] Libri di costa su mensole, divisi per stato. Toccando un dorso il libro si solleva e la sua copertina compare in evidenza, con "Apri la scheda".
-- [ ] Colore del dorso preso dalla copertina con `colori.ts`; senza immagine, lo stesso colore del cartoncino. Il titolo ha sempre contrasto di almeno 4,5:1.
-- [ ] Spessore dal numero di pagine se noto, altrimenti ricavato dall'`id`. Altezza ricavata dall'`id`. Sempre uguali su ogni dispositivo.
-- [ ] Il colore calcolato si conserva in locale: non ricalcolarlo a ogni apertura e non aggiungerlo ai dati condivisi.
-- [ ] Ogni dorso è un pulsante vero, con titolo e autore letti dagli screen reader, e si scorre con le frecce.
+- [x] Libri di costa su mensole, divisi per stato. Toccando un dorso il libro si solleva e la sua copertina compare in evidenza, con "Apri la scheda".
+- [x] Colore del dorso preso dalla copertina con `colori.ts`; senza immagine, lo stesso colore del cartoncino. Il titolo ha sempre contrasto di almeno 4,5:1.
+- [x] Spessore dal numero di pagine se noto, altrimenti ricavato dall'`id`. Altezza ricavata dall'`id`. Sempre uguali su ogni dispositivo.
+- [x] Il colore calcolato si conserva in locale: non ricalcolarlo a ogni apertura e non aggiungerlo ai dati condivisi.
+- [x] Ogni dorso è un pulsante vero, con titolo e autore letti dagli screen reader, e si scorre con le frecce.
 
 **Per entrambi**
-- [ ] Filtri: Tutti, In lettura, Da leggere, Letti, Abbandonati. Si nascondono quelli vuoti.
-- [ ] Ordinamento per data di lettura, titolo, autore (per cognome), voto, data di aggiunta.
-- [ ] Ricerca semplice per titolo, autore ed editore. Quella completa è nel piano 7.
-- [ ] Elenco virtualizzato: fluido con 2.000 libri.
-- [ ] Libreria vuota: una frase e il pulsante per aggiungere il primo libro.
+- [x] Filtri: Tutti, In lettura, Da leggere, Letti, Abbandonati. Si nascondono quelli vuoti.
+- [x] Ordinamento per data di lettura, titolo, autore (per cognome), voto, data di aggiunta.
+- [x] Ricerca semplice per titolo, autore ed editore. Quella completa è nel piano 7.
+- [x] Elenco virtualizzato: fluido con 2.000 libri.
+- [x] Libreria vuota: una frase e il pulsante per aggiungere il primo libro.
 
 ### Parte B - Copertine belle
 
@@ -109,10 +109,10 @@ Il lavoro è diviso in tre parti. **Alla fine di ogni parte fermarsi, chiedere l
 ## Criteri di accettazione
 
 Parte A
-- [ ] Le due viste affiancate alle bozze di `samples/stile/`, a 390 e 1280 px: stesse proporzioni, colori e caratteri. Le differenze volute sono spiegate all'utente.
-- [ ] Test e2e in Chromium e WebKit: cambio aspetto, filtri, scelta di un dorso con tocco e tastiera, scelta ricordata dopo la riapertura.
-- [ ] Nessuna richiesta di rete verso terzi e nessuna violazione della CSP.
-- [ ] Contrasto di almeno 4,5:1 verificato con uno strumento, in ogni aspetto e tema. Testo ingrandito al 200% senza perdite.
+- [x] Le due viste affiancate alle bozze di `samples/stile/`, a 390 e 1280 px: stesse proporzioni, colori e caratteri. Le differenze volute sono spiegate all'utente.
+- [x] Test e2e in Chromium e WebKit: cambio aspetto, filtri, scelta di un dorso con tocco e tastiera, scelta ricordata dopo la riapertura.
+- [x] Nessuna richiesta di rete verso terzi e nessuna violazione della CSP.
+- [x] Contrasto di almeno 4,5:1 verificato con uno strumento, in ogni aspetto e tema. Testo ingrandito al 200% senza perdite.
 - [ ] Con 2.000 libri finti lo scorrimento è fluido sul telefono dell'utente, in entrambi gli aspetti.
 
 Parte B
@@ -133,4 +133,28 @@ Commenti alle recensioni, notifiche, Obiettivi, Atlante, ricerca automatica dell
 
 ## Note di chiusura
 
-_(da compilare al termine)_
+### Parte A (29/12/2026)
+
+In attesa della prova sul telefono e del parere dell'utente.
+
+**Scelte**
+- L'aspetto si legge da `public/aspetto.js`, caricato prima del resto: la CSP vieta gli script in linea.
+- Virtualizzazione scritta da noi, senza dipendenze nuove. Le uniche aggiunte sono i caratteri `@fontsource`.
+- I colori dei dorsi stanno nella tabella `meta`, sotto `colori-copertine`, e si ricalcolano se cambia `modificatoIl` del libro. **Parte B**: cambiare la copertina deve aggiornare quel campo.
+- Contrasto, testo al 200%, titoli tagliati e altezza dei comandi si controllano in `e2e/aspetto.spec.ts`. axe-core ha una licenza non ammessa (MPL-2.0).
+- `#/prova-libreria`: 2.000 libri inventati, solo in memoria.
+
+**Differenze volute dalle bozze**
+- Filtri, ordine, ricerca e cambio aspetto ci sono anche nello Scaffale, che nelle bozze non li aveva.
+- In Vetrina "Apri la scheda" compare anche su telefono; "Tutti" comprende i libri in lettura.
+- Su telefono la barra ha Diario al posto di Statistiche, come in `stile.md`; i filtri scorrono di lato.
+- Didascalie della griglia ad altezza fissa, con il titolo su due righe al massimo; il titolo intero è nella scheda.
+- Su telefono i dorsi hanno le stesse misure del computer.
+- Al posto dei disegni delle bozze ci sono le foto o i cartoncini, come deciso nel piano.
+
+**Provvisorio fino alla Parte C**
+- La scheda del libro è essenziale e in sola lettura; Amici, Diario e Statistiche sono pagine segnaposto. Lo stato di un libro già inserito si cambia solo con "L'ho finito" o da `#/prova-sync`.
+
+**Problemi aperti**
+- Fluidità con 2.000 libri: misurata solo in Chromium con il processore rallentato 4 volte (95% dei fotogrammi entro 45 ms scorrendo veloce). Il giudizio vero spetta alla prova sul telefono.
+- La schermata di avvio dell'app installata è sempre chiara, anche con lo Scaffale: il manifest ammette un colore solo.

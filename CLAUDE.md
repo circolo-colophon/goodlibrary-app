@@ -61,7 +61,7 @@ Prima di ogni commit guarda `git status` e `git diff --staged`. Nei test usa col
 - Vitest per i test unitari, Playwright (Chromium e WebKit) per quelli nel browser
 - Biome per lint e formattazione
 
-Prima di aggiungere una dipendenza chiediti se bastano 30 righe di codice. Licenze ammesse: MIT, Apache-2.0, BSD, ISC.
+Prima di aggiungere una dipendenza chiediti se bastano 30 righe di codice. Licenze ammesse: MIT, Apache-2.0, BSD, ISC; per i caratteri anche OFL-1.1.
 
 ## Struttura
 
@@ -71,6 +71,7 @@ library/
   Plans/               piani, da plan0.md a plan8.md
   samples/             foto di prova (esclusa da git)
   public/ocr/          motore e modelli OCR serviti dal nostro sito
+  public/aspetto.js    sceglie l'aspetto prima del primo disegno; blocca la pagina, tenerlo minimo
   scripts/             banco di prova e strumenti da riga di comando
   src/
     dominio/           tipi, schemi Zod, normalizzazione. Codice puro
@@ -80,6 +81,8 @@ library/
     sync/              client GitHub e fusione
     ui/                componenti e pagine
       aggiungi/        libro dalle foto: `sessione.ts` (bozza e letture), `scheda.ts` (campi, codice puro)
+      libreria/        Vetrina, Scaffale, copertine e colori dei dorsi
+      stile/           caratteri, variabili CSS dei due aspetti, regole comuni
 ```
 
 `dominio/` ed `estrazione/` non importano nulla da React, dal DOM o dalla rete: devono girare anche in Node.
@@ -91,6 +94,7 @@ library/
 - Niente `any`. I dati che arrivano da rete, OCR o IndexedDB passano da Zod.
 - Date come stringhe ISO: `2026-12-28`, oppure `2026-12` o `2026` se il giorno non è noto.
 - Test scritti insieme al codice, soprattutto per `estrazione/` e `sync/`.
+- Aspetto: vale `Plans/stile.md`. Nei componenti niente colori scritti a mano, solo le variabili di `ui/stile/variabili.css`.
 - Per confrontare i testi usa solo le funzioni di `dominio/normalizza.ts`.
 
 ## Comandi
@@ -137,3 +141,9 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - Le scritture nella tabella `bozze` non avvisano le altre schede e non ridisegnano la pagina: la bozza si legge solo attraverso `ui/aggiungi/sessione.ts`.
 - I test e2e di Aggiungi usano il motore finto di `e2e/libroInventato.ts`. Prima di un `page.evaluate` che cerca un elemento, aspettalo: `evaluate` non attende che la pagina sia disegnata.
 - I test di sincronizzazione usano `sync/githubFinto.ts`. Per cercare più a fondo: `VITE_DAL=1000 VITE_SEMI=2000 npx vitest run casuale`.
+- La CSP vieta gli script in linea e i font `data:`: per questo l'aspetto si legge in `public/aspetto.js` e Vite non incorpora i `.woff2`.
+- La soglia tra telefono e computer (900 px, `56.25em`) è scritta sia nel CSS sia in `useLargo()`: vanno cambiate insieme.
+- I colori dei dorsi stanno solo in locale (tabella `meta`) e si ricalcolano quando cambia `modificatoIl` del libro: chi cambia una copertina deve aggiornarlo.
+- `#/prova-libreria` mostra 2.000 libri inventati, solo in memoria: serve a provare la fluidità senza toccare l'archivio.
+- Griglia e mensole disegnano solo ciò che è vicino allo schermo: nei test e2e che contano i libri serve uno schermo alto.
+- `test.use({ serviceWorkers: 'block' })` fa scrivere all'app "Service worker non registrato": nei test non è un errore.
