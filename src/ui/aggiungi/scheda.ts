@@ -118,6 +118,40 @@ export function componi(estrazione: Estrazione, scelte: Scelte): Vista[] {
   });
 }
 
+/** Campi che vengono dalle stesse righe di una foto. */
+export interface Gruppo {
+  fonte: Fonte | null;
+  campi: CampoScheda[];
+}
+
+/** `parte` sta tutta in righe che si vedono già in `intera`. */
+export const compresa = (parte: Fonte, intera: Fonte | null): boolean =>
+  parte.foto === intera?.foto && parte.righe.every((r) => intera.righe.includes(r));
+
+/**
+ * Mette insieme i campi letti dalle stesse righe, così ogni riga si mostra una volta sola. Vanno
+ * passati i valori proposti, non quelli scelti: un campo non deve spostarsi mentre lo si scrive.
+ */
+export function raggruppa(proposte: Vista[]): Gruppo[] {
+  let gruppi: Gruppo[] = [];
+  for (const { campo, fonte } of proposte) {
+    const vicini = gruppi.filter(
+      (g) => g.fonte?.foto === fonte?.foto && g.fonte?.righe.some((r) => fonte?.righe.includes(r)),
+    );
+    const campi = [...vicini.flatMap((g) => g.campi), campo];
+    const righe = [...vicini.flatMap((g) => g.fonte?.righe ?? []), ...(fonte?.righe ?? [])];
+    const unito: Gruppo = {
+      fonte: fonte && { ...fonte, righe: [...new Set(righe)].sort((a, b) => a - b) },
+      campi: CAMPI_SCHEDA.filter((c) => campi.includes(c)),
+    };
+    const posto = vicini[0] ? gruppi.indexOf(vicini[0]) : gruppi.length;
+    gruppi = [...gruppi.slice(0, posto), unito, ...gruppi.slice(posto)].filter(
+      (g) => !vicini.includes(g),
+    );
+  }
+  return gruppi;
+}
+
 export type Valori = Partial<Pick<Libro, CampoScheda>>;
 
 /** Trasforma i testi nei dati del libro, o dice campo per campo che cosa non va. */

@@ -20,6 +20,8 @@ const riquadro = (pagina: Page, tipo: TipoFoto) =>
   pagina.getByRole('region', { name: NOMI[tipo], exact: true });
 const lette = (pagina: Page) => pagina.getByText(/^Letta in \d+,\d s/);
 const campo = (pagina: Page, nome: CampoScheda) => pagina.locator(`.campo[data-campo="${nome}"]`);
+/** Il campo con quelli che vengono dalle stesse righe, e il loro ritaglio. */
+const riga = (pagina: Page, nome: CampoScheda) => pagina.locator(`.riga[data-campi~="${nome}"]`);
 /** La casella in cui si scrive; il ritaglio accanto porta lo stesso nome. */
 const casella = (pagina: Page, nome: RegExp | string) =>
   pagina.getByRole('textbox', { name: nome });
@@ -28,12 +30,21 @@ const apri = (pagina: Page, sito: Sito) => pagina.goto(`${sito.url}#/aggiungi`);
 
 async function scatta(pagina: Page, tipo: TipoFoto, opzioni: Parameters<typeof foto>[2] = {}) {
   const immagine = await foto(pagina, tipo, opzioni);
+  const suo = riquadro(pagina, tipo);
+  await expect(suo).toBeVisible();
+  const rifai = suo.getByRole('button', { name: /^Rifai: / });
+  const passa = suo.getByRole('button', { name: /^Passa a questa: / });
+  if (await passa.isVisible()) await passa.click();
   const scelta = pagina.waitForEvent('filechooser');
-  await riquadro(pagina, tipo)
-    .getByRole('button', { name: /^(Scatta|Scegli file|Rifai): / })
-    .click();
+  await ((await rifai.isVisible()) ? rifai : prossima(pagina, tipo)).click();
   await (await scelta).setFiles(immagine);
 }
+
+/** Il pulsante unico, quando propone questa pagina. */
+const prossima = (pagina: Page, tipo: TipoFoto) =>
+  pagina.getByRole('button', {
+    name: new RegExp(`^(Scatta|Scegli) la prossima: ${NOMI[tipo]}$`),
+  });
 
 /** Tutto ciò che c'è nell'archivio, con il conto delle immagini tabella per tabella. */
 const archivio = (pagina: Page) =>
@@ -62,7 +73,7 @@ const archivio = (pagina: Page) =>
 
 /** Ogni ritaglio visibile deve contenere per intero le righe attese della sua foto. */
 async function controllaRitaglio(pagina: Page, nome: CampoScheda, tipo: TipoFoto, righe: number[]) {
-  const zone = campo(pagina, nome).locator('.valore .zona');
+  const zone = riga(pagina, nome).locator('> .ritaglio .zona');
   await expect(zone.first()).toBeVisible();
   await expect
     .poll(() =>
@@ -134,14 +145,22 @@ for (const larghezza of [375, 1280]) {
     await page.getByRole('button', { name: 'Usa «13» per Numero di ristampa' }).click();
     await expect(campo(page, 'ristampa')).toContainText('Inserito da te');
 
-    await page.getByLabel('A che punto sei').selectOption({ label: 'Letto' });
-    await page.getByLabel('Voto').selectOption({ label: '4,5 su 5' });
+    // Stato e voto non si chiedono qui, ma a libro già salvato.
+    await expect(page.getByLabel('A che punto sei')).toHaveCount(0);
     await page.getByRole('button', { name: 'Salva in libreria' }).click();
     await expect(page.getByRole('heading', { name: /è in libreria$/ })).toBeVisible();
+    expect((await archivio(page)).letture?.righe).toEqual([]);
+    await page.getByLabel('A che punto sei').selectOption({ label: 'Letto' });
+    await page.getByLabel('Voto').selectOption({ label: '4,5 su 5' });
+    await expect
+      .poll(async () => (await archivio(page)).letture?.righe)
+      .toMatchObject([{ dati: { stato: 'letto', voto: 4.5, utente: 'anna' } }]);
+    await expect(page.locator('.tempi')).toContainText(/di cui per le foto\d+ s/);
+    await expect(page.locator('.tempi')).toContainText(/di cui per il controllo\d+ s/);
     await expect(page.locator('.tempi')).toContainText(/Lettura del colophon\d+,\d s/);
     await expect(page.locator('.tempi')).toContainText(/Campi corretti a mano1$/);
 
-    const { libri, letture, copertine, bozze, meta } = await archivio(page);
+    const { libri, copertine, bozze, meta } = await archivio(page);
     expect(libri?.righe).toMatchObject([
       {
         dati: {
@@ -154,7 +173,6 @@ for (const larghezza of [375, 1280]) {
         },
       },
     ]);
-    expect(letture?.righe).toMatchObject([{ dati: { stato: 'letto', voto: 4.5 } }]);
     // Delle pagine interne non resta nulla: né le foto né i ritagli.
     expect(copertine?.immagini).toBe(1);
     expect(bozze?.righe).toEqual([]);
@@ -175,6 +193,18 @@ for (const larghezza of [375, 1280]) {
     await controllaRitaglio(page, 'titolo', 'frontespizio', [1, 2, 3]);
     await controllaRitaglio(page, 'autori', 'frontespizio', [0]);
     await controllaRitaglio(page, 'annoEdizione', 'colophon', [3, 4]);
+    // La stessa riga dà tre valori: si mostra una volta, anche se la collana è un dettaglio.
+    await expect(riga(page, 'annoEdizione')).toHaveAttribute(
+      'data-campi',
+      'annoEdizione annoPrimaEdizione collana',
+    );
+    await expect(riga(page, 'annoEdizione').locator('.zona')).toHaveCount(1);
+    await expect(casella(page, 'Collana')).toHaveValue('Scrittori');
+    const nomi = await page
+      .locator('.scheda-libro .riga')
+      .getByRole('button', { name: /^Ingrandisci/ })
+      .evaluateAll((e) => e.map((b) => b.getAttribute('aria-label')?.split('Vi si legge')[1]));
+    expect(new Set(nomi).size).toBe(nomi.length);
     // "Altri dettagli" è chiuso, ma i valori e i ritagli si vedono.
     await expect(casella(page, 'ISBN')).toHaveCount(0);
     await expect(campo(page, 'isbn')).toContainText('978-88-99999-01-8');
@@ -185,28 +215,79 @@ for (const larghezza of [375, 1280]) {
     // Anche le alternative hanno il proprio ritaglio.
     await casella(page, /^Autori/).click();
     await expect(page.getByRole('button', { name: 'Usa «Quello Che» per Autori' })).toBeVisible();
-    await expect(campo(page, 'autori').locator('.zona')).toHaveCount(2);
+    await expect(riga(page, 'autori').locator('.zona')).toHaveCount(2);
 
     const campi = page.locator('.campo:not([data-stato="vuoto"])');
     expect(await campi.count()).toBeGreaterThan(8);
     for (const c of await campi.all()) {
+      const sua = riga(page, (await c.getAttribute('data-campo')) as CampoScheda);
       await expect(
-        c.locator('.valore').getByRole('button', { name: /^Ingrandisci/ }),
+        sua.locator('> .ritaglio').and(page.getByRole('button', { name: /^Ingrandisci/ })),
       ).toBeVisible();
       await expect(c.locator('.stato-campo')).toHaveText(/^(Letto|Da controllare)$/);
     }
     const testo = await page.locator('main').innerText();
     expect(testo).not.toMatch(/sicur|verificat|corrett[oi]\b|✓|✔|✅/i);
 
-    await campo(page, 'titolo')
+    await riga(page, 'titolo')
       .getByRole('button', { name: /^Ingrandisci/ })
       .click();
     const finestra = page.getByRole('dialog');
     await expect(finestra).toContainText('Titolo, dalla foto del frontespizio');
     await page.keyboard.press('Escape');
     await expect(finestra).toHaveCount(0);
+
+    // Scegliendo un'altra possibilità il campo resta dov'è, ma con la prova giusta accanto.
+    await page.getByRole('button', { name: 'Usa «Quello Che» per Autori' }).click();
+    await page.getByRole('button', { name: 'Chiudi i suggerimenti' }).click();
+    await expect(
+      campo(page, 'autori').getByRole('button', { name: /Vi si legge: QUELLO CHE$/ }),
+    ).toBeVisible();
+    // Svuotandolo per riscriverlo, il ritaglio della riga non sparisce.
+    await casella(page, /^Titolo( obbligatorio)?$/).fill('');
+    await expect(casella(page, /^Titolo( obbligatorio)?$/)).toBeFocused();
+    await controllaRitaglio(page, 'titolo', 'frontespizio', [1, 2, 3]);
   });
 }
+
+test('un solo pulsante, sempre a portata di dito, propone la pagina successiva', async ({
+  page,
+  sito,
+}) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await motoreFinto(page);
+  await apri(page, sito);
+  const scattaCon = async (tipo: TipoFoto) => {
+    await expect(prossima(page, tipo)).toBeInViewport({ ratio: 1 });
+    const immagine = await foto(page, tipo);
+    const scelta = page.waitForEvent('filechooser');
+    await prossima(page, tipo).click();
+    await (await scelta).setFiles(immagine);
+    await expect(riquadro(page, tipo)).toContainText('Letta in');
+    await page.evaluate(() => window.scrollTo(0, 0));
+  };
+  await scattaCon('copertina');
+  await scattaCon('frontespizio');
+  // Si può cambiare ordine, e poi si torna a ciò che manca.
+  await page.getByRole('button', { name: 'Passa a questa: Finito di stampare' }).click();
+  await scattaCon('finito');
+  await expect(prossima(page, 'colophon')).toBeInViewport({ ratio: 1 });
+
+  // La foto è della pagina chiesta al tocco, anche se intanto il pulsante è passato oltre.
+  const immagine = await foto(page, 'colophon');
+  const scelta = page.waitForEvent('filechooser');
+  await prossima(page, 'colophon').click();
+  const aperta = await scelta;
+  await page.getByRole('button', { name: 'Togli: Copertina' }).click();
+  await expect(prossima(page, 'copertina')).toBeVisible();
+  await aperta.setFiles(immagine);
+  await expect(riquadro(page, 'colophon')).toContainText('Letta in');
+  await expect(riquadro(page, 'copertina')).not.toContainText('Letta in');
+
+  await scattaCon('copertina');
+  await expect(page.getByRole('button', { name: /la prossima/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Continua' })).toBeInViewport({ ratio: 1 });
+});
 
 test('chiudendo l’app a metà si riprende da dove si era', async ({ page, context, sito }) => {
   await motoreFinto(page);
@@ -320,12 +401,13 @@ test('il testo incollato vale come la foto, e mostra la riga usata', async ({ pa
   await page
     .getByRole('textbox', { name: /^Copia il testo/ })
     .fill(PAGINE.colophon.righe.map(([testo]) => testo).join('\n'));
+  await expect(riquadro(page, 'colophon')).toContainText('Vale il testo incollato');
   await page.getByRole('button', { name: 'Continua' }).click();
   await expect(casella(page, 'Anno di questa edizione')).toHaveValue('2018');
-  await expect(campo(page, 'annoEdizione').locator('blockquote')).toHaveText(
+  await expect(riga(page, 'annoEdizione').locator('blockquote')).toHaveText(
     /Prima edizione nella collana Scrittori\s*febbraio 2018/,
   );
-  await expect(campo(page, 'traduttori').locator('blockquote')).toBeVisible();
+  await expect(riga(page, 'traduttori').locator('blockquote')).toBeVisible();
 
   // Una riga si può assegnare a un campo con un tocco.
   await casella(page, 'Editore').click();
@@ -386,8 +468,11 @@ test('foto trascinate, incollate, girate, ritagliate e sfocate', async ({ page, 
 
   await scatta(page, 'colophon', { buia: true });
   await expect(riquadro(page, 'colophon')).toContainText('troppo scura');
+  // Il riquadro può essere fuori dallo schermo: lo dice anche la barra con il pulsante.
+  await expect(page.getByText(/^Foto da rivedere: .*Colophon$/)).toBeInViewport();
   await scatta(page, 'colophon');
   await expect(riquadro(page, 'colophon')).not.toContainText('troppo scura');
+  await expect(page.getByText(/^Foto da rivedere: .*Colophon/)).toHaveCount(0);
 });
 
 test('si usa con la sola tastiera e con il testo al 200%', async ({ page, sito, browserName }) => {
@@ -416,7 +501,9 @@ test('si usa con la sola tastiera e con il testo al 200%', async ({ page, sito, 
 
   const immagine = await foto(page, 'frontespizio');
   const scelta = page.waitForEvent('filechooser');
-  await raggiungi(/^(Scatta|Scegli file): Frontespizio/);
+  await raggiungi(/^Passa a questa: Frontespizio/);
+  await page.keyboard.press('Enter');
+  await expect(prossima(page, 'frontespizio')).toBeFocused();
   await page.keyboard.press('Enter');
   await (await scelta).setFiles(immagine);
   await expect(lette(page)).toHaveCount(1);
@@ -434,7 +521,7 @@ test('si usa con la sola tastiera e con il testo al 200%', async ({ page, sito, 
   await page.keyboard.type('Ecco ');
   await raggiungi(/^Modifica gli altri dettagli/);
   await page.keyboard.press('Enter');
-  await expect(casella(page, /^Collana$/)).toBeVisible();
+  await expect(casella(page, /^Curatori/)).toBeVisible();
   expect(await larga()).toBeLessThanOrEqual(0);
 
   // Ogni comando visibile ha un nome per lo screen reader.

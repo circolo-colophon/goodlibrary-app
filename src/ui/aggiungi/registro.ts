@@ -12,6 +12,9 @@ export const SCHEMA_VOCE = z.object({
   modello: z.string(),
   /** Dal primo gesto al salvataggio. */
   secondi: z.number().nullable(),
+  /** Di cui a fotografare o incollare il testo, e poi a controllare. Mancano nelle voci vecchie. */
+  secondiFoto: z.number().nullable().default(null),
+  secondiControllo: z.number().nullable().default(null),
   /** Preparazione del motore, se è servita. */
   avvioMs: z.number().nullable(),
   foto: z.array(
@@ -46,6 +49,8 @@ export function riassumi(voci: VoceRegistro[]) {
     libri: voci.length,
     correzioni: voci.reduce((t, v) => t + v.correzioni.length, 0),
     secondi: mediana(voci.flatMap((v) => v.secondi ?? [])),
+    secondiFoto: mediana(voci.flatMap((v) => v.secondiFoto ?? [])),
+    secondiControllo: mediana(voci.flatMap((v) => v.secondiControllo ?? [])),
     letturaMediana: mediana(letture),
     letturaMassima: letture.length ? Math.max(...letture) : null,
   };

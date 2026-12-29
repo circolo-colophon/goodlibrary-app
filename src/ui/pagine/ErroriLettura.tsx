@@ -20,7 +20,9 @@ function esporta(voci: VoceRegistro[]) {
 export function ErroriLettura() {
   const voci = useDati(carica);
   if (!voci) return null;
-  const { libri, correzioni, secondi, letturaMediana, letturaMassima } = riassumi(voci);
+  const riassunto = riassumi(voci);
+  const { libri, correzioni, secondi, secondiFoto, secondiControllo } = riassunto;
+  const { letturaMediana, letturaMassima } = riassunto;
   return (
     <section aria-labelledby="errori-lettura">
       <h2 id="errori-lettura">Errori di lettura</h2>
@@ -41,6 +43,14 @@ export function ErroriLettura() {
               <>
                 <dt>Tempo per libro, mediana</dt>
                 <dd>{Math.round(secondi)} s</dd>
+              </>
+            )}
+            {secondiFoto !== null && secondiControllo !== null && (
+              <>
+                <dt>Foto e controllo, mediane</dt>
+                <dd>
+                  {Math.round(secondiFoto)} s e {Math.round(secondiControllo)} s
+                </dd>
               </>
             )}
             {letturaMediana !== null && letturaMassima !== null && (

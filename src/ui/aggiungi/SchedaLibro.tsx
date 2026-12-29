@@ -1,7 +1,7 @@
-import { useCallback, useId, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { doppioni } from '../../dominio/doppioni';
-import { type Libro, STATI, type Stato as StatoDiLettura } from '../../dominio/schemi';
+import type { Libro } from '../../dominio/schemi';
 import type { Estrazione } from '../../estrazione/tipi';
 import { archivio, sessione, useDati, useSync } from '../dati';
 import { type Bozza, daLeggere, estraiDa, TIPI_FOTO, testiDellaFonte } from './bozza';
@@ -13,11 +13,14 @@ import { Ritaglio, Zona } from './Ritaglio';
 import {
   type CampoScheda,
   componi,
+  compresa,
   correzioni,
   DETTAGLI,
   etichettaDi,
+  type Gruppo,
   IN_EVIDENZA,
   interpreta,
+  raggruppa,
   type Scelta,
   type Vista,
 } from './scheda';
@@ -74,6 +77,12 @@ export function SchedaLibro({ stato }: { stato: StatoSessione }) {
   const noti = useMemo(() => notiDa(libri), [libri]);
   const estrazione = useEstrazione(bozza, noti);
   const viste = useMemo(() => componi(estrazione, bozza.scelte), [estrazione, bozza.scelte]);
+  // Un dettaglio letto dalla stessa riga di un campo in evidenza sta lì, accanto al suo ritaglio.
+  const gruppi = useMemo(() => {
+    const tutti = raggruppa(componi(estrazione, {}));
+    const principale = (g: Gruppo) => g.campi.some((c) => IN_EVIDENZA.includes(c));
+    return { principali: tutti.filter(principale), altri: tutti.filter((g) => !principale(g)) };
+  }, [estrazione]);
   const [aperto, setAperto] = useState<CampoScheda | null>(null);
   const [dettagli, setDettagli] = useState(false);
   const [mostraErrori, setMostraErrori] = useState(false);
@@ -121,13 +130,14 @@ export function SchedaLibro({ stato }: { stato: StatoSessione }) {
     });
   }
 
-  const campo = (nome: CampoScheda) => {
+  const campo = (nome: CampoScheda, gruppo: Gruppo) => {
     const vista = viste.find((v) => v.campo === nome);
     return (
       vista && (
         <Campo
           key={nome}
           vista={vista}
+          prova={vista.fonte && !compresa(vista.fonte, gruppo.fonte) ? vista.fonte : null}
           pagine={bozza}
           noti={noti[nome] ?? []}
           errore={mostraErrori ? errori[nome] : undefined}
@@ -138,7 +148,11 @@ export function SchedaLibro({ stato }: { stato: StatoSessione }) {
       )
     );
   };
-  const altri = viste.filter((v) => DETTAGLI.includes(v.campo));
+  const modificabili = (gruppo: Gruppo) => (
+    <Riga key={gruppo.campi[0]} gruppo={gruppo} viste={viste} bozza={bozza}>
+      {gruppo.campi.map((nome) => campo(nome, gruppo))}
+    </Riga>
+  );
 
   return (
     <div className="scheda-libro" aria-busy={fase === 'salvo'}>
@@ -152,12 +166,13 @@ export function SchedaLibro({ stato }: { stato: StatoSessione }) {
       {Object.keys(bozza.foto).length > 0 && (
         <>
           <p>
-            Confronta ogni valore con la foto accanto: possono essere sbagliati anche quelli letti.
+            Confronta ogni valore con il ritaglio della foto: possono essere sbagliati anche quelli
+            letti.
           </p>
           <StrisciaFoto bozza={bozza} />
         </>
       )}
-      <section aria-label="Dati principali">{IN_EVIDENZA.map(campo)}</section>
+      <section aria-label="Dati principali">{gruppi.principali.map(modificabili)}</section>
       <div role="status">
         {gia.map((libro) => (
           <p key={libro.id} className="avviso-foto">
@@ -171,7 +186,11 @@ export function SchedaLibro({ stato }: { stato: StatoSessione }) {
       </div>
       <section aria-labelledby="altri-dettagli" className="dettagli">
         <h2 id="altri-dettagli">Altri dettagli</h2>
-        {dettagli ? DETTAGLI.map(campo) : <Riassunto viste={altri} bozza={bozza} />}
+        {dettagli ? (
+          gruppi.altri.map(modificabili)
+        ) : (
+          <Riassunto gruppi={gruppi.altri} viste={viste} bozza={bozza} />
+        )}
         <button
           type="button"
           className="secondario"
@@ -182,7 +201,6 @@ export function SchedaLibro({ stato }: { stato: StatoSessione }) {
         </button>
       </section>
       <CopertinaDaSalvare bozza={bozza} />
-      <MiaLettura bozza={bozza} login={login} />
       {errore && (
         <p role="alert" className="errore">
           {errore}
@@ -218,33 +236,63 @@ export function SchedaLibro({ stato }: { stato: StatoSessione }) {
   );
 }
 
+/** Un ritaglio solo, con accanto tutti i valori che vengono da quelle righe. */
+function Riga({
+  gruppo,
+  viste,
+  bozza,
+  children,
+}: {
+  gruppo: Gruppo;
+  viste: Vista[];
+  bozza: Bozza;
+  children: ReactNode;
+}) {
+  const { fonte, campi } = gruppo;
+  const qui = viste.filter((v) => campi.includes(v.campo) && v.fonte && compresa(v.fonte, fonte));
+  const nomi = (qui.length ? qui.map((v) => v.campo) : campi).map(etichettaDi).join(', ');
+  return (
+    <div className="riga" data-campi={campi.join(' ')}>
+      {fonte && <Ritaglio fonte={fonte} pagine={bozza} di={nomi} />}
+      <div>{children}</div>
+    </div>
+  );
+}
+
 /** Gli altri dettagli a sezione chiusa: si leggono e si controllano, ma non si modificano. */
-function Riassunto({ viste, bozza }: { viste: Vista[]; bozza: Bozza }) {
-  const vuote = viste.filter((v) => v.stato === 'vuoto');
+function Riassunto({ gruppi, viste, bozza }: { gruppi: Gruppo[]; viste: Vista[]; bozza: Bozza }) {
+  const di = (gruppo: Gruppo) => viste.filter((v) => gruppo.campi.includes(v.campo));
+  const vuote = gruppi.flatMap(di).filter((v) => v.stato === 'vuoto');
   return (
     <>
-      <dl>
-        {viste
-          .filter((v) => v.stato !== 'vuoto')
-          .map((vista) => (
-            <div
-              key={vista.campo}
-              className="campo"
-              data-campo={vista.campo}
-              data-stato={vista.stato}
-            >
-              <dt className="intestazione">
-                {etichettaDi(vista.campo)} <Stato vista={vista} />
-              </dt>
-              <dd className="valore">
-                <span>{vista.testo}</span>
-                {vista.fonte && (
-                  <Ritaglio fonte={vista.fonte} pagine={bozza} di={etichettaDi(vista.campo)} />
-                )}
-              </dd>
-            </div>
-          ))}
-      </dl>
+      {gruppi.map((gruppo) => {
+        const piene = di(gruppo).filter((v) => v.stato !== 'vuoto');
+        if (!piene.length) return null;
+        return (
+          <Riga key={gruppo.campi[0]} gruppo={gruppo} viste={viste} bozza={bozza}>
+            <dl>
+              {piene.map((vista) => (
+                <div
+                  key={vista.campo}
+                  className="campo"
+                  data-campo={vista.campo}
+                  data-stato={vista.stato}
+                >
+                  <dt className="intestazione">
+                    {etichettaDi(vista.campo)} <Stato vista={vista} />
+                  </dt>
+                  <dd className="valore">
+                    <span>{vista.testo}</span>
+                    {vista.fonte && !compresa(vista.fonte, gruppo.fonte) && (
+                      <Ritaglio fonte={vista.fonte} pagine={bozza} di={etichettaDi(vista.campo)} />
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </Riga>
+        );
+      })}
       {vuote.length > 0 && (
         <ul className="vuoti">
           {vuote.map((vista) => (
@@ -336,67 +384,6 @@ function CopertinaDaSalvare({ bozza }: { bozza: Bozza }) {
             sessione.imposta({ ritaglio });
           }}
         />
-      )}
-    </section>
-  );
-}
-
-const NOMI_STATI: Record<StatoDiLettura, string> = {
-  'da-leggere': 'Da leggere',
-  'in-lettura': 'In lettura',
-  letto: 'Letto',
-  abbandonato: 'Abbandonato',
-};
-const VOTI = Array.from({ length: 10 }, (_, i) => (i + 1) / 2);
-
-function MiaLettura({ bozza, login }: { bozza: Bozza; login: string | null }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="modulo">
-      <h2 id={id}>La tua lettura</h2>
-      {login ? (
-        <>
-          <label>
-            A che punto sei (facoltativo)
-            <select
-              value={bozza.stato ?? ''}
-              onChange={(evento) => {
-                const scelto = STATI.find((s) => s === evento.target.value) ?? null;
-                sessione.imposta({ stato: scelto, ...(!scelto && { voto: null }) });
-              }}
-            >
-              <option value="">Non lo indico</option>
-              {STATI.map((s) => (
-                <option key={s} value={s}>
-                  {NOMI_STATI[s]}
-                </option>
-              ))}
-            </select>
-          </label>
-          {bozza.stato && (
-            <label>
-              Voto (facoltativo)
-              <select
-                value={bozza.voto ?? ''}
-                onChange={(evento) =>
-                  sessione.imposta({ voto: Number(evento.target.value) || null })
-                }
-              >
-                <option value="">Nessun voto</option>
-                {VOTI.map((voto) => (
-                  <option key={voto} value={voto}>
-                    {String(voto).replace('.', ',')} su 5
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-        </>
-      ) : (
-        <p>
-          Per indicare a che punto sei e dare un voto,{' '}
-          <a href="#/impostazioni">collega prima GitHub</a>. La bozza resta qui.
-        </p>
       )}
     </section>
   );

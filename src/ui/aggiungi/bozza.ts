@@ -1,4 +1,3 @@
-import { STATI } from '../../dominio/schemi';
 import { z } from '../../dominio/zod';
 import { estrai } from '../../estrazione/estrai';
 import type { Estrazione, Noti, Pagine, TipoFoto } from '../../estrazione/tipi';
@@ -48,13 +47,15 @@ export const SCHEMA_BOZZA = z.object({
   versione: z.literal(1),
   /** Il primo gesto, da cui si misura il tempo per libro. */
   iniziata: z.number().nullable(),
+  /** Millisecondi già passati nel passo delle foto; `null` se non si sa. */
+  tempoFoto: z.number().nullable().default(null),
+  /** Da quando si è nel passo delle foto, se ci si è. */
+  fotoDal: z.number().nullable().default(null),
   passo: z.enum(['foto', 'scheda']),
   foto: z.partialRecord(z.enum(TIPI_FOTO), foto),
   /** Il testo del colophon incollato: se c'è, vale al posto della foto. */
   testo: z.string(),
   scelte: z.partialRecord(z.enum(CAMPI_SCHEDA), scelta),
-  stato: z.enum(STATI).nullable(),
-  voto: z.number().nullable(),
   /** La parte della foto da conservare come copertina. */
   ritaglio: riquadro.nullable(),
   /** Millisecondi per preparare il motore, l'ultima volta che è servito. */
@@ -65,12 +66,12 @@ export type Bozza = z.infer<typeof SCHEMA_BOZZA>;
 export const BOZZA_VUOTA: Bozza = {
   versione: 1,
   iniziata: null,
+  tempoFoto: 0,
+  fotoDal: null,
   passo: 'foto',
   foto: {},
   testo: '',
   scelte: {},
-  stato: null,
-  voto: null,
   ritaglio: null,
   avvio: null,
 };

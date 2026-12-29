@@ -33,7 +33,6 @@ export interface Elenco<D> {
 export interface Nuovo {
   libro: Dati['libri'];
   copertina?: Blob | null | undefined;
-  lettura?: Dati['letture'] | null | undefined;
   /** Da aggiungere al registro degli errori di lettura, che resta su questo dispositivo. */
   registro?: unknown;
 }
@@ -201,14 +200,12 @@ export class Archivio {
    * Salva un libro nuovo ed elimina le bozze da cui viene, tutto insieme o niente: se l'app si
    * chiude a metà non restano né un libro doppio né le foto delle pagine interne.
    */
-  async conferma({ libro, copertina, lettura, registro }: Nuovo, bozze: string[]): Promise<void> {
+  async conferma({ libro, copertina, registro }: Nuovo, bozze: string[]): Promise<void> {
     const valido = daScrivere('libri', libro);
-    const letta = lettura && daScrivere('letture', lettura);
     const jpeg = copertina && senzaMetadati(new Uint8Array(await copertina.arrayBuffer()));
     await this.#deposito.transazione('scrittura', async (t) => {
       await scriviVoce(t, 'libri', valido);
       if (jpeg) await scriviCopertina(t, valido.id, jpeg);
-      if (letta) await scriviVoce(t, 'letture', letta);
       if (registro !== undefined) {
         const prima = (await t.meta.leggi(REGISTRO))?.valore;
         const valore = [...(Array.isArray(prima) ? prima : []), registro];

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { TIPI_FOTO } from '../aggiungi/bozza';
 import { IndirizziFoto, useIndirizzi } from '../aggiungi/immagini';
+import { MiaLettura } from '../aggiungi/MiaLettura';
 import { PassoFoto } from '../aggiungi/PassoFoto';
 import { inSecondi } from '../aggiungi/registro';
 import { SchedaLibro } from '../aggiungi/SchedaLibro';
@@ -13,7 +14,7 @@ import '../aggiungi/aggiungi.css';
 export function Aggiungi() {
   const stato = useSessione();
   const indirizzi = useIndirizzi(stato.immagini);
-  const { fase, bozza, ripresa, nonConservata, salvato } = stato;
+  const { fase, bozza, ripresa, nonConservata, salvato, errore } = stato;
 
   useEffect(() => {
     void sessione.carica();
@@ -46,7 +47,7 @@ export function Aggiungi() {
         )}
         {ripresa && iniziata && <p role="status">Riprendi da dove eri rimasto.</p>}
         {salvato ? (
-          <Fatto salvato={salvato} />
+          <Fatto salvato={salvato} errore={errore} />
         ) : bozza.passo === 'foto' ? (
           <PassoFoto stato={stato} />
         ) : (
@@ -66,18 +67,38 @@ export function Aggiungi() {
   );
 }
 
-function Fatto({ salvato }: { salvato: Salvato }) {
-  const { titolo, secondi, avvioMs, foto, correzioni, proposti } = salvato;
+function Fatto({ salvato, errore }: { salvato: Salvato; errore: string | null }) {
+  const { titolo, secondi, secondiFoto, secondiControllo, avvioMs, foto, correzioni, proposti } =
+    salvato;
   return (
     <section aria-labelledby="fatto">
       <h2 id="fatto">«{titolo}» è in libreria</h2>
       {foto.length > 0 && <p>Le foto delle pagine interne sono state eliminate.</p>}
+      <MiaLettura salvato={salvato} errore={errore} />
+      <div className="azioni">
+        <button type="button" onClick={() => sessione.prosegui()}>
+          Aggiungi un altro libro
+        </button>
+        <a href="#/libri">Vai alla libreria</a>
+      </div>
       <dl className="tempi">
         {secondi !== null && (
           <div>
             <dt>Tempo per il libro</dt>
             <dd>{secondi} s</dd>
           </div>
+        )}
+        {secondiFoto !== null && secondiControllo !== null && (
+          <>
+            <div>
+              <dt>di cui per le foto</dt>
+              <dd>{secondiFoto} s</dd>
+            </div>
+            <div>
+              <dt>di cui per il controllo</dt>
+              <dd>{secondiControllo} s</dd>
+            </div>
+          </>
         )}
         {TIPI_FOTO.map((tipo) => {
           const sua = foto.find((f) => f.tipo === tipo);
@@ -104,12 +125,6 @@ function Fatto({ salvato }: { salvato: Salvato }) {
           </div>
         )}
       </dl>
-      <div className="azioni">
-        <button type="button" onClick={() => sessione.prosegui()}>
-          Aggiungi un altro libro
-        </button>
-        <a href="#/libri">Vai alla libreria</a>
-      </div>
     </section>
   );
 }

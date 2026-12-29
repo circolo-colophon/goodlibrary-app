@@ -124,8 +124,11 @@ test('in modalità aereo si aggiunge un libro dalle foto, con il motore vero', a
   await page.goto(`${sito.url}#/aggiungi`);
   const scatta = async (tipo: 'frontespizio' | 'colophon', nome: string) => {
     const immagine = await foto(page, tipo);
+    await page.getByRole('button', { name: `Passa a questa: ${nome}` }).click();
     const scelta = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: new RegExp(`^(Scatta|Scegli file): ${nome}`) }).click();
+    await page
+      .getByRole('button', { name: new RegExp(`^(Scatta|Scegli) la prossima: ${nome}`) })
+      .click();
     await (await scelta).setFiles(immagine);
   };
   const lette = page.getByText(/^Letta in \d+,\d s/);

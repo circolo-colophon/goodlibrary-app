@@ -171,21 +171,17 @@ describe('conferma di un libro nuovo', () => {
 
   it('salva tutto ed elimina le bozze da cui viene', async () => {
     for (const registro of ['primo', 'secondo']) {
-      await archivio.conferma(
-        { libro, copertina: new Blob([JPEG]), lettura: mia, registro },
-        bozze,
-      );
+      await archivio.conferma({ libro, copertina: new Blob([JPEG]), registro }, bozze);
     }
     expect((await archivio.elenca('libri')).dati).toEqual([libro]);
-    expect((await archivio.elenca('letture')).dati).toEqual([mia]);
     expect((await archivio.leggiCopertina(libro.id))?.size).toBe(JPEG_PULITO.length);
     expect((await archivio.elencaBozze()).map((b) => b.id)).toEqual(['altra']);
     expect(await archivio.leggiMeta(REGISTRO, z.array(z.string()))).toEqual(['primo', 'secondo']);
   });
 
   it('se qualcosa non è valido non salva nulla e la bozza resta', async () => {
-    const rotta = { ...mia, voto: 7 };
-    await expect(archivio.conferma({ libro, lettura: rotta }, bozze)).rejects.toThrow();
+    const rotto = { ...libro, annoStampa: 3 };
+    await expect(archivio.conferma({ libro: rotto }, bozze)).rejects.toThrow();
     await expect(archivio.conferma({ libro, copertina: new Blob(['png']) }, bozze)).rejects.toThrow(
       'JPEG',
     );

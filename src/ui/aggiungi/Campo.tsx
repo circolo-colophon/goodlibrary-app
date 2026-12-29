@@ -7,6 +7,7 @@ import {
   completa,
   daRighe,
   etichettaDi,
+  type Fonte,
   genereDi,
   type Scelta,
   type Vista,
@@ -39,6 +40,7 @@ export const idCampo = (campo: CampoScheda) => `campo-${campo}`;
 
 export function Campo({
   vista,
+  prova,
   pagine,
   noti,
   errore,
@@ -47,6 +49,8 @@ export function Campo({
   scegli,
 }: {
   vista: Vista;
+  /** Da dove viene il valore, se non si vede già nel ritaglio della riga. */
+  prova: Fonte | null;
   pagine: Pick<Bozza, 'foto' | 'testo'>;
   noti: string[];
   errore: string | undefined;
@@ -92,7 +96,7 @@ export function Campo({
             onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
           />
         )}
-        {fonte && <Ritaglio fonte={fonte} pagine={pagine} di={nome} />}
+        {prova && <Ritaglio fonte={prova} pagine={pagine} di={nome} />}
       </div>
       {errore && (
         <p id={`${id}-errore`} className="errore">

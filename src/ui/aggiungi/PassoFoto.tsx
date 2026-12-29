@@ -1,4 +1,4 @@
-import { type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type DragEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import type { TipoFoto } from '../../estrazione/tipi';
 import { sessione } from '../dati';
 import { type FotoBozza, incollato, TIPI_FOTO } from './bozza';
@@ -13,16 +13,27 @@ const immagineIn = (dati: DataTransfer | null): File | undefined =>
 
 export function PassoFoto({ stato }: { stato: StatoSessione }) {
   const { bozza, inArrivo, rifiutate } = stato;
+  const [voluta, setVoluta] = useState<TipoFoto | null>(null);
   const vuota = !Object.keys(bozza.foto).length && !inArrivo.length && !incollato(bozza);
 
-  // Una foto incollata va nel primo riquadro libero.
-  const libero = TIPI_FOTO.find((tipo) => !bozza.foto[tipo] && !inArrivo.includes(tipo));
+  const mancanti = TIPI_FOTO.filter(
+    (tipo) =>
+      !bozza.foto[tipo] && !inArrivo.includes(tipo) && !(tipo === 'colophon' && incollato(bozza)),
+  );
+  // Si va in ordine, ma si può passare a un'altra pagina. Vale anche per una foto incollata.
+  const prossima = mancanti.find((tipo) => tipo === voluta) ?? mancanti[0];
+  const comandi = useRef<HTMLDivElement>(null);
+  const passaA = (tipo: TipoFoto) => {
+    setVoluta(tipo);
+    // Il pulsante appena premuto sparisce: con la tastiera si prosegue da quello per scattare.
+    comandi.current?.querySelector('button')?.focus({ preventScroll: true });
+  };
   useEffect(() => {
     const incolla = (evento: ClipboardEvent) => {
       const file = immagineIn(evento.clipboardData);
-      if (!file || !libero) return;
+      if (!file || !prossima) return;
       evento.preventDefault();
-      void sessione.aggiungiFoto(libero, file);
+      void sessione.aggiungiFoto(prossima, file);
     };
     // Un file lasciato fuori dai riquadri aprirebbe l'immagine al posto dell'app.
     const ferma = (evento: Event) => evento.preventDefault();
@@ -34,13 +45,13 @@ export function PassoFoto({ stato }: { stato: StatoSessione }) {
       document.removeEventListener('dragover', ferma);
       document.removeEventListener('drop', ferma);
     };
-  }, [libero]);
+  }, [prossima]);
 
   return (
     <>
       <p>
-        Fotografa le pagine che vuoi, in qualsiasi ordine. Le foto si leggono su questo dispositivo,
-        mentre prepari la successiva.
+        Fotografa le pagine che vuoi: nessuna è obbligatoria. Le foto si leggono su questo
+        dispositivo, mentre prepari la successiva.
       </p>
       <div className="riquadri">
         {TIPI_FOTO.map((tipo) => (
@@ -50,6 +61,8 @@ export function PassoFoto({ stato }: { stato: StatoSessione }) {
             foto={bozza.foto[tipo]}
             inArrivo={inArrivo.includes(tipo)}
             rifiutata={rifiutate[tipo]}
+            prossima={tipo === prossima}
+            passaQui={mancanti.includes(tipo) ? () => passaA(tipo) : undefined}
           />
         ))}
       </div>
@@ -68,12 +81,86 @@ export function PassoFoto({ stato }: { stato: StatoSessione }) {
           />
         </label>
       </details>
+      <Comandi
+        nodo={comandi}
+        prossima={prossima}
+        // Il «Finito di stampare» spesso non c'è: di solito, arrivati lì, si va avanti.
+        basta={!prossima || (prossima === 'finito' && voluta !== 'finito')}
+        vuota={vuota}
+        daRivedere={TIPI_FOTO.filter(
+          (tipo) =>
+            rifiutate[tipo] ||
+            bozza.foto[tipo]?.avvisi.length ||
+            bozza.foto[tipo]?.stato === 'errore',
+        )}
+      />
+    </>
+  );
+}
+
+/** Sempre a portata di dito: la foto da fare adesso, oppure avanti. */
+function Comandi({
+  nodo,
+  prossima,
+  basta,
+  vuota,
+  daRivedere,
+}: {
+  nodo: RefObject<HTMLDivElement | null>;
+  prossima: TipoFoto | undefined;
+  basta: boolean;
+  vuota: boolean;
+  /** Il motivo è scritto nel riquadro, che può essere fuori dallo schermo. */
+  daRivedere: TipoFoto[];
+}) {
+  const telefono = conFotocamera();
+  const prendi = (file: File) => prossima && void sessione.aggiungiFoto(prossima, file);
+  return (
+    <div ref={nodo} className="comandi">
+      <p role="status" className="avviso-foto">
+        {daRivedere.length > 0 &&
+          `Foto da rivedere: ${daRivedere.map((tipo) => PAGINE[tipo].nome).join(', ')}`}
+      </p>
+      {prossima && (
+        <div className="da-cercare">
+          <Disegno tipo={prossima} />
+          <p>
+            <strong>{PAGINE[prossima].nome}</strong> <small>{PAGINE[prossima].dove}</small>
+          </p>
+        </div>
+      )}
       <div className="azioni">
-        <button type="button" onClick={() => sessione.imposta({ passo: 'scheda' })}>
+        {prossima && (
+          <>
+            <PrendiFoto
+              nome={PAGINE[prossima].nome}
+              fotocamera={telefono}
+              prendi={prendi}
+              secondario={basta}
+            >
+              {telefono ? 'Scatta la prossima' : 'Scegli la prossima'}
+            </PrendiFoto>
+            {telefono && (
+              <PrendiFoto
+                nome={PAGINE[prossima].nome}
+                fotocamera={false}
+                prendi={prendi}
+                secondario
+              >
+                Galleria
+              </PrendiFoto>
+            )}
+          </>
+        )}
+        <button
+          type="button"
+          className={basta ? undefined : 'secondario'}
+          onClick={() => sessione.imposta({ passo: 'scheda' })}
+        >
           {vuota ? 'Scrivi i dati a mano' : 'Continua'}
         </button>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -85,18 +172,21 @@ function RiquadroFoto({
   foto,
   inArrivo,
   rifiutata,
+  prossima,
+  passaQui,
 }: {
   tipo: TipoFoto;
   foto: FotoBozza | undefined;
   inArrivo: boolean;
   rifiutata: string | undefined;
+  prossima: boolean;
+  /** Manca se la pagina c'è già. */
+  passaQui: (() => void) | undefined;
 }) {
   const [ritaglia, setRitaglia] = useState(false);
   const [sopra, setSopra] = useState(false);
-  const { nome, dove } = PAGINE[tipo];
-  const telefono = conFotocamera();
+  const { nome } = PAGINE[tipo];
   const prendi = (file: File) => void sessione.aggiungiFoto(tipo, file);
-  const nuova = foto ? 'Rifai' : telefono ? 'Scatta' : 'Scegli file';
   const { ritaglio } = sessione.leggiStato().bozza;
 
   return (
@@ -117,24 +207,21 @@ function RiquadroFoto({
       }}
     >
       <h2>{nome}</h2>
-      {foto ? (
+      {foto && (
         <div className="anteprima">
           <Zona
             tipo={tipo}
             misure={foto}
-            altezza={11}
+            altezza={5}
             alt={`La tua foto: ${nome}`}
             {...(tipo === 'copertina' && ritaglio && { zona: ritaglio })}
           />
         </div>
-      ) : (
-        <div className="da-cercare">
-          <Disegno tipo={tipo} />
-          <p className="nota">{dove}</p>
-        </div>
       )}
       <div className="stato-foto">
         <p role="status">{inArrivo ? 'Preparo la foto…' : foto && <StatoLettura foto={foto} />}</p>
+        {prossima && <p className="nota">È la prossima.</p>}
+        {!foto && !inArrivo && !passaQui && <p className="nota">Vale il testo incollato.</p>}
         {foto?.avvisi.map((avviso) => (
           <p key={avviso} className="avviso-foto">
             {avviso === 'scura'
@@ -148,30 +235,30 @@ function RiquadroFoto({
           </p>
         )}
       </div>
-      <div className="azioni">
-        <PrendiFoto nome={nome} fotocamera={telefono} prendi={prendi} secondario={Boolean(foto)}>
-          {nuova}
-        </PrendiFoto>
-        {telefono && !foto && (
-          <PrendiFoto nome={nome} fotocamera={false} prendi={prendi} secondario>
-            Galleria
+      {passaQui && !prossima && (
+        <div className="azioni">
+          <Azione nome={nome} esegui={passaQui}>
+            Passa a questa
+          </Azione>
+        </div>
+      )}
+      {foto && (
+        <div className="azioni">
+          <PrendiFoto nome={nome} fotocamera={conFotocamera()} prendi={prendi} secondario>
+            Rifai
           </PrendiFoto>
-        )}
-        {foto && (
-          <>
-            <Azione nome={nome} esegui={() => void sessione.gira(tipo)}>
-              Ruota
-            </Azione>
-            <Azione nome={nome} esegui={() => setRitaglia(true)}>
-              Ritaglia
-            </Azione>
-            <Azione nome={nome} esegui={() => sessione.togli(tipo)}>
-              Togli
-            </Azione>
-            <AzioniLettura tipo={tipo} foto={foto} />
-          </>
-        )}
-      </div>
+          <Azione nome={nome} esegui={() => void sessione.gira(tipo)}>
+            Ruota
+          </Azione>
+          <Azione nome={nome} esegui={() => setRitaglia(true)}>
+            Ritaglia
+          </Azione>
+          <Azione nome={nome} esegui={() => sessione.togli(tipo)}>
+            Togli
+          </Azione>
+          <AzioniLettura tipo={tipo} foto={foto} />
+        </div>
+      )}
       {ritaglia && foto && (
         <RitagliaFoto
           // Se intanto la lettura ha raddrizzato la foto, il riquadro riparte da quella nuova.
@@ -242,6 +329,8 @@ function PrendiFoto({
   children: string;
 }) {
   const campo = useRef<HTMLInputElement>(null);
+  // La foto è della pagina chiesta al tocco, anche se intanto «la prossima» è cambiata.
+  const alTocco = useRef(prendi);
   return (
     <>
       <button
@@ -249,6 +338,7 @@ function PrendiFoto({
         className={secondario ? 'secondario' : undefined}
         aria-label={`${children}: ${nome}`}
         onClick={() => {
+          alTocco.current = prendi;
           sessione.inizia();
           campo.current?.click();
         }}
@@ -265,7 +355,7 @@ function PrendiFoto({
           const file = evento.target.files?.[0];
           // Così si può scegliere di nuovo lo stesso file.
           evento.target.value = '';
-          if (file) prendi(file);
+          if (file) alTocco.current(file);
         }}
       />
     </>

@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { estrai } from '../../estrazione/estrai';
+import type { TipoFoto } from '../../estrazione/tipi';
 import {
   CAMPI_SCHEDA,
+  type CampoScheda,
   completa,
   componi,
+  compresa,
   correzioni,
   daRighe,
   IN_EVIDENZA,
   interpreta,
+  raggruppa,
   type Scelte,
+  type Vista,
 } from './scheda';
 
 const COLOPHON = `Traduzione di Livia Pasini
@@ -85,6 +90,63 @@ describe('un sottotitolo che ripete il titolo corretto a mano', () => {
   it('resta se l’ha scritto l’utente', () => {
     const sottotitolo = { testo: 'La barca ferma', fonte: null };
     expect(con('La barca ferma', { sottotitolo })?.testo).toBe('La barca ferma');
+  });
+});
+
+describe('raggruppa', () => {
+  const vista = (
+    campo: CampoScheda,
+    righe: number[] | null,
+    foto: TipoFoto = 'colophon',
+  ): Vista => ({
+    campo,
+    testo: righe ? 'x' : '',
+    stato: righe ? 'letto' : 'vuoto',
+    fonte: righe && { foto, righe },
+    alternative: [],
+  });
+
+  it('una riga con più valori compare una volta sola', () => {
+    const gruppi = raggruppa([
+      vista('titolo', [0, 1], 'frontespizio'),
+      vista('autori', null),
+      vista('editore', [1]),
+      vista('annoEdizione', [3, 4]),
+      vista('annoPrimaEdizione', [3]),
+      vista('annoStampa', null),
+      vista('collana', [4]),
+    ]);
+    expect(gruppi).toEqual([
+      { fonte: { foto: 'frontespizio', righe: [0, 1] }, campi: ['titolo'] },
+      { fonte: null, campi: ['autori'] },
+      { fonte: { foto: 'colophon', righe: [1] }, campi: ['editore'] },
+      {
+        fonte: { foto: 'colophon', righe: [3, 4] },
+        campi: ['annoEdizione', 'annoPrimaEdizione', 'collana'],
+      },
+      { fonte: null, campi: ['annoStampa'] },
+    ]);
+  });
+
+  it('un campo può unire due gruppi, e nessun campo si perde', () => {
+    expect(
+      raggruppa([vista('annoEdizione', [1]), vista('annoStampa', [2]), vista('edizione', [1, 2])]),
+    ).toEqual([
+      {
+        fonte: { foto: 'colophon', righe: [1, 2] },
+        campi: ['annoEdizione', 'annoStampa', 'edizione'],
+      },
+    ]);
+    const campi = raggruppa(componi(estrazione, {})).flatMap((g) => g.campi);
+    expect(campi.toSorted()).toEqual(CAMPI_SCHEDA.toSorted());
+  });
+
+  it('dice se una prova si vede già nel gruppo', () => {
+    const intera = { foto: 'colophon' as const, righe: [1, 2] };
+    expect(compresa({ foto: 'colophon', righe: [2] }, intera)).toBe(true);
+    expect(compresa({ foto: 'colophon', righe: [2, 3] }, intera)).toBe(false);
+    expect(compresa({ foto: 'copertina', righe: [1] }, intera)).toBe(false);
+    expect(compresa(intera, null)).toBe(false);
   });
 });
 

@@ -160,14 +160,14 @@ describe('bozza', () => {
     await letta(s, 'frontespizio');
     await scatta(s, 'colophon');
     s.scegli('titolo', { testo: 'Il faro di carta', fonte: null });
-    s.imposta({ passo: 'scheda', stato: 'letto', voto: 4.5 });
+    s.imposta({ passo: 'scheda' });
     await s.conservata();
 
     letture = [];
     const dopo = await nuova();
     const { bozza, immagini, ripresa } = dopo.leggiStato();
     expect(ripresa).toBe(true);
-    expect(bozza).toMatchObject({ passo: 'scheda', stato: 'letto', voto: 4.5 });
+    expect(bozza).toMatchObject({ passo: 'scheda' });
     expect(bozza.scelte.titolo?.testo).toBe('Il faro di carta');
     expect(bozza.foto.frontespizio?.righe[0]?.testo).toBe('Il faro');
     expect(immagini.colophon?.size).toBeGreaterThan(0);
@@ -210,25 +210,99 @@ describe('bozza', () => {
 describe('salvataggio', () => {
   const esito = { proposti: 3, correzioni: [] };
 
-  it('salva libro, copertina e lettura e non lascia le foto delle pagine interne', async () => {
+  it('salva libro e copertina e non lascia le foto delle pagine interne', async () => {
     const s = await nuova();
     for (const tipo of ['copertina', 'frontespizio', 'colophon'] as const) await scatta(s, tipo);
     for (const l of letture) l.finisci('testo');
     await letta(s, 'colophon');
-    s.imposta({ stato: 'letto', voto: 4 });
     await s.salva({ titolo: 'Il faro', autori: ['Anna Verdi'] }, 'anna', esito);
 
     const [libro] = (await archivio.elenca('libri')).dati;
     expect(libro).toMatchObject({ titolo: 'Il faro', copertina: true, creatoDa: 'anna' });
-    expect((await archivio.elenca('letture')).dati).toMatchObject([
-      { libroId: libro?.id, stato: 'letto', voto: 4, utente: 'anna' },
-    ]);
     expect(await archivio.leggiCopertina(libro?.id ?? '')).not.toBeNull();
     expect(await archivio.elencaBozze()).toEqual([]);
     expect(s.leggiStato()).toMatchObject({ fase: 'salvato', immagini: {} });
     const registro = await archivio.leggiMeta(REGISTRO, SCHEMA_REGISTRO);
     expect(registro?.[0]?.foto.map((f) => f.ms)).toEqual([4200, 4200, 4200]);
     expect(riassumi(registro ?? [])).toMatchObject({ libri: 1, letturaMassima: 4200 });
+  });
+
+  it('stato e voto si scelgono dopo, si correggono e si possono togliere', async () => {
+    const s = await nuova();
+    const letture = async () => (await archivio.elenca('letture')).dati;
+    await s.salva({ titolo: 'Il faro' }, 'Anna', esito);
+    expect(await letture()).toEqual([]);
+    const { libroId } = s.leggiStato().salvato ?? {};
+    // Due scelte senza aspettare la prima: resta una lettura sola, con l'ultimo valore.
+    void s.valuta('in-lettura', null, 'Anna');
+    await s.valuta('letto', 4.5, 'Anna');
+    expect(await letture()).toMatchObject([{ libroId, stato: 'letto', voto: 4.5, utente: 'anna' }]);
+    expect(await letture()).toEqual([s.leggiStato().salvato?.lettura]);
+    await s.valuta(null, null, 'Anna');
+    expect(await letture()).toEqual([]);
+    await s.valuta('da-leggere', null, 'Anna');
+    expect(await letture()).toMatchObject([{ stato: 'da-leggere', voto: null }]);
+    s.prosegui();
+    await s.valuta('letto', 1, 'Anna');
+    expect(await letture()).toMatchObject([{ stato: 'da-leggere' }]);
+  });
+
+  it('se stato e voto non si salvano lo dice, senza toccare il libro', async () => {
+    const s = await nuova();
+    await s.salva({ titolo: 'Il faro' }, 'anna', esito);
+    vi.spyOn(archivio, 'salva').mockRejectedValueOnce(new Error('Spazio finito.'));
+    await s.valuta('letto', null, 'anna');
+    expect(s.leggiStato().errore).toBe('Stato e voto non salvati. Spazio finito.');
+    await s.valuta('letto', 3, 'anna');
+    expect(s.leggiStato().errore).toBeNull();
+    expect((await archivio.elenca('letture')).dati).toMatchObject([{ voto: 3 }]);
+  });
+
+  it('separa il tempo delle foto da quello del controllo, anche tornando indietro', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const passano = (secondi: number) => vi.setSystemTime(Date.now() + secondi * 1000);
+      const s = await nuova();
+      s.imposta({ testo: '© 1998 Garzanti' });
+      passano(30);
+      s.imposta({ passo: 'scheda' });
+      passano(20);
+      s.imposta({ passo: 'foto' });
+      passano(10);
+      // La bozza si riprende con il cronometro giusto.
+      await s.conservata();
+      const dopo = await nuova();
+      dopo.imposta({ passo: 'scheda' });
+      passano(5);
+      await dopo.salva({ titolo: 'Il faro' }, null, esito);
+      const tempi = { secondi: 65, secondiFoto: 40, secondiControllo: 25 };
+      expect(dopo.leggiStato().salvato).toMatchObject(tempi);
+      const registro = (await archivio.leggiMeta(REGISTRO, SCHEMA_REGISTRO)) ?? [];
+      expect(riassumi(registro)).toMatchObject(tempi);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('bozze e registro della versione precedente si leggono ancora', async () => {
+    const s = await nuova();
+    s.imposta({ testo: '© 1998 Garzanti' });
+    await s.conservata();
+    const [riga] = await archivio.elencaBozze();
+    const { tempoFoto, fotoDal, ...vecchia } = (riga?.contenuto ?? {}) as Record<string, unknown>;
+    expect([tempoFoto, typeof fotoDal]).toEqual([0, 'number']);
+    await archivio.aggiornaBozze({ nuovo: { ...vecchia, stato: 'letto', voto: 4 } });
+    const dopo = await nuova();
+    expect(dopo.leggiStato()).toMatchObject({ ripresa: true, bozza: { testo: '© 1998 Garzanti' } });
+    dopo.imposta({ passo: 'scheda' });
+    await dopo.salva({ titolo: 'Il faro' }, null, esito);
+    // Quanto sono durate le foto non si sa: meglio nulla che un numero sbagliato.
+    expect(dopo.leggiStato().salvato).toMatchObject({ secondiFoto: null, secondiControllo: null });
+
+    const [voce] = (await archivio.leggiMeta(REGISTRO, SCHEMA_REGISTRO)) ?? [];
+    const { secondiFoto, secondiControllo, ...diPrima } = voce ?? {};
+    expect([secondiFoto, secondiControllo]).toEqual([null, null]);
+    expect(SCHEMA_REGISTRO.parse([diPrima])).toEqual([voce]);
   });
 
   it('ciò che si scrive durante il salvataggio non fa tornare la bozza', async () => {
