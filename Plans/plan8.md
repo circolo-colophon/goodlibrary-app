@@ -55,7 +55,7 @@ La chiave del circolo ha già scadenza, avviso e rinnovo (piano 6b). Resta il to
 
 ### Guida
 
-- [ ] `GUIDA.md` nella repository del codice, per chi non è tecnico, di una o due pagine: installare, collegarsi, aggiungere un libro, fotografare bene il colophon, cosa vedono gli amici, cosa fare se qualcosa non va. Schermate solo con libri inventati.
+- [ ] `GUIDA.md` nella repository del codice, per chi non è tecnico, di una o due pagine: installare, collegarsi, aggiungere un libro, fotografare bene il colophon, cosa vedono gli amici, chi gestisce il circolo e gli altri, cosa fare se qualcosa non va. Schermate solo con libri inventati.
 
 ## Criteri di accettazione
 

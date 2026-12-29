@@ -26,6 +26,7 @@ Se un piano è già `in corso`, riprendi dalla prima casella vuota. Se il piano 
 | 5     | Aggiunta di un libro dalle foto   | 2, 3       |
 | 6     | Libreria, letture, voti, amici    | 4, 5       |
 | 6b    | Librerie separate, inviti con link | 4, 6      |
+| 6c    | Amicizie: chi vede la libreria di chi | 6b     |
 | 7     | Doppioni, edizioni, ricerca       | 6          |
 | 8     | Rifinitura e consegna agli amici  | 7          |
 
@@ -36,6 +37,7 @@ Se un piano è già `in corso`, riprendi dalla prima casella vuota. Se il piano 
 - **OCR sul dispositivo.** Le foto non vanno mai inviate a terzi.
 - **L'ISBN non identifica un libro.** È un campo facoltativo: mai chiave, mai obbligatorio.
 - **Ognuno ha la sua libreria.** Un libro è di chi sta in `creatoDa`, che non cambia mai. L'app scrive solo libri, copertine, letture e profilo di chi la usa; quelli degli altri si guardano soltanto. Unica eccezione: chi invita crea il profilo `utenti/<id>.json` di una persona nuova, e può togliere quello di chi non è mai entrato. Non modifica mai un profilo esistente.
+- **Una libreria la vedono solo gli amici** (piano 6c), e chi amministra il circolo, che è amico di tutti: chi entra lo legge prima. Degli altri si vede solo il nome. L'app nasconde, non cifra: nei testi mai "privata", "segreta" o "protetta".
 - **L'utente conferma sempre** i dati estratti prima del salvataggio.
 - **L'app funziona offline**; la sincronizzazione avviene quando c'è rete.
 
@@ -76,13 +78,13 @@ library/
   public/aspetto.js    sceglie l'aspetto prima del primo disegno; blocca la pagina, tenerlo minimo
   scripts/             banco di prova e strumenti da riga di comando
   src/
-    dominio/           tipi, schemi Zod, normalizzazione. Codice puro. `stesso.ts`: di chi è un libro, e se due sono lo stesso
+    dominio/           tipi, schemi Zod, normalizzazione. Codice puro. `stesso.ts`: di chi è un libro, e se due sono lo stesso. `amicizie.ts`: chi è amico di chi
     ocr/               adattatori OCR e preparazione delle immagini
     estrazione/        da righe OCR a campi candidati. Codice puro
-    archivio/          Dexie; `identita.ts` dice chi usa il dispositivo
+    archivio/          Dexie; `identita.ts` dice chi usa il dispositivo, `visibili.ts` è l'unico filtro su ciò che è di altri
     sync/              client GitHub e fusione; `invito.ts` (codice dei link), `chiave.ts` (rinnovo cifrato), `circolo.ts` (`circolo.json`)
     ui/                componenti e pagine
-      amici/           «Anch'io»; amici e attività si ricavano in `dominio/amici.ts`
+      amici/           «Anch'io», richieste di amicizia, frase su chi gestisce; attività in `dominio/amici.ts`
       aggiungi/        libro dalle foto: `sessione.ts` (bozza e letture), `scheda.ts` (campi, codice puro)
       copertina/       editor degli angoli, anteprima; `elabora.ts` va dalla foto alla copertina da salvare
       diario/          ciò che Diario e Statistiche hanno in comune; i conti stanno in `dominio/diario.ts`
@@ -165,6 +167,13 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - Gli errori di `sync/` per chi è entrato con un invito passano da `testoErrore(motivo, 'invito')`, senza parole tecniche. Nei test e2e l'espressione `TECNICHE` di `inviti.spec.ts` le cerca.
 - Il browser non può leggere la scadenza del token dalle risposte di GitHub: si chiede a chi incolla la chiave.
 - Nei test `GitHubFinto.invita({ login }, segno)` dà token diversi alla stessa persona: serve per provare i rinnovi.
+- L'interfaccia legge libri, letture, profili e copertine solo da `visibili` (`useVisibili()` in `ui/visibili.ts`), mai da `archivio`: lo impediscono i tipi in `ui/dati.ts` e `ui/soloVisibili.test.ts`.
+- `amicizie` nel profilo non ha un valore predefinito: se manca, il profilo è di prima del piano 6c, e tra due profili di prima si è amici. Metterci un default cambierebbe chi vede chi.
+- Un'amicizia si cambia solo con `archivio.decidiAmicizia`, che scrive nel proprio profilo. I contatori `volta` e `chiuse` distinguono un «sì» vecchio da uno nuovo: mai ore, mai azzerarli.
+- Di chi non ha un profilo leggibile non si vede nulla: nei test ogni persona con dei libri deve averne uno. `profiliDiPrima('anna', 'bea')` li crea già amici.
+- Chi amministra è `gestisce` in `circolo.json`, scritto dalla sua app. Una versione vecchia che riscrive il file lo perde, e la nuova lo rimette al giro dopo.
+- La pagina di un libro che non si può vedere è identica a quella di un libro inesistente, titolo e barra compresi: ogni differenza direbbe che il libro c'è.
+- Il codice di un invito ha un formato con versione: la 2 porta il nome di chi gestisce, la 1 si legge ancora.
 - «Anch'io» è `archivio.copiaLibro`: la copia tiene in `copiaDi` l'id del primo libro, anche se non esiste più. La copertina non si scarica né si rispedisce: si riusa lo SHA che GitHub ha già.
 - Una lettura sta solo su un libro della stessa persona, e i conflitti nascono solo tra dispositivi della stessa persona.
 - `apriLibreria` nei test e2e mette sempre un'amica, Bea: per provare chi è solo passa `amici: {}`. Con `diBea` su un libro mio, Bea ne ha una copia sua: il suo id è `idCopia(id, 'bea')`.

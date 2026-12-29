@@ -38,7 +38,7 @@ Senza ISBN come chiave, l'app deve capire da sola se due schede sono **lo stesso
 
 ### Opere ed edizioni
 
-- [ ] Collegamento tramite `operaId`. La scheda del libro mostra "Altre edizioni" e le letture degli amici fatte su di esse.
+- [ ] Collegamento tramite `operaId`. La scheda del libro mostra "Altre edizioni" e le letture degli amici fatte su di esse (solo da `visibili`, piano 6c).
 - [ ] Possibilità di collegare e scollegare a mano.
 
 ### Unione di doppioni già presenti
