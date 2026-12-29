@@ -16,19 +16,6 @@ const mia = (pagina: Page) => pagina.getByRole('region', { name: 'La tua lettura
 const campoRecensione = (pagina: Page) => pagina.getByLabel('La tua recensione');
 const spoiler = (pagina: Page) => pagina.getByRole('checkbox', { name: /^Contiene spoiler/ });
 
-/** I libri che Anna possiede, come stanno nell'archivio. */
-const copieSalvate = (pagina: Page) =>
-  pagina.evaluate(async () => {
-    const attendi = <T>(richiesta: IDBRequest<T>) =>
-      new Promise<T>((f) => {
-        richiesta.onsuccess = () => f(richiesta.result);
-      });
-    const db = await attendi(indexedDB.open('goodlibrary'));
-    const voce = await attendi(db.transaction('utenti').objectStore('utenti').get('anna'));
-    db.close();
-    return voce.dati.copie as string[];
-  });
-
 test('la recensione si salva da sola, rispetta gli a capo e non è mai HTML', async ({
   page,
   sito,
@@ -153,19 +140,6 @@ test('riletture: dalla più recente, ognuna con date, etichette e recensione sue
   await expect(pulsante(page, /^In lettura/)).toBeVisible();
 });
 
-test('"Ne ho una copia di carta" si segna e si toglie', async ({ page, sito }) => {
-  await apriLibreria(page, sito, LIBRI, { rotta: `#/libri/${FARO}` });
-  const casella = page.getByRole('checkbox', { name: 'Ne ho una copia di carta' });
-  await casella.click();
-  await expect(casella).toBeChecked();
-  await expect.poll(() => copieSalvate(page)).toEqual([FARO]);
-  await page.reload();
-  await expect(casella).toBeChecked();
-  await casella.click();
-  await expect(casella).not.toBeChecked();
-  await expect.poll(() => copieSalvate(page)).toEqual([]);
-});
-
 test('aggiungo, inizio, finisco, voto e recensisco: arriva tutto su un secondo dispositivo', async ({
   page,
   context,
@@ -194,7 +168,6 @@ test('aggiungo, inizio, finisco, voto e recensisco: arriva tutto su un secondo d
   await page.getByRole('radio', { name: '4,5 su 5' }).check();
   await page.getByRole('textbox', { name: /^Etichette/ }).fill('inverno');
   await pulsante(page, 'Salva la lettura').click();
-  await page.getByRole('checkbox', { name: 'Ne ho una copia di carta' }).check();
   await expect(indicatore(page)).toHaveText('Aggiornato', { timeout: 15_000 });
 
   // Si scrive a pezzi, con pause più lunghe di quelle che di solito fanno partire l'invio.
@@ -228,11 +201,7 @@ test('aggiungo, inizio, finisco, voto e recensisco: arriva tutto su un secondo d
   expect(await secondo.locator('.recensione').evaluate((n) => n.textContent)).toBe(
     'Freddo e silenzio.\nIl finale sorprende.',
   );
-  await expect(secondo.getByRole('checkbox', { name: 'Ne ho una copia di carta' })).toBeChecked();
-
-  await expect(
-    diBea.getByText('Dalla libreria di anna, che ne ha una copia di carta'),
-  ).toBeVisible();
+  await expect(diBea.getByText('Dalla libreria di anna')).toBeVisible();
   await expect(diBea.getByText('Freddo')).toHaveCount(0);
   await diBea.getByRole('button', { name: /^Contiene spoiler/ }).click();
   await expect(diBea.getByText('Freddo e silenzio.')).toBeVisible();

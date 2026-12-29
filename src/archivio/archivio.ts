@@ -173,19 +173,6 @@ export class Archivio {
     });
   }
 
-  /** Segna se di un proprio libro si ha anche quello di carta. */
-  async segnaCopia(libroId: string, possiede: boolean): Promise<void> {
-    await this.#deposito.transazione('scrittura', async (t) => {
-      const io = await chiUsa(t);
-      await mioProfilo(t, io);
-      await mioLibro(t, libroId, io);
-      await cambiaCopie(t, io, (copie) => {
-        const altre = copie.filter((copia) => copia !== libroId);
-        return possiede ? [...altre, libroId] : altre;
-      });
-    });
-  }
-
   /** Il nome con cui mi vedono gli altri. */
   async cambiaNome(nome: string): Promise<void> {
     await this.#deposito.transazione('scrittura', async (t) => {

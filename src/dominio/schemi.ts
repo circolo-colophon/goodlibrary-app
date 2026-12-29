@@ -112,7 +112,10 @@ const utente = z.looseObject({
   schema: versione,
   login,
   nome: z.string().transform(pulisci).pipe(z.string().min(1, 'il nome è obbligatorio')),
-  /** Id dei propri libri che si hanno anche di carta. È un insieme: ordinato, così lo stesso contenuto dà gli stessi byte. */
+  /**
+   * Id dei propri libri che si hanno anche di carta. L'app non lo mostra e non lo compila più: si
+   * conserva ciò che è già scritto. È un insieme: ordinato, così lo stesso contenuto dà gli stessi byte.
+   */
   copie: z
     .array(idLibro)
     .default([])

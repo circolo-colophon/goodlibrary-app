@@ -182,23 +182,11 @@ describe('cancellazione di un libro', () => {
     await archivio.salvaCopertina(libro.id, new Blob([JPEG]));
   });
 
-  it('segnaCopia tocca solo la copia di chi la segna, e non su un libro cancellato', async () => {
-    const copie = async () => (await archivio.leggi('utenti', 'anna'))?.copie;
-    await archivio.segnaCopia(libro.id, false);
-    expect(await copie()).toEqual([]);
-    await archivio.segnaCopia(libro.id, true);
-    await archivio.segnaCopia(libro.id, true);
-    expect(await copie()).toEqual([libro.id]);
-    await archivio.cancellaLibro(libro.id);
-    await expect(archivio.segnaCopia(libro.id, true)).rejects.toThrow('cancellato');
-    await entra('bea');
-    await expect(archivio.segnaCopia(libro.id, true)).rejects.toThrow('sincronizzazione');
-  });
-
-  it('cambiaNome tocca solo il nome di chi lo cambia', async () => {
+  it('cambiaNome tocca solo il nome: `copie` resta, anche se l’app non lo usa più', async () => {
     const prima = await archivio.leggi('utenti', 'anna');
     await archivio.cambiaNome('Annina');
     expect(await archivio.leggi('utenti', 'anna')).toEqual({ ...prima, nome: 'Annina' });
+    expect(prima?.copie).toEqual([libro.id]);
     await expect(archivio.cambiaNome(' ')).rejects.toThrow();
     await entra('bea');
     await expect(archivio.cambiaNome('Bea')).rejects.toThrow('sincronizzazione');
@@ -263,7 +251,6 @@ describe('ognuno scrive solo nella propria libreria', () => {
       'cambiare copertina': () =>
         archivio.cambiaCopertina(conCopertina(diBruno, true, 'anna'), foto),
       'togliere copertina': () => archivio.cambiaCopertina(conMioNome, null),
-      'segnare la copia': () => archivio.segnaCopia(id, true),
       'leggere il suo libro': () =>
         archivio.salva('letture', creaLettura({ libroId: id, utente: 'anna', stato: 'letto' })),
       'leggere a suo nome': () =>

@@ -145,13 +145,11 @@ La versione precedente di questo piano non era mai stata iniziata: nulla da recu
 - Il completamento dei nomi in Aggiungi usa anche autori ed editori dei libri degli amici: suggerisce soltanto.
 - I conflitti restano possibili solo tra due dispositivi della stessa persona.
 
-**Da decidere**
-
-- `copie`: per ora resta, con il nome "Ne ho una copia di carta". Proposta: toglierlo. Aggiungere un libro dalle foto vuol già dire averlo in mano, e finora non è mai stato usato.
+- Tolta la casella "Ne ho una copia", su decisione dell'utente. Il campo `copie` resta nello schema e nei dati già scritti, ma l'app non lo mostra e non lo compila più. Cancellando un proprio libro il suo id sparisce anche da lì, come prima.
+- Nella barra di navigazione il libro di un amico accende "Amici", il proprio "Libreria".
 
 **Problemi aperti**
 
-- Aprendo la scheda del libro di un amico, nella barra in basso resta acceso "Libreria" e non "Amici".
 - Durante l'aggiornamento un dispositivo con la versione vecchia non conosce la regola nuova. Finché l'utente è uno solo non ha conseguenze.
 
 ### Parte B

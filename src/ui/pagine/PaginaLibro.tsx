@@ -14,7 +14,6 @@ import { autoriDi } from '../libreria/testi';
 import { CambiaCopertina, type CopertinaCambiata } from '../libro/CambiaCopertina';
 import { CancellaLibro } from '../libro/CancellaLibro';
 import { ChiAltro } from '../libro/ChiAltro';
-import { Copie } from '../libro/Copie';
 import { DatiLibro } from '../libro/DatiLibro';
 import { LibroAmico } from '../libro/LibroAmico';
 import { MieLetture } from '../libro/MieLetture';
@@ -116,7 +115,6 @@ export function PaginaLibro({ id }: { id: string }) {
         login={creatoDa}
         nome={nomeDi(creatoDa)}
         letture={lettureDi(id, creatoDa)}
-        diCarta={utenti.some((u) => u.login === creatoDa && u.copie.includes(id))}
         io={io}
         mio={stessi.find((altro) => eMio(altro, io)) ?? null}
       />
@@ -124,7 +122,6 @@ export function PaginaLibro({ id }: { id: string }) {
   }
 
   const mie = lettureDi(id, io);
-  const profilo = utenti.find((u) => u.login === io);
   const etichetteNote = [
     ...new Set(tutte.filter((l) => l.utente === io).flatMap((l) => l.etichette)),
   ].sort((a, b) => a.localeCompare(b, 'it'));
@@ -227,7 +224,6 @@ export function PaginaLibro({ id }: { id: string }) {
             prova={prova}
             togli={togli}
           />
-          {profilo && <Copie libroId={id} profilo={profilo} prova={prova} />}
           <ChiAltro amici={amici} />
           {modifica ? (
             <ModuloLibro libro={libro} salva={salva} annulla={chiudiModifica} />

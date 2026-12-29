@@ -15,7 +15,6 @@ export function LibroAmico({
   login,
   nome,
   letture,
-  diCarta,
   io,
   mio,
 }: {
@@ -26,7 +25,6 @@ export function LibroAmico({
   nome: string;
   /** Le sue, dalla più recente. */
   letture: Lettura[];
-  diCarta: boolean;
   io: string | null;
   /** Lo stesso libro nella mia libreria, se c'è. */
   mio: Libro | null;
@@ -42,7 +40,6 @@ export function LibroAmico({
           <p className="pagina-libro-autore">{autoriDi(libro)}</p>
           <p>
             Dalla libreria di <a href={indirizzoAmico(login)}>{nome}</a>
-            {diCarta && ', che ne ha una copia di carta'}
           </p>
           {io ? (
             <AnchIo libro={libro} mio={mio} />

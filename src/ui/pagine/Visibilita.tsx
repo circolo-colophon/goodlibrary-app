@@ -5,8 +5,8 @@ export function Visibilita() {
       <h2 id="visibilita">Che cosa vedono gli amici</h2>
       <p>
         La tua libreria la modifichi solo tu, ma gli amici collegati la vedono tutta: libri e
-        copertine, letture con date e voti, recensioni, etichette, quali libri hai di carta e il tuo
-        nome. Una recensione con spoiler è solo coperta: basta un tocco per leggerla.
+        copertine, letture con date e voti, recensioni, etichette e il tuo nome. Una recensione con
+        spoiler è solo coperta: basta un tocco per leggerla.
       </p>
       <p>
         Con «Anch’io» un amico si fa una copia di un tuo libro, con la copertina ma senza le tue
