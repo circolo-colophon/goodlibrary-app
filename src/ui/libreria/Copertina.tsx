@@ -1,6 +1,7 @@
-import { type CSSProperties, useEffect, useState } from 'react';
+import { type CSSProperties, useState } from 'react';
 import { cartoncinoDi, corpoCartoncino } from '../../dominio/forme';
 import type { Libro } from '../../dominio/schemi';
+import { useBlob } from '../useBlob';
 import { type Fonte, useColori, useCopertina } from './colori';
 
 /**
@@ -32,12 +33,25 @@ export function Copertina({
   );
 }
 
+/** Quanto si può tagliare, in proporzione, prima che si noti: meglio di un filo di margine. */
+const TAGLIO_INVISIBILE = 0.04;
+
 function Foto({ blob }: { blob: Blob }) {
-  const [indirizzo, setIndirizzo] = useState<string>();
-  useEffect(() => setIndirizzo(URL.createObjectURL(blob)), [blob]);
-  // Come in ui/Copertina.tsx: si revoca solo quando l'immagine è già passata al nuovo indirizzo.
-  useEffect(() => (indirizzo ? () => URL.revokeObjectURL(indirizzo) : undefined), [indirizzo]);
-  return indirizzo ? <img src={indirizzo} alt="" decoding="async" draggable={false} /> : null;
+  const indirizzo = useBlob(blob);
+  const [piena, setPiena] = useState(true);
+  if (!indirizzo) return null;
+  return (
+    <img
+      src={indirizzo}
+      alt=""
+      decoding="async"
+      draggable={false}
+      data-piena={piena || undefined}
+      onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) =>
+        setPiena(Math.abs((1.5 * naturalWidth) / naturalHeight - 1) < TAGLIO_INVISIBILE)
+      }
+    />
+  );
 }
 
 function Cartoncino({ libro, grande }: { libro: Libro; grande: boolean }) {

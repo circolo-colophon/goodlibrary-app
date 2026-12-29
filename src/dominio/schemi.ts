@@ -70,6 +70,8 @@ const libro = z.looseObject({
     .nullable()
     .default(null),
   copertina: z.boolean().default(false),
+  /** Chi ha messo l'immagine: prima di sostituire quella di un altro si avvisa. */
+  copertinaDa: login.nullable().default(null),
   creatoDa: login.nullable().default(null),
   creatoIl: momento,
   modificatoDa: login.nullable().default(null),

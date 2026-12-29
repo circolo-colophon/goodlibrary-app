@@ -45,6 +45,8 @@ export function fondi<T extends Tipo>(
     if (INSIEMI[tipo].includes(campo)) dati[campo] = fondiInsieme(b[campo], l[campo], r[campo]);
     else if (stessoValore(l[campo], r[campo]) || invariato(b[campo], r[campo])) metti(campo, l);
     else if (invariato(b[campo], l[campo])) metti(campo, r);
+    // Chi ha messo la copertina non si chiede: si chiede quale delle due immagini tenere.
+    else if (tipo === 'libri' && campo === 'copertinaDa') metti(campo, piuRecente(l, r));
     else conflitti.push({ campo, locale: l[campo], remoto: r[campo] });
   }
   fondiAutomatici(dati, l, r);
@@ -129,10 +131,15 @@ function fondiInsieme(base: unknown, locale: unknown, remoto: unknown): unknown[
   return [...rimaste, ...l.filter((voce) => !r.includes(voce) && !b.includes(voce))];
 }
 
-function fondiAutomatici(dati: Oggetto, l: Oggetto, r: Oggetto): void {
-  const testo = (valore: unknown) => (typeof valore === 'string' ? valore : '');
+const testo = (valore: unknown) => (typeof valore === 'string' ? valore : '');
+
+function piuRecente(l: Oggetto, r: Oggetto): Oggetto {
   const chiave = (o: Oggetto) => `${testo(o.modificatoIl)} ${testo(o.modificatoDa)}`;
-  const recente = chiave(l) > chiave(r) ? l : r;
+  return chiave(l) > chiave(r) ? l : r;
+}
+
+function fondiAutomatici(dati: Oggetto, l: Oggetto, r: Oggetto): void {
+  const recente = piuRecente(l, r);
   const origine = testo(l.creatoIl) && testo(l.creatoIl) < testo(r.creatoIl) ? l : r;
   for (const [campo, da] of [
     ['schema', r],

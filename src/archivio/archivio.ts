@@ -179,6 +179,28 @@ export class Archivio {
     await this.#deposito.transazione('scrittura', (t) => scriviCopertina(t, libroId, dati));
   }
 
+  /**
+   * Salva il libro insieme alla sua nuova immagine; `null` la toglie, `'precedente'` annulla la
+   * rimozione anche se l'immagine si trova solo su GitHub.
+   */
+  async cambiaCopertina(libro: Dati['libri'], immagine: Blob | null | 'precedente'): Promise<void> {
+    const valido = daScrivere('libri', libro);
+    const jpeg =
+      immagine instanceof Blob
+        ? senzaMetadati(new Uint8Array(await immagine.arrayBuffer()))
+        : immagine;
+    await this.#deposito.transazione('scrittura', async (t) => {
+      const attuale = await t.libri.leggi(valido.id);
+      if (!attuale || attuale.cancellato) {
+        throw new Error('Nel frattempo questo libro è stato cancellato.');
+      }
+      await scriviVoce(t, 'libri', valido);
+      if (jpeg === null) await segnaCancellata(t.copertine, valido.id);
+      else if (jpeg === 'precedente') await ripristinaCopertina(t, valido.id);
+      else await scriviCopertina(t, valido.id, jpeg);
+    });
+  }
+
   vociCopertine(): Promise<VoceCopertina[]> {
     return this.#deposito.transazione('lettura', (t) => t.copertine.tutte());
   }

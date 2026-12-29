@@ -10,6 +10,7 @@ import { archivio, colori, servizio, useDati, useSync } from '../dati';
 import { Copertina } from '../libreria/Copertina';
 import type { Fonte } from '../libreria/colori';
 import { autoriDi } from '../libreria/testi';
+import { CambiaCopertina, type CopertinaCambiata } from '../libro/CambiaCopertina';
 import { CancellaLibro } from '../libro/CancellaLibro';
 import { MieLetture } from '../libro/MieLetture';
 import { ModuloLibro } from '../libro/ModuloLibro';
@@ -58,6 +59,7 @@ export function PaginaLibro({ id }: { id: string }) {
   const dati = useDati(carica, TABELLE);
   const [modifica, setModifica] = useState(false);
   const [tolte, setTolte] = useState<Lettura[]>([]);
+  const [copertina, setCopertina] = useState<CopertinaCambiata | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const datiLibro = useRef<HTMLHeadingElement>(null);
   const titolo = dati?.libro?.titolo;
@@ -163,7 +165,32 @@ export function PaginaLibro({ id }: { id: string }) {
     <div className="pagina">
       <Testata titolo={libro.titolo} />
       <div className="pagina-libro">
-        <Copertina libro={libro} fonte={fonte} grande />
+        <div className="pagina-libro-copertina">
+          <Copertina libro={libro} fonte={fonte} grande />
+          <div role="status">
+            {copertina && (
+              <p className="appena-finito">
+                {copertina.testo}{' '}
+                {copertina.annulla && (
+                  <button
+                    type="button"
+                    className="secondario"
+                    aria-label="Annulla: rimetti la copertina di prima"
+                    onClick={() =>
+                      void prova(async () => {
+                        await copertina.annulla?.();
+                        setCopertina(null);
+                      })
+                    }
+                  >
+                    Annulla
+                  </button>
+                )}
+              </p>
+            )}
+          </div>
+          <CambiaCopertina libro={libro} login={login} nomeDi={nomeDi} cambiata={setCopertina} />
+        </div>
         <div>
           <p className="pagina-libro-autore">{autoriDi(libro)}</p>
           {avviso}

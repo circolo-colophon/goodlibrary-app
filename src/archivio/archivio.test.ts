@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { creaLettura, creaLibro, creaUtente, modificaLibro } from '../dominio/crea';
+import {
+  autoreCopertina,
+  conCopertina,
+  creaLettura,
+  creaLibro,
+  creaUtente,
+  modificaLibro,
+} from '../dominio/crea';
 import { leggi } from '../dominio/formato';
 import type { Dati, Tipo } from '../dominio/schemi';
 import { z } from '../dominio/zod';
@@ -65,6 +72,49 @@ describe('modifiche da inviare', () => {
     expect(voce).toMatchObject({ cancellato: true, modificato: true, base: { sha: 'abc' } });
     await archivio.salva('letture', mia);
     expect(await archivio.leggi('letture', mia.id)).toEqual(mia);
+  });
+});
+
+describe('cambiare la copertina', () => {
+  const leggi = () => archivio.leggi('libri', libro.id);
+  const byte = async () => (await archivio.leggiCopertina(libro.id))?.size ?? null;
+  beforeEach(() => archivio.salva('libri', libro));
+
+  it('scrive insieme libro e immagine, senza metadati', async () => {
+    const con = conCopertina(libro, true, 'Bea', new Date('2027-01-05T10:00:00Z'));
+    await archivio.cambiaCopertina(con, new Blob([JPEG]));
+    expect(await leggi()).toMatchObject({
+      copertina: true,
+      copertinaDa: 'bea',
+      modificatoDa: 'bea',
+      modificatoIl: '2027-01-05T10:00:00Z',
+    });
+    expect(await byte()).toBe(JPEG_PULITO.length);
+
+    await archivio.cambiaCopertina(conCopertina(con, false, 'anna'), null);
+    expect(await leggi()).toMatchObject({ copertina: false, copertinaDa: null });
+    expect(await byte()).toBeNull();
+
+    await archivio.cambiaCopertina(con, 'precedente');
+    expect(await leggi()).toMatchObject({ copertina: true, copertinaDa: 'bea' });
+    expect(await byte()).toBe(JPEG_PULITO.length);
+  });
+
+  it('se l’immagine non va bene, o il libro non c’è più, non cambia nulla', async () => {
+    const con = conCopertina(libro, true, 'anna');
+    await expect(archivio.cambiaCopertina(con, new Blob(['png']))).rejects.toThrow('JPEG');
+    expect(await leggi()).toEqual(libro);
+    await archivio.cancellaLibro(libro.id, 'anna');
+    await expect(archivio.cambiaCopertina(con, new Blob([JPEG]))).rejects.toThrow('cancellato');
+    expect(await leggi()).toBeNull();
+    expect(await byte()).toBeNull();
+  });
+
+  it('nei libri di prima l’autore della copertina è chi li ha aggiunti', () => {
+    const vecchio = { ...libro, copertina: true, copertinaDa: null, creatoDa: 'anna' };
+    expect(autoreCopertina(vecchio)).toBe('anna');
+    expect(autoreCopertina({ ...vecchio, copertinaDa: 'bea' })).toBe('bea');
+    expect(autoreCopertina({ ...vecchio, copertina: false })).toBeNull();
   });
 });
 

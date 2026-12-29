@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Voce } from '../archivio/deposito';
-import { creaLettura, creaLibro, creaUtente } from '../dominio/crea';
+import { conCopertina, creaLettura, creaLibro, creaUtente } from '../dominio/crea';
 import { leggi } from '../dominio/formato';
 import type { Lettura, Libro } from '../dominio/schemi';
 import { shaDiGit } from '../dominio/sha';
@@ -40,6 +40,19 @@ describe('fusione campo per campo', () => {
     );
     expect(conflitti).toEqual([{ campo: 'titolo', locale: 'Mio', remoto: 'Suo' }]);
     expect(dati).toMatchObject({ titolo: 'Mio', pagine: 100, editore: 'E' });
+  });
+
+  it('due copertine diverse non chiedono anche chi le ha messe: vale la modifica più recente', () => {
+    const mia = conCopertina(base, true, 'anna', new Date('2026-12-28T10:00:00Z'));
+    const sua = conCopertina(base, true, 'bea', new Date('2026-12-28T11:00:00Z'));
+    for (const [l, r] of [
+      [mia, sua],
+      [sua, mia],
+    ] as const) {
+      const { dati, conflitti } = fondi('libri', base, l, r);
+      expect(conflitti).toEqual([]);
+      expect(dati).toMatchObject({ copertina: true, copertinaDa: 'bea', modificatoDa: 'bea' });
+    }
   });
 
   it('svuotare un campo è una modifica come le altre', () => {

@@ -118,6 +118,13 @@ for (const { aspetto, tema } of MODI) {
     await page.getByRole('button', { name: 'Salva le modifiche' }).click();
     await expect(page.getByText('Il titolo è obbligatorio.')).toBeVisible();
     expect((await pocoLeggibili(page)).esiti).toEqual([]);
+
+    await page.getByRole('button', { name: 'Cambia immagine' }).click();
+    await page.getByRole('button', { name: 'Togli la copertina' }).click();
+    expect((await pocoLeggibili(page)).esiti).toEqual([]);
+    await page.getByRole('button', { name: 'Ritocca questa' }).click();
+    await expect(page.getByText('Verrà così.')).toBeVisible();
+    expect((await pocoLeggibili(page)).esiti).toEqual([]);
   });
 }
 
@@ -142,25 +149,36 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
           const apri = page.getByRole('button', { name: nome });
           if (rotta === PAGINE[1] && (await apri.count())) await apri.click();
         }
-        const problemi = await page.evaluate(() => {
-          const larga = document.documentElement.scrollWidth - innerWidth;
-          // Titoli, pulsanti e voci non devono essere tagliati né uscire di lato.
-          const tagliati = [
-            ...document.querySelectorAll<HTMLElement>(
-              'h1, h2, .bottone, button, nav a span, dd, p',
-            ),
-          ]
-            .filter((n) => n.checkVisibility() && !n.closest('.nascosto, .dorso, .filtri'))
-            .filter((n) => {
-              const { left, right } = n.getBoundingClientRect();
-              return n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== 'inline'
-                ? true
-                : left < -1 || right > innerWidth + 1;
-            })
-            .map((n) => `${n.tagName} ${n.textContent?.slice(0, 40)}`);
-          return { larga: Math.max(0, larga), tagliati };
-        });
-        expect(problemi, `${rotta} a ${misure.width} px`).toEqual({ larga: 0, tagliati: [] });
+        const controlla = () =>
+          page.evaluate(() => {
+            const larga = document.documentElement.scrollWidth - innerWidth;
+            // Titoli, pulsanti e voci non devono essere tagliati né uscire di lato.
+            const tagliati = [
+              ...document.querySelectorAll<HTMLElement>(
+                'h1, h2, .bottone, button, nav a span, dd, p',
+              ),
+            ]
+              .filter((n) => n.checkVisibility() && !n.closest('.nascosto, .dorso, .filtri'))
+              .filter((n) => {
+                const { left, right } = n.getBoundingClientRect();
+                return n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== 'inline'
+                  ? true
+                  : left < -1 || right > innerWidth + 1;
+              })
+              .map((n) => `${n.tagName} ${n.textContent?.slice(0, 40)}`);
+            return { larga: Math.max(0, larga), tagliati };
+          });
+        const bene = { larga: 0, tagliati: [] };
+        expect(await controlla(), `${rotta} a ${misure.width} px`).toEqual(bene);
+        if (rotta !== PAGINE[1]) continue;
+        // La finestra della copertina, con ogni sua domanda, e quella per ritoccarla.
+        await page.getByRole('button', { name: 'Cambia immagine' }).click();
+        await page.getByRole('button', { name: 'Togli la copertina' }).click();
+        expect(await controlla(), `copertina a ${misure.width} px`).toEqual(bene);
+        await page.getByRole('button', { name: 'Ritocca questa' }).click();
+        await expect(page.getByRole('button', { name: /^Angolo/ })).toHaveCount(4);
+        expect(await controlla(), `ritocco a ${misure.width} px`).toEqual(bene);
+        await page.keyboard.press('Escape');
       }
     }
   });
@@ -189,6 +207,11 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
     // Senza un account collegato non si parla nemmeno con GitHub.
     await apriLibreria(page, sito, LIBRI, { collegato: false });
     for (const rotta of PAGINE) await vai(page, rotta);
+    await vai(page, PAGINE[1] ?? '');
+    await page.getByRole('button', { name: 'Cambia immagine' }).click();
+    await page.getByRole('button', { name: 'Ritocca questa' }).click();
+    await expect(page.getByRole('button', { name: /^Angolo/ })).toHaveCount(4);
+    await page.keyboard.press('Escape');
     await vai(page, '#/libri');
     const usati = await page.evaluate(async () => {
       await document.fonts.ready;
@@ -259,6 +282,9 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
       await vai(page, rotta);
       if (rotta === PAGINE[1]) {
         await page.getByRole('button', { name: 'Modifica la lettura' }).click();
+        await page.getByRole('button', { name: 'Cambia immagine' }).click();
+        await page.getByRole('button', { name: 'Ritocca questa' }).click();
+        await expect(page.getByRole('button', { name: /^Angolo/ })).toHaveCount(4);
       }
       const piccoli = await page.evaluate(() =>
         [...document.querySelectorAll<HTMLElement>('button, .bottone, nav a, select, .indicatore')]
