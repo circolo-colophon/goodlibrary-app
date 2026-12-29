@@ -6,11 +6,13 @@ export function BottoneConferma({
   domanda,
   conferma,
   esegui,
+  rinuncia = 'Annulla',
 }: {
   children: ReactNode;
   domanda: ReactNode;
   conferma: string;
   esegui: () => void;
+  rinuncia?: string;
 }) {
   const [aperto, setAperto] = useState(false);
   if (!aperto) {
@@ -34,7 +36,7 @@ export function BottoneConferma({
           {conferma}
         </button>
         <button type="button" className="secondario" onClick={() => setAperto(false)}>
-          Annulla
+          {rinuncia}
         </button>
       </div>
     </div>

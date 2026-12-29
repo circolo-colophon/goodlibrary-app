@@ -168,6 +168,73 @@ describe('invitare', () => {
     expect([profilo('marco').login, profilo('marco-2').login]).toEqual(['marco', 'marco-2']);
   });
 
+  it('trova chi ha già quel nome, anche invitato da un altro dispositivo', async () => {
+    const computer = new Telefono(finto);
+    await computer.servizio.collega(finto.invita({ login: 'anna' }));
+    await computer.servizio.impostaChiave(chiave, SCADENZA);
+    await computer.servizio.invita('Marco');
+    await computer.servizio.invita('李雷');
+    const id = async (nome: string) => (await anna.servizio.omonimi(nome)).map((u) => u.login);
+    expect(await id('  MARCO ')).toEqual(['marco']);
+    expect(await id('李雷')).toEqual(['amico']);
+    expect(await id('王芳')).toEqual([]);
+    expect(await id('Marco Rossi')).toEqual([]);
+    expect(await id('Anna')).toEqual(['anna']);
+    anna.inRete = false;
+    await expect(anna.servizio.omonimi('Marco')).rejects.toThrow('non è raggiungibile');
+  });
+
+  it('un invito annullato sparisce, la chiave resta e il suo id non si riusa', async () => {
+    await entra('Bea');
+    const { id } = await anna.servizio.invita('Marco');
+    const vecchio = await anna.servizio.invitoPer(id, 'Marco');
+    const prima = { ...finto.file };
+    await anna.servizio.annullaInvito(id);
+    const { 'utenti/marco.json': tolto, [FILE_CIRCOLO]: comune, ...resto } = prima;
+    expect(tolto).toBeDefined();
+    const { [FILE_CIRCOLO]: ora, ...restoOra } = finto.file;
+    expect(restoOra).toEqual(resto);
+    expect(JSON.parse(ora ?? '')).toEqual({ ...JSON.parse(comune ?? ''), annullati: ['marco'] });
+    expect(await anna.servizio.omonimi('Marco')).toEqual([]);
+    // Il nuovo Marco non condivide l'identità con chi ha ancora il vecchio link.
+    expect((await anna.servizio.invita('Marco')).id).toBe('marco-2');
+    await anna.servizio.rinnovaChiave(nuovaChiave('b'), SCADENZA);
+    expect(circolo().annullati).toEqual(['marco']);
+
+    // Come avvisa la schermata, il vecchio link funziona ancora.
+    const marco = new Telefono(finto);
+    await marco.entra(vecchio);
+    expect(marco.stato).toMatchObject({ io: 'marco', errore: null });
+    expect(profilo('marco').dispositivi).toHaveLength(1);
+    await anna.servizio.rimuovi('bea', nuovaChiave('c'), SCADENZA);
+    expect(circolo().annullati).toEqual(['marco']);
+  });
+
+  it('chi è già entrato non si annulla, nemmeno se è successo in questo momento', async () => {
+    const { id } = await anna.servizio.invita('Marco');
+    const codice = await anna.servizio.invitoPer(id, 'Marco');
+    const marco = new Telefono(finto);
+    // Entra dopo che Anna ha letto i dati, un attimo prima che scriva.
+    let fatto = false;
+    const fetch = finto.fetch;
+    const lenta = new Servizio(anna.deposito, {
+      attendi: async () => {},
+      fetch: async (r) => {
+        if (!fatto && r.method === 'POST' && r.url.endsWith('/git/commits')) {
+          fatto = true;
+          await marco.entra(codice);
+        }
+        return fetch(r);
+      },
+    });
+    await lenta.collega((await anna.token()) ?? '');
+    await expect(lenta.annullaInvito(id)).rejects.toThrow('già stato usato');
+    expect(fatto).toBe(true);
+    expect(profilo('marco').dispositivi).toHaveLength(1);
+    expect(circolo().annullati).toEqual([]);
+    await expect(anna.servizio.annullaInvito('anna')).rejects.toThrow('già stato usato');
+  });
+
   it('un nome lungo resta un id valido', () => {
     const nome = 'Maria Vittoria Benedetta Clementina';
     const { login } = nuovaPersona(nome, new Set());

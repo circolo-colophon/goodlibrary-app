@@ -177,6 +177,13 @@ Realizzata il 29 dicembre 2026 con il solo GitHub simulato: nessuna chiave vera 
 - Dove il testo diceva "sincronizzazione" ora dice "aggiornamento", per tutti.
 - Dipendenze nuove: `uqr` (MIT) per disegnare il QR, `jsqr` (Apache-2.0) solo nei test.
 
+**Aggiunte dopo la pubblicazione, chieste dall'utente**
+
+- Se il nome c'è già, prima di creare un secondo invito l'app lo dice e propone "Manda di nuovo il link". Guarda anche gli inviti fatti da un altro dispositivo, e chi è uscito. Per un omonimo vero si conferma "È un'altra persona".
+- **Annulla l'invito**, per chi non è mai entrato: toglie il profilo senza cambiare la chiave, e spiega che un link già mandato resta valido. È un'estensione dell'eccezione su `utenti/`. Se la persona entra proprio in quel momento l'annullamento si ferma.
+- L'id di un invito annullato non si riassegna (`annullati` in `circolo.json`): altrimenti chi ha il vecchio link entrerebbe al posto di un'altra persona. Un nuovo invito a "Marco" diventa quindi `marco-2`; il nome mostrato resta "Marco".
+- Chi usa un proprio token e non ha ancora nulla in libreria risulta "mai entrato". Annullandolo per errore il profilo si ricrea da solo alla sua prossima sincronizzazione.
+
 **Problemi aperti**
 
 - Il file scaricato con "Salva una copia" non si può ancora reimportare da una schermata. Le modifiche restano comunque anche nell'archivio del dispositivo, e ripartono se quella persona rientra.

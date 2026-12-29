@@ -166,6 +166,57 @@ test('chi amministra invita, chi riceve il link parte da una libreria vuota e tu
   await contesto.close();
 });
 
+test('un nome già usato avvisa prima, e un invito mai aperto si annulla', async ({
+  browser,
+  page: anna,
+  sito,
+}) => {
+  const finto = new GitHubFinto();
+  await collegaRete(anna.context(), finto);
+  await amministra(anna, sito, finto);
+  const primo = linkIn(await invita(anna, 'Marco'));
+  const profili = () => Object.keys(finto.file).filter((nome) => nome.startsWith('utenti/'));
+
+  await anna.getByLabel('Come si chiama').fill(' marco');
+  await pulsante(anna, 'Prepara l’invito').click();
+  const avviso = anna.getByRole('alert').filter({ hasText: 'ha già un invito, non ancora usato' });
+  await expect(avviso).toBeVisible();
+  expect(profili()).toEqual(['utenti/anna.json', 'utenti/marco.json']);
+  await avviso.getByRole('button', { name: 'Manda di nuovo il link' }).click();
+  await avviso.getByRole('button', { name: 'Copia il link' }).click();
+  await expect(avviso.getByText('Copiato')).toBeVisible();
+  expect(linkIn(await copiato(anna))).toBe(primo);
+  // Cambiando nome l'avviso non c'entra più.
+  await anna.getByLabel('Come si chiama').fill('Marco R');
+  await expect(avviso).toHaveCount(0);
+  await anna.getByLabel('Come si chiama').fill('Marco');
+  await pulsante(anna, 'Prepara l’invito').click();
+  await pulsante(anna, 'È un’altra persona: invitala').click();
+  await expect(anna.getByText('L’invito per Marco è pronto')).toBeVisible();
+  expect(profili()).toContain('utenti/marco-2.json');
+
+  const secondo = anna.locator('.persone > li').nth(1);
+  await secondo.getByRole('button', { name: /^Annulla l’invito/ }).click();
+  await expect(secondo.getByRole('alert')).toContainText('resta valido');
+  await pulsante(anna, 'No, lascialo').click();
+  await expect(anna.locator('.persone > li')).toHaveCount(2);
+  await secondo.getByRole('button', { name: /^Annulla l’invito/ }).click();
+  await pulsante(anna, 'Sì, annulla l’invito').click();
+  await expect(anna.getByText('L’invito per Marco è annullato.')).toBeVisible();
+  await expect(anna.locator('.persone > li')).toHaveCount(1);
+  expect(profili()).toHaveLength(2);
+
+  // Chi è entrato non si può più annullare.
+  const { pagina: marco } = await dispositivo(browser, finto);
+  await marco.goto(primo);
+  await pulsante(marco, 'Entra').click();
+  await expect(indicatore(marco)).toHaveText('Aggiornato');
+  await anna.getByLabel('Come si chiama').fill('Marco');
+  await pulsante(anna, 'Prepara l’invito').click();
+  await expect(anna.getByRole('alert').filter({ hasText: /Marco/ })).toBeVisible();
+  await expect(anna.getByRole('button', { name: /^Annulla l’invito/ })).toHaveCount(0);
+});
+
 test('su iPhone: il link guida alla schermata Home, e nell’app si incolla il codice', async ({
   browser,
   sito,

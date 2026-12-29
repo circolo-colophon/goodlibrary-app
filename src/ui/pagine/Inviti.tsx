@@ -1,10 +1,11 @@
 import { type FormEvent, useMemo, useState } from 'react';
 import { dataInParole, giorniA } from '../../dominio/date';
 import type { Utente } from '../../dominio/schemi';
-import { type Circolo, passaggio } from '../../sync/circolo';
+import { type Circolo, maiEntrato, passaggio, stessoNome } from '../../sync/circolo';
 import { NOME_MASSIMO } from '../../sync/invito';
 import type { StatoServizio } from '../../sync/servizio';
 import { useTutti } from '../amici/dati';
+import { BottoneConferma } from '../BottoneConferma';
 import { servizio, useSync } from '../dati';
 import { PREAVVISO } from '../IndicatoreSync';
 import { MandaLink } from '../inviti/MandaLink';
@@ -21,6 +22,7 @@ const TOKEN = 'https://github.com/settings/personal-access-tokens';
 export function Inviti() {
   const { fase, login, tramite, chiave, circolo } = useSync();
   const dati = useTutti();
+  const [annullato, setAnnullato] = useState<string | null>(null);
   if (!dati || fase === 'avvio') return null;
   if (!login) return <DaCollegare />;
   if (tramite !== 'token' && !chiave) {
@@ -39,7 +41,8 @@ export function Inviti() {
   return (
     <>
       {chiave.daEliminare && <DopoIlCambio persone={dentro} circolo={circolo} attivi={attivi} />}
-      <NuovaPersona />
+      <NuovaPersona utenti={dati.utenti} circolo={circolo} io={login} attivi={attivi} />
+      <p role="status">{annullato && `L’invito per ${annullato} è annullato.`}</p>
       {dentro.length > 0 && (
         <section aria-labelledby="persone">
           <h2 id="persone">Nel circolo</h2>
@@ -48,8 +51,8 @@ export function Inviti() {
               <Persona
                 key={utente.login}
                 utente={utente}
-                circolo={circolo}
-                attivo={attivi.has(utente.login)}
+                attivi={attivi}
+                annullato={() => setAnnullato(utente.nome)}
               />
             ))}
           </ul>
@@ -122,10 +125,28 @@ function useLavoro() {
   return { attesa, prova, avviso };
 }
 
-function NuovaPersona() {
+function NuovaPersona({
+  utenti,
+  circolo,
+  io,
+  attivi,
+}: {
+  utenti: Utente[];
+  circolo: Circolo;
+  io: string;
+  attivi: Set<string | null>;
+}) {
+  /** Il nome per cui si è trovato un omonimo, finché non si decide o lo si cambia. */
+  const [doppio, setDoppio] = useState<string | null>(null);
   const [nome, setNome] = useState('');
   const [creata, setCreata] = useState<{ id: string; nome: string } | null>(null);
   const { attesa, prova, avviso } = useLavoro();
+  const crea = async (scelto: string) => {
+    setCreata(await servizio.invita(scelto.trim()));
+    setDoppio(null);
+    setNome('');
+  };
+  const omonimi = doppio === null ? [] : utenti.filter((u) => stessoNome(u.nome, doppio));
   return (
     <section aria-labelledby="nuova-persona">
       <h2 id="nuova-persona">Invita una persona</h2>
@@ -134,8 +155,10 @@ function NuovaPersona() {
         onSubmit={(evento: FormEvent) => {
           evento.preventDefault();
           void prova(async () => {
-            setCreata(await servizio.invita(nome.trim()));
-            setNome('');
+            setCreata(null);
+            const trovati = await servizio.omonimi(nome);
+            if (trovati.length) setDoppio(nome.trim());
+            else await crea(nome);
           });
         }}
       >
@@ -146,7 +169,10 @@ function NuovaPersona() {
             value={nome}
             maxLength={NOME_MASSIMO}
             autoComplete="off"
-            onChange={(evento) => setNome(evento.target.value)}
+            onChange={(evento) => {
+              setNome(evento.target.value);
+              setDoppio(null);
+            }}
             required
           />
         </label>
@@ -157,8 +183,30 @@ function NuovaPersona() {
           </button>
         </div>
       </form>
+      {doppio !== null && (
+        <div className="scheda" role="alert">
+          {omonimi.map((utente) => (
+            <Omonimo
+              key={utente.login}
+              utente={utente}
+              sonoIo={utente.login === io}
+              uscito={circolo.usciti.includes(utente.login)}
+              mai={maiEntrato(utente, attivi)}
+            />
+          ))}
+          <p>Se è un’altra persona, conviene aggiungere il cognome per distinguerle.</p>
+          <button
+            type="button"
+            className="secondario"
+            disabled={attesa}
+            onClick={() => void prova(() => crea(doppio))}
+          >
+            È un’altra persona: invitala
+          </button>
+        </div>
+      )}
       <div role="status">
-        {creata && (
+        {creata && !circolo.annullati.includes(creata.id) && (
           <div className="scheda">
             <p>
               L’invito per <strong>{creata.nome}</strong> è pronto. Mandalo in privato.
@@ -175,39 +223,117 @@ function NuovaPersona() {
   );
 }
 
-function Persona({
-  utente,
-  circolo,
-  attivo,
+/** Qualcuno ha già il nome che si sta invitando: di solito serve solo rimandargli il link. */
+function Omonimo({
+  utente: { login, nome },
+  sonoIo,
+  uscito,
+  mai,
 }: {
   utente: Utente;
-  circolo: Circolo;
-  attivo: boolean;
+  sonoIo: boolean;
+  uscito: boolean;
+  mai: boolean;
+}) {
+  const [link, setLink] = useState(false);
+  const { attesa, prova, avviso } = useLavoro();
+  if (sonoIo) {
+    return (
+      <p>
+        <strong>{nome}</strong> è anche il tuo nome.
+      </p>
+    );
+  }
+  return (
+    <>
+      <p>
+        <strong>{nome}</strong>{' '}
+        {uscito
+          ? 'c’è già, ma non è più nel circolo.'
+          : mai
+            ? 'ha già un invito, non ancora usato.'
+            : 'è già nel circolo.'}
+      </p>
+      {avviso}
+      {uscito ? (
+        <div className="azioni">
+          <button
+            type="button"
+            disabled={attesa}
+            onClick={() => void prova(() => servizio.riammetti(login))}
+          >
+            Riammetti
+          </button>
+        </div>
+      ) : link ? (
+        <MandaLink id={login} nome={nome} />
+      ) : (
+        <div className="azioni">
+          <button type="button" onClick={() => setLink(true)}>
+            {mai ? 'Manda di nuovo il link' : 'Manda un link'}
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Persona({
+  utente,
+  attivi,
+  annullato,
+}: {
+  utente: Utente;
+  attivi: Set<string | null>;
+  annullato: () => void;
 }) {
   const { login: id, nome, dispositivi } = utente;
   const [aperto, setAperto] = useState<'link' | 'rimuovi' | null>(null);
-  const mai = passaggio(utente, circolo) === 'mai-entrato';
-  const stato = !mai
+  const { attesa, prova, avviso } = useLavoro();
+  const mai = maiEntrato(utente, attivi);
+  const stato = dispositivi.length
     ? dispositivi.length === 1
       ? 'Usa l’app su un dispositivo.'
       : `Usa l’app su ${dispositivi.length} dispositivi.`
-    : attivo
-      ? 'Usa un proprio account GitHub.'
-      : 'Non ha ancora aperto il link.';
+    : mai
+      ? 'Non ha ancora aperto il link.'
+      : 'Usa un proprio account GitHub.';
   return (
     <li>
       <h3>{nome}</h3>
       <p className="nota">{stato}</p>
       {aperto === 'link' && <MandaLink id={id} nome={nome} />}
+      {avviso}
       {aperto === 'rimuovi' ? (
         <Rimuovi utente={utente} annulla={() => setAperto(null)} />
       ) : (
         <div className="azioni">
           {aperto !== 'link' && (
             <button type="button" className="secondario" onClick={() => setAperto('link')}>
-              {mai && !attivo ? 'Manda di nuovo il link' : 'Manda un link'}
+              {mai ? 'Manda di nuovo il link' : 'Manda un link'}
               <span className="nascosto"> a {nome}</span>
             </button>
+          )}
+          {mai && !attesa && (
+            <BottoneConferma
+              domanda={
+                <>
+                  {nome} sparisce dall’elenco e la chiave non cambia. Se hai già mandato il link,
+                  però, <strong>resta valido</strong>: chi lo apre entra lo stesso e ricompare qui.
+                  Per bloccarlo davvero bisogna cambiare la chiave, con «Rimuovi dal circolo».
+                </>
+              }
+              conferma="Sì, annulla l’invito"
+              rinuncia="No, lascialo"
+              esegui={() =>
+                void prova(async () => {
+                  await servizio.annullaInvito(id);
+                  annullato();
+                })
+              }
+            >
+              Annulla l’invito<span className="nascosto"> a {nome}</span>
+            </BottoneConferma>
           )}
           <button type="button" className="secondario" onClick={() => setAperto('rimuovi')}>
             Rimuovi dal circolo<span className="nascosto"> ({nome})</span>
@@ -284,10 +410,7 @@ function DopoIlCambio({
     return {
       passano: stati.filter(({ stato }) => stato === 'passa').map(({ utente }) => utente),
       conLink: stati
-        .filter(
-          ({ utente, stato }) =>
-            stato === 'link' || (stato === 'mai-entrato' && !attivi.has(utente.login)),
-        )
+        .filter(({ utente, stato }) => stato === 'link' || maiEntrato(utente, attivi))
         .map(({ utente }) => utente),
     };
   }, [persone, circolo, attivi]);

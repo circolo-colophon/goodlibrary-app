@@ -1,7 +1,7 @@
 import { creaUtente } from '../dominio/crea';
 import { scriviJson } from '../dominio/formato';
 import { LOGIN } from '../dominio/id';
-import { slug } from '../dominio/normalizza';
+import { perConfronto, slug } from '../dominio/normalizza';
 import { percorsoDi } from '../dominio/percorsi';
 import type { Utente } from '../dominio/schemi';
 import { z } from '../dominio/zod';
@@ -24,6 +24,11 @@ export const circolo = z.object({
   rinnovi: z.array(rinnovo).default([]),
   /** Chi non fa più parte del circolo: i suoi libri restano. */
   usciti: z.array(login).default([]),
+  /**
+   * Inviti annullati prima di essere usati. Il loro id non si riassegna: chi avesse ancora il
+   * vecchio link entrerebbe al posto di un'altra persona.
+   */
+  annullati: z.array(login).default([]),
 });
 export type Circolo = z.infer<typeof circolo>;
 
@@ -44,6 +49,8 @@ export function leggiCircolo(testo: string): Circolo {
 }
 
 export interface Situazione {
+  /** Il commit che si sta guardando. */
+  testa: string;
   circolo: Circolo | null;
   /** Nomi già usati nella repository, anche da chi non ha più un profilo. */
   occupati: Set<string>;
@@ -55,14 +62,14 @@ export async function guardaCircolo(github: GitHub, testa: string) {
   const file = await github.albero(alberoSha);
   const suo = file.find(({ path }) => path === FILE_CIRCOLO);
   const attuale = suo ? leggiCircolo(new TextDecoder().decode(await github.blob(suo.sha))) : null;
-  const occupati = new Set<string>(attuale?.usciti);
+  const occupati = new Set<string>([...(attuale?.usciti ?? []), ...(attuale?.annullati ?? [])]);
   if (attuale) occupati.add(attuale.servizio);
   for (const { path } of file) {
     const nome = /^(?:utenti\/([^/]+)\.json|letture\/([^/]+)\/.+)$/.exec(path);
     const trovato = nome?.[1] ?? nome?.[2];
     if (trovato) occupati.add(trovato);
   }
-  return { alberoSha, situazione: { circolo: attuale, occupati } satisfies Situazione };
+  return { alberoSha, situazione: { testa, circolo: attuale, occupati } satisfies Situazione };
 }
 
 export interface Decisione {
@@ -70,6 +77,8 @@ export interface Decisione {
   circolo?: Circolo;
   /** Un profilo che non esiste ancora: è l'unico caso in cui si scrive quello di un altro. */
   nuovo?: Utente;
+  /** Il profilo di chi non ha mai usato l'invito. */
+  tolto?: Utente;
 }
 
 /**
@@ -99,6 +108,7 @@ export async function scriviCircolo(
       const content = scriviJson('utenti', decisione.nuovo);
       cambi.push({ path: percorsoDi('utenti', decisione.nuovo), content });
     }
+    if (decisione.tolto) cambi.push({ path: percorsoDi('utenti', decisione.tolto), sha: null });
     const albero = await github.creaAlbero(alberoSha, cambi);
     if (albero === alberoSha) return;
     try {
@@ -124,6 +134,21 @@ export function passaggio({ dispositivi }: Utente, { impronta, rinnovi }: Circol
   if (!dispositivi.length) return 'mai-entrato';
   if (!vecchie.length) return 'dentro';
   return vecchie.every((sua) => rinnovi.some(({ da }) => da === sua)) ? 'passa' : 'link';
+}
+
+/**
+ * Un invito mai usato. `attivi` è chi ha almeno un libro o una lettura: può essere entrato con un
+ * proprio token, che non lascia traccia nei `dispositivi`.
+ */
+export const maiEntrato = (
+  { login, dispositivi, copie }: Utente,
+  attivi: ReadonlySet<string | null>,
+): boolean => !dispositivi.length && !copie.length && !attivi.has(login);
+
+/** Due nomi che si leggono uguali: `Marco` e ` marco `. */
+export function stessoNome(a: string, b: string): boolean {
+  const [x, y] = [a, b].map((nome) => perConfronto(nome) || nome.trim());
+  return x === y;
 }
 
 /** `Marco Rossi` → `marco-rossi`, oppure `marco-rossi-2` se c'è già. */

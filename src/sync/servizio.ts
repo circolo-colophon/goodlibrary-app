@@ -3,15 +3,18 @@ import type { DepositoOsservato } from '../archivio/depositoOsservato';
 import { ACCESSO, ULTIMO_LOGIN } from '../archivio/identita';
 import { istante } from '../dominio/date';
 import { normalizzaLogin } from '../dominio/id';
+import type { Utente } from '../dominio/schemi';
 import { z } from '../dominio/zod';
 import { type Chiave, chiaveDelCircolo, cifra, impronta, segui } from './chiave';
 import {
   type Circolo,
   type Decisione,
   guardaCircolo,
+  maiEntrato,
   nuovaPersona,
   type Situazione,
   scriviCircolo,
+  stessoNome,
 } from './circolo';
 import {
   type Autore,
@@ -445,6 +448,7 @@ export class Servizio {
           impronta: segno,
           rinnovi: [],
           usciti: circolo?.usciti ?? [],
+          annullati: circolo?.annullati ?? [],
         },
       };
     });
@@ -468,6 +472,7 @@ export class Servizio {
           impronta: segno,
           rinnovi: [...(circolo?.rinnovi ?? []), passaggio],
           usciti: circolo?.usciti ?? [],
+          annullati: circolo?.annullati ?? [],
         },
       };
     });
@@ -488,7 +493,14 @@ export class Servizio {
       }
       return {
         messaggio: `toglie ${id} dal circolo`,
-        circolo: { versione: 1, servizio, impronta: segno, rinnovi: [], usciti },
+        circolo: {
+          versione: 1,
+          servizio,
+          impronta: segno,
+          rinnovi: [],
+          usciti,
+          annullati: circolo?.annullati ?? [],
+        },
       };
     });
   }
@@ -554,6 +566,65 @@ export class Servizio {
     });
     await this.sincronizza();
     return creato;
+  }
+
+  /** Come `sincronizza`, per chi non può proseguire con dati vecchi. */
+  async #aggiornaODillo(): Promise<void> {
+    await this.sincronizza();
+    if (this.#stato.errore) throw new Error(this.#stato.errore.testo);
+  }
+
+  /** Chi ha già questo nome, guardando anche gli inviti fatti da un altro dispositivo. */
+  async omonimi(nome: string): Promise<Utente[]> {
+    await this.#aggiornaODillo();
+    const { dati } = await this.#archivio.elenca('utenti');
+    return dati.filter((utente) => stessoNome(utente.nome, nome));
+  }
+
+  /**
+   * Toglie il profilo di chi non ha mai aperto il link. La chiave non cambia: un link già mandato
+   * funziona ancora, e chi lo apre ricompare.
+   */
+  async annullaInvito(id: string): Promise<void> {
+    for (let tentativo = 1; tentativo <= 5; tentativo++) {
+      await this.#aggiornaODillo();
+      const noto = (await this.#locale()?.stato())?.commit;
+      let superato = false;
+      await this.#amministra(async ({ testa, circolo }) => {
+        // Chi è stato invitato può entrare proprio ora: si decide solo su ciò che si è appena letto.
+        superato = testa !== noto;
+        if (superato || !circolo) return null;
+        const tolto = await this.#archivio.leggi('utenti', id);
+        if (!tolto) return null;
+        if (!(await this.#maiUsato(tolto))) {
+          throw new Error('Questo invito è già stato usato: non si può più annullare.');
+        }
+        const annullati = [...new Set([...circolo.annullati, id])].sort();
+        return {
+          messaggio: `annulla l’invito di ${id}`,
+          tolto,
+          circolo: { ...circolo, annullati },
+        };
+      });
+      if (superato) continue;
+      await this.sincronizza();
+      return;
+    }
+    throw new ErroreSync('occupato');
+  }
+
+  async #maiUsato(utente: Utente): Promise<boolean> {
+    const { login: id } = utente;
+    if (id === this.#accesso?.login) return false;
+    const [libri, letture] = await Promise.all([
+      this.#archivio.elenca('libri'),
+      this.#archivio.elenca('letture'),
+    ]);
+    const attivi = new Set([
+      ...libri.dati.map(({ creatoDa }) => creatoDa),
+      ...letture.dati.map((lettura) => lettura.utente),
+    ]);
+    return maiEntrato(utente, attivi);
   }
 
   /** Chi era uscito torna nel circolo, con i libri che aveva. Gli serve un invito. */
