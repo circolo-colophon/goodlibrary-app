@@ -3,6 +3,8 @@ dist/
 dist-prova/
 public/ocr/
 samples/
+# Le bozze dell'aspetto: contengono titoli di libri personali
+Plans/stile/
 .env*
 *.token
 playwright-report/
