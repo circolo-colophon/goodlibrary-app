@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { creaLettura, modificaLettura } from '../../dominio/crea';
 import type { Lettura, Libro } from '../../dominio/schemi';
-import { AnchIo } from '../amici/AnchIo';
 import { archivio } from '../dati';
 import { ModuloLettura, type SceltaLettura } from './ModuloLettura';
 import { MiaRecensione } from './Recensione';
@@ -11,19 +10,16 @@ import { Etichette, riassunto } from './riassunto';
 export function MieLetture({
   libro,
   letture,
-  diAmici,
   etichetteNote,
-  login,
+  io,
   prova,
   togli,
 }: {
   libro: Libro;
   /** Dalla più recente. */
   letture: Lettura[];
-  /** Un amico l'ha inserito, segnato o ce l'ha: allora si può dire «Anch'io». */
-  diAmici: boolean;
   etichetteNote: string[];
-  login: string | null;
+  io: string | null;
   prova: (lavoro: () => Promise<void>) => Promise<boolean>;
   togli: (letture: Lettura[]) => void;
 }) {
@@ -39,11 +35,8 @@ export function MieLetture({
   const salva = (lettura: Lettura | null) => async (scelta: SceltaLettura) => {
     const riuscito = await prova(async () => {
       if (!lettura) {
-        if (!login) return;
-        await archivio.salva(
-          'letture',
-          creaLettura({ ...scelta, libroId: libro.id, utente: login }),
-        );
+        if (!io) return;
+        await archivio.salva('letture', creaLettura({ ...scelta, libroId: libro.id, utente: io }));
         return;
       }
       // La recensione resta: si parte da com'è adesso nell'archivio.
@@ -59,7 +52,7 @@ export function MieLetture({
       <h2 id="mia-lettura" ref={titolo} tabIndex={-1}>
         La tua lettura
       </h2>
-      {!login ? (
+      {!io ? (
         <p>
           Per indicare a che punto sei e dare un voto,{' '}
           <a href="#/impostazioni">collega prima GitHub</a>.
@@ -77,17 +70,13 @@ export function MieLetture({
         !letture.length && (
           <>
             <p>Non hai ancora segnato questo libro.</p>
-            {diAmici ? (
-              <AnchIo libro={libro} login={login} mio={null} poi={() => passaA(null)} />
-            ) : (
-              <button type="button" onClick={() => passaA('nuova')}>
-                Segna a che punto sei
-              </button>
-            )}
+            <button type="button" onClick={() => passaA('nuova')}>
+              Segna a che punto sei
+            </button>
           </>
         )
       )}
-      {login &&
+      {io &&
         letture.map((lettura, i) =>
           aperta === lettura.id ? (
             <ModuloLettura
@@ -117,7 +106,7 @@ export function MieLetture({
             </div>
           ),
         )}
-      {login && aperta !== 'nuova' && letture.some(finita) && (
+      {io && aperta !== 'nuova' && letture.some(finita) && (
         <div className="azioni">
           <button type="button" className="secondario" onClick={() => passaA('nuova')}>
             Aggiungi una rilettura

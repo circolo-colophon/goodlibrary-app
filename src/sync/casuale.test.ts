@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ErroreLibroInUso } from '../archivio/archivio';
 import { creaLettura, creaLibro, modificaLettura, modificaLibro } from '../dominio/crea';
+import type { Libro } from '../dominio/schemi';
+import { trovaStesso } from '../dominio/stesso';
 import { Dispositivo } from './dispositivoDiProva';
 import { GitHubFinto } from './githubFinto';
 
@@ -9,7 +10,7 @@ import { GitHubFinto } from './githubFinto';
 /** Per cercare più a fondo: `VITE_DAL=1000 VITE_SEMI=2000 npx vitest run casuale`. */
 const DAL = Number(import.meta.env.VITE_DAL ?? 1);
 const SEMI = Number(import.meta.env.VITE_SEMI ?? 150);
-const PASSI = 60;
+const PASSI = 100;
 
 /** Generatore mulberry32. */
 function generatore(seme: number): () => number {
@@ -33,20 +34,31 @@ async function prova(seme: number) {
   };
 
   const finto = new GitHubFinto();
-  // Due dispositivi della stessa persona e uno di un amico.
-  const dispositivi = ['anna', 'anna', 'bruno'].map((login) => new Dispositivo(finto, login));
+  // Due dispositivi della stessa persona, uno di un amico e uno di un'altra.
+  const dispositivi = ['anna', 'anna', 'bruno', 'carla'].map(
+    (login) => new Dispositivo(finto, login),
+  );
   const mai = { libriCancellati: new Set<string>(), lettureCancellate: new Set<string>() };
   const creati = { libri: new Set<string>(), letture: new Set<string>() };
   let conflitti = 0;
+  let copie = 0;
 
   async function agisci(d: Dispositivo) {
     const { archivio, login } = d;
-    const libro = scegli((await archivio.elenca('libri')).dati);
+    const libri = (await archivio.elenca('libri')).dati;
+    const mieiLibri = libri.filter(({ creatoDa }) => creatoDa === login);
+    const libro = scegli(mieiLibri);
     const lettura = scegli(
       (await archivio.elenca('letture')).dati.filter(({ utente }) => utente === login),
     );
     const dado = intero(100);
-    if (dado < 20 || !libro) {
+    const suo = scegli(libri.filter(({ creatoDa }) => creatoDa !== login));
+    if (dado >= 90 && suo && !trovaStesso(mieiLibri)(suo).length) {
+      const copia = await archivio.copiaLibro(suo.id, { stato: 'da-leggere' }, adesso());
+      creati.libri.add(copia.libro.id);
+      creati.letture.add(copia.lettura.id);
+      copie++;
+    } else if (dado < 20 || !libro) {
       const nuovo = creaLibro({ titolo: `Libro ${seme}-${intero(1000)}` }, login, adesso());
       creati.libri.add(nuovo.id);
       await archivio.salva('libri', nuovo);
@@ -83,13 +95,9 @@ async function prova(seme: number) {
       const mie = (await archivio.elenca('letture')).dati.filter(
         ({ libroId, utente }) => libroId === libro.id && utente === login,
       );
-      try {
-        await archivio.cancellaLibro(libro.id, login);
-        mai.libriCancellati.add(libro.id);
-        for (const { id } of mie) mai.lettureCancellate.add(id);
-      } catch (errore) {
-        if (!(errore instanceof ErroreLibroInUso)) throw errore;
-      }
+      await archivio.cancellaLibro(libro.id);
+      mai.libriCancellati.add(libro.id);
+      for (const { id } of mie) mai.lettureCancellate.add(id);
     } else if (dado < 82) {
       const profilo = await archivio.leggi('utenti', login);
       if (profilo) {
@@ -186,20 +194,39 @@ async function prova(seme: number) {
     if (!mai.lettureCancellate.has(id)) expect(presenti.has(id)).toBe(true);
   }
   for (const { libroId } of letture) expect(remoti).toHaveProperty([`libri/${libroId}.json`]);
-  return conflitti;
+  // Nessuno ha mai scritto, nemmeno per un momento, in una libreria che non è la sua.
+  const diChi = new Map<string, string | null>();
+  for (const { autore, percorso, testo } of finto.scritture) {
+    const [cartella, nome = ''] = percorso.split('/');
+    if (cartella === 'libri') {
+      const { id, creatoDa } = JSON.parse(testo) as Libro;
+      expect(creatoDa).toBe(autore);
+      diChi.set(id, creatoDa);
+    } else if (cartella === 'letture') expect(nome).toBe(autore);
+    else if (cartella === 'utenti') expect(nome).toBe(`${autore}.json`);
+  }
+  for (const { autore, percorso } of finto.scritture) {
+    const id = /^copertine\/(.*)\.jpg$/.exec(percorso)?.[1];
+    if (id) expect(diChi.get(id)).toBe(autore);
+  }
+  for (const { libroId, utente } of letture) expect(diChi.get(libroId)).toBe(utente);
+  return { conflitti, copie };
 }
 
 const jpeg = (n: number) =>
   new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 2, n, 0xff, 0xd9])]);
 
-describe('sequenze casuali su tre dispositivi', () => {
-  let conflitti = 0;
+describe('sequenze casuali su quattro dispositivi', () => {
+  const fatti = { conflitti: 0, copie: 0 };
   for (let seme = DAL; seme < DAL + SEMI; seme++) {
     it(`convergono allo stesso stato (seme ${seme})`, async () => {
-      conflitti += await prova(seme);
+      const { conflitti, copie } = await prova(seme);
+      fatti.conflitti += conflitti;
+      fatti.copie += copie;
     });
   }
-  it('i conflitti sono capitati davvero', () => {
-    expect(conflitti).toBeGreaterThan(SEMI / 3);
+  it('conflitti e copie sono capitati davvero', () => {
+    expect(fatti.conflitti).toBeGreaterThan(SEMI / 3);
+    expect(fatti.copie).toBeGreaterThan(SEMI / 3);
   });
 });

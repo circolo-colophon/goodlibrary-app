@@ -2,6 +2,7 @@ import { istante } from './date';
 import { assicuraModificabile, leggi } from './formato';
 import { normalizzaLogin, nuovoIdLettura, nuovoIdLibro } from './id';
 import { type Lettura, type Libro, type Utente, VERSIONE_SCHEMA } from './schemi';
+import { origineDi } from './stesso';
 
 type Automatici = 'schema' | 'id' | 'creatoDa' | 'creatoIl' | 'modificatoDa' | 'modificatoIl';
 export type CampiLibro = Omit<Libro, Automatici>;
@@ -34,12 +35,13 @@ export function modificaLibro(
   quando = new Date(),
 ): Libro {
   assicuraModificabile(libro);
-  const { schema, id, creatoDa, creatoIl } = libro;
+  const { schema, id, copiaDi, creatoDa, creatoIl } = libro;
   return leggi('libri', {
     ...libro,
     ...campi,
     schema,
     id,
+    copiaDi,
     creatoDa,
     creatoIl,
     modificatoDa: login && normalizzaLogin(login),
@@ -65,13 +67,29 @@ export const conCopertina = (
     quando,
   );
 
-/** Nei libri di prima non c'è scritto: allora di solito è di chi li ha aggiunti. */
-export const autoreCopertina = ({ copertina, copertinaDa, creatoDa }: Libro): string | null =>
-  copertina ? (copertinaDa ?? creatoDa) : null;
-
 /** Nei libri salvati senza dirlo vale così: chi scriveva l'autore della copertina la ritagliava. */
 export const giaDritta = ({ copertinaDritta, copertinaDa }: Libro): boolean =>
   copertinaDritta ?? copertinaDa !== null;
+
+/**
+ * La copia di un libro di un altro, per la libreria di `login`: stessi dati, ma da qui in poi
+ * indipendente. `copertina` dice se c'è un'immagine da portare con sé.
+ */
+export function copiaLibro(
+  libro: Libro,
+  copertina: boolean,
+  login: string,
+  quando = new Date(),
+): Libro {
+  // Una versione più recente può avere dati che questa non saprebbe copiare bene.
+  assicuraModificabile(libro);
+  const copiaDi = origineDi(libro);
+  return creaLibro(
+    { ...libro, copiaDi, copertina, copertinaDritta: giaDritta(libro) },
+    login,
+    quando,
+  );
+}
 
 const scritta = (recensione = '') => recensione.trim() !== '';
 

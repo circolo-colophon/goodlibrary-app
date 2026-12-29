@@ -69,11 +69,14 @@ const libro = z.looseObject({
     .regex(/^[A-Za-z0-9-]{1,100}$/)
     .nullable()
     .default(null),
+  /** Id del primo libro da cui deriva questa copia. Può non esistere più: la copia vive da sola. */
+  copiaDi: idLibro.nullable().default(null),
   copertina: z.boolean().default(false),
-  /** Chi ha messo l'immagine: prima di sostituire quella di un altro si avvisa. */
+  /** Chi ha messo l'immagine. Nei libri di quando la libreria era di tutti può essere un altro. */
   copertinaDa: login.nullable().default(null),
   /** Ritagliata sui bordi del libro; `false` se è la foto intera, `null` se non si sa. */
   copertinaDritta: z.boolean().nullable().default(null),
+  /** Di chi è il libro: solo lui lo modifica. Manca finché non ci si è collegati la prima volta. */
   creatoDa: login.nullable().default(null),
   creatoIl: momento,
   modificatoDa: login.nullable().default(null),
@@ -109,7 +112,7 @@ const utente = z.looseObject({
   schema: versione,
   login,
   nome: z.string().transform(pulisci).pipe(z.string().min(1, 'il nome è obbligatorio')),
-  /** Id dei libri posseduti. È un insieme: ordinato, così lo stesso contenuto dà gli stessi byte. */
+  /** Id dei propri libri che si hanno anche di carta. È un insieme: ordinato, così lo stesso contenuto dà gli stessi byte. */
   copie: z
     .array(idLibro)
     .default([])

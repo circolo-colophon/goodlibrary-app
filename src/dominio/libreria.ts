@@ -2,10 +2,10 @@ import { cognome } from './id';
 import { perConfronto } from './normalizza';
 import type { Lettura, Libro, Stato } from './schemi';
 
-/** Un libro come lo vede chi usa l'app: con le proprie letture, non con quelle degli amici. */
+/** Un libro con le letture della persona a cui appartiene. */
 export interface VoceLibreria {
   libro: Libro;
-  /** Quella in corso, altrimenti l'ultima. `null` se il libro è lì per merito di altri. */
+  /** Quella in corso, altrimenti l'ultima. `null` se non si è detto a che punto si è. */
   lettura: Lettura | null;
   /** Letto almeno una volta, anche se ora lo si sta rileggendo. */
   letto: boolean;

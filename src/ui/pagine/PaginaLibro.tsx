@@ -1,20 +1,22 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { type Cancellazione, ErroreLibroInUso } from '../../archivio/archivio';
-import type { NomeTabella } from '../../archivio/deposito';
+import type { Cancellazione } from '../../archivio/archivio';
 import { modificaLibro } from '../../dominio/crea';
-import { dataInParole, oggi } from '../../dominio/date';
 import { dallaPiuRecente } from '../../dominio/libreria';
-import type { Lettura, Libro } from '../../dominio/schemi';
+import type { Lettura } from '../../dominio/schemi';
+import { eMio, trovaStesso } from '../../dominio/stesso';
 import type { Valori } from '../aggiungi/scheda';
-import { archivio, colori, servizio, useDati, useSync } from '../dati';
+import { useTutti } from '../amici/dati';
+import { archivio, colori, servizio, useSync } from '../dati';
 import { Copertina } from '../libreria/Copertina';
 import type { Fonte } from '../libreria/colori';
 import { autoriDi } from '../libreria/testi';
 import { CambiaCopertina, type CopertinaCambiata } from '../libro/CambiaCopertina';
 import { CancellaLibro } from '../libro/CancellaLibro';
+import { ChiAltro } from '../libro/ChiAltro';
 import { Copie } from '../libro/Copie';
-import { LettureAmici } from '../libro/LettureAmici';
+import { DatiLibro } from '../libro/DatiLibro';
+import { LibroAmico } from '../libro/LibroAmico';
 import { MieLetture } from '../libro/MieLetture';
 import { ModuloLibro } from '../libro/ModuloLibro';
 import { Testata } from '../Testata';
@@ -22,71 +24,45 @@ import '../libreria/libreria.css';
 import '../libro/libro.css';
 import '../amici/amici.css';
 
-const TABELLE: NomeTabella[] = ['libri', 'letture', 'utenti'];
 const fonte: Fonte = { copertina: (id) => servizio.copertina(id), colori };
-
-const CAMPI: [string, (libro: Libro) => string | number | null][] = [
-  ['Sottotitolo', (l) => l.sottotitolo],
-  ['Editore', (l) => l.editore],
-  ['Collana', (l) => [l.collana, l.numeroCollana].filter(Boolean).join(', ')],
-  ['Anno dell’edizione', (l) => l.annoEdizione],
-  ['Prima edizione', (l) => l.annoPrimaEdizione],
-  ['Edizione', (l) => l.edizione],
-  ['Ristampa', (l) => l.ristampa],
-  ['Anno di stampa', (l) => l.annoStampa],
-  ['Titolo originale', (l) => l.titoloOriginale],
-  ['Traduzione', (l) => l.traduttori.join(', ')],
-  ['A cura di', (l) => l.curatori.join(', ')],
-  ['Pagine', (l) => l.pagine],
-  ['Generi', (l) => l.generi.join(', ')],
-  ['ISBN', (l) => l.isbn],
-  ['Altro', (l) => l.altro],
-];
 
 /** I libri cancellati da quando l'app è aperta: tornando sulla scheda si può ancora annullare. */
 const cancellati = new Map<string, Cancellazione>();
 
 export function PaginaLibro({ id }: { id: string }) {
-  const { login, fase } = useSync();
-  const carica = useCallback(async () => {
-    const [libro, letture, utenti] = await Promise.all([
-      archivio.leggi('libri', id),
-      archivio.elenca('letture'),
-      archivio.elenca('utenti'),
-      colori.carica(),
-    ]);
-    const sue = dallaPiuRecente(letture.dati.filter(({ libroId }) => libroId === id));
-    return { libro, letture: sue, tutte: letture.dati, utenti: utenti.dati };
-  }, [id]);
-  const dati = useDati(carica, TABELLE);
+  const { io, fase } = useSync();
+  const dati = useTutti();
   const [modifica, setModifica] = useState(false);
   const [tolte, setTolte] = useState<Lettura[]>([]);
   const [copertina, setCopertina] = useState<CopertinaCambiata | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const datiLibro = useRef<HTMLHeadingElement>(null);
-  const titolo = dati?.libro?.titolo;
+  const libro = dati?.libri.find((l) => l.id === id) ?? null;
+  // Lo stesso libro nella mia libreria, se questo è di un amico, e in quelle degli altri.
+  const stessi = useMemo(() => {
+    if (!dati || !libro) return [];
+    return trovaStesso(dati.libri)(libro).filter((altro) => altro.id !== libro.id);
+  }, [dati, libro]);
+  const titolo = libro?.titolo;
   useEffect(() => {
     if (titolo) document.title = `${titolo} - GoodLibrary`;
   }, [titolo]);
 
-  // Prima di sapere chi usa l'app, le sue letture sembrerebbero di altri.
+  // Prima di sapere chi usa l'app, i suoi libri sembrerebbero di altri.
   if (!dati || fase === 'avvio') return null;
-  const { libro, letture, tutte, utenti } = dati;
+  const { letture: tutte, utenti } = dati;
 
   const nomeDi = (utente: string) => utenti.find((u) => u.login === utente)?.nome ?? utente;
+  /** Le letture di un libro fatte da chi lo possiede. */
+  const lettureDi = (libroId: string, utente: string | null) =>
+    dallaPiuRecente(tutte.filter((l) => l.libroId === libroId && l.utente === utente));
   const prova = async (lavoro: () => Promise<void>): Promise<boolean> => {
     setErrore(null);
     try {
       await lavoro();
       return true;
     } catch (problema) {
-      setErrore(
-        problema instanceof ErroreLibroInUso
-          ? `Non si può cancellare: nel frattempo lo ha segnato ${problema.utenti.map(nomeDi).join(', ')}.`
-          : problema instanceof Error
-            ? problema.message
-            : 'Non riuscito.',
-      );
+      setErrore(problema instanceof Error ? problema.message : 'Non riuscito.');
       return false;
     }
   };
@@ -104,13 +80,13 @@ export function PaginaLibro({ id }: { id: string }) {
         <Testata titolo={tolto ? 'Libro cancellato' : 'Libro non trovato'} />
         {tolto ? (
           <>
-            <p role="status">«{tolto.libro.titolo}» non è più in libreria.</p>
+            <p role="status">«{tolto.libro.titolo}» non è più nella tua libreria.</p>
             <div className="azioni">
               <button
                 type="button"
                 onClick={() =>
                   void prova(async () => {
-                    await archivio.annullaCancellazione(tolto, login);
+                    await archivio.annullaCancellazione(tolto);
                     cancellati.delete(id);
                   })
                 }
@@ -131,14 +107,40 @@ export function PaginaLibro({ id }: { id: string }) {
     );
   }
 
-  const mie = letture.filter(({ utente }) => utente === login);
+  const { creatoDa } = libro;
+  if (creatoDa && !eMio(libro, io)) {
+    return (
+      <LibroAmico
+        libro={libro}
+        fonte={fonte}
+        login={creatoDa}
+        nome={nomeDi(creatoDa)}
+        letture={lettureDi(id, creatoDa)}
+        diCarta={utenti.some((u) => u.login === creatoDa && u.copie.includes(id))}
+        io={io}
+        mio={stessi.find((altro) => eMio(altro, io)) ?? null}
+      />
+    );
+  }
+
+  const mie = lettureDi(id, io);
+  const profilo = utenti.find((u) => u.login === io);
   const etichetteNote = [
-    ...new Set(tutte.filter((l) => l.utente === login).flatMap((l) => l.etichette)),
+    ...new Set(tutte.filter((l) => l.utente === io).flatMap((l) => l.etichette)),
   ].sort((a, b) => a.localeCompare(b, 'it'));
-  const altri = [
-    ...letture.map(({ utente }) => utente),
-    ...utenti.filter(({ copie }) => copie.includes(id)).map((u) => u.login),
-  ].filter((utente) => utente !== login);
+  const amici = stessi
+    .flatMap((altro) =>
+      altro.creatoDa && !eMio(altro, io)
+        ? [
+            {
+              libro: altro,
+              nome: nomeDi(altro.creatoDa),
+              letture: lettureDi(altro.id, altro.creatoDa),
+            },
+          ]
+        : [],
+    )
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
   const chiudiModifica = () => {
     // Subito, così il titolo a cui dare il fuoco c'è già.
     flushSync(() => setModifica(false));
@@ -149,7 +151,7 @@ export function PaginaLibro({ id }: { id: string }) {
       if (!Object.keys(cambiati).length) return;
       const attuale = await archivio.leggi('libri', id);
       if (!attuale) throw new Error('Nel frattempo questo libro è stato cancellato.');
-      await archivio.salva('libri', modificaLibro(attuale, cambiati, login));
+      await archivio.salva('libri', modificaLibro(attuale, cambiati, io));
     });
     if (riuscito) chiudiModifica();
   };
@@ -160,12 +162,11 @@ export function PaginaLibro({ id }: { id: string }) {
     });
   const cancella = () =>
     void prova(async () => {
-      cancellati.set(id, await archivio.cancellaLibro(id, login));
+      cancellati.set(id, await archivio.cancellaLibro(id));
       setModifica(false);
       window.scrollTo(0, 0);
     });
 
-  const campi = CAMPI.map(([nome, di]) => ({ nome, valore: di(libro) })).filter((c) => c.valore);
   return (
     <div className="pagina">
       <Testata titolo={libro.titolo} />
@@ -194,7 +195,7 @@ export function PaginaLibro({ id }: { id: string }) {
               </p>
             )}
           </div>
-          <CambiaCopertina libro={libro} login={login} nomeDi={nomeDi} cambiata={setCopertina} />
+          <CambiaCopertina libro={libro} io={io} cambiata={setCopertina} />
         </div>
         <div>
           <p className="pagina-libro-autore">{autoriDi(libro)}</p>
@@ -221,63 +222,32 @@ export function PaginaLibro({ id }: { id: string }) {
           <MieLetture
             libro={libro}
             letture={mie}
-            diAmici={altri.length > 0 || (libro.creatoDa !== null && libro.creatoDa !== login)}
             etichetteNote={etichetteNote}
-            login={login}
+            io={io}
             prova={prova}
             togli={togli}
           />
-          <LettureAmici
-            letture={letture.filter(({ utente }) => utente !== login)}
-            nomeDi={nomeDi}
-          />
-          <Copie libroId={id} utenti={utenti} login={login} prova={prova} />
+          {profilo && <Copie libroId={id} profilo={profilo} prova={prova} />}
+          <ChiAltro amici={amici} />
           {modifica ? (
             <ModuloLibro libro={libro} salva={salva} annulla={chiudiModifica} />
           ) : (
-            <section aria-labelledby="dati-libro">
-              <h2 id="dati-libro" ref={datiLibro} tabIndex={-1}>
-                Dati del libro
-              </h2>
-              <dl className="dati">
-                {campi.map(({ nome, valore }) => (
-                  <div key={nome}>
-                    <dt>{nome}</dt>
-                    <dd>{valore}</dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="nota">{ultimaModifica(libro, login, nomeDi)}</p>
+            <DatiLibro libro={libro} titolo={datiLibro}>
               <div className="azioni">
                 <button type="button" className="secondario" onClick={() => setModifica(true)}>
                   Modifica i dati
                 </button>
                 <CancellaLibro
                   titolo={libro.titolo}
-                  altri={[...new Set(altri)].map(nomeDi)}
-                  mie={mie}
+                  conLettura={mie.length > 0}
                   cancella={cancella}
-                  togli={() => togli(mie)}
                 />
               </div>
-            </section>
+            </DatiLibro>
           )}
           <p>{indietro}</p>
         </div>
       </div>
     </div>
   );
-}
-
-/** `Modificato da Bea il 28 dicembre 2026`, oppure chi l'ha aggiunto se non l'ha toccato nessuno. */
-function ultimaModifica(
-  { creatoDa, creatoIl, modificatoDa, modificatoIl }: Libro,
-  login: string | null,
-  nomeDi: (utente: string) => string,
-): string {
-  const intatto = modificatoIl === creatoIl;
-  const [chi, quando] = intatto ? [creatoDa, creatoIl] : [modificatoDa, modificatoIl];
-  const da = chi && (chi === login ? ' da te' : ` da ${nomeDi(chi)}`);
-  const il = quando && ` il ${dataInParole(oggi(new Date(quando)))}`;
-  return `${intatto ? 'Aggiunto' : 'Modificato'}${da ?? ''}${il ?? ''}`;
 }

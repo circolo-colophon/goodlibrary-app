@@ -17,3 +17,14 @@ export async function ripristinaCopertina(t: Tabelle, id: string): Promise<void>
   const modificato = !nelRamo(voce) || shaCopertina(voce) !== voce.base?.sha;
   await t.copertine.scrivi({ ...voce, cancellato: false, modificato });
 }
+
+/**
+ * La stessa immagine per un altro libro. Se è già su GitHub basta il suo SHA: non serve scaricarla
+ * né inviarla di nuovo, e resta anche quando l'originale si cancella.
+ */
+export async function copiaCopertina(t: Tabelle, voce: VoceCopertina, id: string): Promise<void> {
+  const sha = shaCopertina(voce);
+  const nota = sha !== null && sha === voce.base?.sha;
+  const base = nota ? { sha, tolta: true } : null;
+  await t.copertine.scrivi({ id, dati: voce.dati, base, modificato: true, cancellato: false });
+}

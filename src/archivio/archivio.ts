@@ -1,12 +1,13 @@
+import { copiaLibro, creaLettura } from '../dominio/crea';
 import { istante } from '../dominio/date';
 import { assicuraModificabile, leggi, scriviJson } from '../dominio/formato';
-import { normalizzaLogin } from '../dominio/id';
 import { senzaMetadati } from '../dominio/jpeg';
 import { idDi, percorsoCopertina, percorsoDi } from '../dominio/percorsi';
-import type { Dati, Tipo } from '../dominio/schemi';
+import type { Dati, Lettura, Libro, Stato, Tipo, Utente } from '../dominio/schemi';
 import { shaDiGit } from '../dominio/sha';
+import { eMio, trovaStesso } from '../dominio/stesso';
 import type { z } from '../dominio/zod';
-import { ripristinaCopertina } from './copertine';
+import { copiaCopertina, ripristinaCopertina } from './copertine';
 import {
   type Bozza,
   type Deposito,
@@ -16,11 +17,16 @@ import {
   type Voce,
   type VoceCopertina,
 } from './deposito';
+import { chiUsa } from './identita';
 
-export class ErroreLibroInUso extends Error {
-  override name = 'ErroreLibroInUso';
-  constructor(readonly utenti: string[]) {
-    super(`Il libro è ancora usato da: ${utenti.join(', ')}.`);
+const DI_ALTRI = 'Questo è di un’altra persona: puoi solo guardarlo.';
+const CANCELLATO = 'Nel frattempo questo libro è stato cancellato.';
+
+/** Ognuno modifica solo la propria libreria. */
+export class ErroreNonTuo extends Error {
+  override name = 'ErroreNonTuo';
+  constructor() {
+    super(DI_ALTRI);
   }
 }
 
@@ -34,7 +40,7 @@ export interface Elenco<D> {
 export interface Cancellazione {
   libro: Dati['libri'];
   letture: Dati['letture'][];
-  /** Chi l'ha cancellato aveva una copia del libro. */
+  /** Era segnato tra quelli che si hanno di carta. */
   copia: boolean;
 }
 
@@ -63,9 +69,14 @@ export interface EsitoAggiunta {
   uguali: number;
   /** Percorsi già presenti con un contenuto diverso: restano come sono nell'archivio. */
   diversi: string[];
+  /** Ciò che non è di chi usa l'app: arriva dagli altri con la sincronizzazione, non da qui. */
+  rifiutati: { percorso: string; motivo: string }[];
 }
 
-/** Le regole sui dati locali, indipendenti da dove sono conservati. */
+/**
+ * Le regole sui dati locali, indipendenti da dove sono conservati. Si scrive solo ciò che è di chi
+ * usa l'app: i dati degli altri entrano soltanto dalla sincronizzazione.
+ */
 export class Archivio {
   readonly #deposito: Deposito;
 
@@ -73,20 +84,15 @@ export class Archivio {
     this.#deposito = deposito;
   }
 
+  /** Chi usa questo dispositivo, anche se ora è scollegato. */
+  chiUsa(): Promise<string | null> {
+    return this.#deposito.transazione('lettura', chiUsa);
+  }
+
   // Libri, letture e utenti
 
   async elenca<T extends Tipo>(tipo: T): Promise<Elenco<Dati[T]>> {
-    const voci = await this.voci(tipo);
-    const elenco: Elenco<Dati[T]> = { dati: [], illeggibili: [] };
-    for (const voce of voci) {
-      if (voce.cancellato) continue;
-      try {
-        elenco.dati.push(leggi(tipo, voce.dati));
-      } catch {
-        elenco.illeggibili.push(voce.id);
-      }
-    }
-    return elenco;
+    return leggibili(tipo, await this.voci(tipo));
   }
 
   async leggi<T extends Tipo>(tipo: T, id: string): Promise<Dati[T] | null> {
@@ -97,84 +103,104 @@ export class Archivio {
   /** Aggiunge o sostituisce. Salvare di nuovo un oggetto cancellato lo ripristina. */
   async salva<T extends Tipo>(tipo: T, dati: Dati[T]): Promise<void> {
     const validi = daScrivere(tipo, dati);
-    await this.#deposito.transazione('scrittura', (t) => scriviVoce(t, tipo, validi));
+    await this.#deposito.transazione('scrittura', async (t) => {
+      await assicuraMio(t, tipo, validi);
+      await scriviVoce(t, tipo, validi);
+    });
   }
 
   async cancellaLettura(id: string): Promise<void> {
-    await this.#deposito.transazione('scrittura', (t) => segnaCancellata(t.letture, id));
+    await this.#deposito.transazione('scrittura', async (t) => {
+      const voce = await t.letture.leggi(id);
+      if (!voce) return;
+      if (voce.dati.utente !== (await chiUsa(t))) throw new ErroreNonTuo();
+      await segnaCancellata(t.letture, id);
+    });
   }
 
   /**
-   * Cancella il libro con la sua copertina, le letture di `login` e la copia che possiede.
-   * Se un'altra persona l'ha letto o lo possiede lancia `ErroreLibroInUso` e non tocca nulla.
+   * Cancella un proprio libro con la copertina e le proprie letture. Le copie che ne hanno fatto
+   * gli altri sono libri loro, e restano come sono.
    */
-  async cancellaLibro(id: string, login: string | null): Promise<Cancellazione> {
-    const mio = login && normalizzaLogin(login);
+  async cancellaLibro(id: string): Promise<Cancellazione> {
     return this.#deposito.transazione('scrittura', async (t) => {
+      const io = await chiUsa(t);
       const riga = await t.libri.leggi(id);
       if (!riga || riga.cancellato) throw new Error('Questo libro è già stato cancellato.');
+      if (!eMio(riga.dati, io)) throw new ErroreNonTuo();
       const letture = (await t.letture.tutte()).filter(
-        (voce) => !voce.cancellato && voce.dati.libroId === id,
+        (voce) => !voce.cancellato && voce.dati.libroId === id && voce.dati.utente === io,
       );
-      const proprietari = (await t.utenti.tutte()).filter(
-        (voce) => !voce.cancellato && leggi('utenti', voce.dati).copie.includes(id),
-      );
-      const altri = [
-        ...letture.map((voce) => voce.dati.utente),
-        ...proprietari.map((voce) => voce.id),
-      ].filter((utente) => utente !== mio);
-      if (altri.length) throw new ErroreLibroInUso([...new Set(altri)].sort());
-
       for (const voce of letture) await segnaCancellata(t.letture, voce.id);
-      for (const voce of proprietari) {
-        const utente = leggi('utenti', voce.dati);
-        const copie = utente.copie.filter((copia) => copia !== id);
-        await scriviVoce(t, 'utenti', daScrivere('utenti', { ...utente, copie }));
-      }
+      const copia = await cambiaCopie(t, io, (copie) => copie.filter((altra) => altra !== id));
       await segnaCancellata(t.copertine, id);
       await segnaCancellata(t.libri, id);
       return {
         libro: leggi('libri', riga.dati),
         letture: letture.map((voce) => leggi('letture', voce.dati)),
-        copia: proprietari.length > 0,
+        copia,
       };
     });
   }
 
-  /** Segna se `login` ha in casa una copia del libro. Tocca solo il suo file. */
-  async segnaCopia(login: string, libroId: string, possiede: boolean): Promise<void> {
-    await this.#deposito.transazione('scrittura', async (t) => {
-      const riga = await t.utenti.leggi(normalizzaLogin(login));
-      if (!riga || riga.cancellato) throw new Error('Prima serve una sincronizzazione.');
-      const libro = await t.libri.leggi(libroId);
-      if (possiede && (!libro || libro.cancellato)) {
-        throw new Error('Nel frattempo questo libro è stato cancellato.');
-      }
-      const utente = leggi('utenti', riga.dati);
-      const altre = utente.copie.filter((copia) => copia !== libroId);
-      const copie = possiede ? [...altre, libroId] : altre;
-      await scriviVoce(t, 'utenti', daScrivere('utenti', { ...utente, copie }));
+  /**
+   * «Anch'io»: copia nella mia libreria un libro di un altro, con la copertina, e segna a che punto
+   * sono. Da qui in poi i due libri sono indipendenti.
+   */
+  async copiaLibro(
+    id: string,
+    { stato, inizio = null }: { stato: Stato; inizio?: string | null },
+    quando = new Date(),
+  ): Promise<{ libro: Libro; lettura: Lettura }> {
+    return this.#deposito.transazione('scrittura', async (t) => {
+      const io = await chiUsa(t);
+      if (!io) throw new Error('Per aggiungere questo libro ai tuoi, prima collegati.');
+      const righe = (await t.libri.tutte()).filter((voce) => !voce.cancellato);
+      const riga = righe.find((voce) => voce.id === id);
+      if (!riga) throw new Error(CANCELLATO);
+      const originale = leggi('libri', riga.dati);
+      const miei = leggibili('libri', righe).dati.filter((libro) => eMio(libro, io));
+      if (trovaStesso(miei)(originale).length) throw new Error('Questo libro è già tra i tuoi.');
+
+      const immagine = await t.copertine.leggi(id);
+      const copertina = immagine && !immagine.cancellato ? immagine : null;
+      const libro = daScrivere('libri', copiaLibro(originale, copertina !== null, io, quando));
+      const lettura = creaLettura({ libroId: libro.id, utente: io, stato, inizio }, quando);
+      await scriviVoce(t, 'libri', libro);
+      if (copertina) await copiaCopertina(t, copertina, libro.id);
+      await scriviVoce(t, 'letture', lettura);
+      return { libro, lettura };
     });
   }
 
-  /** Il nome con cui gli altri vedono `login`. Tocca solo il suo file. */
-  async cambiaNome(login: string, nome: string): Promise<void> {
+  /** Segna se di un proprio libro si ha anche quello di carta. */
+  async segnaCopia(libroId: string, possiede: boolean): Promise<void> {
     await this.#deposito.transazione('scrittura', async (t) => {
-      const riga = await t.utenti.leggi(normalizzaLogin(login));
-      if (!riga || riga.cancellato) throw new Error('Prima serve una sincronizzazione.');
-      const utente = leggi('utenti', riga.dati);
+      const io = await chiUsa(t);
+      await mioProfilo(t, io);
+      await mioLibro(t, libroId, io);
+      await cambiaCopie(t, io, (copie) => {
+        const altre = copie.filter((copia) => copia !== libroId);
+        return possiede ? [...altre, libroId] : altre;
+      });
+    });
+  }
+
+  /** Il nome con cui mi vedono gli altri. */
+  async cambiaNome(nome: string): Promise<void> {
+    await this.#deposito.transazione('scrittura', async (t) => {
+      const utente = await mioProfilo(t, await chiUsa(t));
       if (utente.nome === nome) return;
       await scriviVoce(t, 'utenti', daScrivere('utenti', { ...utente, nome }));
     });
   }
 
   /** Rimette ciò che `cancellaLibro` ha tolto, anche se la cancellazione è già su GitHub. */
-  async annullaCancellazione(
-    { libro, letture, copia }: Cancellazione,
-    login: string | null,
-  ): Promise<void> {
+  async annullaCancellazione({ libro, letture, copia }: Cancellazione): Promise<void> {
     await this.#deposito.transazione('scrittura', async (t) => {
-      // Può essere già tornato da solo, perché un amico nel frattempo l'ha letto.
+      const io = await chiUsa(t);
+      if (!eMio(libro, io)) throw new ErroreNonTuo();
+      // Può essere già tornato da solo, da un altro mio dispositivo.
       const attuale = await t.libri.leggi(libro.id);
       if (!attuale || attuale.cancellato) await scriviVoce(t, 'libri', daScrivere('libri', libro));
       await ripristinaCopertina(t, libro.id);
@@ -184,12 +210,7 @@ export class Archivio {
           await scriviVoce(t, 'letture', daScrivere('letture', lettura));
         }
       }
-      const mio = copia && login ? await t.utenti.leggi(normalizzaLogin(login)) : null;
-      if (mio && !mio.cancellato) {
-        const utente = leggi('utenti', mio.dati);
-        const copie = [...utente.copie, libro.id];
-        await scriviVoce(t, 'utenti', daScrivere('utenti', { ...utente, copie }));
-      }
+      if (copia) await cambiaCopie(t, io, (copie) => [...copie, libro.id]);
     });
   }
 
@@ -210,7 +231,10 @@ export class Archivio {
   async salvaCopertina(libroId: string, immagine: Blob): Promise<void> {
     percorsoCopertina(libroId); // rifiuta gli id non validi
     const dati = senzaMetadati(new Uint8Array(await immagine.arrayBuffer()));
-    await this.#deposito.transazione('scrittura', (t) => scriviCopertina(t, libroId, dati));
+    await this.#deposito.transazione('scrittura', async (t) => {
+      await mioLibro(t, libroId, await chiUsa(t));
+      await scriviCopertina(t, libroId, dati);
+    });
   }
 
   /**
@@ -224,10 +248,8 @@ export class Archivio {
         ? senzaMetadati(new Uint8Array(await immagine.arrayBuffer()))
         : immagine;
     await this.#deposito.transazione('scrittura', async (t) => {
-      const attuale = await t.libri.leggi(valido.id);
-      if (!attuale || attuale.cancellato) {
-        throw new Error('Nel frattempo questo libro è stato cancellato.');
-      }
+      await mioLibro(t, valido.id, await chiUsa(t));
+      await assicuraMio(t, 'libri', valido);
       await scriviVoce(t, 'libri', valido);
       if (jpeg === null) await segnaCancellata(t.copertine, valido.id);
       else if (jpeg === 'precedente') await ripristinaCopertina(t, valido.id);
@@ -248,12 +270,14 @@ export class Archivio {
     const pronti: { id: string; da: Uint8Array; a: Uint8Array<ArrayBuffer> }[] = [];
     for (const { id, da, a } of cambi) pronti.push({ id, da: await byte(da), a: await byte(a) });
     return this.#deposito.transazione('scrittura', async (t) => {
+      const io = await chiUsa(t);
       const prima: Dati['libri'][] = [];
       for (const { id, da, a } of pronti) {
         const riga = await t.libri.leggi(id);
         const immagine = await t.copertine.leggi(id);
         if (!riga || riga.cancellato || !immagine?.dati || immagine.cancellato) continue;
         if (!stessiByte(senzaMetadati(immagine.dati), da)) continue;
+        if (!eMio(riga.dati, io)) throw new ErroreNonTuo();
         const libro = leggi('libri', riga.dati);
         await scriviVoce(t, 'libri', daScrivere('libri', aggiorna(libro)));
         await scriviCopertina(t, id, a);
@@ -269,19 +293,31 @@ export class Archivio {
 
   // Copie di sicurezza
 
-  /** Aggiunge ciò che manca, tutto insieme o niente. Non sovrascrive mai un dato già presente. */
+  /**
+   * Aggiunge ciò che manca, tutto insieme o niente. Non sovrascrive mai un dato già presente, e
+   * salta ciò che è di altri.
+   */
   async aggiungiMancanti(
     oggetti: Oggetto[],
     copertine: Map<string, Uint8Array> = new Map(),
   ): Promise<EsitoAggiunta> {
-    const validi = oggetti.map(({ tipo, dati }) => ({ tipo, dati: daScrivere(tipo, dati) }));
+    // Prima i libri: una lettura si accetta solo se c'è il suo.
+    const validi = oggetti
+      .map(({ tipo, dati }) => ({ tipo, dati: daScrivere(tipo, dati) }))
+      .sort((a, b) => Number(b.tipo === 'libri') - Number(a.tipo === 'libri'));
     const pulite = [...copertine].map(([id, jpeg]) => {
       const percorso = percorsoCopertina(id);
       return { id, percorso, dati: senzaMetadati(jpeg) };
     });
     return this.#deposito.transazione('scrittura', async (t) => {
-      const esito: EsitoAggiunta = { aggiunti: 0, uguali: 0, diversi: [] };
+      const io = await chiUsa(t);
+      const esito: EsitoAggiunta = { aggiunti: 0, uguali: 0, diversi: [], rifiutati: [] };
       for (const { tipo, dati } of validi) {
+        const motivo = await perche(t, tipo, dati, io);
+        if (motivo) {
+          esito.rifiutati.push({ percorso: percorsoDi(tipo, dati), motivo });
+          continue;
+        }
         const presente = await tabellaDi(t, tipo).leggi(idDi(tipo, dati));
         if (!presente || presente.cancellato) {
           await scriviVoce(t, tipo, dati);
@@ -290,6 +326,11 @@ export class Archivio {
         else esito.diversi.push(percorsoDi(tipo, dati));
       }
       for (const { id, percorso, dati } of pulite) {
+        const motivo = await percheLibro(t, id, io);
+        if (motivo) {
+          esito.rifiutati.push({ percorso, motivo });
+          continue;
+        }
         const presente = await t.copertine.leggi(id);
         if (!presente || presente.cancellato) {
           await scriviCopertina(t, id, dati);
@@ -329,6 +370,7 @@ export class Archivio {
     const valido = daScrivere('libri', libro);
     const jpeg = copertina && senzaMetadati(new Uint8Array(await copertina.arrayBuffer()));
     await this.#deposito.transazione('scrittura', async (t) => {
+      await assicuraMio(t, 'libri', valido);
       await scriviVoce(t, 'libri', valido);
       if (jpeg) await scriviCopertina(t, valido.id, jpeg);
       if (registro !== undefined) {
@@ -354,6 +396,78 @@ export class Archivio {
   async eliminaMeta(chiave: string): Promise<void> {
     await this.#deposito.transazione('scrittura', (t) => t.meta.elimina(chiave));
   }
+}
+
+function leggibili<T extends Tipo>(tipo: T, voci: Voce<Dati[T]>[]): Elenco<Dati[T]> {
+  const elenco: Elenco<Dati[T]> = { dati: [], illeggibili: [] };
+  for (const voce of voci) {
+    if (voce.cancellato) continue;
+    try {
+      elenco.dati.push(leggi(tipo, voce.dati));
+    } catch {
+      elenco.illeggibili.push(voce.id);
+    }
+  }
+  return elenco;
+}
+
+/** Perché su un libro non si può scrivere; `null` se è mio e c'è ancora. */
+async function percheLibro(t: Tabelle, id: string, io: string | null): Promise<string | null> {
+  const riga = await t.libri.leggi(id);
+  if (riga && !eMio(riga.dati, io)) return DI_ALTRI;
+  return !riga || riga.cancellato ? CANCELLATO : null;
+}
+
+/** Perché `io` non può scrivere questi dati; `null` se può. */
+async function perche<T extends Tipo>(
+  t: Tabelle,
+  tipo: T,
+  dati: Dati[T],
+  io: string | null,
+): Promise<string | null> {
+  if (tipo === 'utenti') return (dati as Utente).login === io ? null : DI_ALTRI;
+  if (tipo === 'letture') {
+    const { id, utente, libroId } = dati as Lettura;
+    const attuale = await t.letture.leggi(id);
+    if (utente !== io || (attuale && attuale.dati.utente !== io)) return DI_ALTRI;
+    return percheLibro(t, libroId, io);
+  }
+  const libro = dati as Libro;
+  const attuale = await t.libri.leggi(libro.id);
+  return eMio(libro, io) && (!attuale || eMio(attuale.dati, io)) ? null : DI_ALTRI;
+}
+
+function rifiuta(motivo: string | null): void {
+  if (motivo) throw motivo === DI_ALTRI ? new ErroreNonTuo() : new Error(motivo);
+}
+
+async function assicuraMio<T extends Tipo>(t: Tabelle, tipo: T, dati: Dati[T]): Promise<void> {
+  rifiuta(await perche(t, tipo, dati, await chiUsa(t)));
+}
+
+async function mioLibro(t: Tabelle, id: string, io: string | null): Promise<void> {
+  rifiuta(await percheLibro(t, id, io));
+}
+
+async function mioProfilo(t: Tabelle, io: string | null): Promise<Utente> {
+  const riga = io ? await t.utenti.leggi(io) : null;
+  if (!riga || riga.cancellato) throw new Error('Prima serve una sincronizzazione.');
+  return leggi('utenti', riga.dati);
+}
+
+/** Restituisce se è cambiato qualcosa. Senza un profilo non c'è nulla da cambiare. */
+async function cambiaCopie(
+  t: Tabelle,
+  io: string | null,
+  cambia: (copie: string[]) => string[],
+): Promise<boolean> {
+  const riga = io ? await t.utenti.leggi(io) : null;
+  if (!riga || riga.cancellato) return false;
+  const utente = leggi('utenti', riga.dati);
+  const nuovo = daScrivere('utenti', { ...utente, copie: cambia(utente.copie) });
+  if (uguali('utenti', utente, nuovo)) return false;
+  await scriviVoce(t, 'utenti', nuovo);
+  return true;
 }
 
 /** Ultimo controllo prima di scrivere: dati validi e non prodotti da un'app più recente. */

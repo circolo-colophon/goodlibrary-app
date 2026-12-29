@@ -21,7 +21,7 @@ export function NomeVisibile({ login }: { login: string }) {
       return;
     }
     try {
-      await archivio.cambiaNome(login, nome);
+      await archivio.cambiaNome(nome);
       setScritto(null);
       setEsito({ testo: `Fatto: per gli amici sei ${nome}.` });
     } catch (problema) {

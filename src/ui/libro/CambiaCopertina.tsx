@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { autoreCopertina, conCopertina, modificaLibro } from '../../dominio/crea';
+import { conCopertina, modificaLibro } from '../../dominio/crea';
 import { FOTO_INTERA } from '../../dominio/prospettiva';
 import type { Libro } from '../../dominio/schemi';
 import { normalizza } from '../../ocr/foto';
@@ -29,13 +29,11 @@ const messaggio = (problema: unknown) =>
 /** Mette, sostituisce, ritocca o toglie l'immagine di un libro già in libreria. */
 export function CambiaCopertina({
   libro,
-  login,
-  nomeDi,
+  io,
   cambiata,
 }: {
   libro: Libro;
-  login: string | null;
-  nomeDi: (utente: string) => string;
+  io: string | null;
   cambiata: (esito: CopertinaCambiata) => void;
 }) {
   const [aperta, setAperta] = useState(false);
@@ -43,8 +41,6 @@ export function CambiaCopertina({
   const [occupato, setOccupato] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
   const { id } = libro;
-  const autore = autoreCopertina(libro);
-  const diAltri = autore !== null && autore !== login;
 
   const prova = async (compito: () => Promise<void>) => {
     setOccupato(true);
@@ -95,21 +91,21 @@ export function CambiaCopertina({
     // Quella di prima serve per annullare. Può mancare, se sta solo su GitHub e non c'è rete.
     const vecchia = await servizio.copertina(id).catch(() => null);
     const prima = await attuale(id);
-    await archivio.cambiaCopertina(conCopertina(prima, true, login), jpeg);
+    await archivio.cambiaCopertina(conCopertina(prima, true, io), jpeg);
     chiudi();
     cambiata({
       testo: prima.copertina ? 'Copertina cambiata.' : 'Copertina aggiunta.',
-      annulla: prima.copertina && !vecchia ? null : () => rimetti(prima, vecchia, login),
+      annulla: prima.copertina && !vecchia ? null : () => rimetti(prima, vecchia, io),
     });
   };
   const togli = () =>
     void prova(async () => {
       const prima = await attuale(id);
-      await archivio.cambiaCopertina(conCopertina(prima, false, login), null);
+      await archivio.cambiaCopertina(conCopertina(prima, false, io), null);
       chiudi();
       cambiata({
         testo: 'Copertina tolta.',
-        annulla: () => rimetti(prima, 'precedente', login),
+        annulla: () => rimetti(prima, 'precedente', io),
       });
     });
 
@@ -135,12 +131,6 @@ export function CambiaCopertina({
       </button>
       {scelta && (
         <Finestra titolo="Copertina del libro" chiudi={chiudi}>
-          {diAltri && (
-            <p className="avviso-foto">
-              Questa copertina l’ha messa {nomeDi(autore)}. È in comune: se la cambi o la togli,
-              cambia per tutti. Quella di adesso resta nella cronologia della libreria.
-            </p>
-          )}
           <div className="azioni">
             {telefono && (
               <PrendiFoto nome={nome} fotocamera prendi={prendi} secondario={false}>
@@ -170,7 +160,7 @@ export function CambiaCopertina({
           <div className="azioni">
             {libro.copertina && (
               <BottoneConferma
-                domanda="Togliere la copertina per tutti? Al suo posto torna il cartoncino con titolo e autore."
+                domanda="Togliere la copertina? Al suo posto torna il cartoncino con titolo e autore."
                 conferma="Sì, togli"
                 esegui={togli}
               >
@@ -197,9 +187,9 @@ export function CambiaCopertina({
 }
 
 /** Rimette la copertina di prima, con il nome di chi l'aveva messa. */
-async function rimetti(prima: Libro, immagine: Blob | null | 'precedente', login: string | null) {
+async function rimetti(prima: Libro, immagine: Blob | null | 'precedente', io: string | null) {
   const { copertina, copertinaDa, copertinaDritta } = prima;
   const campi = { copertina, copertinaDa, copertinaDritta };
-  const libro = modificaLibro(await attuale(prima.id), campi, login);
+  const libro = modificaLibro(await attuale(prima.id), campi, io);
   await archivio.cambiaCopertina(libro, copertina ? immagine : null);
 }

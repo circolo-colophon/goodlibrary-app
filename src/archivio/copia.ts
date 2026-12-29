@@ -8,7 +8,16 @@ import {
   percorsoCopertina,
   percorsoDi,
 } from '../dominio/percorsi';
-import { TIPI, VERSIONE_SCHEMA } from '../dominio/schemi';
+import {
+  type Dati,
+  type Lettura,
+  type Libro,
+  TIPI,
+  type Tipo,
+  type Utente,
+  VERSIONE_SCHEMA,
+} from '../dominio/schemi';
+import { eMio } from '../dominio/stesso';
 import { z } from '../dominio/zod';
 import type { Archivio, EsitoAggiunta, Oggetto } from './archivio';
 
@@ -23,25 +32,33 @@ export interface Esportazione {
   esclusi: string[];
 }
 
-export interface EsitoImportazione extends EsitoAggiunta {
+export interface EsitoImportazione extends Omit<EsitoAggiunta, 'rifiutati'> {
   scartati: { percorso: string; motivo: string }[];
 }
 
-/** Tutti i dati in uno .zip con la stessa struttura della repository. Bozze e token restano fuori. */
+/**
+ * La mia libreria in uno .zip con la stessa struttura della repository. I libri degli altri, le
+ * bozze e il token restano fuori.
+ */
 export async function esporta(archivio: Archivio): Promise<Esportazione> {
   const file: Zippable = {
     [FILE_SCHEMA]: strToU8(`${JSON.stringify({ versione: VERSIONE_SCHEMA }, null, 2)}\n`),
   };
   const esclusi: string[] = [];
+  const io = await archivio.chiUsa();
+  const miei = new Set<string>();
   for (const tipo of TIPI) {
     const { dati, illeggibili } = await archivio.elenca(tipo);
-    for (const oggetto of dati)
+    for (const oggetto of dati) {
+      if (!eDi(tipo, oggetto, io)) continue;
       file[percorsoDi(tipo, oggetto)] = strToU8(scriviJson(tipo, oggetto));
+      if (tipo === 'libri') miei.add((oggetto as Libro).id);
+    }
     esclusi.push(...illeggibili.map((id) => `${tipo}/${id}`));
   }
   for (const voce of await archivio.vociCopertine()) {
     // I JPEG sono già compressi: riprovarci costa tempo e non toglie nulla.
-    if (voce.cancellato) continue;
+    if (voce.cancellato || !miei.has(voce.id)) continue;
     if (voce.dati) file[percorsoCopertina(voce.id)] = [voce.dati, { level: 0 }];
     else esclusi.push(percorsoCopertina(voce.id));
   }
@@ -49,10 +66,15 @@ export async function esporta(archivio: Archivio): Promise<Esportazione> {
   return { zip: new Blob([zip], { type: 'application/zip' }), esclusi };
 }
 
+function eDi<T extends Tipo>(tipo: T, dati: Dati[T], io: string | null): boolean {
+  if (tipo === 'libri') return eMio(dati as Libro, io);
+  return (tipo === 'letture' ? (dati as Lettura).utente : (dati as Utente).login) === io;
+}
+
 /**
  * Aggiunge il contenuto di uno .zip esportato dall'app o scaricato da GitHub, che mette tutto
  * dentro una cartella in più. Non sovrascrive nulla: per un ripristino completo si parte da un
- * archivio vuoto. Un file non valido non blocca gli altri.
+ * archivio vuoto. Un file non valido non blocca gli altri, e quelli di altre persone si saltano.
  */
 export async function importa(archivio: Archivio, zip: Blob): Promise<EsitoImportazione> {
   const scartati: EsitoImportazione['scartati'] = [];
@@ -79,7 +101,8 @@ export async function importa(archivio: Archivio, zip: Blob): Promise<EsitoImpor
       scartati.push({ percorso, motivo: errore instanceof Error ? errore.message : 'Errore.' });
     }
   }
-  return { ...(await archivio.aggiungiMancanti(oggetti, copertine)), scartati };
+  const { rifiutati, ...esito } = await archivio.aggiungiMancanti(oggetti, copertine);
+  return { ...esito, scartati: [...scartati, ...rifiutati] };
 }
 
 function estrai(

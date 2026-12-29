@@ -1,5 +1,6 @@
 import { Archivio } from '../archivio/archivio';
 import { DepositoMemoria } from '../archivio/depositoMemoria';
+import { ACCESSO } from '../archivio/identita';
 import { scriviJson } from '../dominio/formato';
 import { percorsoDi } from '../dominio/percorsi';
 import { TIPI } from '../dominio/schemi';
@@ -22,6 +23,8 @@ export class Dispositivo {
     this.login = login;
     this.locale = new Locale(this.deposito, login);
     this.token = finto.invita({ login });
+    // Le transazioni vanno in fila: chi usa il dispositivo dopo trova già scritto chi è.
+    void this.archivio.scriviMeta(ACCESSO, { token: this.token, login, nome: login });
   }
 
   sincronizza(avanzamento = (_: { fatti: number; totali: number }) => {}) {

@@ -52,7 +52,9 @@ export function ModuloLibro({
       <h2 ref={titolo} tabIndex={-1}>
         Modifica i dati
       </h2>
-      <p className="nota">Il libro è di tutti: le modifiche le vedono anche gli amici.</p>
+      <p className="nota">
+        Gli amici vedono le modifiche, ma se hanno una loro copia quella non cambia.
+      </p>
       {CAMPI_SCHEDA.map((campo) => {
         const genere = genereDi(campo);
         const errore = errori[campo];

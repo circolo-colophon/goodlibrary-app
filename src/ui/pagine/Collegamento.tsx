@@ -8,7 +8,7 @@ import { NomeVisibile } from './NomeVisibile';
 /** GitHub apre il modulo già compilato: resta da scegliere la repository, che il link non può dire. */
 const NUOVO_TOKEN = `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({
   name: 'GoodLibrary',
-  description: 'Accesso dell’app GoodLibrary alla libreria condivisa',
+  description: 'Accesso dell’app GoodLibrary alle librerie degli amici',
   target_name: CONFIG.organizzazione,
   expires_in: '365',
   contents: 'write',
@@ -21,7 +21,7 @@ export function Collegamento() {
   if (fase === 'avvio') return null;
   return (
     <section aria-labelledby="titolo-collegamento">
-      <h2 id="titolo-collegamento">Libreria condivisa</h2>
+      <h2 id="titolo-collegamento">Collegamento con gli amici</h2>
       {login ? <Collegato login={login} /> : <DaCollegare />}
     </section>
   );
@@ -55,8 +55,8 @@ function DaCollegare() {
   return (
     <>
       <p>
-        Per condividere i libri con gli amici l’app usa una repository privata su GitHub. Le serve
-        un token, una specie di password che vale solo per quella.
+        Per mostrare la tua libreria agli amici, e vedere le loro, l’app usa una repository privata
+        su GitHub. Le serve un token, una specie di password che vale solo per quella.
       </p>
       {interno && <p role="alert">{interno.testo}</p>}
       <ol className="passi">
@@ -134,7 +134,7 @@ function Collegato({ login }: { login: string }) {
       </p>
       {avanzamento && (
         <label className="avanzamento">
-          Scarico la libreria: {avanzamento.fatti} di {avanzamento.totali}
+          Scarico i libri: {avanzamento.fatti} di {avanzamento.totali}
           <progress value={avanzamento.fatti} max={avanzamento.totali} />
         </label>
       )}
@@ -152,8 +152,8 @@ function Collegato({ login }: { login: string }) {
       )}
       {soloQui > 0 && (
         <p className="nota">
-          {soloQui} elementi di altre persone, arrivati da una copia, restano solo su questo
-          dispositivo: ognuno invia i propri.
+          {soloQui} modifiche fatte da un’altra persona restano solo su questo dispositivo: ognuno
+          invia le proprie.
         </p>
       )}
       <div className="azioni">

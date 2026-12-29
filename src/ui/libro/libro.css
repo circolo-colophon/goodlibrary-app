@@ -119,6 +119,7 @@
   background: var(--superficie);
   color: var(--testo);
   text-align: left;
+  overflow-wrap: anywhere;
 }
 
 .etichette {
@@ -149,8 +150,4 @@
   margin: 0.5rem 0 0;
   padding: 0;
   border: 0;
-}
-
-.copie p {
-  margin: 0;
 }

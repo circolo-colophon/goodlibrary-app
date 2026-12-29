@@ -141,7 +141,9 @@ async function scarica(
     return 'Il file non è testo valido.';
   }
   try {
-    await locale.ricevi(tipo, sha, leggiFile(tipo, percorso, testo));
+    const dati = leggiFile(tipo, percorso, testo);
+    if ('creatoDa' in dati && !dati.creatoDa) return 'Il libro non dice di chi è.';
+    await locale.ricevi(tipo, sha, dati);
     return null;
   } catch (errore) {
     if (errore instanceof ErroreDati) return errore.message;

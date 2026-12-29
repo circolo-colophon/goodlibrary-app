@@ -14,6 +14,7 @@ import { senzaMetadati } from '../dominio/jpeg';
 import { analizzaPercorso, idDi, percorsoCopertina, percorsoDi } from '../dominio/percorsi';
 import { type Dati, type Lettura, type Libro, TIPI, type Tipo } from '../dominio/schemi';
 import { shaDiGit } from '../dominio/sha';
+import { eMio } from '../dominio/stesso';
 import { z } from '../dominio/zod';
 import {
   allinea,
@@ -132,10 +133,22 @@ export class Locale {
     this.#login = login;
   }
 
-  /** L'app scrive solo libri, copertine e i file della persona collegata. */
+  /** Ognuno scrive solo la propria libreria: libri, copertine, letture e profilo. */
   #mio<T extends Tipo>(tipo: T, dati: Dati[T]): boolean {
+    if (tipo === 'libri') return eMio(dati as Libro, this.#login);
     if (tipo === 'letture') return (dati as Lettura).utente === this.#login;
-    return tipo === 'libri' || idDi(tipo, dati) === this.#login;
+    return idDi(tipo, dati) === this.#login;
+  }
+
+  /** Conta anche di chi era su GitHub: cambiare il nome qui non basta a prendersi un libro. */
+  #miaVoce<T extends Tipo>(tipo: T, { dati, base }: Voce<Dati[T]>): boolean {
+    return this.#mio(tipo, dati) && (!base || this.#mio(tipo, base.dati));
+  }
+
+  /** Una copertina è di chi ha il libro, anche se il libro è cancellato. */
+  async #mieCopertine(t: Tabelle): Promise<Set<string>> {
+    const libri = await t.libri.tutte();
+    return new Set(libri.filter((voce) => this.#miaVoce('libri', voce)).map(({ id }) => id));
   }
 
   // Stato
@@ -185,7 +198,7 @@ export class Locale {
     const id = idDi(tipo, dati);
     await this.#deposito.transazione('scrittura', async (t) => {
       const voce = await tabellaDi(t, tipo).leggi(id);
-      const mio = this.#mio(tipo, dati);
+      const mio = this.#mio(tipo, dati) && (!voce || this.#miaVoce(tipo, voce));
       await metti(tabellaDi(t, tipo), id, allinea(tipo, id, voce, { sha, dati }, mio));
     });
   }
@@ -201,8 +214,10 @@ export class Locale {
         if (tipo !== 'copertine' || presenti.has(id)) continue;
         await metti(t.copertine, id, allineaCopertina(id, undefined, sha));
       }
+      const mie = await this.#mieCopertine(t);
       for (const [id, voce] of presenti) {
-        const nuova = allineaCopertina(id, voce, file.get(chiave('copertine', id))?.sha ?? null);
+        const sha = file.get(chiave('copertine', id))?.sha ?? null;
+        const nuova = allineaCopertina(id, voce, sha, mie.has(id));
         if (voce.cancellato && voce.modificato && nuova && !nuova.cancellato) tornate.add(id);
         if (!stessaCopertina(voce, nuova)) await metti(t.copertine, id, nuova);
       }
@@ -219,22 +234,24 @@ export class Locale {
     const tabella = tabellaDi(t, tipo);
     for (const voce of await tabella.tutte()) {
       if (file.has(chiave(tipo, voce.id)) || (!voce.base && !voce.conflitto)) continue;
-      const mio = this.#mio(tipo, voce.dati);
+      const mio = this.#miaVoce(tipo, voce);
       await metti(tabella, voce.id, allinea(tipo, voce.id, voce, null, mio));
     }
   }
 
   /**
-   * Da fare prima di ogni invio: i conflitti che una modifica fatta qui ha sciolto si chiudono, i
+   * Da fare prima di ogni invio: i libri nati senza un nome prendono il mio, i conflitti che una modifica fatta qui ha sciolto si chiudono, i
    * libri cancellati ma ancora usati tornano, e ciò che è nato e morto qui sparisce.
    */
   async riconcilia(): Promise<void> {
     await this.#deposito.transazione('scrittura', async (t) => {
+      await this.#intesta(t);
       for (const tipo of TIPI) await this.#riesamina(t, tipo);
+      const mie = await this.#mieCopertine(t);
       for (const voce of await t.copertine.tutte()) {
         const remoto = voce.conflitto?.remoto;
         if (remoto) {
-          const nuova = allineaCopertina(voce.id, voce, remoto.sha);
+          const nuova = allineaCopertina(voce.id, voce, remoto.sha, mie.has(voce.id));
           if (!nuova?.conflitto) await metti(t.copertine, voce.id, nuova);
         } else if (voce.cancellato && voce.modificato && !nelRamo(voce)) {
           // Nata e morta qui, oppure ripristinata qui e cancellata di nuovo prima dell'invio.
@@ -246,11 +263,24 @@ export class Locale {
     });
   }
 
+  /** Chi aggiunge libri prima di collegarsi non ha ancora un nome da scriverci. */
+  async #intesta(t: Tabelle): Promise<void> {
+    for (const voce of await t.libri.tutte()) {
+      if (voce.dati.creatoDa || voce.base) continue;
+      const { modificatoDa } = voce.dati;
+      const dati = { ...voce.dati, creatoDa: this.#login };
+      await t.libri.scrivi({
+        ...voce,
+        dati: { ...dati, modificatoDa: modificatoDa ?? this.#login },
+      });
+    }
+  }
+
   async #riesamina<T extends Tipo>(t: Tabelle, tipo: T): Promise<void> {
     const tabella = tabellaDi(t, tipo);
     for (const voce of await tabella.tutte()) {
       if (voce.conflitto) {
-        const mio = this.#mio(tipo, voce.dati);
+        const mio = this.#miaVoce(tipo, voce);
         const nuova = allinea(tipo, voce.id, voce, voce.conflitto.remoto, mio);
         if (!nuova?.conflitto) await metti(tabella, voce.id, nuova);
       } else if (voce.cancellato && voce.modificato && !voce.base) {
@@ -259,24 +289,26 @@ export class Locale {
     }
   }
 
-  /** Un libro cancellato torna se qualcuno lo ha letto, lo possiede o ne ha cambiato la copertina. */
+  /**
+   * Un mio libro cancellato torna se da un altro mio dispositivo l'ho letto, segnato tra quelli di
+   * carta o ne ho cambiato la copertina. Ciò che fanno gli altri non lo tocca.
+   */
   async #ripristinaLibri(t: Tabelle, usati: Set<string>): Promise<void> {
-    // Contano gli oggetti che stanno, o staranno, su GitHub: non quelli importati e basta. Una
-    // lettura cancellata altrove e modificata qui conterà solo se l'utente decide di tenerla.
-    const vale = <D>(voce: Voce<D>, mio: boolean) =>
-      !voce.cancellato && (voce.base || mio) && voce.conflitto?.remoto !== null;
+    // Una lettura cancellata altrove e modificata qui conterà solo se l'utente decide di tenerla.
+    const vale = <T extends Tipo>(tipo: T, voce: Voce<Dati[T]>) =>
+      !voce.cancellato && this.#mio(tipo, voce.dati) && voce.conflitto?.remoto !== null;
     for (const voce of await t.letture.tutte()) {
-      if (vale(voce, this.#mio('letture', voce.dati))) usati.add(voce.dati.libroId);
+      if (vale('letture', voce)) usati.add(voce.dati.libroId);
     }
     for (const voce of await t.utenti.tutte()) {
-      if (!vale(voce, this.#mio('utenti', voce.dati))) continue;
+      if (!vale('utenti', voce)) continue;
       for (const id of voce.dati.copie ?? []) usati.add(id);
     }
     for (const voce of await t.copertine.tutte()) {
       if (!voce.cancellato && voce.modificato) usati.add(voce.id);
     }
     for (const voce of await t.libri.tutte()) {
-      if (!usati.has(voce.id)) continue;
+      if (!usati.has(voce.id) || !this.#miaVoce('libri', voce)) continue;
       if (voce.cancellato) await ripristinaLibro(t, voce);
       else if (voce.conflitto?.remoto === null) await tieniLibro(t, voce);
     }
@@ -331,7 +363,7 @@ export class Locale {
         for (const voce of await tabellaDi(t, tipo).tutte()) {
           if (voce.conflitto) conflitti++;
           if (voce.conflitto || !voce.modificato || (voce.cancellato && !voce.base)) continue;
-          if (!this.#mio(tipo, voce.dati)) {
+          if (!this.#miaVoce(tipo, voce)) {
             soloQui++;
             continue;
           }
@@ -340,9 +372,15 @@ export class Locale {
           if (modifica && !fermi.has(modifica.percorso)) modifiche.push(modifica);
         }
       }
+      const mie = await this.#mieCopertine(t);
       for (const voce of await t.copertine.tutte()) {
         if (voce.conflitto) conflitti++;
         if (voce.conflitto || !voce.modificato || (voce.cancellato && !nelRamo(voce))) continue;
+        if (!mie.has(voce.id)) {
+          // Insieme al suo libro, per chi guarda, è una modifica sola.
+          if (!libri.get(voce.id)?.modificato) soloQui++;
+          continue;
+        }
         if (voce.cancellato && (trattenuti.has(voce.id) || libri.get(voce.id)?.conflitto)) continue;
         modifiche.push(preparaCopertina(voce, titolo(voce.id)));
       }

@@ -179,15 +179,15 @@ test('lo stesso campo cambiato su due dispositivi: decide l’utente', async ({
   await expect
     .poll(() => finto.cronologia[0], { timeout: 10_000 })
     .toBe('aggiunge "Titolo iniziale"');
-  await entra(computer, sito, finto.invita({ login: 'bruno' }));
+  await entra(computer, sito, finto.invita({ login: 'anna' }));
   await apriProva(computer);
   // Il computer è senza rete: altrimenti potrebbe ricevere la modifica prima di fare la sua.
   await expect(scheda(computer, 'Titolo iniziale')).toBeVisible();
   rete.attiva = false;
 
   for (const [pagina, titolo] of [
-    [telefono, 'Titolo di Anna'],
-    [computer, 'Titolo di Bruno'],
+    [telefono, 'Titolo dal telefono'],
+    [computer, 'Titolo dal computer'],
   ] as const) {
     await scheda(pagina, 'Titolo iniziale').getByText('Modifica', { exact: true }).click();
     await pagina.locator('details[open]').getByLabel('Titolo').fill(titolo);
@@ -204,15 +204,15 @@ test('lo stesso campo cambiato su due dispositivi: decide l’utente', async ({
   await expect(computer.getByRole('heading', { name: 'Da decidere' })).toBeVisible();
   const salva = computer.getByRole('button', { name: 'Salva le scelte' });
   await expect(salva).toBeDisabled();
-  await expect(computer.getByLabel(/Titolo di Anna/)).toBeVisible();
+  await expect(computer.getByLabel(/Titolo dal telefono/)).toBeVisible();
   await expect(computer.getByText(/Su GitHub, anna, \d/)).toBeVisible();
-  await expect(computer.getByText(/Su questo dispositivo, bruno, \d/)).toBeVisible();
-  await computer.getByLabel(/Titolo di Bruno/).check();
+  await expect(computer.getByText(/Su questo dispositivo, anna, \d/)).toBeVisible();
+  await computer.getByLabel(/Titolo dal computer/).check();
   await salva.click();
   await expect(computer.getByText('Non c’è nulla da decidere.')).toBeVisible();
   await expect(indicatore(computer)).toHaveText('Aggiornato', { timeout: 10_000 });
   await tornaInPrimoPiano(telefono);
-  await expect(scheda(telefono, 'Titolo di Bruno')).toBeVisible();
+  await expect(scheda(telefono, 'Titolo dal computer')).toBeVisible();
   await altro.close();
 });
 

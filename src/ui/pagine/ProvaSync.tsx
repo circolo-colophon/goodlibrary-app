@@ -2,6 +2,7 @@ import { type FormEvent, type ReactNode, useState } from 'react';
 import { creaMiniatura } from '../../archivio/miniatura';
 import { creaLettura, creaLibro, modificaLettura, modificaLibro } from '../../dominio/crea';
 import { type Lettura, type Libro, STATI } from '../../dominio/schemi';
+import { eMio } from '../../dominio/stesso';
 import { BottoneConferma } from '../BottoneConferma';
 import { Copertina } from '../Copertina';
 import { archivio, useDati, useSync } from '../dati';
@@ -14,7 +15,7 @@ const carica = async () => ({
 });
 
 export function ProvaSync() {
-  const { login } = useSync();
+  const { io } = useSync();
   const dati = useDati(carica);
   const [errore, setErrore] = useState<string | null>(null);
   if (!dati) return null;
@@ -39,7 +40,7 @@ export function ProvaSync() {
         <ModuloLibro
           salva={(campi, foto) =>
             prova(async () => {
-              const libro = creaLibro({ ...campi, copertina: foto !== null }, login);
+              const libro = creaLibro({ ...campi, copertina: foto !== null }, io);
               const miniatura = foto && (await creaMiniatura(foto));
               await archivio.salva('libri', libro);
               if (miniatura) await archivio.salvaCopertina(libro.id, miniatura);
@@ -57,36 +58,38 @@ export function ProvaSync() {
               .filter(Boolean)
               .join(' · ')}
           </p>
-          <details>
-            <summary>Modifica</summary>
-            <ModuloLibro
-              // Se il libro cambia, qui o altrove, il modulo riparte dai valori nuovi.
-              key={libro.modificatoIl}
-              libro={libro}
-              salva={(campi, foto) =>
-                prova(async () => {
-                  const copertina = libro.copertina || foto !== null;
-                  const miniatura = foto && (await creaMiniatura(foto));
-                  await archivio.salva(
-                    'libri',
-                    modificaLibro(libro, { ...campi, copertina }, login),
-                  );
-                  if (miniatura) await archivio.salvaCopertina(libro.id, miniatura);
-                })
-              }
-            />
-          </details>
+          {eMio(libro, io) && (
+            <details>
+              <summary>Modifica</summary>
+              <ModuloLibro
+                // Se il libro cambia, qui o altrove, il modulo riparte dai valori nuovi.
+                key={libro.modificatoIl}
+                libro={libro}
+                salva={(campi, foto) =>
+                  prova(async () => {
+                    const copertina = libro.copertina || foto !== null;
+                    const miniatura = foto && (await creaMiniatura(foto));
+                    await archivio.salva(
+                      'libri',
+                      modificaLibro(libro, { ...campi, copertina }, io),
+                    );
+                    if (miniatura) await archivio.salvaCopertina(libro.id, miniatura);
+                  })
+                }
+              />
+            </details>
+          )}
           {dati.letture
             .filter(({ libroId }) => libroId === libro.id)
             .map((lettura) => (
               <SchedaLettura
                 key={lettura.id}
                 lettura={lettura}
-                mia={lettura.utente === login}
+                mia={lettura.utente === io}
                 prova={prova}
               />
             ))}
-          {login && (
+          {io && eMio(libro, io) && (
             <details>
               <summary>Aggiungi una lettura</summary>
               <ModuloLettura
@@ -94,18 +97,18 @@ export function ProvaSync() {
                   prova(() =>
                     archivio.salva(
                       'letture',
-                      creaLettura({ ...campi, libroId: libro.id, utente: login }),
+                      creaLettura({ ...campi, libroId: libro.id, utente: io }),
                     ),
                   )
                 }
               />
             </details>
           )}
-          {login && (
+          {eMio(libro, io) && (
             <BottoneConferma
-              domanda={`Cancellare «${libro.titolo}» per tutti, con le tue letture?`}
+              domanda={`Cancellare «${libro.titolo}» con le tue letture?`}
               conferma="Sì, cancella"
-              esegui={() => prova(() => archivio.cancellaLibro(libro.id, login))}
+              esegui={() => prova(() => archivio.cancellaLibro(libro.id))}
             >
               Cancella il libro
             </BottoneConferma>

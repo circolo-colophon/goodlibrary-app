@@ -1,4 +1,7 @@
 import type { Page } from '@playwright/test';
+import { creaLettura, creaLibro, creaUtente } from '../src/dominio/crea';
+import { scriviJson } from '../src/dominio/formato';
+import { percorsoDi } from '../src/dominio/percorsi';
 import { GitHubFinto } from '../src/sync/githubFinto';
 import { apriLibreria, type LibroFinto } from './libreriaInventata';
 import { collegaRete, entra, indicatore } from './rete';
@@ -111,7 +114,7 @@ test('gli amici e le loro ultime attività, con gli spoiler nascosti', async ({ 
   const voci = attivita(page);
   await expect(voci).toHaveCount(4);
   await expect(voci.nth(0)).toContainText(/Bea ha iniziatoLa neve.*2 aprile 2026/);
-  await expect(voci.nth(0)).toContainText('Nei tuoi libri: letto');
+  await expect(voci.nth(0)).toContainText('Ce l’hai già');
   await expect(voci.nth(1)).toContainText(/Bea ha finito e recensitoIl faro di carta/);
   await expect(voci.nth(1)).toContainText(/4,5 su 5Resiste al vento\./);
   await expect(voci.nth(2)).toContainText('Bea ha iniziatoIl faro di carta');
@@ -129,8 +132,10 @@ test('«Anch’io» dalle attività, con annulla e da tastiera', async ({ page, 
   await expect(voce).toContainText('Aggiunto ai tuoi libri: da leggere.');
   await expect(voce.locator('.anch-io')).toBeFocused();
   // Nelle altre attività sullo stesso libro il pulsante non serve più.
-  await expect(attivita(page).nth(2)).toContainText('Nei tuoi libri: da leggere');
-  await expect.poll(() => mie(page)).toContain(`${FARO} da-leggere`);
+  await expect(attivita(page).nth(2)).toContainText('Ce l’hai già');
+  await expect.poll(() => mie(page)).toHaveLength(2);
+  expect(await mie(page)).toContainEqual(expect.stringMatching(/^verdi-il-faro.* da-leggere$/));
+  expect((await mie(page)).join()).not.toContain(FARO);
   await voce.getByRole('button', { name: 'Annulla' }).click();
   await expect(anchIo).toBeVisible();
   await expect.poll(() => mie(page)).toEqual(['moro-la-neve-bbbbbb letto']);
@@ -140,9 +145,28 @@ test('«Anch’io» dalla scheda del libro di un amico', async ({ page, sito }) 
   await apriLibreria(page, sito, LIBRI, { rotta: `#/libri/${FARO}` });
   await page.getByRole('button', { name: /^Anch’io/ }).click();
   await pulsante(page, 'Lo sto leggendo').click();
+  await expect(page.getByText('Aggiunto ai tuoi libri: in lettura.')).toBeVisible();
+  await page.getByRole('link', { name: 'Apri la tua scheda' }).click();
   await expect(page.locator('.mia-lettura')).toContainText(/In lettura, iniziato: /);
-  await expect(page.getByRole('heading', { name: 'La tua lettura' })).toBeFocused();
-  await expect.poll(() => mie(page)).toContain(`${FARO} in-lettura`);
+  await expect(page.locator('.pagina-libro .faccia img')).toBeVisible();
+  // La recensione di Bea resta sua: nella mia scheda si legge sotto il suo nome.
+  await expect(page.locator('.mia-lettura')).not.toContainText('Resiste al vento.');
+  const bea = page.getByRole('region', { name: 'Bea', exact: true });
+  await expect(bea).toContainText('Resiste al vento.');
+  await bea.getByRole('link', { name: 'Bea' }).click();
+  await expect(page).toHaveURL(new RegExp(`${FARO}$`));
+  await page.getByRole('link', { name: 'Ce l’hai già' }).click();
+  await expect(page.getByRole('heading', { name: 'La tua lettura' })).toBeVisible();
+});
+
+test('la scheda del libro di un amico si guarda soltanto', async ({ page, sito }) => {
+  await apriLibreria(page, sito, LIBRI, { rotta: `#/libri/${FARO}` });
+  await expect(page.getByText('Dalla libreria di Bea')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'La lettura di Bea' })).toContainText(
+    'voto 4,5 su 5',
+  );
+  await expect(page.getByRole('main').getByRole('button')).toHaveText(['Anch’io']);
+  await expect(page.getByRole('main').getByRole('checkbox')).toHaveCount(0);
 });
 
 for (const aspetto of ['vetrina', 'scaffale'] as const) {
@@ -209,7 +233,7 @@ test('nome e «Anch’io» arrivano all’amico, su GitHub', async ({ browser, c
   await page.locator('.griglia a').click();
   await page.getByRole('button', { name: /^Anch’io/ }).click();
   await pulsante(page, 'L’ho letto').click();
-  await expect(page.locator('.mia-lettura')).toContainText('Letto');
+  await expect(page.getByText('Aggiunto ai tuoi libri: letto.')).toBeVisible();
   await page.goto(`${sito.url}#/impostazioni`);
   await pulsante(page, 'Sincronizza ora').click();
   await expect(page.getByText(/Modifiche da inviare/)).toHaveCount(0);
@@ -220,4 +244,63 @@ test('nome e «Anch’io» arrivano all’amico, su GitHub', async ({ browser, c
   await expect(bruno.locator('.amici li')).toHaveText(['anna1 libro, 1 in comune con te']);
   await expect(attivita(bruno)).toContainText('anna ha finitoIl faro di carta');
   await altro.close();
+});
+
+test('tre persone: ognuna ha la sua libreria e vede quelle delle altre', async ({
+  browser,
+  sito,
+}) => {
+  test.setTimeout(60_000);
+  const persone = { anna: 'Anna', bea: 'Bea', carlo: 'Carlo' };
+  const TITOLI = {
+    anna: ['Alba', 'Mare'],
+    bea: ['Bosco', 'Mare', 'Neve'],
+    carlo: ['Cenere'],
+  };
+  const finto = new GitHubFinto();
+  const file: Record<string, string> = {};
+  for (const [login, nome] of Object.entries(persone)) {
+    const utente = creaUtente(login, nome);
+    file[percorsoDi('utenti', utente)] = scriviJson('utenti', utente);
+    for (const titolo of TITOLI[login as keyof typeof persone]) {
+      const libro = creaLibro({ titolo, autori: ['Ada Moro'] }, login);
+      const lettura = creaLettura({
+        libroId: libro.id,
+        utente: login,
+        stato: 'letto',
+        fine: '2026-05',
+      });
+      file[percorsoDi('libri', libro)] = scriviJson('libri', libro);
+      file[percorsoDi('letture', lettura)] = scriviJson('letture', lettura);
+    }
+  }
+  finto.scriviAMano(file);
+
+  const guarda = async (login: keyof typeof persone) => {
+    const contesto = await browser.newContext({
+      serviceWorkers: 'block',
+      locale: 'it-IT',
+      viewport: { width: 390, height: 3000 },
+    });
+    await collegaRete(contesto, finto);
+    const pagina = await contesto.newPage();
+    await entra(pagina, sito, finto.invita({ login }));
+    const titoli = async (rotta: string, dove: string, attesi: string[]) => {
+      await pagina.goto(`${sito.url}${rotta}`);
+      await expect(pagina.locator(dove)).toHaveCount(attesi.length);
+      expect((await pagina.locator(dove).allTextContents()).sort()).toEqual(attesi);
+    };
+    await titoli('#/libri', '.griglia li strong', TITOLI[login]);
+    await titoli('#/diario', '.diario li strong', TITOLI[login]);
+    await pagina.goto(`${sito.url}#/statistiche`);
+    await expect(pagina.locator('.numeri > div').first()).toContainText(
+      String(TITOLI[login].length),
+    );
+    for (const altro of ['anna', 'bea', 'carlo'] as const) {
+      if (altro === login) continue;
+      await titoli(`#/amici/${altro}`, '.griglia li strong', TITOLI[altro]);
+    }
+    await contesto.close();
+  };
+  await Promise.all([guarda('anna'), guarda('bea'), guarda('carlo')]);
 });

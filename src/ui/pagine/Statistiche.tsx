@@ -12,10 +12,10 @@ const decimale = new Intl.NumberFormat('it', { maximumFractionDigits: 1 });
 const SEMPRE = 'sempre';
 
 export function Statistiche() {
-  const { finite, login } = useFinite();
+  const { finite, io } = useFinite();
   const [scelto, setScelto] = useState<string | null>(null);
   if (!finite) return null;
-  if (!finite.length) return <SenzaLetture login={login} />;
+  if (!finite.length) return <SenzaLetture io={io} />;
   const conti = contaPerAnno(finite);
   const anni = [...conti.keys()].filter((anno) => anno !== null);
   // L'anno che si guardava può svuotarsi, se intanto cambia una data.

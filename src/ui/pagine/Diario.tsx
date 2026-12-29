@@ -24,11 +24,11 @@ const fonte: Fonte = { copertina: (id) => servizio.copertina(id), colori };
 const PER_VOLTA = 60;
 
 export function Diario() {
-  const { finite, login } = useFinite();
+  const { finite, io } = useFinite();
   const largo = useLargo();
   const [quante, setQuante] = useState(PER_VOLTA);
   if (!finite) return null;
-  if (!finite.length) return <SenzaLetture login={login} />;
+  if (!finite.length) return <SenzaLetture io={io} />;
   const conti = contaPerAnno(finite);
   return (
     <>

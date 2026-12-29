@@ -1,5 +1,6 @@
 import { Archivio } from '../archivio/archivio';
 import type { DepositoOsservato } from '../archivio/depositoOsservato';
+import { ACCESSO, ULTIMO_LOGIN } from '../archivio/identita';
 import { istante } from '../dominio/date';
 import { normalizzaLogin } from '../dominio/id';
 import { z } from '../dominio/zod';
@@ -28,7 +29,10 @@ const PASSEGGERI: (MotivoSync | 'interno')[] = ['rete', 'temporaneo', 'occupato'
 
 export interface StatoServizio {
   fase: 'avvio' | 'scollegato' | 'fermo' | 'in-corso';
+  /** Chi è collegato; `null` se non c'è un token. */
   login: string | null;
+  /** Di chi è la libreria di questo dispositivo: resta anche scollegandosi. */
+  io: string | null;
   conteggi: Conteggi;
   errore: { motivo: MotivoSync | 'interno'; testo: string } | null;
   avanzamento: Avanzamento | null;
@@ -40,6 +44,7 @@ export interface StatoServizio {
 const INIZIALE: StatoServizio = {
   fase: 'avvio',
   login: null,
+  io: null,
   conteggi: { daInviare: 0, conflitti: 0, soloQui: 0 },
   errore: null,
   avanzamento: null,
@@ -84,9 +89,10 @@ export class Servizio {
 
   /** Rilegge tutto dall'archivio: un'altra scheda può aver collegato, scollegato o inviato. */
   async #aggiorna(): Promise<void> {
-    this.#accesso = await this.#archivio.leggiMeta('accesso', accesso);
+    this.#accesso = await this.#archivio.leggiMeta(ACCESSO, accesso);
     const locale = this.#locale();
-    const [conteggi, sync, ultima] = await Promise.all([
+    const [io, conteggi, sync, ultima] = await Promise.all([
+      this.#archivio.chiUsa(),
       locale?.conteggi() ?? INIZIALE.conteggi,
       locale?.stato() ?? null,
       this.#archivio.leggiMeta('ultima-sync', z.string()),
@@ -94,7 +100,7 @@ export class Servizio {
     const fase = this.#inCorso ? 'in-corso' : this.#accesso ? 'fermo' : 'scollegato';
     const login = this.#accesso?.login ?? null;
     const errore = login ? this.#stato.errore : null;
-    this.#cambia({ fase, login, conteggi, scarti: sync?.scarti ?? [], ultima, errore });
+    this.#cambia({ fase, login, io, conteggi, scarti: sync?.scarti ?? [], ultima, errore });
   }
 
   #locale(): Locale | null {
@@ -176,7 +182,7 @@ export class Servizio {
       if (navigator.onLine === false) throw new ErroreSync('rete');
       await conBlocco(async () => {
         // L'attesa può essere stata lunga: un'altra scheda può aver scollegato l'app.
-        const attuale = await this.#archivio.leggiMeta('accesso', accesso);
+        const attuale = await this.#archivio.leggiMeta(ACCESSO, accesso);
         if (!attuale) return;
         await sincronizza({
           github: new GitHub(attuale.token, this.#opzioni),
@@ -221,7 +227,7 @@ export class Servizio {
     await github.testa();
     await github.controllaScrittura();
     const valore = { token, login: normalizzaLogin(login), nome: name?.trim() || login };
-    await this.#archivio.scriviMeta('accesso', valore);
+    await this.#archivio.scriviMeta(ACCESSO, valore);
     this.#cambia({ errore: null });
     await this.#aggiorna();
     void this.sincronizza();
@@ -230,7 +236,9 @@ export class Servizio {
   /** Cancella il token. Libri, letture e modifiche da inviare restano su questo dispositivo. */
   async scollega(): Promise<void> {
     clearTimeout(this.#sveglia);
-    await this.#archivio.eliminaMeta('accesso');
+    const io = await this.#archivio.chiUsa();
+    if (io) await this.#archivio.scriviMeta(ULTIMO_LOGIN, io);
+    await this.#archivio.eliminaMeta(ACCESSO);
     await this.#aggiorna();
   }
 

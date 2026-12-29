@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { apriLibreria, LIBRI, type LibroFinto } from './libreriaInventata';
+import { apriLibreria, idCopia, LIBRI, type LibroFinto } from './libreriaInventata';
 import { expect, test } from './sito';
 
 // Leggibilità di ogni pagina in ogni aspetto e tema, senza strumenti esterni.
@@ -21,6 +21,7 @@ const COMPLETI: LibroFinto[] = LIBRI.map((libro, i) => {
 const PAGINE = [
   '#/libri',
   `#/libri/${LIBRI[0]?.id}`,
+  `#/libri/${idCopia(LIBRI[0]?.id ?? '', 'bea')}`,
   '#/aggiungi',
   '#/amici',
   '#/amici/bea',

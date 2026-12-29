@@ -3,9 +3,11 @@ import type { NomeTabella } from '../../archivio/deposito';
 import { modificaLettura } from '../../dominio/crea';
 import { oggi } from '../../dominio/date';
 import { componiLibreria } from '../../dominio/libreria';
+import { eMio } from '../../dominio/stesso';
 import { archivio, colori, servizio, useDati, useSync } from '../dati';
 import type { Fonte } from '../libreria/colori';
 import { type AzioniLibreria, nuovaMemoria, VistaLibreria } from '../libreria/VistaLibreria';
+import { Testata } from '../Testata';
 
 const TABELLE: NomeTabella[] = ['libri', 'letture'];
 const memoria = nuovaMemoria();
@@ -34,16 +36,33 @@ const azioni: AzioniLibreria = {
   },
 };
 
+/** Solo i miei libri: quelli degli amici stanno nelle loro pagine. */
 export function Libreria() {
-  const { login, fase } = useSync();
+  const { io, fase } = useSync();
   const dati = useDati(carica, TABELLE);
   const voci = useMemo(
-    () => dati && componiLibreria(dati.libri.dati, dati.letture, login),
-    [dati, login],
+    () =>
+      dati &&
+      componiLibreria(
+        dati.libri.dati.filter((libro) => eMio(libro, io)),
+        dati.letture,
+        io,
+      ),
+    [dati, io],
   );
   const riprova = useCallback(() => window.location.reload(), []);
-  // Prima di sapere di chi sono le letture, tutti i libri sembrerebbero senza stato.
+  // Prima di sapere chi usa l'app, la libreria sembrerebbe vuota.
   if (!voci || !dati || fase === 'avvio') return null;
+  if (!io && !voci.length && dati.libri.dati.length) {
+    return (
+      <div className="pagina">
+        <Testata titolo="Libreria" aggiungi={false} />
+        <p>
+          Per ritrovare i tuoi libri, <a href="#/impostazioni">collega di nuovo GitHub</a>.
+        </p>
+      </div>
+    );
+  }
   const illeggibili = dati.libri.illeggibili.length;
   return (
     <>

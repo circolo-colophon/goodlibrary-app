@@ -34,8 +34,9 @@ const jpeg = (n: number) =>
 const libro = creaLibro({ titolo: 'Il faro di carta', autori: ['Anna Verdi'] }, 'anna');
 
 /** Un libro che tutti i dispositivi conoscono già. */
-async function condiviso() {
+async function condiviso(copertina?: number) {
   await telefono.archivio.salva('libri', libro);
+  if (copertina) await telefono.archivio.salvaCopertina(libro.id, jpeg(copertina));
   for (const d of [telefono, computer, amico, telefono, computer]) await d.sincronizza();
   finto.richieste.length = 0;
 }
@@ -64,9 +65,9 @@ describe('due dispositivi', () => {
   it('modificano campi diversi dello stesso libro: restano entrambe le modifiche', async () => {
     await condiviso();
     await telefono.archivio.salva('libri', modificaLibro(libro, { editore: 'E' }, 'anna'));
-    await amico.archivio.salva('libri', modificaLibro(libro, { pagine: 120 }, 'bruno'));
-    for (const d of [telefono, amico, telefono]) await d.sincronizza();
-    for (const d of [telefono, amico]) {
+    await computer.archivio.salva('libri', modificaLibro(libro, { pagine: 120 }, 'anna'));
+    for (const d of [telefono, computer, telefono]) await d.sincronizza();
+    for (const d of [telefono, computer]) {
       expect(await d.archivio.leggi('libri', libro.id)).toMatchObject({
         editore: 'E',
         pagine: 120,
@@ -77,46 +78,52 @@ describe('due dispositivi', () => {
 
   it('modificano lo stesso campo: compare il conflitto e nulla va perso', async () => {
     await condiviso();
-    const altro = creaLibro({ titolo: 'Non bloccato' }, 'bruno');
-    await telefono.archivio.salva('libri', modificaLibro(libro, { titolo: 'Di Anna' }, 'anna'));
-    await amico.archivio.salva('libri', modificaLibro(libro, { titolo: 'Di Bruno' }, 'bruno'));
-    await amico.archivio.salva('libri', altro);
+    const altro = creaLibro({ titolo: 'Non bloccato' }, 'anna');
+    await telefono.archivio.salva(
+      'libri',
+      modificaLibro(libro, { titolo: 'Dal telefono' }, 'anna'),
+    );
+    await computer.archivio.salva(
+      'libri',
+      modificaLibro(libro, { titolo: 'Dal computer' }, 'anna'),
+    );
+    await computer.archivio.salva('libri', altro);
     await telefono.sincronizza();
-    await amico.sincronizza();
-    expect(await amico.conteggi()).toEqual({ daInviare: 0, conflitti: 1, soloQui: 0 });
-    expect(await amico.titolo(libro.id)).toBe('Di Bruno');
-    expect(datiRemoti()[`libri/${libro.id}.json`]).toContain('Di Anna');
+    await computer.sincronizza();
+    expect(await computer.conteggi()).toEqual({ daInviare: 0, conflitti: 1, soloQui: 0 });
+    expect(await computer.titolo(libro.id)).toBe('Dal computer');
+    expect(datiRemoti()[`libri/${libro.id}.json`]).toContain('Dal telefono');
     expect(datiRemoti()).toHaveProperty([`libri/${altro.id}.json`]);
 
-    const [conflitto] = await amico.locale.conflitti();
+    const [conflitto] = await computer.locale.conflitti();
     if (!conflitto) throw new Error('manca');
     expect(conflitto).toMatchObject({
       tipo: 'libri',
-      campi: [{ campo: 'titolo', locale: 'Di Bruno', remoto: 'Di Anna' }],
-      locale: { modificatoDa: 'bruno' },
+      campi: [{ campo: 'titolo', locale: 'Dal computer', remoto: 'Dal telefono' }],
+      locale: { modificatoDa: 'anna' },
       remoto: { modificatoDa: 'anna' },
     });
-    await expect(amico.locale.risolvi({ ...conflitto, shaRemoto: 'x' }, 'locale')).rejects.toThrow(
-      'Nel frattempo',
-    );
-    await amico.locale.risolvi(conflitto, { titolo: 'locale' });
-    for (const d of [amico, telefono]) await d.sincronizza();
-    expect(await telefono.titolo(libro.id)).toBe('Di Bruno');
-    expect(await amico.conteggi()).toEqual({ daInviare: 0, conflitti: 0, soloQui: 0 });
+    await expect(
+      computer.locale.risolvi({ ...conflitto, shaRemoto: 'x' }, 'locale'),
+    ).rejects.toThrow('Nel frattempo');
+    await computer.locale.risolvi(conflitto, { titolo: 'locale' });
+    for (const d of [computer, telefono]) await d.sincronizza();
+    expect(await telefono.titolo(libro.id)).toBe('Dal computer');
+    expect(await computer.conteggi()).toEqual({ daInviare: 0, conflitti: 0, soloQui: 0 });
   });
 
   it('un conflitto si chiude da solo se una modifica successiva lo scioglie', async () => {
     await condiviso();
     await telefono.archivio.salva('libri', modificaLibro(libro, { titolo: 'Uguale' }, 'anna'));
-    const diverso = modificaLibro(libro, { titolo: 'Diverso' }, 'bruno');
-    await amico.archivio.salva('libri', diverso);
+    const diverso = modificaLibro(libro, { titolo: 'Diverso' }, 'anna');
+    await computer.archivio.salva('libri', diverso);
     await telefono.sincronizza();
-    await amico.sincronizza();
-    expect((await amico.conteggi()).conflitti).toBe(1);
-    await amico.archivio.salva('libri', modificaLibro(diverso, { titolo: 'Uguale' }, 'bruno'));
-    expect(await amico.locale.conflitti()).toEqual([]);
-    await amico.sincronizza();
-    expect(await amico.conteggi()).toMatchObject({ daInviare: 0, conflitti: 0 });
+    await computer.sincronizza();
+    expect((await computer.conteggi()).conflitti).toBe(1);
+    await computer.archivio.salva('libri', modificaLibro(diverso, { titolo: 'Uguale' }, 'anna'));
+    expect(await computer.locale.conflitti()).toEqual([]);
+    await computer.sincronizza();
+    expect(await computer.conteggi()).toMatchObject({ daInviare: 0, conflitti: 0 });
   });
 });
 
@@ -131,13 +138,13 @@ describe('cancellazioni', () => {
     const prima = { ...finto.file };
 
     // Il computer conosce solo lo SHA della copertina.
-    const tolto = await computer.archivio.cancellaLibro(libro.id, 'anna');
+    const tolto = await computer.archivio.cancellaLibro(libro.id);
     for (const d of [computer, amico]) await d.sincronizza();
     expect(finto.file).not.toHaveProperty([`libri/${libro.id}.json`]);
     expect(finto.file).not.toHaveProperty([`copertine/${libro.id}.jpg`]);
     expect(await amico.titolo(libro.id)).toBeUndefined();
 
-    await computer.archivio.annullaCancellazione(tolto, 'anna');
+    await computer.archivio.annullaCancellazione(tolto);
     for (const d of [computer, amico, telefono]) await d.sincronizza();
     expect(finto.file).toEqual(prima);
     expect(await amico.titolo(libro.id)).toBe(libro.titolo);
@@ -146,9 +153,8 @@ describe('cancellazioni', () => {
   });
 
   it('arrivano agli altri dispositivi, copertina compresa', async () => {
-    await telefono.archivio.salvaCopertina(libro.id, jpeg(1));
-    await condiviso();
-    await telefono.archivio.cancellaLibro(libro.id, 'anna');
+    await condiviso(1);
+    await telefono.archivio.cancellaLibro(libro.id);
     for (const d of [telefono, amico]) await d.sincronizza();
     expect(finto.cronologia[0]).toBe('cancella "Il faro di carta"');
     expect(Object.keys(finto.file).filter((f) => f.includes(libro.id))).toEqual([]);
@@ -162,20 +168,19 @@ describe('cancellazioni', () => {
       telefono = new Dispositivo(finto, 'anna');
       computer = new Dispositivo(finto, 'anna');
       amico = new Dispositivo(finto, 'bruno');
-      await telefono.archivio.salvaCopertina(libro.id, jpeg(1));
-      await condiviso();
-      await telefono.archivio.cancellaLibro(libro.id, 'anna');
-      await amico.archivio.salva('libri', modificaLibro(libro, { pagine: 9 }, 'bruno'));
+      await condiviso(1);
+      await telefono.archivio.cancellaLibro(libro.id);
+      await computer.archivio.salva('libri', modificaLibro(libro, { pagine: 9 }, 'anna'));
       await telefono.sincronizza();
-      await amico.sincronizza();
-      const [conflitto] = await amico.locale.conflitti();
+      await computer.sincronizza();
+      const [conflitto] = await computer.locale.conflitti();
       if (!conflitto) throw new Error('manca');
       expect(conflitto).toMatchObject({ remoto: null, campi: [] });
-      await amico.locale.risolvi(conflitto, tieni ? 'locale' : 'remoto');
-      for (const d of [amico, telefono]) await d.sincronizza();
+      await computer.locale.risolvi(conflitto, tieni ? 'locale' : 'remoto');
+      for (const d of [computer, telefono]) await d.sincronizza();
       const pagine = (await telefono.archivio.leggi('libri', libro.id))?.pagine;
       expect(pagine).toBe(tieni ? 9 : undefined);
-      // Torna anche la copertina, che l'amico non aveva mai scaricato.
+      // Torna anche la copertina, che il computer non aveva mai scaricato.
       expect(`copertine/${libro.id}.jpg` in finto.file).toBe(tieni);
     }
   });
@@ -186,39 +191,37 @@ describe('cancellazioni', () => {
       telefono = new Dispositivo(finto, 'anna');
       computer = new Dispositivo(finto, 'anna');
       amico = new Dispositivo(finto, 'bruno');
-      await telefono.archivio.salvaCopertina(libro.id, jpeg(1));
-      await condiviso();
-      await amico.archivio.salva('libri', modificaLibro(libro, { pagine: 9 }, 'bruno'));
-      await amico.sincronizza();
-      await telefono.archivio.cancellaLibro(libro.id, 'anna');
+      await condiviso(1);
+      await computer.archivio.salva('libri', modificaLibro(libro, { pagine: 9 }, 'anna'));
+      await computer.sincronizza();
+      await telefono.archivio.cancellaLibro(libro.id);
       await telefono.sincronizza();
       expect(finto.file).toHaveProperty([`copertine/${libro.id}.jpg`]);
       const [conflitto] = await telefono.locale.conflitti();
       if (!conflitto) throw new Error('manca');
       expect(conflitto).toMatchObject({ locale: null, remoto: { pagine: 9 } });
       await telefono.locale.risolvi(conflitto, tieni ? 'remoto' : 'locale');
-      for (const d of [telefono, amico]) await d.sincronizza();
-      for (const d of [telefono, amico]) {
+      for (const d of [telefono, computer]) await d.sincronizza();
+      for (const d of [telefono, computer]) {
         expect((await d.archivio.leggi('libri', libro.id))?.pagine).toBe(tieni ? 9 : undefined);
       }
       expect(`copertine/${libro.id}.jpg` in finto.file).toBe(tieni);
     }
   });
 
-  it('un libro torna se intanto qualcuno vi ha aggiunto una lettura, chiunque invii prima', async () => {
+  it('un mio libro torna se intanto da un altro dispositivo ho aggiunto una lettura, chiunque invii prima', async () => {
     for (const primo of ['chi cancella', 'chi legge']) {
       finto = new GitHubFinto();
       telefono = new Dispositivo(finto, 'anna');
       computer = new Dispositivo(finto, 'anna');
       amico = new Dispositivo(finto, 'bruno');
-      await telefono.archivio.salvaCopertina(libro.id, jpeg(1));
-      await condiviso();
-      const lettura = creaLettura({ libroId: libro.id, utente: 'bruno', stato: 'letto' });
-      await telefono.archivio.cancellaLibro(libro.id, 'anna');
-      await amico.archivio.salva('letture', lettura);
-      const ordine = primo === 'chi cancella' ? [telefono, amico] : [amico, telefono];
+      await condiviso(1);
+      const lettura = creaLettura({ libroId: libro.id, utente: 'anna', stato: 'letto' });
+      await telefono.archivio.cancellaLibro(libro.id);
+      await computer.archivio.salva('letture', lettura);
+      const ordine = primo === 'chi cancella' ? [telefono, computer] : [computer, telefono];
       for (const d of [...ordine, ...ordine]) await d.sincronizza();
-      for (const d of [telefono, amico]) {
+      for (const d of [telefono, computer]) {
         expect(await d.titolo(libro.id)).toBe('Il faro di carta');
         expect(await d.archivio.leggi('letture', lettura.id)).toEqual(lettura);
         expect(await d.conteggi()).toEqual({ daInviare: 0, conflitti: 0, soloQui: 0 });
@@ -228,23 +231,22 @@ describe('cancellazioni', () => {
   });
 
   it('un libro ripristinato e cancellato di nuovo prima dell’invio non blocca nulla', async () => {
-    await telefono.archivio.salvaCopertina(libro.id, jpeg(1));
-    await condiviso();
-    await telefono.archivio.cancellaLibro(libro.id, 'anna');
+    await condiviso(1);
+    await telefono.archivio.cancellaLibro(libro.id);
     await telefono.sincronizza();
-    // L'amico aveva una lettura: il libro torna qui, ma la rete cade prima dell'invio.
-    const lettura = creaLettura({ libroId: libro.id, utente: 'bruno', stato: 'letto' });
-    await amico.archivio.salva('letture', lettura);
-    amico.rete = async (richiesta) => {
+    // L'computer aveva una lettura: il libro torna qui, ma la rete cade prima dell'invio.
+    const lettura = creaLettura({ libroId: libro.id, utente: 'anna', stato: 'letto' });
+    await computer.archivio.salva('letture', lettura);
+    computer.rete = async (richiesta) => {
       if (richiesta.method === 'POST') throw new TypeError('Failed to fetch');
       return finto.fetch(richiesta);
     };
-    await expect(amico.sincronizza()).rejects.toMatchObject({ motivo: 'rete' });
-    expect(await amico.titolo(libro.id)).toBe('Il faro di carta');
-    await amico.archivio.cancellaLibro(libro.id, 'bruno');
-    amico.rete = finto.fetch;
-    await amico.sincronizza();
-    expect(await amico.conteggi()).toEqual({ daInviare: 0, conflitti: 0, soloQui: 0 });
+    await expect(computer.sincronizza()).rejects.toMatchObject({ motivo: 'rete' });
+    expect(await computer.titolo(libro.id)).toBe('Il faro di carta');
+    await computer.archivio.cancellaLibro(libro.id);
+    computer.rete = finto.fetch;
+    await computer.sincronizza();
+    expect(await computer.conteggi()).toEqual({ daInviare: 0, conflitti: 0, soloQui: 0 });
     expect(Object.keys(finto.file).filter((f) => f.includes(libro.id))).toEqual([]);
   });
 
@@ -255,7 +257,7 @@ describe('cancellazioni', () => {
     for (const d of [telefono, computer]) await d.sincronizza();
     await computer.archivio.salva('letture', modificaLettura(lettura, { voto: 5 }));
     await computer.sincronizza();
-    await telefono.archivio.cancellaLibro(libro.id, 'anna');
+    await telefono.archivio.cancellaLibro(libro.id);
     await telefono.sincronizza();
     expect(datiRemoti()).toHaveProperty([`libri/${libro.id}.json`]);
     const [conflitto] = await telefono.locale.conflitti();
@@ -265,6 +267,135 @@ describe('cancellazioni', () => {
     for (const d of [telefono, computer]) await d.sincronizza();
     expect(await telefono.titolo(libro.id)).toBe('Il faro di carta');
     expect(await computer.contenuto()).toEqual(datiRemoti());
+  });
+});
+
+describe('librerie separate', () => {
+  const diBruno = creaLibro({ titolo: 'Mare interno', copertina: true }, 'bruno');
+  const suaLettura = creaLettura({ libroId: diBruno.id, utente: 'bruno', stato: 'letto', voto: 5 });
+  let carla: Dispositivo;
+  /** Tutto ciò che su GitHub appartiene a Bruno, byte per byte. */
+  const diBrunoSuGitHub = () =>
+    Object.fromEntries(
+      Object.keys(finto.file)
+        .filter((f) => f.includes('bruno') || f.includes(diBruno.id))
+        .map((f) => [f, [...(finto.byte(f) ?? [])]]),
+    );
+  const tutti = () => [telefono, amico, carla, telefono, computer, amico, carla];
+
+  beforeEach(async () => {
+    carla = new Dispositivo(finto, 'carla');
+    await amico.archivio.salva('libri', diBruno);
+    await amico.archivio.salvaCopertina(diBruno.id, jpeg(9));
+    await amico.archivio.salva('letture', suaLettura);
+    await condiviso(4);
+    for (const d of tutti()) await d.sincronizza();
+  });
+
+  it('modificare, ricoprire o cancellare un mio libro non cambia un byte di quelli degli altri', async () => {
+    // Anna e Carla hanno lo stesso libro di Bruno: sono tre libri diversi.
+    await telefono.archivio.copiaLibro(diBruno.id, { stato: 'letto' });
+    const { libro: diCarla } = await carla.archivio.copiaLibro(diBruno.id, { stato: 'letto' });
+    for (const d of tutti()) await d.sincronizza();
+    const prima = diBrunoSuGitHub();
+    expect(Object.keys(prima)).toHaveLength(4);
+    const suoCarla = finto.file[`libri/${diCarla.id}.json`];
+
+    const [mio] = (await telefono.archivio.elenca('libri')).dati.filter(
+      (l) => l.creatoDa === 'anna' && l.copiaDi,
+    );
+    if (!mio) throw new Error('manca');
+    await telefono.archivio.salva('libri', modificaLibro(mio, { titolo: 'Corretto' }, 'anna'));
+    await telefono.archivio.salvaCopertina(mio.id, jpeg(77));
+    for (const d of tutti()) await d.sincronizza();
+    expect(diBrunoSuGitHub()).toEqual(prima);
+    await telefono.archivio.cancellaLibro(mio.id);
+    for (const d of tutti()) await d.sincronizza();
+    expect(finto.file).not.toHaveProperty([`libri/${mio.id}.json`]);
+    expect(diBrunoSuGitHub()).toEqual(prima);
+    expect(finto.file[`libri/${diCarla.id}.json`]).toBe(suoCarla);
+    expect(await amico.titolo(diBruno.id)).toBe('Mare interno');
+  });
+
+  it('una copia sopravvive alla cancellazione dell’originale, copertina compresa', async () => {
+    const { libro: copia, lettura } = await telefono.archivio.copiaLibro(diBruno.id, {
+      stato: 'in-lettura',
+    });
+    // Bruno cancella prima ancora che la copia sia partita, e che l'immagine sia mai stata qui.
+    expect(await telefono.archivio.leggiCopertina(diBruno.id)).toBeNull();
+    await amico.archivio.cancellaLibro(diBruno.id);
+    await amico.sincronizza();
+    const richieste = finto.richieste.length;
+    for (const d of tutti()) await d.sincronizza();
+    expect(Object.keys(diBrunoSuGitHub())).toEqual(['utenti/bruno.json']);
+    expect(finto.richieste.slice(richieste)).not.toContain('POST /git/blobs');
+    expect([...(finto.byte(`copertine/${copia.id}.jpg`) ?? [])]).toEqual([
+      ...new Uint8Array(await jpeg(9).arrayBuffer()),
+    ]);
+    for (const d of [telefono, computer, amico, carla]) {
+      expect(await d.archivio.leggi('libri', copia.id)).toEqual(copia);
+      expect(await d.archivio.leggi('letture', lettura.id)).toEqual(lettura);
+      expect(await d.conteggi()).toEqual({ daInviare: 0, conflitti: 0, soloQui: 0 });
+    }
+    // Copiando la copia resta scritto il primo libro, anche se non c'è più.
+    const seconda = await carla.archivio.copiaLibro(copia.id, { stato: 'da-leggere' });
+    expect(seconda.libro.copiaDi).toBe(diBruno.id);
+  });
+
+  it('una copia annullata prima o dopo l’invio non lascia nulla', async () => {
+    for (const inviata of [false, true]) {
+      const prima = { ...finto.file };
+      const { libro: copia } = await telefono.archivio.copiaLibro(diBruno.id, { stato: 'letto' });
+      if (inviata) await telefono.sincronizza();
+      await telefono.archivio.cancellaLibro(copia.id);
+      for (const d of tutti()) await d.sincronizza();
+      expect(finto.file).toEqual(prima);
+      expect(await telefono.conteggi()).toEqual({ daInviare: 0, conflitti: 0, soloQui: 0 });
+    }
+  });
+
+  it('una modifica ai libri altrui forzata nell’archivio non parte', async () => {
+    const prima = { ...finto.file };
+    const forza = (campi: object, cancellato: boolean) =>
+      telefono.deposito.transazione('scrittura', async (t) => {
+        const voce = await t.libri.leggi(diBruno.id);
+        const foto = await t.copertine.leggi(diBruno.id);
+        const lettura = await t.letture.leggi(suaLettura.id);
+        if (!voce || !foto || !lettura) throw new Error('manca');
+        const stato = { modificato: true, cancellato };
+        await t.libri.scrivi({ ...voce, dati: { ...diBruno, ...campi }, ...stato });
+        await t.letture.scrivi({ ...lettura, dati: { ...suaLettura, voto: 1 }, ...stato });
+        await t.copertine.scrivi({ ...foto, dati: new Uint8Array([0xff, 0xd8]), ...stato });
+      });
+    // Nemmeno scrivendoci sopra il proprio nome.
+    for (const campi of [{ titolo: 'Preso' }, { titolo: 'Preso', creatoDa: 'anna' }]) {
+      for (const cancellato of [false, true]) {
+        await forza(campi, cancellato);
+        await telefono.sincronizza();
+        expect(finto.file).toEqual(prima);
+        expect(await telefono.conteggi()).toEqual({ daInviare: 0, conflitti: 0, soloQui: 2 });
+      }
+    }
+    // Appena Bruno cambia qualcosa, vale di nuovo ciò che ha scritto lui.
+    await amico.archivio.salva('libri', modificaLibro(diBruno, { pagine: 7 }, 'bruno'));
+    await amico.archivio.salvaCopertina(diBruno.id, jpeg(10));
+    await amico.sincronizza();
+    await telefono.sincronizza();
+    expect(await telefono.archivio.leggi('libri', diBruno.id)).toMatchObject({
+      titolo: 'Mare interno',
+      creatoDa: 'bruno',
+      pagine: 7,
+    });
+  });
+
+  it('un libro che non dice di chi è si segnala, e non diventa di nessuno', async () => {
+    const orfano = creaLibro({ titolo: 'Orfano' }, null);
+    finto.scriviAMano({ [`libri/${orfano.id}.json`]: scriviJson('libri', orfano) });
+    await telefono.sincronizza();
+    expect((await telefono.locale.stato())?.scarti).toEqual([
+      { percorso: `libri/${orfano.id}.json`, motivo: 'Il libro non dice di chi è.' },
+    ]);
+    expect(await telefono.titolo(orfano.id)).toBeUndefined();
   });
 });
 
@@ -302,8 +433,7 @@ describe('ricezione', () => {
   });
 
   it('le copertine si scaricano solo quando servono, poi restano', async () => {
-    await telefono.archivio.salvaCopertina(libro.id, jpeg(7));
-    await condiviso();
+    await condiviso(7);
     expect(await amico.archivio.leggiCopertina(libro.id)).toBeNull();
     const sha = await amico.locale.copertinaMancante(libro.id);
     if (!sha) throw new Error('manca');
@@ -379,15 +509,29 @@ describe('invio', () => {
     expect((await telefono.conteggi()).daInviare).toBe(1);
   });
 
-  it('non invia mai i file di altre persone, nemmeno importati da una copia', async () => {
+  it('non invia mai i file di altre persone, comunque siano arrivati nell’archivio', async () => {
+    const suo = creaLibro({ titolo: 'Di Bruno', copertina: true }, 'bruno');
+    const sua = creaLettura({ libroId: suo.id, utente: 'bruno', stato: 'letto' });
     await telefono.archivio.salva('libri', libro);
-    const sua = creaLettura({ libroId: libro.id, utente: 'bruno', stato: 'letto' });
-    await telefono.archivio.salva('letture', sua);
-    await telefono.archivio.salva('utenti', creaUtente('bruno', 'Bruno'));
+    // Come se prima questo telefono lo avesse usato lui.
+    const nuova = { base: null, modificato: true, cancellato: false };
+    await telefono.deposito.transazione('scrittura', async (t) => {
+      await t.libri.scrivi({ id: suo.id, dati: suo, ...nuova });
+      await t.letture.scrivi({ id: sua.id, dati: sua, ...nuova });
+      await t.utenti.scrivi({ id: 'bruno', dati: creaUtente('bruno', 'Bruno'), ...nuova });
+      const dati = new Uint8Array(await jpeg(1).arrayBuffer());
+      await t.copertine.scrivi({ id: suo.id, dati, ...nuova });
+    });
     await telefono.sincronizza();
-    expect(Object.keys(datiRemoti())).toEqual([`libri/${libro.id}.json`, 'utenti/anna.json']);
-    expect(await telefono.conteggi()).toEqual({ daInviare: 0, conflitti: 0, soloQui: 2 });
+    expect(Object.keys(finto.file)).toEqual([
+      'README.md',
+      `libri/${libro.id}.json`,
+      'schema.json',
+      'utenti/anna.json',
+    ]);
+    expect(await telefono.conteggi()).toEqual({ daInviare: 0, conflitti: 0, soloQui: 3 });
     expect(await telefono.archivio.leggi('letture', sua.id)).toEqual(sua);
+    expect(await telefono.archivio.leggiCopertina(suo.id)).not.toBeNull();
   });
 
   it('riceve e riprova se il ramo avanza, fino a cinque volte', async () => {

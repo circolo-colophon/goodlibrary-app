@@ -180,8 +180,8 @@ export const pulita = <D, B>(id: string, dati: D, base: B): Voce<D, B> => ({
 /**
  * Riga dopo aver visto `remoto`, che è `null` se il file non c'è più. `undefined`: nessuna riga.
  *
- * `mio` dice se questo dispositivo può inviare modifiche a quell'oggetto. Per le letture degli
- * altri vale sempre ciò che c'è su GitHub.
+ * `mio` dice se questo dispositivo può inviare modifiche a quell'oggetto. Per ciò che è degli altri
+ * vale sempre quello che c'è su GitHub.
  */
 export function allinea<T extends Tipo>(
   tipo: T,
@@ -232,14 +232,21 @@ export function lapide<T extends Tipo>(tipo: T, voce: VoceDati<T>): VoceDati<T> 
 /**
  * Come `allinea`, per una copertina: qui non c'è nulla da fondere, conta solo quale immagine è.
  * Se il libro era cancellato qui e altrove è cambiata la copertina, questa torna: il chiamante
- * ripristina anche il libro.
+ * ripristina anche il libro. Per i libri degli altri, come in `allinea`, vale ciò che c'è su GitHub.
  */
 export function allineaCopertina(
   id: string,
   voce: VoceCopertina | undefined,
   sha: string | null,
+  mia = true,
 ): VoceCopertina | undefined {
   if (!voce) return sha ? pulita(id, null, { sha }) : undefined;
+  if (!mia && voce.modificato) {
+    // Di chi usava prima questo dispositivo: si tiene finché su GitHub non cambia nulla.
+    const nota = voce.base && !voce.base.tolta ? voce.base.sha : null;
+    if (sha === nota) return voce;
+    return sha ? pulita(id, null, { sha }) : undefined;
+  }
   const { conflitto: _, ...senza } = voce;
   if (!sha) {
     const base = voce.base && { ...voce.base, tolta: true };

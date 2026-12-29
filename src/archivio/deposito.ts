@@ -29,7 +29,7 @@ export type VoceCopertina = Voce<Uint8Array<ArrayBuffer> | null, BaseCopertina>;
 
 export interface BaseCopertina {
   sha: string;
-  /** Non è più nel ramo, ma resta nella cronologia di git: per rimetterla basta lo SHA. */
+  /** Con questo nome non è nel ramo, ma git la conosce già: per metterla basta lo SHA. */
   tolta?: boolean | undefined;
 }
 

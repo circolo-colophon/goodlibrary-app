@@ -42,6 +42,11 @@
   margin: 0;
 }
 
+/* Nell'elenco i link non sono sottolineati, ma questo sta in mezzo a del testo. */
+.diario .anch-io a {
+  text-decoration: underline;
+}
+
 .anch-io .azioni {
   margin: 0.5rem 0 0;
 }

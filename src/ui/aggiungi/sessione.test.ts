@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Archivio, REGISTRO } from '../../archivio/archivio';
 import { DepositoMemoria } from '../../archivio/depositoMemoria';
+import { ACCESSO } from '../../archivio/identita';
 import { type Angoli, giraAngoli, RIENTRATI, sposta } from '../../dominio/prospettiva';
 import type { TipoFoto } from '../../estrazione/tipi';
 import { Lettore } from '../../ocr/lettore';
@@ -82,6 +83,7 @@ const letta = (s: Sessione, tipo: TipoFoto) =>
 
 beforeEach(() => {
   archivio = new Archivio(new DepositoMemoria());
+  void archivio.scriviMeta(ACCESSO, { login: 'anna' });
   letture = [];
   rotazione = 0;
   rompi = null;

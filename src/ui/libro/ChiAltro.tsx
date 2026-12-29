@@ -1,0 +1,41 @@
+import type { Lettura, Libro } from '../../dominio/schemi';
+import { indirizzoLibro } from '../rotte';
+import { RecensioneDi } from './Recensione';
+import { Etichette, riassunto } from './riassunto';
+
+/** Lo stesso libro nella libreria di un amico, con le sue letture dalla più recente. */
+export interface DiAmico {
+  libro: Libro;
+  nome: string;
+  letture: Lettura[];
+}
+
+/** Chi altro ha questo libro e come gli è andata: si legge soltanto. */
+export function ChiAltro({ amici }: { amici: DiAmico[] }) {
+  if (!amici.length) return null;
+  return (
+    <section aria-labelledby="chi-altro" className="letture-amici">
+      <h2 id="chi-altro">Chi altro ce l’ha</h2>
+      {amici.map(({ libro, nome, letture }) => (
+        <section key={libro.id} aria-label={nome}>
+          <h3>
+            <a href={indirizzoLibro(libro.id)}>{nome}</a>
+          </h3>
+          <LettureDi nome={nome} letture={letture} />
+        </section>
+      ))}
+    </section>
+  );
+}
+
+/** Le letture di un amico, in sola lettura. */
+export function LettureDi({ nome, letture }: { nome: string; letture: Lettura[] }) {
+  if (!letture.length) return <p>Non ha detto a che punto è.</p>;
+  return letture.map((lettura) => (
+    <div key={lettura.id} className="riga-lettura">
+      <p>{riassunto(lettura)}</p>
+      <Etichette etichette={lettura.etichette} />
+      <RecensioneDi nome={nome} lettura={lettura} />
+    </div>
+  ));
+}

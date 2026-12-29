@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { CambioCopertina } from '../../archivio/archivio';
-import { autoreCopertina, conCopertina, giaDritta, modificaLibro } from '../../dominio/crea';
+import { conCopertina, giaDritta, modificaLibro } from '../../dominio/crea';
 import { FOTO_INTERA } from '../../dominio/prospettiva';
 import type { Libro } from '../../dominio/schemi';
+import { eMio } from '../../dominio/stesso';
 import { EditorCopertina } from '../copertina/EditorCopertina';
 import { cercaBordi, ricavaCopertina } from '../copertina/elabora';
 import { RITOCCO_INIZIALE, type Ritocco } from '../copertina/ritocco';
@@ -25,13 +26,13 @@ interface Voce {
 }
 interface Saltata {
   libro: Libro;
-  motivo: 'dritta' | 'altri' | 'assente';
+  motivo: 'dritta' | 'assente';
 }
 interface Applicate {
   /** Il libro com'era, con le due immagini: serve per annullare. */
   voci: { libro: Libro; cambio: CambioCopertina }[];
   strette: Libro[];
-  /** Cambiate da qualcun altro mentre si guardava la griglia. */
+  /** Cambiate da un altro dispositivo mentre si guardava la griglia. */
   intoccate: number;
 }
 
@@ -70,7 +71,7 @@ async function esamina(libro: Libro): Promise<Voce | null> {
 
 /** Raddrizza insieme le copertine salvate quando l'app conservava ancora la foto intera. */
 export function Raddrizza() {
-  const { login, fase } = useSync();
+  const { io, fase } = useSync();
   const pronto = fase !== 'avvio';
   const [giro, setGiro] = useState(0);
   const [voci, setVoci] = useState<Voce[]>([]);
@@ -92,18 +93,12 @@ export function Raddrizza() {
       setCerco({ fatte: 0, totali: 0 });
       const { dati } = await archivio.elenca('libri');
       const libri = dati
-        .filter(({ copertina }) => copertina)
+        .filter((libro) => libro.copertina && eMio(libro, io))
         .sort((a, b) => inOrdine(a.titolo, b.titolo));
-      const motivo = (libro: Libro): Saltata['motivo'] | null => {
-        const autore = autoreCopertina(libro);
-        if (giaDritta(libro)) return 'dritta';
-        return autore !== null && autore !== login ? 'altri' : null;
-      };
-      const daSaltare = libri.flatMap((libro) => {
-        const perche = motivo(libro);
-        return perche ? [{ libro, motivo: perche }] : [];
-      });
-      const daVedere = libri.filter((libro) => !motivo(libro));
+      const daSaltare: Saltata[] = libri
+        .filter(giaDritta)
+        .map((libro) => ({ libro, motivo: 'dritta' }));
+      const daVedere = libri.filter((libro) => !giaDritta(libro));
       const trovate: Voce[] = [];
       // Una alla volta: sul telefono aprire molte immagini insieme riempie la memoria.
       for (const [fatte, libro] of daVedere.entries()) {
@@ -126,7 +121,7 @@ export function Raddrizza() {
     return () => {
       attiva = false;
     };
-  }, [pronto, login, giro]);
+  }, [pronto, io, giro]);
 
   const cambia = (id: string, parte: Partial<Voce>) =>
     setVoci((v) => v.map((voce) => (voce.libro.id === id ? { ...voce, ...parte } : voce)));
@@ -160,7 +155,7 @@ export function Raddrizza() {
       const cambi = scelte.flatMap(({ libro, prima, dopo }) =>
         dopo ? [{ id: libro.id, da: prima, a: dopo.jpeg }] : [],
       );
-      const prima = await archivio.cambiaCopertine(cambi, (l) => conCopertina(l, true, login));
+      const prima = await archivio.cambiaCopertine(cambi, (l) => conCopertina(l, true, io));
       const riuscite = new Map(prima.map((libro) => [libro.id, libro]));
       ricorda({
         voci: cambi.flatMap((cambio) => {
@@ -182,7 +177,7 @@ export function Raddrizza() {
         fatte.map(({ cambio: { id, da, a } }) => ({ id, da: a, a: da })),
         (libro) => {
           const { copertinaDa, copertinaDritta } = comeErano.get(libro.id) ?? libro;
-          return modificaLibro(libro, { copertinaDa, copertinaDritta }, login);
+          return modificaLibro(libro, { copertinaDa, copertinaDritta }, io);
         },
       );
       ricorda(null);
@@ -356,7 +351,6 @@ function Fatto({
 
 const MOTIVI: Record<Saltata['motivo'], string> = {
   dritta: 'Già raddrizzate',
-  altri: 'Messe da altri',
   assente: 'Non ancora su questo dispositivo',
 };
 
@@ -373,10 +367,7 @@ function Saltate({
   return (
     <details className="scheda">
       <summary>{quante(saltate.length)} da parte</summary>
-      <p className="nota">
-        Non si toccano da sole. Le copertine sono in comune: cambiando quella messa da un amico,
-        cambia per tutti.
-      </p>
+      <p className="nota">Non si toccano da sole.</p>
       {(Object.keys(MOTIVI) as Saltata['motivo'][]).map((motivo) => {
         const queste = saltate.filter((s) => s.motivo === motivo);
         if (!queste.length) return null;

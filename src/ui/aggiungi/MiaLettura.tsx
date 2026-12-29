@@ -6,12 +6,12 @@ import type { Salvato } from './sessione';
 
 /** Si chiede quando il libro è già salvato: chi non vuole rispondere non perde tempo. */
 export function MiaLettura({ salvato, errore }: { salvato: Salvato; errore: string | null }) {
-  const { login } = useSync();
+  const { io } = useSync();
   const { lettura } = salvato;
   return (
     <section aria-labelledby="mia-lettura" className="modulo">
       <h2 id="mia-lettura">La tua lettura</h2>
-      {login ? (
+      {io ? (
         <>
           <label>
             A che punto sei (facoltativo)
@@ -19,7 +19,7 @@ export function MiaLettura({ salvato, errore }: { salvato: Salvato; errore: stri
               value={lettura?.stato ?? ''}
               onChange={(evento) => {
                 const stato = STATI.find((s) => s === evento.target.value) ?? null;
-                void sessione.valuta(stato, lettura?.voto ?? null, login);
+                void sessione.valuta(stato, lettura?.voto ?? null, io);
               }}
             >
               <option value="">Non lo indico</option>
@@ -33,7 +33,7 @@ export function MiaLettura({ salvato, errore }: { salvato: Salvato; errore: stri
           {lettura && (
             <SceltaVoto
               voto={lettura.voto}
-              scegli={(voto) => void sessione.valuta(lettura.stato, voto, login)}
+              scegli={(voto) => void sessione.valuta(lettura.stato, voto, io)}
             />
           )}
           <p className="nota">Si salva appena scegli.</p>

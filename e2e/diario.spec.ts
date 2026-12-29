@@ -40,7 +40,12 @@ const LIBRI: LibroFinto[] = [
     titolo: 'Lasciato a metà',
     lettura: { stato: 'abbandonato', fine: '2026-03-01', voto: 1 },
   },
-  { id: 'di-bea-ffffff', titolo: 'Solo di Bea', diBea: { stato: 'letto', fine: '2026-01-01' } },
+  {
+    id: 'di-bea-ffffff',
+    titolo: 'Solo di Bea',
+    creatoDa: 'bea',
+    diBea: { stato: 'letto', fine: '2026-01-01' },
+  },
 ];
 
 const numero = (pagina: Page, nome: string) =>

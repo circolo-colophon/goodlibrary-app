@@ -1,6 +1,6 @@
 /** Che cosa dire quando non c'è ancora nulla da raccontare. */
-export function SenzaLetture({ login }: { login: string | null }) {
-  return login ? (
+export function SenzaLetture({ io }: { io: string | null }) {
+  return io ? (
     <p>
       Non hai ancora finito nessun libro. Quando ne segni uno come letto, lo trovi qui.{' '}
       <a href="#/libri">Vai alla libreria</a>

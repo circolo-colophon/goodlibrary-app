@@ -45,6 +45,19 @@ describe('collegamento', () => {
     expect(indicatore()).toBe('Aggiornato');
   });
 
+  it('i libri aggiunti prima di collegarsi diventano miei e partono', async () => {
+    const prima = creaLibro({ titolo: 'Prima di tutto' }, null);
+    await archivio.salva('libri', prima);
+    await servizio.collega(finto.invita({ login: 'anna' }));
+    await servizio.sincronizza();
+    expect(JSON.parse(finto.file[`libri/${prima.id}.json`] ?? '')).toMatchObject({
+      creatoDa: 'anna',
+      modificatoDa: 'anna',
+      modificatoIl: prima.modificatoIl,
+    });
+    expect(servizio.leggiStato().conteggi).toEqual({ daInviare: 0, conflitti: 0, soloQui: 0 });
+  });
+
   it('scollegarsi cancella il token e tiene i libri', async () => {
     await servizio.collega(finto.invita({ login: 'anna' }));
     await servizio.sincronizza();
@@ -56,6 +69,9 @@ describe('collegamento', () => {
     await servizio.sincronizza();
     expect(finto.richieste).toEqual([]);
     expect((await archivio.elenca('libri')).dati).toHaveLength(1);
+    // I libri restano suoi, e si possono ancora modificare.
+    expect(servizio.leggiStato()).toMatchObject({ login: null, io: 'anna' });
+    await archivio.salva('libri', creaLibro({ titolo: 'Da scollegata' }, 'anna'));
   });
 });
 

@@ -48,7 +48,6 @@ test('da una foto storta si salva una copertina dritta, e si può annullare', as
   await apriLibreria(page, sito, LIBRI, { rotta: `#/libri/${FARO}` });
   const prima = await salvata(page, FARO);
   await pulsante(page, 'Cambia immagine').click();
-  await expect(page.getByText(/l’ha messa/)).toHaveCount(0);
   await scegli(page, await fotoStorta(page));
   await expect(page.getByText('Non ho trovato i bordi')).toHaveCount(0);
   await pulsante(page, 'Salva la copertina').click();
@@ -152,7 +151,7 @@ test('un’immagine incollata diventa la copertina, poi si toglie e torna il car
 
   await pulsante(page, 'Cambia immagine').click();
   await pulsante(page, 'Togli la copertina').click();
-  await expect(page.getByText('Togliere la copertina per tutti?')).toBeVisible();
+  await expect(page.getByText('Togliere la copertina?')).toBeVisible();
   await pulsante(page, 'Sì, togli').click();
   await expect(cartoncino).toBeVisible();
   expect(await salvata(page, PAROLA)).toMatchObject({
@@ -164,7 +163,7 @@ test('un’immagine incollata diventa la copertina, poi si toglie e torna il car
   expect((await salvata(page, PAROLA)).immagine).toEqual(messa);
 });
 
-test('prima di cambiare la copertina di un amico si avvisa; quelle salvate si ritoccano', async ({
+test('una copertina salvata si ritocca, anche se la aveva messa un altro', async ({
   page,
   sito,
 }) => {
@@ -173,7 +172,6 @@ test('prima di cambiare la copertina di un amico si avvisa; quelle salvate si ri
   );
   await apriLibreria(page, sito, libri, { rotta: `#/libri/${FARO}` });
   await pulsante(page, 'Cambia immagine').click();
-  await expect(page.getByText(/^Questa copertina l’ha messa Bea\. È in comune/)).toBeVisible();
   await pulsante(page, 'Ritocca questa').click();
   // Parte dall'immagine intera: 400 x 600.
   await expect.poll(() => proporzione(page).catch(() => 0)).toBeCloseTo(2 / 3, 2);

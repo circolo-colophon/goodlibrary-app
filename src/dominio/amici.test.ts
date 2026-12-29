@@ -1,17 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { amiciDi, attivita } from './amici';
-import { creaLettura, creaLibro, creaUtente, modificaLettura } from './crea';
+import {
+  copiaLibro,
+  creaLettura,
+  creaLibro,
+  creaUtente,
+  modificaLettura,
+  modificaLibro,
+} from './crea';
 import type { Lettura, Libro } from './schemi';
 
 const libro = (titolo: string, da: string | null = 'anna') => creaLibro({ titolo }, da);
-const [faro, mare, neve, sale] = ['Faro', 'Mare', 'Neve', 'Sale'].map((t) => libro(t)) as [
+const [faro, mare, neve, sale] = ['Faro', 'Mare', 'Neve', 'Sale'].map((t) => libro(t, 'bea')) as [
   Libro,
   Libro,
   Libro,
   Libro,
 ];
-const diBea = libro('Treno', 'bea');
-const LIBRI = [faro, mare, neve, sale, diBea];
+const vento = libro('Vento', 'carlo');
+const mio = libro('Mio');
+const LIBRI = [faro, mare, neve, sale, vento, mio];
 const lettura = (
   di: Libro,
   utente: string,
@@ -24,33 +32,26 @@ const inBreve = (letture: Lettura[]) =>
   );
 
 describe('amiciDi', () => {
-  it('raccoglie i libri di ognuno e quelli in comune con me', () => {
-    const letture = [
-      lettura(faro, 'bea'),
-      lettura(faro, 'bea', { stato: 'da-leggere' }),
-      lettura(mare, 'carlo'),
-      lettura(diBea, 'anna'),
-    ];
-    const utenti = [
-      creaUtente('bea', 'Zoe'),
-      creaUtente('anna'),
-      creaUtente('dino', 'Dino', [neve.id]),
-    ];
-    const amici = amiciDi(LIBRI, letture, utenti, 'anna');
+  it('ognuno ha solo i suoi libri; in comune quelli che ho anch’io', () => {
+    const copia = copiaLibro(faro, false, 'anna');
+    const rinominata = modificaLibro(copiaLibro(vento, false, 'anna'), { titolo: 'Altro' }, 'anna');
+    const libri = [...LIBRI, copia, rinominata, libro('mare!', 'dino')];
+    const utenti = [creaUtente('bea', 'Zoe'), creaUtente('anna'), creaUtente('dino', 'Dino')];
+    const amici = amiciDi(libri, [lettura(mio, 'anna')], utenti, 'anna');
     expect(amici.map((a) => [a.nome, a.libri.map((l) => l.titolo), a.inComune])).toEqual([
-      ['carlo', ['Mare'], 1],
-      ['Dino', ['Neve'], 1],
-      ['Zoe', ['Faro', 'Treno'], 2],
+      ['carlo', ['Vento'], 1],
+      ['Dino', ['mare!'], 0],
+      ['Zoe', ['Faro', 'Mare', 'Neve', 'Sale'], 1],
     ]);
+    // Visto da un altro: la mia libreria è una come le altre.
+    const daBea = amiciDi(libri, [], utenti, 'bea');
+    expect(daBea.find((a) => a.login === 'anna')?.libri).toEqual([mio, copia, rinominata]);
   });
 
-  it('non conta in comune un libro che non è mio', () => {
-    const [bea] = amiciDi(LIBRI, [], [creaUtente('bea')], 'anna');
-    expect(bea).toMatchObject({ libri: { length: 1 }, inComune: 0 });
-  });
-
-  it('da soli non ci sono amici, nemmeno se un libro l’ha inserito chi non c’è più', () => {
-    expect(amiciDi(LIBRI, [lettura(faro, 'anna')], [creaUtente('anna')], 'anna')).toEqual([]);
+  it('chi non ha ancora libri c’è lo stesso, io no', () => {
+    const utenti = [creaUtente('anna'), creaUtente('bea')];
+    expect(amiciDi([mio], [], utenti, 'anna')).toMatchObject([{ login: 'bea', libri: [] }]);
+    expect(amiciDi([mio], [], [creaUtente('anna')], 'anna')).toEqual([]);
   });
 });
 
@@ -59,16 +60,18 @@ describe('attivita', () => {
     expect(
       inBreve([
         lettura(faro, 'bea', { inizio: '2026-02-01', fine: '2026-03-05' }),
-        lettura(mare, 'carlo', { stato: 'abbandonato', fine: '2026-03' }),
+        lettura(vento, 'carlo', { stato: 'abbandonato', fine: '2026-03' }),
         lettura(neve, 'bea', { stato: 'in-lettura', inizio: '2026-04-01' }),
         lettura(sale, 'bea', { stato: 'da-leggere' }),
-        lettura(sale, 'anna', { fine: '2026-05-01' }),
-        lettura(libro('Non più in libreria'), 'bea', { fine: '2026-05-01' }),
+        lettura(mio, 'anna', { fine: '2026-05-01' }),
+        // Il libro non è suo: una lettura così non dovrebbe esistere.
+        lettura(vento, 'bea', { fine: '2026-05-01' }),
+        lettura(libro('Non più in libreria', 'bea'), 'bea', { fine: '2026-05-01' }),
       ]),
     ).toEqual([
       'bea iniziato Neve 2026-04-01',
       'bea finito Faro 2026-03-05',
-      'carlo abbandonato Mare 2026-03',
+      'carlo abbandonato Vento 2026-03',
       'bea iniziato Faro 2026-02-01',
     ]);
   });

@@ -1,46 +1,43 @@
 import { oggi } from './date';
 import type { Lettura, Libro, Utente } from './schemi';
+import { eMio, trovaStesso } from './stesso';
 
-/** Un'altra persona che usa la stessa libreria. */
+/** Un'altra persona, con la sua libreria. */
 export interface Amico {
   login: string;
   nome: string;
-  /** I suoi: quelli che ha inserito, segnato o che ha in casa. */
   libri: Libro[];
-  /** Quanti di questi sono anche miei, con la stessa regola. */
+  /** Quanti di questi li ho anch'io, nella mia libreria. */
   inComune: number;
 }
 
-/** Tutti tranne `io`, in ordine di nome. Chi ha solo letture, senza profilo, si chiama col login. */
+/** Tutti tranne `io`, in ordine di nome. Chi non ha un profilo si chiama col login. */
 export function amiciDi(
   libri: Libro[],
   letture: Lettura[],
   utenti: Utente[],
   io: string | null,
 ): Amico[] {
-  const suoi = new Map<string, Set<string>>();
-  const segna = (login: string | null, id: string) => {
-    if (login) suoi.set(login, (suoi.get(login) ?? new Set()).add(id));
-  };
-  for (const { creatoDa, id } of libri) segna(creatoDa, id);
-  for (const { utente, libroId } of letture) segna(utente, libroId);
-  for (const { login, copie } of utenti) for (const id of copie) segna(login, id);
-
   const nomi = new Map(utenti.map(({ login, nome }) => [login, nome]));
-  // Chi ha solo inserito un libro e poi se n'è andato non è un amico da mostrare.
-  const persone = new Set([...nomi.keys(), ...letture.map(({ utente }) => utente)]);
-  const miei = (io && suoi.get(io)) || new Set<string>();
-  return [...persone]
-    .filter((login) => login !== io)
-    .map((login) => {
-      const sue = libri.filter(({ id }) => suoi.get(login)?.has(id));
-      return {
-        login,
-        nome: nomi.get(login) ?? login,
-        libri: sue,
-        inComune: sue.filter(({ id }) => miei.has(id)).length,
-      };
-    })
+  const perPersona = new Map<string, Libro[]>();
+  for (const login of [...nomi.keys(), ...letture.map(({ utente }) => utente)]) {
+    perPersona.set(login, []);
+  }
+  for (const libro of libri) {
+    if (!libro.creatoDa) continue;
+    const suoi = perPersona.get(libro.creatoDa);
+    if (suoi) suoi.push(libro);
+    else perPersona.set(libro.creatoDa, [libro]);
+  }
+  const miei = trovaStesso(libri.filter((libro) => eMio(libro, io)));
+  return [...perPersona]
+    .filter(([login]) => login !== io)
+    .map(([login, suoi]) => ({
+      login,
+      nome: nomi.get(login) ?? login,
+      libri: suoi,
+      inComune: suoi.filter((libro) => miei(libro).length > 0).length,
+    }))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'it') || (a.login < b.login ? -1 : 1));
 }
 
@@ -70,7 +67,8 @@ export function attivita(libri: Libro[], letture: Lettura[], io: string | null):
   const tutte: (Attivita & { quando: string })[] = [];
   for (const lettura of letture) {
     const libro = perId.get(lettura.libroId);
-    if (!libro || lettura.utente === io || lettura.stato === 'da-leggere') continue;
+    if (!libro || libro.creatoDa !== lettura.utente) continue;
+    if (lettura.utente === io || lettura.stato === 'da-leggere') continue;
     const { stato, inizio, fine } = lettura;
     const sue: { fatto: Fatto; data: string | null }[] = [];
     if (inizio || stato === 'in-lettura') sue.push({ fatto: 'iniziato', data: inizio });

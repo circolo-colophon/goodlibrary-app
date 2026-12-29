@@ -24,7 +24,7 @@ test('i dati restano dopo la chiusura e riapertura del browser', async ({
     await pagina.goto(banco.url);
     const scritto = await pagina.evaluate(async () => {
       const { apri, creaLibro } = window.banco;
-      const libro = creaLibro({ titolo: 'Il faro di carta', generi: ['Romanzo'] }, 'anna');
+      const libro = creaLibro({ titolo: 'Il faro di carta', generi: ['Romanzo'] }, null);
       const tela = document.createElement('canvas');
       const foto = await new Promise<Blob | null>((fatto) => tela.toBlob(fatto, 'image/jpeg'));
       if (!foto) throw new Error('canvas');
@@ -56,43 +56,46 @@ test('le regole dell’archivio valgono anche su IndexedDB', async ({ page, banc
   const esito = await page.evaluate(async () => {
     const { apri, creaLettura, creaLibro, creaUtente, esporta, importa } = window.banco;
     const archivio = apri('uno');
-    const libro = creaLibro({ titolo: 'Condiviso' }, 'anna');
+    // Il telefono passa da Bruno ad Anna: nell'archivio ci sono i dati di tutti e due.
+    const foto = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 2, 5, 0xff, 0xd9])]);
+    await archivio.scriviMeta('accesso', { login: 'bruno' });
+    const suo = creaLibro({ titolo: 'Mare', copertina: true }, 'bruno');
+    const sua = creaLettura({ libroId: suo.id, utente: 'bruno', stato: 'letto' });
+    await archivio.salva('libri', suo);
+    await archivio.salva('letture', sua);
+    await archivio.salvaCopertina(suo.id, foto);
+
+    await archivio.scriviMeta('accesso', { login: 'anna' });
+    const libro = creaLibro({ titolo: 'Il faro' }, 'anna');
     const mia = creaLettura({ libroId: libro.id, utente: 'anna', stato: 'letto' });
-    const sua = creaLettura({ libroId: libro.id, utente: 'bruno', stato: 'letto' });
     await archivio.salva('libri', libro);
     await archivio.salva('letture', mia);
-    await archivio.salva('letture', sua);
     await archivio.salva('utenti', creaUtente('anna', 'Anna', [libro.id]));
+    const rifiuto = await archivio.cancellaLibro(suo.id).catch((e: Error) => e.name);
+    const copia = await archivio.copiaLibro(suo.id, { stato: 'da-leggere' });
 
-    const rifiuto = await archivio.cancellaLibro(libro.id, 'anna').catch((e: Error) => e.name);
-    const intatte = (await archivio.elenca('letture')).dati.length;
-
-    const copia = await esporta(archivio);
+    const { zip } = await esporta(archivio);
     const altro = apri('due');
-    const importati = await importa(altro, copia.zip);
-    const uguali =
-      JSON.stringify(await altro.elenca('letture')) ===
-      JSON.stringify(await archivio.elenca('letture'));
+    await altro.scriviMeta('accesso', { login: 'anna' });
+    const importati = await importa(altro, zip);
 
-    await archivio.cancellaLettura(sua.id);
-    await archivio.cancellaLibro(libro.id, 'anna');
+    await archivio.cancellaLibro(libro.id);
     return {
       rifiuto,
-      intatte,
       importati,
-      uguali,
-      rimasti: (await archivio.elenca('libri')).dati.length,
-      segnate: (await archivio.voci('letture')).filter((voce) => voce.cancellato).length,
+      copiata: (await altro.leggiCopertina(copia.libro.id))?.size,
+      rimasti: (await archivio.elenca('libri')).dati.map((l) => `${l.titolo} ${l.creatoDa}`).sort(),
+      letture: (await archivio.elenca('letture')).dati.length,
       copie: (await archivio.leggi('utenti', 'anna'))?.copie,
     };
   });
   expect(esito).toEqual({
-    rifiuto: 'ErroreLibroInUso',
-    intatte: 2,
-    importati: { aggiunti: 4, uguali: 0, diversi: [], scartati: [] },
-    uguali: true,
-    rimasti: 0,
-    segnate: 2,
+    rifiuto: 'ErroreNonTuo',
+    // Due libri, due letture, una copertina e il profilo: nulla di Bruno.
+    importati: { aggiunti: 6, uguali: 0, diversi: [], scartati: [] },
+    copiata: 9,
+    rimasti: ['Mare anna', 'Mare bruno'],
+    letture: 2,
     copie: [],
   });
   expect(raccolti).toEqual([]);
@@ -113,7 +116,7 @@ test('2.000 libri si caricano in meno di 500 ms', async ({ page, banco }) => {
           generi: ['Romanzo'],
           altro: 'Copertina rigida con sovraccoperta. '.repeat(5),
         },
-        'anna',
+        null,
       ),
     }));
     await apri('tanti').aggiungiMancanti(oggetti);

@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
-import { creaLettura } from '../../dominio/crea';
 import { oggi } from '../../dominio/date';
-import type { Lettura, Libro, Stato } from '../../dominio/schemi';
+import type { Libro, Stato } from '../../dominio/schemi';
 import { archivio } from '../dati';
 import { NOMI_STATI } from '../libreria/testi';
+import { indirizzoLibro } from '../rotte';
 
 const SCELTE: [Stato, string][] = [
   ['da-leggere', 'Voglio leggerlo'],
@@ -11,36 +11,30 @@ const SCELTE: [Stato, string][] = [
   ['letto', 'L’ho letto'],
 ];
 
-/** Mette tra i miei un libro già inserito da un amico: niente foto, niente dati da ricopiare. */
+/** Copia nella mia libreria il libro di un amico: niente foto, niente dati da riscrivere. */
 export function AnchIo({
   libro,
-  login,
   mio,
-  poi,
 }: {
   libro: Libro;
-  login: string;
-  /** A che punto sono con questo libro; `null` se non è ancora tra i miei. */
-  mio: Stato | null;
-  /** Se c'è, dopo la scelta pensa lui a mostrare il risultato. */
-  poi?: () => void;
+  /** Lo stesso libro nella mia libreria; `null` se non ce l'ho. */
+  mio: Libro | null;
 }) {
   const [aperto, setAperto] = useState(false);
-  const [aggiunta, setAggiunta] = useState<Lettura | null>(null);
+  const [aggiunta, setAggiunta] = useState<{ id: string; stato: Stato } | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const occupato = useRef(false);
   const zona = useRef<HTMLDivElement>(null);
 
   const prova = async (lavoro: () => Promise<void>) => {
-    // Due tocchi veloci farebbero due letture.
+    // Due tocchi veloci farebbero due copie.
     if (occupato.current) return;
     occupato.current = true;
     setErrore(null);
     try {
       await lavoro();
       // Il pulsante toccato sparisce: la tastiera riparte da qui.
-      if (poi) poi();
-      else zona.current?.focus({ preventScroll: true });
+      zona.current?.focus({ preventScroll: true });
     } catch (problema) {
       setErrore(problema instanceof Error ? problema.message : 'Non riuscito.');
     } finally {
@@ -50,14 +44,13 @@ export function AnchIo({
   const scegli = (stato: Stato) =>
     prova(async () => {
       const inizio = stato === 'in-lettura' ? oggi() : null;
-      const lettura = creaLettura({ libroId: libro.id, utente: login, stato, inizio });
-      await archivio.salva('letture', lettura);
+      const copia = await archivio.copiaLibro(libro.id, { stato, inizio });
       setAperto(false);
-      setAggiunta(lettura);
+      setAggiunta({ id: copia.libro.id, stato });
     });
-  const annulla = (lettura: Lettura) =>
+  const annulla = (id: string) =>
     prova(async () => {
-      await archivio.cancellaLettura(lettura.id);
+      await archivio.cancellaLibro(id);
       setAggiunta(null);
     });
 
@@ -67,12 +60,17 @@ export function AnchIo({
         {aggiunta ? (
           <p>
             Aggiunto ai tuoi libri: {NOMI_STATI[aggiunta.stato].toLowerCase()}.{' '}
-            <button type="button" className="secondario" onClick={() => void annulla(aggiunta)}>
+            <a href={indirizzoLibro(aggiunta.id)}>Apri la tua scheda</a>{' '}
+            <button type="button" className="secondario" onClick={() => void annulla(aggiunta.id)}>
               Annulla
             </button>
           </p>
         ) : (
-          mio && <p className="nota">Nei tuoi libri: {NOMI_STATI[mio].toLowerCase()}</p>
+          mio && (
+            <p>
+              <a href={indirizzoLibro(mio.id)}>Ce l’hai già</a>
+            </p>
+          )
         )}
       </div>
       {!aggiunta && !mio && (

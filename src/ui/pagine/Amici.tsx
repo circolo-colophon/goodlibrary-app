@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 import { type Amico, type Attivita, amiciDi, attivita } from '../../dominio/amici';
 import { dataInParole } from '../../dominio/date';
 import { primeParole } from '../../dominio/diario';
-import { componiLibreria } from '../../dominio/libreria';
-import type { Stato } from '../../dominio/schemi';
+import type { Libro } from '../../dominio/schemi';
+import { eMio, trovaStesso } from '../../dominio/stesso';
 import { AnchIo } from '../amici/AnchIo';
 import { useTutti } from '../amici/dati';
 import { Invita } from '../amici/Invita';
@@ -30,9 +30,7 @@ export function Amici() {
     return {
       amici: amiciDi(libri, letture, utenti, login),
       notizie: attivita(libri, letture, login),
-      miei: new Map(
-        componiLibreria(libri, letture, login).map((v) => [v.libro.id, v.lettura?.stato ?? null]),
-      ),
+      miei: trovaStesso(libri.filter((libro) => eMio(libro, login))),
     };
   }, [dati, login]);
   if (!pronti || fase === 'avvio') return null;
@@ -51,7 +49,7 @@ export function Amici() {
           </li>
         ))}
       </ul>
-      <Notizie notizie={notizie} amici={amici} miei={miei} login={login} />
+      <Notizie notizie={notizie} amici={amici} miei={miei} />
       <details className="invita">
         <summary>Invita un’altra persona</summary>
         <Invita />
@@ -79,14 +77,13 @@ function Solo({ scaricata }: { scaricata: boolean }) {
     <>
       <h2>{scaricata ? 'Per ora ci sei solo tu' : 'Ancora nessun amico'}</h2>
       <p>
-        Quando un’altra persona si collega alla libreria, qui trovi che cosa sta leggendo, i suoi
-        voti e le sue recensioni. Se un libro lo ha già inserito lei, lo aggiungi ai tuoi senza
-        rifare le foto.
+        Quando un’altra persona si collega, qui trovi la sua libreria: che cosa sta leggendo, i voti
+        e le recensioni. Se un suo libro ce l’hai anche tu, lo copi nella tua senza rifare le foto.
       </p>
       {!scaricata && (
         <p>
-          Questo dispositivo non ha ancora scaricato la libreria: se qualcuno c’è già, comparirà
-          dopo la prima sincronizzazione.
+          Questo dispositivo non ha ancora scaricato i libri degli altri: se qualcuno c’è già,
+          comparirà dopo la prima sincronizzazione.
         </p>
       )}
       <h2>Come invitare qualcuno</h2>
@@ -103,12 +100,11 @@ function Notizie({
   notizie,
   amici,
   miei,
-  login,
 }: {
   notizie: Attivita[];
   amici: Amico[];
-  miei: Map<string, Stato | null>;
-  login: string;
+  /** Dove trovo lo stesso libro nella mia libreria. */
+  miei: (libro: Libro) => Libro[];
 }) {
   const [quante, setQuante] = useState(PER_VOLTA);
   const nomi = new Map(amici.map((amico) => [amico.login, amico.nome]));
@@ -122,7 +118,7 @@ function Notizie({
         {notizie.slice(0, quante).map((una) => (
           <li key={una.id}>
             <Notizia una={una} nome={nomi.get(una.lettura.utente) ?? una.lettura.utente} />
-            <AnchIo libro={una.libro} login={login} mio={miei.get(una.libro.id) ?? null} />
+            <AnchIo libro={una.libro} mio={miei(una.libro)[0] ?? null} />
           </li>
         ))}
       </ul>

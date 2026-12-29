@@ -25,6 +25,7 @@ Se un piano è già `in corso`, riprendi dalla prima casella vuota. Se il piano 
 | 4     | Sincronizzazione con GitHub       | 3          |
 | 5     | Aggiunta di un libro dalle foto   | 2, 3       |
 | 6     | Libreria, letture, voti, amici    | 4, 5       |
+| 6b    | Librerie separate, inviti con link | 4, 6      |
 | 7     | Doppioni, edizioni, ricerca       | 6          |
 | 8     | Rifinitura e consegna agli amici  | 7          |
 
@@ -34,6 +35,7 @@ Se un piano è già `in corso`, riprendi dalla prima casella vuota. Se il piano 
 - **Nessun server nostro.** Solo file statici su GitHub Pages e chiamate dal browser ad `api.github.com`.
 - **OCR sul dispositivo.** Le foto non vanno mai inviate a terzi.
 - **L'ISBN non identifica un libro.** È un campo facoltativo: mai chiave, mai obbligatorio.
+- **Ognuno ha la sua libreria.** Un libro è di chi sta in `creatoDa`, che non cambia mai. L'app scrive solo libri, copertine, letture e profilo di chi la usa; quelli degli altri si guardano soltanto.
 - **L'utente conferma sempre** i dati estratti prima del salvataggio.
 - **L'app funziona offline**; la sincronizzazione avviene quando c'è rete.
 
@@ -74,10 +76,10 @@ library/
   public/aspetto.js    sceglie l'aspetto prima del primo disegno; blocca la pagina, tenerlo minimo
   scripts/             banco di prova e strumenti da riga di comando
   src/
-    dominio/           tipi, schemi Zod, normalizzazione. Codice puro
+    dominio/           tipi, schemi Zod, normalizzazione. Codice puro. `stesso.ts`: di chi è un libro, e se due sono lo stesso
     ocr/               adattatori OCR e preparazione delle immagini
     estrazione/        da righe OCR a campi candidati. Codice puro
-    archivio/          Dexie
+    archivio/          Dexie; `identita.ts` dice chi usa il dispositivo
     sync/              client GitHub e fusione
     ui/                componenti e pagine
       amici/           «Anch'io», inviti; amici e attività si ricavano in `dominio/amici.ts`
@@ -85,7 +87,7 @@ library/
       copertina/       editor degli angoli, anteprima; `elabora.ts` va dalla foto alla copertina da salvare
       diario/          ciò che Diario e Statistiche hanno in comune; i conti stanno in `dominio/diario.ts`
       libreria/        Vetrina, Scaffale, copertine e colori dei dorsi
-      libro/           moduli della scheda di un libro: dati, lettura, copertina, cancellazione
+      libro/           scheda di un libro: `LibroAmico.tsx` se è di un altro (sola lettura), per i miei i moduli di dati, lettura, copertina, cancellazione
       stile/           caratteri, variabili CSS dei due aspetti, regole comuni
 ```
 
@@ -153,7 +155,12 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - Il voto è un gruppo di radio trasparenti sopra le stelle (`ui/Voto.tsx`): nei test si sceglie con `getByRole('radio', { name: '4,5 su 5' }).check()`.
 - `recensitoIl` lo scrivono solo `creaLettura` e `modificaLettura`, e nella fusione segue la recensione: non è mai un conflitto.
 - `VistaLibreria` mostra anche i libri di un amico (`diAltri`): lì non c'è `azioni`, e nulla si può modificare.
-- `apriLibreria` nei test e2e mette sempre un'amica, Bea: per provare chi è solo passa `amici: {}`.
+- Nell'interfaccia «mio» è `eMio(libro, io)`, con `io` da `useSync()`. `login` dice solo se si è collegati: chi si scollega resta padrone dei suoi libri. Un libro senza `creatoDa` è stato aggiunto qui prima di collegarsi: prende il nome alla prima sincronizzazione.
+- La proprietà la controllano `Archivio` (`ErroreNonTuo`) e, all'invio, `sync/locale.ts`: chi aggiunge un modo di scrivere deve passare di lì. Ciò che è di altri e non può partire si conserva e si conta in `soloQui`.
+- «Anch'io» è `archivio.copiaLibro`: la copia tiene in `copiaDi` l'id del primo libro, anche se non esiste più. La copertina non si scarica né si rispedisce: si riusa lo SHA che GitHub ha già.
+- Una lettura sta solo su un libro della stessa persona, e i conflitti nascono solo tra dispositivi della stessa persona.
+- `apriLibreria` nei test e2e mette sempre un'amica, Bea: per provare chi è solo passa `amici: {}`. Con `diBea` su un libro mio, Bea ne ha una copia sua: il suo id è `idCopia(id, 'bea')`.
+- Un `Archivio` nuovo nei test non sa chi lo usa, e rifiuta i libri che hanno un nome: scrivi prima `accesso` in `meta`.
 - L'ordine delle letture di un libro lo decide `dallaPiuRecente` in `dominio/libreria.ts`, non l'id.
 - La ricerca dei bordi (`dominio/bordi.ts`) va usata sulle foto, non sulle copertine già ritagliate: lì scambia le cornici stampate per il bordo. Le soglie sono tarate sulle 20 foto di `samples/`.
 - Safari non dà il fuoco ai pulsanti con un clic: nei test e2e sul ritorno del fuoco apri con `press('Enter')`.

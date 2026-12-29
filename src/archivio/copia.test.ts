@@ -6,6 +6,7 @@ import { TIPI } from '../dominio/schemi';
 import { Archivio } from './archivio';
 import { esporta, importa } from './copia';
 import { DepositoMemoria } from './depositoMemoria';
+import { ACCESSO } from './identita';
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 2, 5, 0xff, 0xd9]);
 const SCHEMA = strToU8('{"versione":1}');
@@ -14,13 +15,18 @@ const libro = creaLibro({ titolo: 'Il faro di carta', generi: ['Romanzo'] }, 'an
 const cancellato = creaLibro({ titolo: 'Da togliere' }, 'anna');
 const lettura = creaLettura({
   libroId: libro.id,
-  utente: 'bruno',
+  utente: 'anna',
   stato: 'letto',
   recensione: 'Sì, «bello» 🙂',
   etichette: ['mare'],
 });
 
-const vuoto = () => new Archivio(new DepositoMemoria());
+const vuoto = (login = 'anna') => {
+  const nuovo = new Archivio(new DepositoMemoria());
+  // Le transazioni vanno in fila: chi lo usa dopo trova già scritto chi è.
+  void nuovo.scriviMeta(ACCESSO, { login });
+  return nuovo;
+};
 const zip = (file: Zippable) => new Blob([zipSync(file) as Uint8Array<ArrayBuffer>]);
 const apri = async (blob: Blob) => unzipSync(new Uint8Array(await blob.arrayBuffer()));
 
@@ -42,20 +48,31 @@ beforeEach(async () => {
 describe('esportazione', () => {
   it('ha la struttura della repository e nient’altro', async () => {
     await archivio.salva('libri', cancellato);
-    await archivio.cancellaLibro(cancellato.id, 'anna');
+    await archivio.cancellaLibro(cancellato.id);
     await archivio.aggiornaBozze({ b: 'privata' });
     await archivio.scriviMeta('token', 'segreto');
     const { zip, esclusi } = await esporta(archivio);
     const file = await apri(zip);
     expect(Object.keys(file).sort()).toEqual([
       `copertine/${libro.id}.jpg`,
-      `letture/bruno/${lettura.id}.json`,
+      `letture/anna/${lettura.id}.json`,
       `libri/${libro.id}.json`,
       'schema.json',
       'utenti/anna.json',
     ]);
     expect(file[`libri/${libro.id}.json`]).toEqual(strToU8(scriviJson('libri', libro)));
     expect(esclusi).toEqual([]);
+  });
+
+  it('comprende solo i miei libri', async () => {
+    // Come dopo aver prestato il dispositivo: qui ci sono dati di Anna, ma lo usa Bruno.
+    await archivio.scriviMeta(ACCESSO, { login: 'bruno' });
+    const suo = creaLibro({ titolo: 'Di Bruno' }, 'bruno');
+    await archivio.salva('libri', suo);
+    expect(Object.keys(await apri((await esporta(archivio)).zip)).sort()).toEqual([
+      `libri/${suo.id}.json`,
+      'schema.json',
+    ]);
   });
 
   it('importata in un archivio vuoto ridà lo stesso contenuto', async () => {
@@ -69,6 +86,20 @@ describe('esportazione', () => {
 });
 
 describe('importazione', () => {
+  it('chi importa la copia di un altro non si prende i suoi libri', async () => {
+    const { zip } = await esporta(archivio);
+    const altro = vuoto('bruno');
+    const esito = await importa(altro, zip);
+    expect(esito).toMatchObject({ aggiunti: 0, uguali: 0, diversi: [] });
+    expect(esito.scartati.map(({ percorso }) => percorso).sort()).toEqual([
+      `copertine/${libro.id}.jpg`,
+      `letture/anna/${lettura.id}.json`,
+      `libri/${libro.id}.json`,
+      'utenti/anna.json',
+    ]);
+    expect(await contenuto(altro)).toEqual(await contenuto(vuoto('bruno')));
+  });
+
   it('non sovrascrive ciò che è già presente', async () => {
     const { zip } = await esporta(archivio);
     const corretto = modificaLibro(libro, { titolo: 'Corretto dopo la copia' }, 'anna');

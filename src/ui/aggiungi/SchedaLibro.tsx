@@ -2,6 +2,7 @@ import { type ReactNode, useCallback, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { doppioni } from '../../dominio/doppioni';
 import type { Libro } from '../../dominio/schemi';
+import { eMio } from '../../dominio/stesso';
 import type { Estrazione } from '../../estrazione/tipi';
 import { CopertinaPronta } from '../copertina/CopertinaPronta';
 import { EditorCopertina } from '../copertina/EditorCopertina';
@@ -32,7 +33,7 @@ import { PAGINE } from './testi';
 const caricaLibri = async () => (await archivio.elenca('libri')).dati;
 const NESSUNO: Libro[] = [];
 
-/** Nomi già in libreria, per il completamento e per correggere la grafia di quelli letti. */
+/** Nomi già noti, anche dai libri degli amici, per il completamento e per correggere la grafia di quelli letti. */
 function notiDa(libri: Libro[]): Partial<Record<CampoScheda, string[]>> & {
   autori: string[];
   editori: string[];
@@ -74,7 +75,7 @@ function useEstrazione({ foto, testo }: Bozza, noti: Noti): Estrazione {
 
 export function SchedaLibro({ stato }: { stato: StatoSessione }) {
   const { bozza, fase, errore } = stato;
-  const { login } = useSync();
+  const { io } = useSync();
   const libri = useDati(caricaLibri) ?? NESSUNO;
   const noti = useMemo(() => notiDa(libri), [libri]);
   const estrazione = useEstrazione(bozza, noti);
@@ -92,7 +93,10 @@ export function SchedaLibro({ stato }: { stato: StatoSessione }) {
 
   const inLettura = TIPI_FOTO.filter((tipo) => daLeggere(bozza.foto[tipo]));
   const occupate = stato.inArrivo.length > 0 || inLettura.length > 0;
-  const gia = doppioni({ titolo: valori.titolo ?? '', autori: valori.autori ?? [] }, libri);
+  const gia = doppioni(
+    { titolo: valori.titolo ?? '', autori: valori.autori ?? [] },
+    libri.filter((libro) => eMio(libro, io)),
+  );
 
   // Si apre un campo per volta. Chiudendosi, i suggerimenti di quello sopra farebbero scorrere la
   // pagina sotto il dito: si riporta il campo toccato dov'era.
@@ -126,7 +130,7 @@ export function SchedaLibro({ stato }: { stato: StatoSessione }) {
     }
     const { titolo } = valori;
     if (!titolo) return;
-    void sessione.salva({ ...valori, titolo }, login, {
+    void sessione.salva({ ...valori, titolo }, io, {
       proposti: componi(estrazione, {}).filter((v) => v.testo).length,
       correzioni: correzioni(estrazione, viste, (fonte) => testiDellaFonte(bozza, fonte)),
     });

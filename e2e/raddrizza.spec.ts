@@ -68,7 +68,7 @@ test('raddrizza le copertine vecchie con un commit solo, e si annulla', async ({
   const commit = finto.cronologia.length;
   await page.getByRole('link', { name: 'Raddrizza le copertine' }).click();
 
-  // Le affidabili sono già scelte. Quella senza bordi, di Bea e già dritta non si toccano.
+  // Le affidabili sono già scelte. Quella senza bordi e già dritta non si toccano; quella di Bea non c'è.
   await expect(pulsante(page, 'Applica a 2 copertine')).toBeEnabled();
   await expect(casella(page, 'Il faro')).toBeChecked();
   await expect(casella(page, 'Il vento')).toBeChecked();
@@ -79,7 +79,7 @@ test('raddrizza le copertine vecchie con un commit solo, e si annulla', async ({
   // Il libro occupa meno di 300 dei 450 px della foto.
   await expect(page.getByText(/^Resta larga solo \d+ px: conviene rifare la foto/)).toHaveCount(2);
 
-  // Una si esclude, a un'altra si indicano gli angoli, quella di Bea si include a mano.
+  // Una si esclude, a un'altra si indicano gli angoli.
   await pulsante(page, 'Sistema gli angoli: Il vento').click();
   await pulsante(page, 'Escludi').click();
   await expect(casella(page, 'Il vento')).not.toBeChecked();
@@ -87,42 +87,36 @@ test('raddrizza le copertine vecchie con un commit solo, e si annulla', async ({
   await expect(page.getByText('Non ho trovato i bordi')).toBeVisible();
   await pulsante(page, 'Usa questa').click();
   await expect(casella(page, 'Mare')).toBeChecked();
-  await page.getByText('2 copertine da parte').click();
-  await expect(page.getByRole('heading', { name: 'Messe da altri' })).toBeVisible();
+  await page.getByText('1 copertina da parte').click();
   await expect(pulsante(page, 'Includi: Già dritto')).toBeVisible();
-  await pulsante(page, 'Includi: Quello di Bea').click();
-  await expect(casella(page, 'Quello di Bea')).toBeChecked();
+  await expect(page.getByText('Quello di Bea')).toHaveCount(0);
 
-  await pulsante(page, 'Applica a 3 copertine').click();
-  await expect(page.getByText('3 copertine raddrizzate.')).toBeVisible();
+  await pulsante(page, 'Applica a 2 copertine').click();
+  await expect(page.getByText('2 copertine raddrizzate.')).toBeVisible();
   // Di quelle rimaste piccole resta l'elenco, per rifare la foto.
   await expect(page.getByRole('link', { name: 'Il faro' })).toBeVisible();
-  await expect.poll(() => finto.cronologia[0], { timeout: 15_000 }).toBe('aggiorna 3 libri');
+  await expect.poll(() => finto.cronologia[0], { timeout: 15_000 }).toBe('aggiorna 2 libri');
   await expect(indicatore(page)).toHaveText('Aggiornato');
   const nuovi = finto.cronologia.length - commit;
   expect(finto.cronologia.slice(0, nuovi).filter((m) => m.includes('libri'))).toHaveLength(1);
 
-  for (const libro of [libri.faro, libri.diBea]) {
-    const { libro: dati, copertina } = remoto(libro);
-    expect(dati).toMatchObject({ copertinaDritta: true, copertinaDa: 'anna' });
-    expect(await guarda(page, copertina)).toMatchObject({ dritta: true, exif: false });
-  }
-  for (const libro of [libri.vento, libri.dritto]) {
+  const { libro: dati, copertina } = remoto(libri.faro);
+  expect(dati).toMatchObject({ copertinaDritta: true, copertinaDa: 'anna' });
+  expect(await guarda(page, copertina)).toMatchObject({ dritta: true, exif: false });
+  for (const libro of [libri.vento, libri.dritto, libri.diBea]) {
     expect(Buffer.compare(remoto(libro).copertina, storta)).toBe(0);
   }
 
   await pulsante(page, 'Annulla').click();
-  await expect(page.getByText('3 copertine raddrizzate.')).toHaveCount(0);
+  await expect(page.getByText('2 copertine raddrizzate.')).toHaveCount(0);
   await expect(pulsante(page, 'Applica a 2 copertine')).toBeEnabled();
   await expect.poll(() => finto.cronologia.length - commit - nuovi, { timeout: 15_000 }).toBe(1);
-  for (const libro of [libri.faro, libri.diBea]) {
-    const { libro: dati, copertina } = remoto(libro);
-    expect(dati).toMatchObject({ copertinaDritta: null, copertinaDa: null });
-    expect(Buffer.compare(copertina, storta)).toBe(0);
-  }
+  const rimessa = remoto(libri.faro);
+  expect(rimessa.libro).toMatchObject({ copertinaDritta: null, copertinaDa: null });
+  expect(Buffer.compare(rimessa.copertina, storta)).toBe(0);
 });
 
-test('se un amico cambia la copertina mentre la guardo, la sua resta', async ({
+test('se un altro mio dispositivo cambia la copertina mentre la guardo, resta quella', async ({
   page,
   context,
   sito,

@@ -2,7 +2,7 @@ import { perConfronto } from './normalizza';
 import type { Libro } from './schemi';
 
 /**
- * I libri già presenti con lo stesso titolo e almeno un autore in comune. Se da una parte gli
+ * Tra i miei libri, quelli già presenti con lo stesso titolo e almeno un autore in comune. Se da una parte gli
  * autori mancano basta il titolo: è un avviso, e un dubbio in più costa poco. Il confronto
  * completo, con edizioni e varianti, è nel piano 7.
  */

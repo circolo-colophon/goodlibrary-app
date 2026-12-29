@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { apriLibreria, LIBRI, type LibroFinto } from './libreriaInventata';
+import { apriLibreria, idCopia, LIBRI, type LibroFinto } from './libreriaInventata';
 import { expect, test } from './sito';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
@@ -63,7 +63,7 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
     await pulsante(page, 'Salva le modifiche').click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Il faro di cartone');
     await expect(page.getByRole('heading', { name: 'Dati del libro' })).toBeFocused();
-    await expect(page.getByText(/^Modificato da te il \d/)).toBeVisible();
+    await expect(page.getByText(/^Modificato il \d/)).toBeVisible();
     expect(await libro(page, FARO)).toMatchObject({
       titolo: 'Il faro di cartone',
       autori: ['Anna Verdi', 'Łucja Nowak'],
@@ -76,23 +76,19 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
   });
 }
 
-test('salvare senza cambiare nulla non segna una modifica, e si vede chi è stato l’ultimo', async ({
-  page,
-  sito,
-}) => {
-  const diBea = {
+test('salvare senza cambiare nulla non segna una modifica', async ({ page, sito }) => {
+  const mare = {
     ...LIBRI[4],
     id: MARE,
     titolo: 'Mare',
-    modificatoDa: 'bea',
     modificatoIl: '2026-02-03T10:00:00Z',
   };
-  await apriLibreria(page, sito, [diBea], { rotta: `#/libri/${MARE}` });
-  await expect(page.getByText('Modificato da Bea il 3 febbraio 2026')).toBeVisible();
+  await apriLibreria(page, sito, [mare], { rotta: `#/libri/${MARE}` });
+  await expect(page.getByText('Modificato il 3 febbraio 2026')).toBeVisible();
   const prima = await libro(page, MARE);
   await pulsante(page, 'Modifica i dati').click();
   await pulsante(page, 'Salva le modifiche').click();
-  await expect(page.getByText('Modificato da Bea il 3 febbraio 2026')).toBeVisible();
+  await expect(page.getByText('Modificato il 3 febbraio 2026')).toBeVisible();
   expect(await libro(page, MARE)).toEqual(prima);
 });
 
@@ -162,12 +158,12 @@ test('finire o riportare indietro una lettura; recensione ed etichette restano',
   expect(await mia(page, FARO)).toMatchObject({ ...vuote, ...resto });
 });
 
-test('un libro solo mio si cancella con conferma, e si può annullare', async ({ page, sito }) => {
+test('un mio libro si cancella con conferma, e si può annullare', async ({ page, sito }) => {
   const id = 'cadorin-quello-che-resta-bbbbbb';
   await apriLibreria(page, sito, CONDIVISI, { rotta: `#/libri/${id}` });
   const prima = [(await libro(page, id)) ?? {}, (await mia(page, id)) ?? {}];
   await pulsante(page, 'Cancella il libro').click();
-  await expect(page.getByText(/dalla libreria di tutti\? Sparisce anche/)).toBeVisible();
+  await expect(page.getByText(/dalla tua libreria\? Sparisce anche/)).toBeVisible();
   await pulsante(page, 'Annulla').click();
   expect(await libro(page, id)).toBeDefined();
   await pulsante(page, 'Cancella il libro').click();
@@ -186,24 +182,24 @@ test('un libro solo mio si cancella con conferma, e si può annullare', async ({
   expect((await righe(page, 'copertine')).map((r) => r.id)).toContain(id);
 });
 
-test('un libro letto anche da altri non si cancella: si toglie solo la propria lettura', async ({
+test('cancellare il mio non tocca quello di un’amica, e viceversa si può rifare', async ({
   page,
   sito,
 }) => {
+  const suo = idCopia(FARO, 'bea');
   await apriLibreria(page, sito, CONDIVISI, { rotta: `#/libri/${FARO}` });
-  const prima = await mia(page, FARO);
+  await expect(page.getByRole('region', { name: 'Chi altro ce l’ha' })).toContainText('Bea');
+  const diBea = async () => [
+    await libro(page, suo),
+    (await righe(page, 'letture')).filter((r) => r.utente === 'bea'),
+  ];
+  const prima = await diBea();
   await pulsante(page, 'Cancella il libro').click();
-  await expect(
-    page.getByText(/non si può cancellare: lo ha tra i propri libri anche Bea/),
-  ).toBeVisible();
-  await expect(pulsante(page, 'Sì, cancella')).toHaveCount(0);
-  await pulsante(page, 'Togli la mia lettura').click();
-  await expect(page.getByText('La tua lettura è stata tolta.')).toBeVisible();
-  await expect(lettura(page)).toContainText('Non hai ancora segnato questo libro.');
-  expect(await mia(page, FARO)).toBeUndefined();
-  expect(await libro(page, FARO)).toBeDefined();
-  expect((await righe(page, 'letture')).filter((r) => r.utente === 'bea')).toHaveLength(1);
-  await pulsante(page, 'Annulla').click();
-  await expect(lettura(page)).toContainText('In lettura');
-  expect(await mia(page, FARO)).toMatchObject(prima ?? {});
+  await pulsante(page, 'Sì, cancella').click();
+  await expect(page.getByRole('heading', { name: 'Libro cancellato' })).toBeVisible();
+  expect(await libro(page, FARO)).toBeUndefined();
+  expect(await diBea()).toEqual(prima);
+  expect((await righe(page, 'copertine')).map((r) => r.id)).toContain(suo);
+  await page.goto(`${sito.url}#/libri/${suo}`);
+  await expect(pulsante(page, /^Anch’io/)).toBeVisible();
 });

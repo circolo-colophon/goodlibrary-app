@@ -8,7 +8,7 @@ export type LibroFinto = Partial<Libro> & {
   id: string;
   titolo: string;
   lettura?: Partial<Lettura>;
-  /** La lettura di un altro, che si chiama `Bea`. */
+  /** Quella di Bea. Come per gli altri, se il libro non è suo ne ha una copia: `idCopia`. */
   diBea?: Partial<Lettura>;
   /** Le letture di altri ancora, per login. */
   di?: Record<string, Partial<Lettura>>;
@@ -17,6 +17,10 @@ export type LibroFinto = Partial<Libro> & {
 };
 
 export const LOGIN = 'anna';
+
+/** L'id della copia che `utente` ha fatto di un libro. */
+export const idCopia = (id: string, utente: string) =>
+  id.slice(0, -6) + utente.slice(0, 6).padEnd(6, '0');
 
 /** Un libro per stato, con e senza foto, e titoli difficili da far stare nei disegni. */
 export const LIBRI: LibroFinto[] = [
@@ -96,7 +100,7 @@ export async function apriLibreria(
         modificato: false,
         cancellato: false,
       });
-      const copertine: [string, Uint8Array][] = [];
+      const copertine = new Map<string, Uint8Array>();
       for (const { id, foto } of libri) {
         if (!foto) continue;
         const tela = document.createElement('canvas');
@@ -110,7 +114,7 @@ export async function apriLibreria(
         disegno.fillRect(0, 450, 400, 150);
         const jpeg = await new Promise<Blob | null>((f) => tela.toBlob(f, 'image/jpeg', 0.9));
         if (!jpeg) throw new Error('jpeg');
-        copertine.push([id, new Uint8Array(await jpeg.arrayBuffer())]);
+        copertine.set(id, new Uint8Array(await jpeg.arrayBuffer()));
       }
       const db = await attendi(indexedDB.open('goodlibrary'));
       const t = db.transaction(['libri', 'letture', 'utenti', 'copertine', 'meta'], 'readwrite');
@@ -120,7 +124,14 @@ export async function apriLibreria(
         const creatoIl = new Date(Date.UTC(2026, 0, 1) - i * 86_400_000)
           .toISOString()
           .replace('.000', '');
-        const dati = { schema: 1, creatoIl, modificatoIl: creatoIl, copertina: !!foto, ...libro };
+        const dati = {
+          schema: 1,
+          creatoIl,
+          modificatoIl: creatoIl,
+          copertina: !!foto,
+          creatoDa: collegato ? login : null,
+          ...libro,
+        };
         t.objectStore('libri').put(voce(libro.id, dati));
         for (const [utente, campi] of Object.entries({
           [login]: lettura,
@@ -128,8 +139,16 @@ export async function apriLibreria(
           ...di,
         })) {
           if (!campi) continue;
+          let libroId = libro.id;
+          if (utente !== (dati.creatoDa ?? login)) {
+            libroId = libro.id.slice(0, -6) + utente.slice(0, 6).padEnd(6, '0');
+            const copia = { ...dati, id: libroId, copiaDi: libro.id, creatoDa: utente };
+            t.objectStore('libri').put(voce(libroId, copia));
+            const immagine = copertine.get(libro.id);
+            if (immagine) copertine.set(libroId, immagine);
+          }
           const id = `01${String(quante++).padStart(24, '0')}`;
-          const sua = { schema: 1, id, libroId: libro.id, utente, stato: 'letto', ...campi };
+          const sua = { schema: 1, id, libroId, utente, stato: 'letto', ...campi };
           t.objectStore('letture').put(voce(sua.id, sua));
         }
       });

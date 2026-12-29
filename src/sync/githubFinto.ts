@@ -68,6 +68,27 @@ export class GitHubFinto {
     return messaggi;
   }
 
+  /** Chi ha aggiunto, cambiato o cancellato quale file, dal più recente. */
+  get scritture(): { autore: string; percorso: string; testo: string }[] {
+    const tutte: { autore: string; percorso: string; testo: string }[] = [];
+    let commit = this.#commit.get(this.testa);
+    while (commit) {
+      const { autore, albero, genitori } = commit;
+      const padre: CommitFinto | undefined = this.#commit.get(genitori[0] ?? '');
+      const [dopo, prima] = [albero, padre?.albero ?? ''].map(
+        (sha) => this.#alberi.get(sha) ?? new Map<string, string>(),
+      ) as [Albero, Albero];
+      for (const percorso of new Set([...prima.keys(), ...dopo.keys()])) {
+        if (prima.get(percorso) === dopo.get(percorso)) continue;
+        // Di un file cancellato conta che cosa c'era.
+        const byte = this.#blob.get(dopo.get(percorso) ?? prima.get(percorso) ?? '');
+        tutte.push({ autore, percorso, testo: new TextDecoder().decode(byte) });
+      }
+      commit = padre;
+    }
+    return tutte;
+  }
+
   /** I byte di un file del ramo, per i test sulle immagini. */
   byte(percorso: string): Uint8Array | null {
     const sha = this.#alberi.get(this.#commit.get(this.testa)?.albero ?? '')?.get(percorso);
