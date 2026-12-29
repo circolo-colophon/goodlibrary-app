@@ -6,7 +6,7 @@ import { z } from '../dominio/zod';
 import { Archivio, ErroreLibroInUso, REGISTRO } from './archivio';
 import type { Voce } from './deposito';
 import { DepositoMemoria } from './depositoMemoria';
-import { DepositoOsservato } from './depositoOsservato';
+import { COLORI, DepositoOsservato } from './depositoOsservato';
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 0, 4, 1, 2, 0xff, 0xda, 0, 2, 5, 0xff, 0xd9]);
 const JPEG_PULITO = [0xff, 0xd8, 0xff, 0xda, 0, 2, 5, 0xff, 0xd9];
@@ -192,11 +192,13 @@ describe('conferma di un libro nuovo', () => {
 
 it('le bozze non avvisano chi ascolta i dati, i libri sì', async () => {
   const osservato = new DepositoOsservato(deposito);
-  let avvisi = 0;
-  osservato.osserva(() => avvisi++);
+  const avvisi: string[][] = [];
+  osservato.osserva((cambiate) => avvisi.push([...cambiate]));
   const suo = new Archivio(osservato);
   await suo.aggiornaBozze({ nuovo: 1 }, ['altra']);
-  expect(avvisi).toBe(0);
+  await suo.scriviMeta(COLORI, {});
+  expect(avvisi).toEqual([]);
   await suo.salva('libri', libro);
-  expect(avvisi).toBe(1);
+  await suo.scriviMeta('altro', 1);
+  expect(avvisi).toEqual([['libri'], ['meta']]);
 });

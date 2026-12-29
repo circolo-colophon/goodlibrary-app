@@ -119,7 +119,7 @@ function disegna(tela: HTMLCanvasElement, foto: HTMLImageElement, lettura: Lettu
   const disegno = tela.getContext('2d');
   if (!disegno) return;
   disegno.drawImage(immagine, 0, 0);
-  disegno.strokeStyle = '#e0362c';
+  disegno.strokeStyle = getComputedStyle(tela).getPropertyValue('--accento');
   disegno.lineWidth = 3;
   for (const { box } of lettura.righe) {
     disegno.strokeRect(

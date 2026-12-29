@@ -79,7 +79,9 @@ function Fatto({ salvato, errore }: { salvato: Salvato; errore: string | null })
         <button type="button" onClick={() => sessione.prosegui()}>
           Aggiungi un altro libro
         </button>
-        <a href="#/libri">Vai alla libreria</a>
+        <a className="bottone secondario" href="#/libri">
+          Vai alla libreria
+        </a>
       </div>
       <dl className="tempi">
         {secondi !== null && (

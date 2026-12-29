@@ -1,29 +1,43 @@
+import type { ComponentProps } from 'react';
+import { useLargo } from './aspetto';
+import { Icona } from './Icona';
 import type { Rotta } from './rotte';
 
-const VOCI: { rotta: Rotta; nome: string; disegno: string }[] = [
-  { rotta: 'libri', nome: 'Libreria', disegno: 'M4 4v16M9 4v16M13 5l5 15M4 20h16' },
-  { rotta: 'aggiungi', nome: 'Aggiungi', disegno: 'M12 5v14M5 12h14' },
-  {
-    rotta: 'amici',
-    nome: 'Amici',
-    disegno:
-      'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5a6.5 6.5 0 0 1 3.5 5.5',
-  },
-  {
-    rotta: 'impostazioni',
-    nome: 'Impostazioni',
-    disegno: 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4',
-  },
+interface Voce {
+  rotta: Rotta;
+  nome: string;
+  icona: ComponentProps<typeof Icona>['nome'];
+}
+
+const LIBRERIA: Voce = { rotta: 'libri', nome: 'Libreria', icona: 'libreria' };
+const AMICI: Voce = { rotta: 'amici', nome: 'Amici', icona: 'amici' };
+const DIARIO: Voce = { rotta: 'diario', nome: 'Diario', icona: 'diario' };
+
+/** Su telefono ce ne stanno quattro: Impostazioni ha l'ingranaggio, Statistiche sta nel Diario. */
+const SU_TELEFONO: Voce[] = [
+  LIBRERIA,
+  { rotta: 'aggiungi', nome: 'Aggiungi', icona: 'aggiungi' },
+  AMICI,
+  DIARIO,
+];
+/** «Aggiungi un libro» qui è un pulsante a parte. */
+const SU_COMPUTER: Voce[] = [
+  LIBRERIA,
+  DIARIO,
+  { rotta: 'statistiche', nome: 'Statistiche', icona: 'diario' },
+  AMICI,
+  { rotta: 'impostazioni', nome: 'Impostazioni', icona: 'impostazioni' },
 ];
 
 export function Navigazione({ attuale }: { attuale: Rotta | null }) {
+  const voci = useLargo() ? SU_COMPUTER : SU_TELEFONO;
+  // La scheda di un libro fa parte della Libreria.
+  const accesa = attuale === 'libro' ? 'libri' : attuale;
   return (
     <nav className="navigazione" aria-label="Pagine">
-      {VOCI.map(({ rotta, nome, disegno }) => (
-        <a key={rotta} href={`#/${rotta}`} aria-current={rotta === attuale ? 'page' : undefined}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d={disegno} />
-          </svg>
+      {voci.map(({ rotta, nome, icona }) => (
+        <a key={rotta} href={`#/${rotta}`} aria-current={rotta === accesa ? 'page' : undefined}>
+          <Icona nome={icona} />
           <span>{nome}</span>
         </a>
       ))}

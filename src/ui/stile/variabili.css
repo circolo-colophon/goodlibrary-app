@@ -1,0 +1,121 @@
+/* Tutti i colori e le misure di Plans/stile.md. I componenti usano solo queste variabili. */
+
+:root {
+  color-scheme: light;
+  --fondo: #e9edf5;
+  --superficie: #ffffff;
+  --testo: #1a2142;
+  --testo-tenue: #4a5275;
+  --pulsante: #1a2142;
+  --su-pulsante: #ffffff;
+  --evidenza: #f6c445;
+  --su-evidenza: #1a2142;
+  --accento: #c23a12;
+  --bordo: color-mix(in srgb, var(--testo) 16%, transparent);
+  --barra-fondo: var(--superficie);
+  --voce-attiva: var(--testo);
+  --voce-attiva-fondo: var(--fondo);
+  --nastro: #ffffff;
+  --su-nastro: #1a2142;
+  --velo: rgb(18 23 46 / 0.6);
+  --maniglia: #ffffff;
+  --su-maniglia: #000000;
+
+  --carattere-titoli: "Bricolage Grotesque", system-ui, sans-serif;
+  --carattere-testo: "Instrument Sans", system-ui, sans-serif;
+  --peso-titolo: 800;
+  --peso-sottotitolo: 700;
+  --peso-voci: 600;
+  --stretta: -0.035em;
+  --testo-base: 0.9375rem;
+
+  --raggio-pulsante: 1.5rem;
+  --raggio-campo: 0.875rem;
+  --raggio-scheda: 1.25rem;
+  --raggio-evidenza: 1.5rem;
+  --raggio-copertina: 0.1875rem 0.5rem 0.5rem 0.1875rem;
+  --margine: 1.25rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-aspetto="scaffale"]) {
+    color-scheme: dark;
+    --fondo: #12172e;
+    --superficie: #222a4a;
+    --testo: #eef1f8;
+    --testo-tenue: #b4bcd8;
+    --pulsante: #eef1f8;
+    --su-pulsante: #12172e;
+    --accento: #ff9a76;
+  }
+}
+
+:root[data-aspetto="scaffale"] {
+  color-scheme: dark;
+  --fondo: #17392f;
+  --superficie: #0f2a22;
+  --testo: #eaf2ec;
+  --testo-tenue: #b4cdc2;
+  --pulsante: #f2c14e;
+  --su-pulsante: #17392f;
+  --accento: #f2c14e;
+  --bordo: #3b6f5d;
+  --mensola: #3b6f5d;
+  --voce-attiva: var(--accento);
+  --voce-attiva-fondo: transparent;
+  --velo: rgb(8 22 18 / 0.7);
+
+  --carattere-titoli: "Barlow Condensed", system-ui, sans-serif;
+  --carattere-testo: "Barlow", system-ui, sans-serif;
+  --peso-titolo: 700;
+  --peso-sottotitolo: 600;
+  --peso-voci: 500;
+  --stretta: 0;
+  --testo-base: 1rem;
+
+  --raggio-pulsante: 0.25rem;
+  --raggio-campo: 0.25rem;
+  --raggio-scheda: 0.25rem;
+  --raggio-evidenza: 0.25rem;
+}
+
+@media (min-width: 56.25em) {
+  :root {
+    --raggio-evidenza: 1.75rem;
+  }
+}
+
+/* Il riquadro giallo è uguale con il chiaro e con lo scuro. */
+.in-lettura {
+  --testo: var(--su-evidenza);
+  --pulsante: #1a2142;
+  --su-pulsante: #ffffff;
+  --accento: var(--su-evidenza);
+}
+
+/* Cartoncini per i libri senza immagine: il numero viene dall'id, vedi dominio/forme.ts. */
+[data-cartoncino] {
+  --copertina: #1f3a5f;
+  --inchiostro: #ffffff;
+}
+[data-cartoncino="1"] {
+  --copertina: #b5452f;
+}
+[data-cartoncino="2"] {
+  --copertina: #2f6b57;
+}
+[data-cartoncino="3"] {
+  --copertina: #5b3a66;
+}
+[data-cartoncino="4"] {
+  --copertina: #a9cbe8;
+  --inchiostro: #1a2142;
+}
+[data-cartoncino="5"] {
+  --copertina: #f3c6b8;
+  --inchiostro: #1a2142;
+}
+[data-cartoncino="6"] {
+  --copertina: #f6c445;
+  --inchiostro: #1a2142;
+}

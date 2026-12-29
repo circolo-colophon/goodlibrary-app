@@ -1,0 +1,696 @@
+/* Copertine: la foto dell'utente, oppure un cartoncino con titolo e autore. */
+
+.faccia {
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: var(--raggio-copertina);
+  background: var(--copertina, var(--bordo));
+}
+
+.faccia img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cartoncino-titolo,
+.cartoncino-autore {
+  position: absolute;
+  right: 0;
+  left: 0;
+  color: var(--inchiostro);
+}
+
+.cartoncino-titolo {
+  top: 8.5cqw;
+  padding: 0 21cqw 0 8.5cqw;
+  font-family: var(--carattere-titoli);
+  font-size: var(--corpo);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: calc(var(--stretta) / 2);
+}
+
+[data-grande] .cartoncino-titolo {
+  padding-right: 9cqw;
+}
+
+.cartoncino-autore {
+  bottom: 8cqw;
+  display: -webkit-box;
+  max-height: 2.4em;
+  margin: 0 8.5cqw;
+  overflow: hidden;
+  font-size: max(8cqw, 0.8125rem);
+  line-height: 1.2;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* In piccolo resta solo il colore: titolo e autore sono scritti lì accanto. */
+@container (width < 7.4rem) {
+  .cartoncino-autore {
+    display: none;
+  }
+}
+
+@container (width < 5rem) {
+  .cartoncino-titolo {
+    display: none;
+  }
+}
+
+.segnalibro {
+  position: absolute;
+  top: 0;
+  right: 0.625rem;
+  width: 1.25rem;
+  height: 2.125rem;
+}
+
+.segnalibro .nastro {
+  fill: var(--nastro);
+}
+
+.segnalibro .spunta {
+  fill: none;
+  stroke: var(--su-nastro);
+  stroke-width: 2.4;
+}
+
+.segnalibro[data-scuro] .nastro {
+  fill: var(--su-nastro);
+}
+
+.segnalibro[data-scuro] .spunta {
+  stroke: var(--nastro);
+}
+
+.segnalibro[data-scende] {
+  animation: scende 0.25s ease-out;
+}
+
+@keyframes scende {
+  from {
+    transform: translateY(-100%);
+  }
+}
+
+/* Comandi: filtri, ordine, ricerca */
+
+.scelte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1.375rem;
+}
+
+.filtri {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.filtri button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  background: var(--superficie);
+  color: var(--testo);
+}
+
+.filtri button span {
+  font-weight: 400;
+}
+
+.filtri button[aria-pressed="true"] {
+  background: var(--pulsante);
+  color: var(--su-pulsante);
+}
+
+.ordine select {
+  min-height: 2.75rem;
+  padding: 0.5rem 2.25rem 0.5rem 1rem;
+  border: 0;
+  border-radius: var(--raggio-pulsante);
+  background: var(--superficie);
+  font-weight: 600;
+  appearance: none;
+  cursor: pointer;
+}
+
+.ordine {
+  position: relative;
+  max-width: 100%;
+}
+
+.ordine::after {
+  position: absolute;
+  top: 50%;
+  right: 1rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: solid var(--testo);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-75%) rotate(45deg);
+  pointer-events: none;
+  content: "";
+}
+
+.campo-cerca {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 3rem;
+  padding: 0 1rem;
+  border-radius: var(--raggio-pulsante);
+  background: var(--superficie);
+}
+
+.campo-cerca:focus-within {
+  outline: 3px solid var(--accento);
+  outline-offset: 3px;
+}
+
+.campo-cerca input {
+  flex: 1;
+  width: 12.5rem;
+  min-width: 0;
+  min-height: 3rem;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+}
+
+.campo-cerca .icona {
+  width: 1.125rem;
+}
+
+.nessuno {
+  overflow-wrap: anywhere;
+}
+
+.appena-finito {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 0 0 1.375rem;
+}
+
+/* Su telefono i filtri stanno su una riga sola, che scorre di lato fino ai bordi. */
+@media (width < 56.25em) {
+  .filtri {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    /* Lo spazio sopra e sotto lascia vedere il contorno del fuoco. */
+    margin: -0.375rem calc(-1 * var(--margine));
+    padding: 0.375rem var(--margine);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .filtri button {
+    flex: none;
+  }
+}
+
+/* Vetrina */
+
+.vetrina > .campo-cerca {
+  margin-bottom: 1.375rem;
+}
+
+.in-lettura {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.125rem;
+  margin-bottom: 1.375rem;
+  padding: 1.125rem;
+  border-radius: var(--raggio-evidenza);
+  background: var(--evidenza);
+  color: var(--testo);
+}
+
+.in-lettura > .faccia {
+  flex: none;
+  width: 6.5rem;
+}
+
+.in-lettura-testo {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+
+.in-lettura p {
+  margin: 0;
+}
+
+.in-lettura h2 {
+  margin: 0.25rem 0;
+  font-size: min(1.9375rem, 11vw);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.in-lettura .azioni {
+  margin: 0.875rem 0 0;
+}
+
+.in-lettura .azioni > * {
+  min-height: 2.75rem;
+  padding: 0.5rem 1.125rem;
+}
+
+.anche-in-lettura {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.anche-in-lettura h3 {
+  margin-bottom: 0.75rem;
+  font-family: var(--carattere-testo);
+  font-size: 1em;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.anche-in-lettura ul {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.anche-in-lettura a {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  line-height: 1.3;
+  text-decoration: none;
+}
+
+.anche-in-lettura .faccia {
+  flex: none;
+  width: 3.75rem;
+  border-radius: 0.125rem 0.3125rem 0.3125rem 0.125rem;
+}
+
+.anche-in-lettura a > span {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.anche-in-lettura button {
+  margin-top: 0.75rem;
+}
+
+/* Con il testo ingrandito le colonne diminuiscono da sole. */
+.griglia {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr));
+  align-content: start;
+  gap: 1.5rem 1.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-anchor: none;
+}
+
+.griglia li {
+  min-width: 0;
+}
+
+.tessera {
+  display: grid;
+  gap: 0.5625rem;
+  border-radius: var(--raggio-copertina);
+  text-decoration: none;
+}
+
+.tessera-copertina {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--raggio-copertina);
+}
+
+/* Altezza fissa, due righe di titolo e una di autore: le tessere devono essere tutte uguali. */
+.didascalia {
+  display: block;
+  height: calc(3 * 1.3em);
+  overflow: hidden;
+  line-height: 1.3;
+}
+
+.didascalia strong {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 600;
+  hyphens: auto;
+  overflow-wrap: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.didascalia strong + span {
+  display: block;
+  overflow: hidden;
+  color: var(--testo-tenue);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Scaffale */
+
+.in-evidenza {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: min(1.25rem, 5vw);
+  margin: 0 calc(-1 * var(--margine));
+  padding: env(safe-area-inset-top) var(--margine) 1.375rem;
+  background: var(--fondo);
+}
+
+.in-evidenza > .faccia {
+  flex: none;
+  /* I limiti in vw servono con il testo ingrandito: su schermi normali non cambiano nulla. */
+  width: min(8rem, 34vw);
+}
+
+.in-evidenza-testo {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.in-evidenza h2 {
+  display: -webkit-box;
+  margin: 0 0 0.25rem;
+  overflow: hidden;
+  font-size: min(1.9375rem, 11vw);
+  font-weight: 700;
+  line-height: 1;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.in-evidenza p {
+  margin: 0 0 0.25rem;
+}
+
+.in-evidenza-edizione {
+  color: var(--testo-tenue);
+}
+
+.in-evidenza .bottone {
+  max-width: 100%;
+  min-height: 2.75rem;
+  margin-top: 0.5rem;
+  padding: 0.5rem min(1rem, 4vw);
+}
+
+/* Su uno schermo basso, o con il testo molto grande, coprirebbe le mensole. */
+@media (max-height: 38em) {
+  .in-evidenza {
+    align-items: center;
+    padding-block: 0.5rem;
+  }
+
+  .in-evidenza > .faccia {
+    width: 3.5rem;
+  }
+
+  .in-evidenza-testo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 1rem;
+  }
+
+  .in-evidenza h2 {
+    font-size: 1.25rem;
+    -webkit-line-clamp: 1;
+  }
+
+  .in-evidenza-edizione {
+    display: none;
+  }
+
+  .in-evidenza .bottone {
+    margin: 0;
+  }
+}
+
+.lato-mensole > .campo-cerca {
+  margin-bottom: 1.375rem;
+}
+
+.scaffale {
+  --margine-mensola: 0.875rem;
+  padding: 0 var(--margine-mensola);
+  overflow-anchor: none;
+}
+
+.scaffale section + section {
+  margin-top: 1.625rem;
+}
+
+.scaffale h2 {
+  margin: 0 calc(-1 * var(--margine-mensola)) 0.25rem;
+}
+
+.mensole {
+  position: relative;
+}
+
+.mensola {
+  position: absolute;
+  right: calc(-1 * var(--margine-mensola));
+  left: calc(-1 * var(--margine-mensola));
+  display: flex;
+  align-items: flex-end;
+  gap: 0.125rem;
+  height: 15.25rem;
+  padding: 0 var(--margine-mensola);
+  border-bottom: 0.75rem solid var(--mensola);
+}
+
+.dorso {
+  position: relative;
+  flex: none;
+  width: var(--larghezza);
+  height: var(--altezza);
+  min-height: 0;
+  padding: 0.75rem 0;
+  overflow: hidden;
+  border-radius: 0.125rem;
+  background: var(--copertina);
+  color: var(--inchiostro);
+  /* Il fuoco non deve finire sotto il libro in evidenza né sotto la barra in basso. */
+  scroll-margin: 20rem 0 7rem;
+  transition: transform 0.18s;
+}
+
+.dorso[aria-pressed="true"] {
+  transform: translateY(-1.125rem);
+}
+
+.dorso-titolo {
+  display: block;
+  height: 100%;
+  margin: 0 auto;
+  font-family: var(--carattere-titoli);
+  font-size: var(--corpo);
+  font-weight: 600;
+  line-height: 1.02;
+  text-align: left;
+  writing-mode: vertical-rl;
+  text-orientation: sideways;
+}
+
+.dorso-riga {
+  display: block;
+  white-space: nowrap;
+}
+
+.dorso::after {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 27.5%;
+  width: 45%;
+  height: 0.3125rem;
+  background: var(--fascia, var(--inchiostro));
+  content: "";
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .segnalibro[data-scende] {
+    animation: none;
+  }
+
+  .dorso {
+    transition: none;
+  }
+}
+
+/* Scheda di un libro */
+
+.pagina-libro {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.pagina-libro > .faccia {
+  width: min(100%, 11rem);
+}
+
+.pagina-libro-autore {
+  margin-top: 0;
+  font-size: 1.125rem;
+}
+
+@media (min-width: 56.25em) {
+  .scelte {
+    margin-bottom: 2rem;
+  }
+
+  .filtri button {
+    padding: 0.5rem 1.125rem;
+  }
+
+  .in-lettura {
+    gap: 1.75rem;
+    margin-bottom: 2rem;
+    padding: 2rem;
+  }
+
+  .in-lettura > .faccia {
+    width: 11rem;
+    margin-top: -0.5rem;
+    /* Un'ombra netta, come un secondo cartoncino dietro. */
+    box-shadow: -0.875rem 1.125rem 0 -0.375rem
+      color-mix(in srgb, var(--su-evidenza) 22%, transparent);
+  }
+
+  .in-lettura-testo {
+    flex: 1 1 17.5rem;
+  }
+
+  .in-lettura h2 {
+    margin: 0.625rem 0;
+    font-size: 2.875rem;
+    line-height: 0.95;
+    letter-spacing: -0.035em;
+  }
+
+  .in-lettura-autore {
+    font-size: 1.0625rem;
+  }
+
+  .in-lettura .azioni {
+    margin-top: 1.375rem;
+  }
+
+  .in-lettura .azioni > * {
+    min-height: 2.875rem;
+    padding: 0.5rem 1.25rem;
+  }
+
+  .anche-in-lettura {
+    flex: 0 1 12.5rem;
+  }
+
+  .griglia {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
+    gap: 2rem 1.625rem;
+  }
+
+  .tessera {
+    gap: 0.625rem;
+  }
+
+  .vista-scaffale {
+    display: grid;
+    grid-template-columns: min(18.75rem, 32vw) minmax(0, 1fr);
+    align-items: start;
+    gap: min(4rem, 7vw);
+  }
+
+  .in-evidenza {
+    top: 2.25rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.375rem;
+    margin: 0;
+    padding: 0;
+  }
+
+  .in-evidenza > .faccia {
+    width: min(16.25rem, 100%);
+  }
+
+  .in-evidenza h2 {
+    font-size: 2.375rem;
+    -webkit-line-clamp: 4;
+  }
+
+  .in-evidenza p {
+    margin-bottom: 0.375rem;
+    font-size: 1.125rem;
+  }
+
+  .in-evidenza p.in-evidenza-edizione {
+    font-size: 1rem;
+  }
+
+  .in-evidenza .bottone {
+    min-height: 2.875rem;
+    margin-top: 1rem;
+    padding: 0.5rem 1.25rem;
+  }
+
+  .scaffale section + section {
+    margin-top: 2.125rem;
+  }
+
+  .dorso {
+    scroll-margin: 4rem 0;
+  }
+
+  .pagina-libro {
+    grid-template-columns: 16.25rem minmax(0, 1fr);
+    gap: 3rem;
+  }
+
+  .pagina-libro > .faccia {
+    width: 100%;
+  }
+}
+
+/* Schermo largo ma basso: il libro scelto sta comunque per intero accanto alle mensole. */
+@media (min-width: 56.25em) and (max-height: 45em) {
+  .in-evidenza {
+    justify-items: start;
+  }
+
+  .in-evidenza > .faccia {
+    width: 10rem;
+  }
+
+  .in-evidenza-testo {
+    display: block;
+  }
+}

@@ -12,7 +12,7 @@ const scheda = (pagina: Page, titolo: string) =>
   pagina.getByRole('region', { name: titolo, exact: true });
 
 async function aggiungi(pagina: Page, titolo: string, foto?: Buffer) {
-  await pagina.getByText('Aggiungi un libro').click();
+  await pagina.locator('summary').getByText('Aggiungi un libro').click();
   const modulo = pagina.locator('details[open] form');
   await modulo.getByLabel('Titolo').fill(titolo);
   if (foto) {

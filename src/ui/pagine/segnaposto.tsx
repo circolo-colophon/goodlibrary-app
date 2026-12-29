@@ -4,6 +4,21 @@ export function Amici() {
   return <p>Qui vedrai le letture degli amici.</p>;
 }
 
+export function Diario() {
+  return (
+    <>
+      <p>Qui vedrai le tue letture finite, mese per mese.</p>
+      <p>
+        <a href="#/statistiche">Statistiche</a>
+      </p>
+    </>
+  );
+}
+
+export function Statistiche() {
+  return <p>Qui vedrai quanti libri hai letto ogni anno, con pagine e voti.</p>;
+}
+
 export function NonTrovata() {
   return (
     <p>

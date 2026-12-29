@@ -390,6 +390,7 @@ test('a mano, senza foto: solo il titolo è obbligatorio, e i doppioni si segnal
   // La libreria elenca ciò che si è salvato, anche dopo aver ricaricato la pagina.
   await page.getByRole('link', { name: 'Vai alla libreria' }).click();
   const elencati = page.getByRole('main').getByRole('listitem');
+  await page.getByLabel('Ordina per').selectOption('Titolo');
   await expect(elencati).toHaveText([/Il faro di carta\s*Anna Verdi/, /IL FARO DI CARTA!/]);
   await page.reload();
   await expect(elencati).toHaveCount(2);

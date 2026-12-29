@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { chiediPersistenza, type EsitoPersistenza } from '../../archivio/persistenza';
+import { ASPETTI, type Aspetto, scegliAspetto, useAspetto } from '../aspetto';
 import { Collegamento } from './Collegamento';
 import { ErroriLettura } from './ErroriLettura';
 
@@ -23,6 +24,7 @@ export function Impostazioni() {
 
   return (
     <>
+      <SceltaAspetto />
       <Collegamento />
       <ErroriLettura />
       <h2>Informazioni</h2>
@@ -37,5 +39,31 @@ export function Impostazioni() {
         <dd>{esito ? TESTI[esito] : 'Controllo in corso…'}</dd>
       </dl>
     </>
+  );
+}
+
+function SceltaAspetto() {
+  const aspetto = useAspetto();
+  return (
+    <fieldset className="scelta-aspetto">
+      <legend>
+        <h2>Aspetto</h2>
+      </legend>
+      {(Object.keys(ASPETTI) as Aspetto[]).map((nome) => (
+        <label key={nome} className="opzione">
+          <input
+            type="radio"
+            name="aspetto"
+            checked={nome === aspetto}
+            onChange={() => scegliAspetto(nome, { subito: true })}
+          />
+          <span>
+            <strong>{ASPETTI[nome].nome}</strong>
+            <small>{ASPETTI[nome].descrizione}</small>
+          </span>
+        </label>
+      ))}
+      <p className="nota">Vale solo su questo dispositivo.</p>
+    </fieldset>
   );
 }

@@ -1,13 +1,8 @@
-import { STATI, type Stato } from '../../dominio/schemi';
+import { STATI } from '../../dominio/schemi';
 import { sessione, useSync } from '../dati';
+import { NOMI_STATI } from '../libreria/testi';
 import type { Salvato } from './sessione';
 
-const NOMI_STATI: Record<Stato, string> = {
-  'da-leggere': 'Da leggere',
-  'in-lettura': 'In lettura',
-  letto: 'Letto',
-  abbandonato: 'Abbandonato',
-};
 const VOTI = Array.from({ length: 10 }, (_, i) => (i + 1) / 2);
 
 /** Si chiede quando il libro è già salvato: chi non vuole rispondere non perde tempo. */

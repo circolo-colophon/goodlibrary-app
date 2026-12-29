@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './sito';
 
-const PAGINE = ['Libreria', 'Aggiungi', 'Amici', 'Impostazioni'];
+const PAGINE = ['Libreria', 'Aggiungi', 'Amici', 'Diario', 'Impostazioni'];
 
 const titolo = (pagina: Page, nome: string) =>
   expect(pagina.getByRole('heading', { level: 1, name: nome, exact: true })).toBeVisible();
@@ -38,18 +38,29 @@ test('Impostazioni mostra versione, data e stato dell’archivio', async ({ page
   await expect(page.locator('dd').last()).toHaveText(/^(Sì|No|Questo browser)/);
 });
 
-test('la navigazione è in basso su telefono e di lato su schermo largo', async ({ page, sito }) => {
+test('la navigazione è in basso su telefono, di lato o in alto su schermo largo', async ({
+  page,
+  sito,
+}) => {
   await page.goto(sito.url);
   const barra = page.getByRole('navigation');
   const telefono = page.viewportSize();
   const inBasso = await barra.boundingBox();
   expect(inBasso?.width).toBe(telefono?.width);
   expect(inBasso?.y).toBeGreaterThan((telefono?.height ?? 0) / 2);
+  await expect(barra.getByRole('link')).toHaveText(['Libreria', 'Aggiungi', 'Amici', 'Diario']);
 
-  await page.setViewportSize({ width: 900, height: 700 });
+  await page.setViewportSize({ width: 1200, height: 700 });
+  const tutte = ['Libreria', 'Diario', 'Statistiche', 'Amici', 'Impostazioni'];
+  await expect(barra.getByRole('link')).toHaveText(tutte);
   const diLato = await barra.boundingBox();
-  expect(diLato).toMatchObject({ x: 0, y: 0, height: 700 });
-  expect(diLato?.width).toBeLessThan(300);
+  expect((diLato?.x ?? 0) + (diLato?.width ?? 0)).toBeLessThan(220);
+  expect(diLato?.height).toBeGreaterThan(200);
+
+  await page.getByRole('button', { name: 'Passa a Scaffale' }).click();
+  await expect(barra.getByRole('link')).toHaveText(tutte);
+  await expect.poll(async () => (await barra.boundingBox())?.height).toBeLessThan(60);
+  expect((await barra.boundingBox())?.y).toBeLessThan(80);
 });
 
 test('si riapre con la rete staccata', async ({ page, sito }) => {

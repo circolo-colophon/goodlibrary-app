@@ -55,13 +55,16 @@ export default defineConfig(({ mode }) => ({
       'onnxruntime-web': fileURLToPath(new URL('./src/ocr/vuoto.ts', import.meta.url)),
     },
   },
-  build:
-    mode === 'prova'
+  build: {
+    // La CSP rifiuta i caratteri dentro il CSS, dove Vite metterebbe quelli più piccoli.
+    assetsInlineLimit: (file: string) => (file.endsWith('.woff2') ? false : undefined),
+    ...(mode === 'prova'
       ? {
           outDir: 'dist-prova',
           rolldownOptions: { input: ['e2e/banco.html', 'scripts/ocr/banco.html'] },
         }
-      : { outDir: 'dist' },
+      : { outDir: 'dist' }),
+  },
   define: {
     __VERSIONE__: JSON.stringify(`${pacchetto.version} (${commitCorrente()})`),
     __COMPILATO_IL__: JSON.stringify(new Date().toISOString()),
@@ -75,7 +78,7 @@ export default defineConfig(({ mode }) => ({
       registerType: 'prompt',
       injectRegister: false,
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,svg}'],
+        globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
         // Il motore OCR è grande: si scarica al primo uso e poi resta, anche senza rete.
         globIgnores: ['ocr/**', 'assets/worker-entry-*'],
         runtimeCaching: [
@@ -99,8 +102,8 @@ export default defineConfig(({ mode }) => ({
         display: 'standalone',
         start_url: BASE,
         scope: BASE,
-        theme_color: '#1f4d3f',
-        background_color: '#1f4d3f',
+        theme_color: '#e9edf5',
+        background_color: '#e9edf5',
         icons: [
           { src: 'icone/icona-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icone/icona-512.png', sizes: '512x512', type: 'image/png' },

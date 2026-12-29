@@ -8,15 +8,6 @@
   -webkit-touch-callout: none;
 }
 
-.nascosto {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /* Foto */
 
 .riquadri {
@@ -32,8 +23,7 @@
   min-width: 0;
   padding: 0.75rem;
   background: var(--superficie);
-  border: 1px solid var(--bordo);
-  border-radius: 0.75rem;
+  border-radius: var(--raggio-scheda);
 }
 
 .riquadro[data-sopra] {
@@ -73,8 +63,7 @@
   margin: 1rem 0;
   padding: 0.75rem;
   background: var(--superficie);
-  border: 1px solid var(--bordo);
-  border-radius: 0.75rem;
+  border-radius: var(--raggio-scheda);
 }
 
 .comandi > p {
@@ -96,6 +85,8 @@
   .comandi {
     position: sticky;
     bottom: calc(var(--barra) + 0.5rem);
+    /* Un bordo del colore della pagina la stacca dai riquadri che le scorrono sotto. */
+    box-shadow: 0 0 0 0.5rem var(--fondo);
   }
 
   /* Ciò che si raggiunge con la tastiera non deve finirci sotto. */
@@ -125,21 +116,12 @@
 }
 
 .avviso-foto {
-  color: var(--attesa);
+  color: var(--accento);
 }
 
 .incolla {
   display: grid;
   gap: 0.5rem;
-}
-
-.incolla textarea {
-  width: 100%;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--testo-tenue);
-  border-radius: 0.5rem;
-  background: var(--superficie);
-  color: var(--testo);
 }
 
 /* Pezzi di foto */
@@ -164,7 +146,9 @@
   width: 100%;
   min-height: 0;
   padding: 0;
+  border-radius: 0.25rem;
   background: none;
+  color: inherit;
   cursor: zoom-in;
 }
 
@@ -183,14 +167,14 @@
   max-width: none;
   max-height: calc(100dvh - 1rem);
   padding: 1rem;
-  border: 1px solid var(--bordo);
-  border-radius: 0.75rem;
-  background: var(--superficie);
+  border: 0;
+  border-radius: var(--raggio-scheda);
+  background: var(--fondo);
   color: var(--testo);
 }
 
 .finestra::backdrop {
-  background: rgb(0 0 0 / 0.6);
+  background: var(--velo);
 }
 
 .finestra h2 {
@@ -232,9 +216,9 @@
 
 .scelta {
   position: absolute;
-  border: 2px solid #fff;
+  border: 2px solid var(--maniglia);
   /* Scurisce tutto ciò che resta fuori dal ritaglio. */
-  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.55);
+  box-shadow: 0 0 0 100vmax var(--velo);
 }
 
 .angolo {
@@ -253,9 +237,9 @@
 .angolo::before {
   position: absolute;
   inset: 0.75rem;
-  border: 2px solid #000;
+  border: 2px solid var(--su-maniglia);
   border-radius: 50%;
-  background: #fff;
+  background: var(--maniglia);
   content: "";
 }
 
@@ -335,19 +319,12 @@
 .valore input,
 .valore textarea {
   display: block;
-  width: 100%;
-  min-height: 2.75rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--testo-tenue);
-  border-radius: 0.5rem;
-  background: var(--superficie);
-  color: var(--testo);
   resize: none;
   field-sizing: content;
 }
 
 .campo[data-stato="da-controllare"] :is(input, textarea) {
-  border: 2px solid var(--attesa);
+  border: 2px solid var(--accento);
 }
 
 .campo[data-stato="vuoto"] :is(input, textarea) {
@@ -355,7 +332,7 @@
 }
 
 .valore [aria-invalid] {
-  border: 2px solid var(--errore);
+  border: 2px solid var(--accento);
 }
 
 .stato-campo {
@@ -379,7 +356,7 @@
 }
 
 .stato-campo[data-stato="da-controllare"] {
-  color: var(--attesa);
+  color: var(--accento);
   font-weight: 700;
 }
 
@@ -388,7 +365,7 @@
   margin: 0;
   padding: 0.75rem;
   background: var(--superficie);
-  border-radius: 0.5rem;
+  border-radius: var(--raggio-campo);
 }
 
 .suggerimenti p {
@@ -440,8 +417,8 @@
 }
 
 .righe-lette button[aria-pressed="true"] {
-  background: var(--accento);
-  color: var(--su-accento);
+  background: var(--pulsante);
+  color: var(--su-pulsante);
 }
 
 .dettagli dl {

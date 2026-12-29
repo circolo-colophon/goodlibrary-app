@@ -1,0 +1,343 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  conta,
+  FILTRI,
+  type Filtro,
+  filtra,
+  ORDINI,
+  type Ordine,
+  ordina,
+  type VoceLibreria,
+} from '../../dominio/libreria';
+import { ASPETTI, scegliAspetto, useAspetto, useLargo } from '../aspetto';
+import { Icona } from '../Icona';
+import { Testata } from '../Testata';
+import type { Fonte } from './colori';
+import { InEvidenza, Mensole } from './Scaffale';
+import { NOMI_FILTRI, NOMI_ORDINI } from './testi';
+import { Griglia, InLettura } from './Vetrina';
+import './libreria.css';
+
+/** Come si era lasciata la libreria: aprire una scheda e tornare indietro non fa perdere il segno. */
+export interface Memoria {
+  filtro: Filtro;
+  ordine: Ordine;
+  cercato: string;
+  scelto: string | null;
+  scorrimento: number;
+}
+export const nuovaMemoria = (): Memoria => ({
+  filtro: 'tutti',
+  ordine: 'aggiunta',
+  cercato: '',
+  scelto: null,
+  scorrimento: 0,
+});
+
+export interface AzioniLibreria {
+  /** Segna il libro come finito oggi. Restituisce la funzione per annullare. */
+  finisci(voce: VoceLibreria): Promise<() => Promise<void>>;
+}
+
+export function VistaLibreria({
+  voci,
+  fonte,
+  memoria,
+  azioni,
+}: {
+  voci: VoceLibreria[];
+  fonte: Fonte;
+  memoria: Memoria;
+  azioni: AzioniLibreria;
+}) {
+  const aspetto = useAspetto();
+  const largo = useLargo();
+  const [filtroScelto, setFiltro] = useState(memoria.filtro);
+  const [ordine, setOrdine] = useState(memoria.ordine);
+  const [cercato, setCercato] = useState(memoria.cercato);
+  const [scelto, setScelto] = useState(memoria.scelto);
+  const [cerca, setCerca] = useState(memoria.cercato !== '');
+  const [finito, setFinito] = useState<{ voce: VoceLibreria; annulla: () => Promise<void> }>();
+  const [errore, setErrore] = useState<string | null>(null);
+  useEffect(() => {
+    Object.assign(memoria, { filtro: filtroScelto, ordine, cercato, scelto });
+  }, [memoria, filtroScelto, ordine, cercato, scelto]);
+  useScorrimento(memoria);
+
+  const conti = useMemo(() => conta(voci), [voci]);
+  // Il gruppo che si guardava può svuotarsi, per esempio finendo l'unico libro in lettura.
+  const filtro = conti[filtroScelto] ? filtroScelto : 'tutti';
+  const ordinate = useMemo(() => ordina(voci, ordine), [voci, ordine]);
+  const visibili = useMemo(() => filtra(ordinate, filtro, cercato), [ordinate, filtro, cercato]);
+
+  if (!voci.length) {
+    return (
+      <>
+        <Testata titolo="Libreria" aggiungi={false}>
+          <CambiaAspetto />
+        </Testata>
+        <p>Non c’è ancora nessun libro. Bastano tre foto: copertina, frontespizio e colophon.</p>
+        <p>
+          <a className="bottone" href="#/aggiungi">
+            Aggiungi il primo libro
+          </a>
+        </p>
+      </>
+    );
+  }
+
+  const prova = async (lavoro: () => Promise<void>) => {
+    setErrore(null);
+    try {
+      await lavoro();
+    } catch (problema) {
+      setErrore(problema instanceof Error ? problema.message : 'Non riuscito.');
+    }
+  };
+  const finisci = (voce: VoceLibreria) =>
+    prova(async () => setFinito({ voce, annulla: await azioni.finisci(voce) }));
+
+  const avvisi = (
+    <>
+      <div role="status">
+        {finito && (
+          <p className="appena-finito">
+            «{finito.voce.libro.titolo}» è tra i libri letti.{' '}
+            <button
+              type="button"
+              className="secondario"
+              onClick={() =>
+                prova(async () => {
+                  await finito.annulla();
+                  setFinito(undefined);
+                })
+              }
+            >
+              Annulla
+            </button>
+          </p>
+        )}
+      </div>
+      {errore && (
+        <p role="alert" className="errore">
+          {errore}
+        </p>
+      )}
+    </>
+  );
+  const pulsanteCerca = !largo && (
+    <button
+      type="button"
+      className="tondo"
+      aria-label={cerca ? 'Chiudi la ricerca' : 'Cerca nella libreria'}
+      aria-expanded={cerca}
+      onClick={() => {
+        setCerca(!cerca);
+        setCercato('');
+      }}
+    >
+      <Icona nome={cerca ? 'chiudi' : 'cerca'} />
+    </button>
+  );
+  const campo = (largo || cerca) && (
+    <CampoCerca cercato={cercato} cambia={setCercato} subito={!largo} />
+  );
+  const filtri = conti.tutti > 0 && (
+    <Filtri conti={conti} filtro={filtro} scegli={setFiltro} conNumeri={largo} />
+  );
+  const scegliOrdine = <ScegliOrdine ordine={ordine} scegli={setOrdine} />;
+  const nessuno = !visibili.length && (
+    <div className="nessuno">
+      <p>Nessun libro corrisponde a «{cercato.trim()}».</p>
+      <button
+        type="button"
+        className="secondario"
+        onClick={() => {
+          setFiltro('tutti');
+          setCercato('');
+        }}
+      >
+        Mostra tutti i libri
+      </button>
+    </div>
+  );
+  const quanti = (
+    <p role="status" className="nascosto">
+      {cercato.trim() && (visibili.length === 1 ? '1 libro' : `${visibili.length} libri`)}
+    </p>
+  );
+
+  if (aspetto === 'vetrina') {
+    return (
+      <div className="vetrina">
+        <Testata titolo="Libreria">
+          {largo && campo}
+          {pulsanteCerca}
+          <CambiaAspetto />
+        </Testata>
+        {!largo && campo}
+        {quanti}
+        {/* Chi cerca vuole vedere subito i risultati. */}
+        {!cercato.trim() && (
+          <InLettura
+            voci={voci}
+            fonte={fonte}
+            finisci={(voce) => void finisci(voce)}
+            mostraTutti={() => setFiltro('in-lettura')}
+          />
+        )}
+        {avvisi}
+        <div className="scelte">
+          {filtri}
+          {scegliOrdine}
+        </div>
+        {nessuno || (
+          <Griglia voci={visibili} fonte={fonte} appenaFinito={finito?.voce.libro.id ?? null} />
+        )}
+      </div>
+    );
+  }
+
+  const inVista = visibili.find(({ libro }) => libro.id === scelto) ?? visibili[0];
+  return (
+    <div className="vista-scaffale">
+      <h1 className="nascosto">Libreria</h1>
+      {inVista && <InEvidenza voce={inVista} fonte={fonte} />}
+      <div className="lato-mensole">
+        {avvisi}
+        <div className="scelte">
+          {filtri}
+          {scegliOrdine}
+          {largo && campo}
+          {pulsanteCerca}
+          <CambiaAspetto />
+        </div>
+        {!largo && campo}
+        {quanti}
+        {nessuno}
+        {inVista && (
+          <Mensole voci={visibili} fonte={fonte} scelto={inVista.libro.id} scegli={setScelto} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Riporta la pagina dov'era, e la segue mentre scorre. */
+function useScorrimento(memoria: Memoria): void {
+  const prima = useRef(memoria.scorrimento);
+  useEffect(() => {
+    // Al prossimo disegno l'elenco è già misurato, e la pagina abbastanza lunga.
+    let attesa = requestAnimationFrame(() => {
+      attesa = 0;
+      window.scrollTo(0, prima.current);
+    });
+    const segna = () => {
+      attesa ||= requestAnimationFrame(() => {
+        attesa = 0;
+        memoria.scorrimento = window.scrollY;
+      });
+    };
+    window.addEventListener('scroll', segna, { passive: true });
+    return () => {
+      cancelAnimationFrame(attesa);
+      window.removeEventListener('scroll', segna);
+    };
+  }, [memoria]);
+}
+
+function CambiaAspetto() {
+  const altro = useAspetto() === 'vetrina' ? 'scaffale' : 'vetrina';
+  const testo = `Passa a ${ASPETTI[altro].nome}`;
+  return (
+    <button
+      type="button"
+      className="tondo"
+      aria-label={testo}
+      title={testo}
+      onClick={() => scegliAspetto(altro)}
+    >
+      <Icona nome={altro} />
+    </button>
+  );
+}
+
+function CampoCerca({
+  cercato,
+  cambia,
+  subito,
+}: {
+  cercato: string;
+  cambia: (testo: string) => void;
+  /** Sul telefono il campo compare toccando la lente: si scrive senza un altro tocco. */
+  subito: boolean;
+}) {
+  return (
+    <label className="campo-cerca">
+      <Icona nome="cerca" />
+      <span className="nascosto">Cerca nella libreria</span>
+      <input
+        type="search"
+        placeholder="Titolo, autore, editore"
+        value={cercato}
+        // biome-ignore lint/a11y/noAutofocus: il campo compare perché lo si è chiesto.
+        autoFocus={subito && !cercato}
+        autoComplete="off"
+        enterKeyHint="search"
+        onChange={(evento) => cambia(evento.target.value)}
+        onKeyDown={(evento) => {
+          // La ricerca è già fatta: «Invio» sul telefono chiude solo la tastiera.
+          if (evento.key === 'Enter') evento.currentTarget.blur();
+        }}
+      />
+    </label>
+  );
+}
+
+function Filtri({
+  conti,
+  filtro,
+  scegli,
+  conNumeri,
+}: {
+  conti: Record<Filtro, number>;
+  filtro: Filtro;
+  scegli: (filtro: Filtro) => void;
+  conNumeri: boolean;
+}) {
+  const presenti = FILTRI.filter((f) => conti[f] > 0);
+  // Con «Tutti» da solo non c'è nulla da scegliere.
+  if (presenti.length < 2) return null;
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: un fieldset è per i moduli.
+    <div role="group" aria-label="Filtra per stato" className="filtri">
+      {presenti.map((f) => (
+        <button key={f} type="button" aria-pressed={f === filtro} onClick={() => scegli(f)}>
+          {NOMI_FILTRI[f]}
+          {conNumeri && <span> {conti[f]}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ScegliOrdine({ ordine, scegli }: { ordine: Ordine; scegli: (ordine: Ordine) => void }) {
+  return (
+    <label className="ordine">
+      <span className="nascosto">Ordina per</span>
+      <select
+        value={ordine}
+        onChange={(evento) => {
+          const nuovo = ORDINI.find((o) => o === evento.target.value);
+          if (nuovo) scegli(nuovo);
+        }}
+      >
+        {ORDINI.map((o) => (
+          <option key={o} value={o}>
+            {NOMI_ORDINI[o]}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
