@@ -54,8 +54,7 @@ export function MieLetture({
       </h2>
       {!io ? (
         <p>
-          Per indicare a che punto sei e dare un voto,{' '}
-          <a href="#/impostazioni">collega prima GitHub</a>.
+          Per indicare a che punto sei e dare un voto, <a href="#/invito">usa il tuo invito</a>.
         </p>
       ) : aperta === 'nuova' ? (
         <ModuloLettura

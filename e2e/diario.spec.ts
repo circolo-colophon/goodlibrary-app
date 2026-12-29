@@ -123,7 +123,7 @@ test('senza letture finite si dice che cosa fare', async ({ page, sito }) => {
 
 test('senza account il diario spiega come cominciare', async ({ page, sito }) => {
   await apriLibreria(page, sito, LIBRI, { rotta: '#/statistiche', collegato: false });
-  await expect(page.getByRole('link', { name: 'collega prima GitHub' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'usa il tuo invito' })).toBeVisible();
 });
 
 test('mezze stelle con il tocco e con la tastiera, con il valore scritto accanto', async ({

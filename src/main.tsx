@@ -3,12 +3,18 @@ import { createRoot } from 'react-dom/client';
 import { chiediPersistenza } from './archivio/persistenza';
 import { App } from './ui/App';
 import { servizio } from './ui/dati';
+import { ascoltaInviti } from './ui/inviti/codice';
+import { ascoltaInstallazione } from './ui/inviti/dispositivo';
 import './ui/stile/caratteri.css';
 import './ui/stile/variabili.css';
 import './ui/stile/base.css';
 
 const radice = document.getElementById('radice');
 if (!radice) throw new Error('Manca l’elemento #radice in index.html');
+
+// Prima di tutto il resto: un invito non deve restare nell'indirizzo né nella cronologia.
+ascoltaInviti();
+ascoltaInstallazione();
 
 // Dove tornare lo sa la libreria: il browser ci proverebbe prima che l'elenco sia disegnato.
 history.scrollRestoration = 'manual';

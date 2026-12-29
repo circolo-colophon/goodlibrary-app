@@ -45,7 +45,7 @@ export function LibroAmico({
             <AnchIo libro={libro} mio={mio} />
           ) : (
             <p>
-              Per aggiungerlo ai tuoi libri, <a href="#/impostazioni">collega prima GitHub</a>.
+              Per aggiungerlo ai tuoi libri, <a href="#/invito">usa il tuo invito</a>.
             </p>
           )}
           <section aria-labelledby="sua-lettura">

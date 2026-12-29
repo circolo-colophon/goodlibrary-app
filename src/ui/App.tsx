@@ -3,12 +3,16 @@ import { AvvisoAggiornamento } from './AvvisoAggiornamento';
 import { useAspetto, useLargo } from './aspetto';
 import { Icona } from './Icona';
 import { IndicatoreSync } from './IndicatoreSync';
+import { mettiCodice } from './inviti/codice';
+import { usePrimaApertura } from './inviti/primaApertura';
 import { Navigazione } from './Navigazione';
 import { Aggiungi } from './pagine/Aggiungi';
 import { Amici } from './pagine/Amici';
 import { Conflitti } from './pagine/Conflitti';
 import { Diario } from './pagine/Diario';
 import { Impostazioni } from './pagine/Impostazioni';
+import { Inviti } from './pagine/Inviti';
+import { Invito } from './pagine/Invito';
 import { Libreria } from './pagine/Libreria';
 import { NonTrovata } from './pagine/NonTrovata';
 import { PaginaAmico } from './pagine/PaginaAmico';
@@ -33,6 +37,9 @@ const PAGINE: Record<
   impostazioni: { titolo: 'Impostazioni', Pagina: Impostazioni },
   // Non compaiono nella navigazione: ci si arriva dall'indicatore e da Impostazioni.
   conflitti: { titolo: 'Da decidere', Pagina: Conflitti },
+  // Senza navigazione: chi entra ha davanti una cosa sola da fare.
+  invito: { titolo: 'Il tuo invito', Pagina: Invito },
+  inviti: { titolo: 'Inviti', Pagina: Inviti },
   raddrizza: { titolo: 'Raddrizza le copertine', Pagina: Raddrizza },
   'prova-sync': { titolo: 'Prova sincronizzazione', Pagina: ProvaSync },
   'prova-ocr': { titolo: 'Prova OCR', Pagina: ProvaOcr },
@@ -45,6 +52,7 @@ export function App() {
   const { rotta, libroId, utente } = usePosizione();
   const aspetto = useAspetto();
   const largo = useLargo();
+  usePrimaApertura();
   const { titolo, Pagina } =
     rotta && rotta !== 'libro' && rotta !== 'amico'
       ? PAGINE[rotta]
@@ -55,12 +63,25 @@ export function App() {
     if (rotta !== 'libro' && rotta !== 'amico') document.title = `${titolo} - GoodLibrary`;
   }, [titolo, rotta]);
 
+  // Un invito usato o lasciato perdere non resta nemmeno in memoria.
+  useEffect(() => {
+    if (rotta !== 'invito') mettiCodice(null);
+  }, [rotta]);
+
   // La libreria, mia o di un amico, torna da sé dove la si era lasciata; le altre pagine si aprono dall'inizio.
   // biome-ignore lint/correctness/useExhaustiveDependencies: conta il cambio di pagina.
   useEffect(() => {
     if (!rotta || !CON_TESTATA.includes(rotta)) window.scrollTo(0, 0);
   }, [rotta, libroId]);
 
+  if (rotta === 'invito') {
+    return (
+      <main className="ingresso">
+        <Invito />
+        <AvvisoAggiornamento />
+      </main>
+    );
+  }
   return (
     <div className="app" data-aspetto={aspetto}>
       <div className="telaio">

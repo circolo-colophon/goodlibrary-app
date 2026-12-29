@@ -59,24 +59,14 @@ const mie = (pagina: Page) =>
       .map((r) => `${r.dati.libroId} ${r.dati.stato}`);
   });
 
-test('chi è solo trova come invitare qualcuno', async ({ context, page, sito, browserName }) => {
+test('chi è solo trova come invitare qualcuno', async ({ context, page, sito }) => {
   const finto = new GitHubFinto();
   await collegaRete(context, finto);
   await entra(page, sito, finto.invita({ login: 'anna' }));
   await page.goto(`${sito.url}#/amici`);
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText([
-    'Per ora ci sei solo tu',
-    'Come invitare qualcuno',
-  ]);
-  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(5);
-  await expect(page.getByRole('link', { name: 'i membri di circolo-colophon' })).toHaveAttribute(
-    'href',
-    'https://github.com/orgs/circolo-colophon/people',
-  );
-  await expect(page.locator('.indirizzo')).toHaveText(sito.url);
-  if (browserName === 'chromium') await context.grantPermissions(['clipboard-write']);
-  await pulsante(page, 'Copia l’indirizzo').click();
-  await expect(page.getByText('Copiato.')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Per ora ci sei solo tu']);
+  await page.getByRole('link', { name: 'Invita una persona' }).click();
+  await expect(page.getByRole('heading', { name: 'Prepara la chiave' })).toBeVisible();
 });
 
 test('senza account, o prima di scaricare la libreria, non sembra rotta', async ({
@@ -85,13 +75,13 @@ test('senza account, o prima di scaricare la libreria, non sembra rotta', async 
 }) => {
   await apriLibreria(page, sito, [], { rotta: '#/amici', amici: {} });
   await expect(page.getByRole('heading', { name: 'Ancora nessun amico' })).toBeVisible();
-  await expect(page.getByText('comparirà dopo la prima sincronizzazione')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Come invitare qualcuno' })).toBeVisible();
+  await expect(page.getByText('comparirà dopo il primo aggiornamento')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Invita una persona' })).toBeVisible();
 });
 
 test('senza account si spiega come cominciare', async ({ page, sito }) => {
   await apriLibreria(page, sito, LIBRI, { rotta: '#/amici', collegato: false });
-  await expect(page.getByRole('link', { name: 'collega prima GitHub' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'usa il tuo invito' })).toBeVisible();
   await expect(attivita(page)).toHaveCount(0);
 });
 
@@ -243,7 +233,7 @@ test('nome e «Anch’io» arrivano all’amico, su GitHub', async ({ browser, c
   await nome.fill('  Bruno il Vecchio ');
   await pulsante(bruno, 'Salva il nome').click();
   await expect(bruno.getByText('per gli amici sei Bruno il Vecchio')).toBeVisible();
-  await pulsante(bruno, 'Sincronizza ora').click();
+  await pulsante(bruno, 'Aggiorna ora').click();
   await expect(bruno.getByText(/Modifiche da inviare/)).toHaveCount(0);
   await expect(indicatore(bruno)).toHaveText('Aggiornato');
 
@@ -258,11 +248,11 @@ test('nome e «Anch’io» arrivano all’amico, su GitHub', async ({ browser, c
   await pulsante(page, 'L’ho letto').click();
   await expect(page.getByText('Aggiunto ai tuoi libri: letto.')).toBeVisible();
   await page.goto(`${sito.url}#/impostazioni`);
-  await pulsante(page, 'Sincronizza ora').click();
+  await pulsante(page, 'Aggiorna ora').click();
   await expect(page.getByText(/Modifiche da inviare/)).toHaveCount(0);
   await expect(indicatore(page)).toHaveText('Aggiornato');
 
-  await pulsante(bruno, 'Sincronizza ora').click();
+  await pulsante(bruno, 'Aggiorna ora').click();
   await bruno.goto(`${sito.url}#/amici`);
   await expect(bruno.locator('.amici li')).toHaveText(['anna1 libro, 1 in comune con te']);
   await expect(attivita(bruno)).toContainText('anna ha finitoIl faro di carta');

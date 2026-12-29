@@ -43,7 +43,11 @@ test('un token sbagliato dice perché, uno giusto collega e non lascia tracce', 
   await expect(indicatore(page)).toHaveText('Non collegato');
   await indicatore(page).click();
 
+  // Chi non ha un account GitHub non deve nemmeno vedere il modulo del token.
+  await expect(page.getByRole('link', { name: 'Incolla il tuo invito' })).toBeVisible();
   const campo = page.getByLabel('Token', { exact: true });
+  await expect(campo).toBeHidden();
+  await page.getByText('Ho un account GitHub').click();
   const collega = page.getByRole('button', { name: 'Collega', exact: true });
   const errore = page.getByRole('alert');
   await campo.fill('ghp_vecchiotipo');
@@ -205,7 +209,7 @@ test('lo stesso campo cambiato su due dispositivi: decide l’utente', async ({
   const salva = computer.getByRole('button', { name: 'Salva le scelte' });
   await expect(salva).toBeDisabled();
   await expect(computer.getByLabel(/Titolo dal telefono/)).toBeVisible();
-  await expect(computer.getByText(/Su GitHub, anna, \d/)).toBeVisible();
+  await expect(computer.getByText(/Dall’altro dispositivo, anna, \d/)).toBeVisible();
   await expect(computer.getByText(/Su questo dispositivo, anna, \d/)).toBeVisible();
   await computer.getByLabel(/Titolo dal computer/).check();
   await salva.click();

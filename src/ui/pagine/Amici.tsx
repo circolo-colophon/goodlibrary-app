@@ -6,7 +6,6 @@ import type { Libro } from '../../dominio/schemi';
 import { eMio, trovaStesso } from '../../dominio/stesso';
 import { AnchIo } from '../amici/AnchIo';
 import { useTutti } from '../amici/dati';
-import { Invita } from '../amici/Invita';
 import { colori, servizio, useSync } from '../dati';
 import { Copertina } from '../libreria/Copertina';
 import type { Fonte } from '../libreria/colori';
@@ -22,7 +21,7 @@ const fonte: Fonte = { copertina: (id) => servizio.copertina(id), colori };
 const PER_VOLTA = 30;
 
 export function Amici() {
-  const { login, fase, ultima } = useSync();
+  const { login, fase, ultima, circolo } = useSync();
   const dati = useTutti();
   const pronti = useMemo(() => {
     if (!dati) return null;
@@ -45,23 +44,34 @@ export function Amici() {
             <a href={indirizzoAmico(amico.login)}>
               <strong>{amico.nome}</strong>
               <span>{quantiInComune(amico)}</span>
+              {circolo?.usciti.includes(amico.login) && <small>Non è più nel circolo</small>}
             </a>
           </li>
         ))}
       </ul>
       <Notizie notizie={notizie} amici={amici} miei={miei} />
-      <details className="invita">
-        <summary>Invita un’altra persona</summary>
-        <Invita />
-      </details>
+      <Invita />
     </>
+  );
+}
+
+/** Per chi amministra. Gli altri non hanno modo di invitare, e non serve parlarne. */
+function Invita() {
+  const { tramite, chiave } = useSync();
+  if (tramite !== 'token' && !chiave) return null;
+  return (
+    <p className="invita">
+      <a className="bottone secondario" href="#/inviti">
+        Invita una persona
+      </a>
+    </p>
   );
 }
 
 export function DaCollegare() {
   return (
     <p>
-      Per vedere che cosa leggono gli amici, <a href="#/impostazioni">collega prima GitHub</a>.
+      Per vedere che cosa leggono gli amici, <a href="#/invito">usa il tuo invito</a>.
     </p>
   );
 }
@@ -83,15 +93,10 @@ function Solo({ scaricata }: { scaricata: boolean }) {
       {!scaricata && (
         <p>
           Questo dispositivo non ha ancora scaricato i libri degli altri: se qualcuno c’è già,
-          comparirà dopo la prima sincronizzazione.
+          comparirà dopo il primo aggiornamento.
         </p>
       )}
-      <h2>Come invitare qualcuno</h2>
       <Invita />
-      <p>
-        Prima di invitare, guarda in <a href="#/impostazioni">Impostazioni</a> che cosa vedono gli
-        amici.
-      </p>
     </>
   );
 }

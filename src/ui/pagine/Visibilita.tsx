@@ -1,4 +1,4 @@
-/** Va letta prima di scrivere: su GitHub nulla sparisce davvero. */
+/** Va letta prima di scrivere: dalla cronologia di GitHub nulla sparisce davvero. */
 export function Visibilita() {
   return (
     <section aria-labelledby="visibilita">
@@ -13,13 +13,12 @@ export function Visibilita() {
         letture. Se poi lo modifichi o lo cancelli, la sua copia resta com’è.
       </p>
       <p>
-        Ciò che modifichi o cancelli sparisce dall’app, ma <strong>resta nella cronologia</strong>{' '}
-        della repository su GitHub, dove gli amici possono ritrovarlo. Non scrivere nulla che debba
-        restare privato.
+        Ciò che modifichi o cancelli sparisce dall’app, ma <strong>resta nella cronologia</strong>,
+        dove gli amici possono ritrovarlo. Non scrivere nulla che debba restare privato.
       </p>
       <p>
-        Restano solo su questo dispositivo il token, l’aspetto scelto, il libro che stai ancora
-        aggiungendo e le foto di frontespizio e colophon.
+        Restano solo su questo dispositivo il tuo accesso, l’aspetto scelto, il libro che stai
+        ancora aggiungendo e le foto di frontespizio e colophon.
       </p>
     </section>
   );

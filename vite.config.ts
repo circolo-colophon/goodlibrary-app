@@ -96,7 +96,7 @@ export default defineConfig(({ mode }) => ({
         id: BASE,
         name: 'GoodLibrary',
         short_name: 'GoodLibrary',
-        description: 'La libreria condivisa di un piccolo gruppo di amici.',
+        description: 'Le librerie di un piccolo gruppo di amici.',
         lang: 'it',
         dir: 'ltr',
         display: 'standalone',

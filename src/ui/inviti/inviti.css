@@ -1,0 +1,93 @@
+/* L'ingresso con un invito e la pagina di chi invita. */
+
+.persone {
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.persone > li {
+  padding: 1rem 0;
+  border-top: 1px solid var(--bordo);
+}
+
+.persone h3 {
+  overflow-wrap: anywhere;
+}
+
+.persone p {
+  margin: 0.25rem 0 0;
+}
+
+.ingresso {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  max-width: 34rem;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: calc(2.5rem + env(safe-area-inset-top)) var(--margine)
+    calc(2rem + env(safe-area-inset-bottom));
+}
+
+.ingresso :is(h1, p, ol, ul) {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.ingresso h1 {
+  margin-bottom: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.ingresso h1:focus,
+#dopo-il-cambio:focus {
+  outline: none;
+}
+
+.ingresso .azioni {
+  margin: 0;
+}
+
+.ingresso .passi li {
+  margin-bottom: 1rem;
+}
+
+.ingresso .passi :is(button, .a-mano) {
+  margin-top: 0.5rem;
+}
+
+.entra {
+  justify-self: start;
+  min-width: min(100%, 14rem);
+  min-height: 3.25rem;
+  font-size: 1.125rem;
+}
+
+.a-mano {
+  display: grid;
+  gap: 0.25rem;
+  width: 100%;
+}
+
+.a-mano textarea {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--testo-tenue);
+  border-radius: var(--raggio-campo);
+  background: var(--superficie);
+  overflow-wrap: anywhere;
+}
+
+.qr {
+  display: block;
+  width: min(100%, 20rem);
+  height: auto;
+  background: var(--qr-fondo);
+  fill: var(--qr-segno);
+}
+
+/* Aggiornare ricarica la pagina, e l'invito sta solo in memoria: l'avviso aspetta. */
+.ingresso .avviso {
+  display: none;
+}

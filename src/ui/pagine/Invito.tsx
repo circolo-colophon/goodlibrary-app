@@ -1,0 +1,337 @@
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { esporta } from '../../archivio/copia';
+import { istante } from '../../dominio/date';
+import { ErroreSync, testoErrore } from '../../sync/github';
+import { type Invito as DatiInvito, leggiInvito, trovaCodice } from '../../sync/invito';
+import { archivio, servizio, useDati, useSync } from '../dati';
+import { Copia } from '../inviti/Copia';
+import { linkInvito, mettiCodice, useCodice } from '../inviti/codice';
+import { ambiente, useInstalla } from '../inviti/dispositivo';
+import { scarica } from '../scarica';
+import '../inviti/inviti.css';
+
+// Qui arriva chi non ha mai visto l'app: niente parole tecniche, e una cosa sola da fare.
+
+/** L'ingresso: da un link, oppure incollando il codice nell'app installata. */
+export function Invito() {
+  const codice = useCodice();
+  const { fase, io } = useSync();
+  const [dove] = useState(ambiente);
+  const [quiLoStesso, setQuiLoStesso] = useState(false);
+  const [entrato, setEntrato] = useState(false);
+  useEffect(() => {
+    document.title = 'Il tuo invito - GoodLibrary';
+  }, []);
+  if (fase === 'avvio') return null;
+  if (entrato) return <Installa />;
+
+  const invito = codice === null ? null : leggiInvito(codice);
+  if (!codice || !invito) return <Incolla sbagliato={codice !== null} />;
+  if (!quiLoStesso) {
+    const prosegui = () => setQuiLoStesso(true);
+    if (dove === 'iphone') return <SuIPhone invito={invito} codice={codice} prosegui={prosegui} />;
+    if (dove === 'interno-iphone' || dove === 'interno-android') {
+      const browser = dove === 'interno-iphone' ? 'Safari' : 'Chrome';
+      return <AltroBrowser codice={codice} browser={browser} prosegui={prosegui} />;
+    }
+  }
+  const dopo = () => {
+    // Al posto di questa pagina: tornando indietro non si ritrova un invito già usato.
+    if (dove === 'android') setEntrato(true);
+    else window.location.replace('#/libri');
+  };
+  if (io && io !== invito.id) return <CambiaPersona invito={invito} io={io} dopo={dopo} />;
+  return (
+    <Pagina titolo={`Ciao ${invito.nome}`}>
+      <p>Qui tieni i libri che leggi: per aggiungerne uno basta fotografarlo.</p>
+      <p>Dai un voto, scrivi due righe, e ritrovi tutto anche senza rete.</p>
+      <p>Vedi che cosa leggono gli amici. Loro vedono i tuoi libri, ma li modifichi solo tu.</p>
+      <Entra invito={invito} dopo={dopo} />
+    </Pagina>
+  );
+}
+
+function Pagina({ titolo, children }: { titolo: string; children: ReactNode }) {
+  const testata = useRef<HTMLHeadingElement>(null);
+  // Cambiando schermata chi usa lo screen reader riparte dal titolo.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: conta il cambio di titolo.
+  useEffect(() => {
+    testata.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [titolo]);
+  return (
+    <>
+      <h1 ref={testata} tabIndex={-1}>
+        {titolo}
+      </h1>
+      {children}
+    </>
+  );
+}
+
+function Entra({
+  invito,
+  dopo,
+  fermo = false,
+}: {
+  invito: DatiInvito;
+  dopo: () => void;
+  fermo?: boolean;
+}) {
+  const [attesa, setAttesa] = useState(false);
+  const [errore, setErrore] = useState<string | null>(null);
+  const entra = async () => {
+    setErrore(null);
+    setAttesa(true);
+    try {
+      await servizio.collega(invito);
+      dopo();
+    } catch (problema) {
+      setErrore(
+        problema instanceof ErroreSync
+          ? testoErrore(problema.motivo, 'invito')
+          : 'Non sono riuscito a entrare. Riprova tra poco.',
+      );
+      setAttesa(false);
+    }
+  };
+  return (
+    <>
+      {errore && (
+        <p role="alert" className="errore">
+          {errore}
+        </p>
+      )}
+      <button
+        type="button"
+        className="entra"
+        disabled={attesa || fermo}
+        onClick={() => void entra()}
+      >
+        {attesa ? 'Un momento…' : 'Entra'}
+      </button>
+    </>
+  );
+}
+
+function Incolla({ sbagliato }: { sbagliato: boolean }) {
+  const [testo, setTesto] = useState('');
+  const [errore, setErrore] = useState(sbagliato);
+  function continua(evento: FormEvent) {
+    evento.preventDefault();
+    if (leggiInvito(testo)) mettiCodice(trovaCodice(testo));
+    else setErrore(true);
+  }
+  return (
+    <Pagina titolo="Incolla il tuo invito">
+      <p>Va bene il codice che hai copiato, oppure tutto il messaggio che hai ricevuto.</p>
+      <form className="modulo" onSubmit={continua}>
+        <label>
+          Il tuo invito
+          <textarea
+            rows={4}
+            value={testo}
+            autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            onChange={(evento) => {
+              setTesto(evento.target.value);
+              setErrore(false);
+            }}
+          />
+        </label>
+        {errore && (
+          <p role="alert" className="errore">
+            Questo invito non è valido o non è completo. Chiedine uno nuovo a chi ti ha invitato.
+          </p>
+        )}
+        <button type="submit" disabled={!testo.trim()}>
+          Continua
+        </button>
+      </form>
+      <p>
+        <a href="#/libri">Continua senza invito</a>
+      </p>
+    </Pagina>
+  );
+}
+
+/** In Safari si guarda soltanto: l'app sulla schermata Home avrà un archivio tutto suo. */
+function SuIPhone({
+  invito,
+  codice,
+  prosegui,
+}: {
+  invito: DatiInvito;
+  codice: string;
+  prosegui: () => void;
+}) {
+  return (
+    <Pagina titolo={`Ciao ${invito.nome}`}>
+      <p>
+        GoodLibrary è la libreria tua e dei tuoi amici. Prima mettila sulla schermata Home: sono
+        quattro passi, nell’ordine.
+      </p>
+      <ol className="passi">
+        <li>
+          Copia il tuo codice, ti servirà alla fine.
+          <br />
+          <Copia testo={codice} principale>
+            Copia il codice
+          </Copia>
+        </li>
+        <li>
+          Tocca <strong>Condividi</strong>, il quadrato con la freccia in su (se non lo vedi, è
+          dentro il pulsante con i tre puntini). Poi scegli{' '}
+          <strong>Aggiungi alla schermata Home</strong>.
+        </li>
+        <li>
+          Vai alla schermata Home e apri <strong>GoodLibrary</strong> da lì.
+        </li>
+        <li>Incolla il codice ed entra.</li>
+      </ol>
+      <details>
+        <summary>Non riesci ad aggiungerla?</summary>
+        <p>
+          Puoi entrare anche da qui, ma se per qualche giorno non apri questa pagina il telefono può
+          farti uscire.
+        </p>
+        <button type="button" className="secondario" onClick={prosegui}>
+          Continua qui
+        </button>
+      </details>
+    </Pagina>
+  );
+}
+
+/** Il browser dentro una chat dimentica tutto: meglio passare a quello vero. */
+function AltroBrowser({
+  codice,
+  browser,
+  prosegui,
+}: {
+  codice: string;
+  browser: 'Safari' | 'Chrome';
+  prosegui: () => void;
+}) {
+  return (
+    <Pagina titolo={`Passa a ${browser}`}>
+      <p>
+        Questa pagina si è aperta dentro un’altra app, che non conserverebbe i tuoi libri. Apri il
+        link in {browser}:
+      </p>
+      <ol className="passi">
+        <li>
+          Copia il link.
+          <br />
+          <Copia testo={linkInvito(codice)} principale>
+            Copia il link
+          </Copia>
+        </li>
+        <li>
+          Apri <strong>{browser}</strong>.
+        </li>
+        <li>Incolla il link nella barra in cui si scrivono gli indirizzi, e aprilo.</li>
+      </ol>
+      <p>
+        <button type="button" className="secondario" onClick={prosegui}>
+          Sono già in {browser}
+        </button>
+      </p>
+    </Pagina>
+  );
+}
+
+/** Qui c'è già la libreria di qualcuno: si chiede prima, e nulla di non inviato va perso. */
+function CambiaPersona({ invito, io, dopo }: { invito: DatiInvito; io: string; dopo: () => void }) {
+  const { login, fase } = useSync();
+  const nome = useDati(leggiNome) ?? io;
+  const sospese = useDati(leggiSospese);
+  const [salvata, setSalvata] = useState(false);
+  const [errore, setErrore] = useState<string | null>(null);
+  if (sospese === undefined) return null;
+  const salva = async () => {
+    setErrore(null);
+    try {
+      const { zip } = await esporta(archivio);
+      scarica(zip, `goodlibrary-${io}-${istante().slice(0, 10)}.zip`);
+      setSalvata(true);
+    } catch {
+      setErrore('Non sono riuscito a salvare la copia.');
+    }
+  };
+  return (
+    <Pagina titolo={`Entrare come ${invito.nome}?`}>
+      <p>
+        Su questo dispositivo c’è già la libreria di <strong>{nome}</strong>. Se continui, da qui in
+        poi lo userà <strong>{invito.nome}</strong>. I libri di {nome} restano suoi, e si vedono tra
+        gli amici.
+      </p>
+      {sospese > 0 && (
+        <>
+          <p role="alert" className="errore">
+            {sospese === 1
+              ? `Una modifica di ${nome} non è ancora arrivata agli altri.`
+              : `${sospese} modifiche di ${nome} non sono ancora arrivate agli altri.`}{' '}
+            Per non perderle, {login ? 'inviale ora oppure salvane una copia' : 'salvane una copia'}
+            .
+          </p>
+          <div className="azioni">
+            {login && (
+              <button
+                type="button"
+                disabled={fase === 'in-corso'}
+                onClick={() => void servizio.sincronizza()}
+              >
+                {fase === 'in-corso' ? 'Invio…' : 'Inviale ora'}
+              </button>
+            )}
+            <button type="button" className="secondario" onClick={() => void salva()}>
+              Salva una copia
+            </button>
+            <span role="status">{salvata && 'Copia salvata.'}</span>
+          </div>
+        </>
+      )}
+      {errore && (
+        <p role="alert" className="errore">
+          {errore}
+        </p>
+      )}
+      <Entra invito={invito} dopo={dopo} fermo={sospese > 0 && !salvata} />
+      <p>
+        <a href="#/libri">No, resto {nome}</a>
+      </p>
+    </Pagina>
+  );
+}
+
+const leggiSospese = () => servizio.inSospeso();
+const leggiNome = async () => {
+  const io = await archivio.chiUsa();
+  return (io && (await archivio.leggi('utenti', io))?.nome) || io;
+};
+
+/** Su Android si propone dopo: l'archivio è lo stesso, dentro e fuori dall'app installata. */
+function Installa() {
+  const installa = useInstalla();
+  return (
+    <Pagina titolo="Fatto, eccoti dentro">
+      <p>Metti GoodLibrary tra le tue app: si apre con un tocco, anche senza rete.</p>
+      {installa ? (
+        <button type="button" className="entra" onClick={installa}>
+          Installa l’app
+        </button>
+      ) : (
+        <p>
+          Apri il menu di Chrome, i tre puntini in alto, e scegli{' '}
+          <strong>Aggiungi a schermata Home</strong>.
+        </p>
+      )}
+      <p>
+        <a href="#/libri">Vai alla tua libreria</a>
+      </p>
+    </Pagina>
+  );
+}

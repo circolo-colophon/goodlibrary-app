@@ -4,7 +4,7 @@ import { archivio, useDati } from '../dati';
 
 const TABELLE: NomeTabella[] = ['utenti'];
 
-/** Come ci chiamano gli amici nell'app. Il login di GitHub non cambia. */
+/** Come ci chiamano gli amici nell'app. L'id non cambia. */
 export function NomeVisibile({ login }: { login: string }) {
   const carica = useCallback(() => archivio.leggi('utenti', login), [login]);
   const io = useDati(carica, TABELLE);

@@ -34,6 +34,7 @@ export async function collegaRete(contesto: BrowserContext, finto: GitHubFinto) 
 
 export async function entra(pagina: Page, sito: Sito, token: string) {
   await pagina.goto(`${sito.url}#/impostazioni`);
+  await pagina.getByText('Ho un account GitHub').click();
   await pagina.getByLabel('Token', { exact: true }).fill(token);
   await pagina.getByRole('button', { name: 'Collega', exact: true }).click();
   await expect(pagina.getByText('Collegato come')).toBeVisible();

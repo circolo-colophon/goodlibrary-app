@@ -56,7 +56,7 @@ export function Conflitti() {
     <>
       <p>
         Qui trovi ciò che è cambiato in modo diverso su due dispositivi. Nulla è andato perso:
-        scegli quale versione tenere. Il resto si sincronizza comunque.
+        scegli quale versione tenere. Il resto si aggiorna comunque.
       </p>
       {conflitti.map((conflitto) => (
         // Una versione diversa su GitHub azzera le scelte già fatte: riguardavano altri valori.
@@ -185,11 +185,11 @@ function SceltaCopertina({
       </figure>
       <figure>
         {altra ? (
-          <Immagine blob={altra} alt="Copertina su GitHub" />
+          <Immagine blob={altra} alt="Copertina dall’altro dispositivo" />
         ) : (
           <p>{altra === null ? 'L’altra immagine ora non si può scaricare.' : 'Scarico…'}</p>
         )}
-        <figcaption>Su GitHub</figcaption>
+        <figcaption>Dall’altro dispositivo</figcaption>
         <button type="button" disabled={!altra || !sha} onClick={() => decidi('remoto')}>
           Tieni questa
         </button>
@@ -230,7 +230,7 @@ function provenienza(lato: 'locale' | 'remoto', dati: Dati['locale']): string {
     dati && ('modificatoDa' in dati ? dati.modificatoDa : 'utente' in dati && dati.utente);
   const quando = dati && 'modificatoIl' in dati && dati.modificatoIl;
   return [
-    lato === 'locale' ? 'Su questo dispositivo' : 'Su GitHub',
+    lato === 'locale' ? 'Su questo dispositivo' : 'Dall’altro dispositivo',
     chi || null,
     quando ? dataOra.format(new Date(quando)) : null,
   ]

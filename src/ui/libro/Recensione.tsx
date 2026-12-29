@@ -185,7 +185,7 @@ function Editor({ lettura, chiudi }: { lettura: Lettura; chiudi: () => void }) {
       <p role="status" className="nota">
         {!errore && STATI[stato]}
         {cambiata &&
-          ' Su un altro dispositivo era diversa: ho tenuto questa, l’altra resta nella cronologia di GitHub se era già stata inviata.'}
+          ' Su un altro dispositivo era diversa: ho tenuto questa, l’altra resta nella cronologia se era già stata inviata.'}
       </p>
       {errore && (
         <p role="alert" className="errore">

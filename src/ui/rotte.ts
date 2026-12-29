@@ -11,6 +11,8 @@ export const ROTTE = [
   'impostazioni',
   'conflitti',
   'raddrizza',
+  'invito',
+  'inviti',
   'prova-sync',
   'prova-ocr',
   'prova-libreria',
@@ -31,6 +33,8 @@ export function posizioneDaHash(hash: string): Posizione {
   if (percorso === '') return { ...vuota, rotta: 'libri' };
   const libroId = percorso.startsWith('libri/') ? percorso.slice('libri/'.length) : null;
   if (libroId !== null && ID_LIBRO.test(libroId)) return { ...vuota, rotta: 'libro', libroId };
+  // Il codice lo ritira `inviti/codice.ts` prima che la pagina si disegni.
+  if (percorso.startsWith('invito/')) return { ...vuota, rotta: 'invito' };
   const utente = percorso.startsWith('amici/') ? percorso.slice('amici/'.length) : null;
   if (utente !== null && LOGIN.test(utente)) return { ...vuota, rotta: 'amico', utente };
   return { ...vuota, rotta: ROTTE.find((rotta) => rotta === percorso) ?? null };

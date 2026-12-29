@@ -60,6 +60,7 @@ export function Navigazione({
   // La scheda di un libro sta con la libreria di chi lo ha; su telefono le Statistiche nel Diario.
   const madri: Partial<Record<Rotta, Rotta>> = {
     amico: 'amici',
+    inviti: 'amici',
     ...(!largo && { statistiche: 'diario' }),
   };
   const trovata = attuale === 'libro' ? madreDelLibro : attuale && (madri[attuale] ?? attuale);

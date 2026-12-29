@@ -3,18 +3,14 @@ import { istante } from '../../dominio/date';
 import { inSecondi, riassumi, SCHEMA_REGISTRO, type VoceRegistro } from '../aggiungi/registro';
 import { BottoneConferma } from '../BottoneConferma';
 import { archivio, useDati } from '../dati';
+import { scarica } from '../scarica';
 
 const carica = async () => (await archivio.leggiMeta(REGISTRO, SCHEMA_REGISTRO)) ?? [];
 
 /** Il file va in `samples/`: serve a migliorare le regole di estrazione. */
 function esporta(voci: VoceRegistro[]) {
   const file = new Blob([JSON.stringify(voci, null, 2)], { type: 'application/json' });
-  const collegamento = document.createElement('a');
-  collegamento.href = URL.createObjectURL(file);
-  collegamento.download = `errori-lettura-${istante().slice(0, 10)}.json`;
-  collegamento.click();
-  // Safari legge il file dopo il clic: revocare subito l'indirizzo lo farebbe fallire.
-  setTimeout(() => URL.revokeObjectURL(collegamento.href), 60_000);
+  scarica(file, `errori-lettura-${istante().slice(0, 10)}.json`);
 }
 
 export function ErroriLettura() {

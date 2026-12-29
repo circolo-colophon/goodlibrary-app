@@ -40,8 +40,8 @@ export function MiaLettura({ salvato, errore }: { salvato: Salvato; errore: stri
         </>
       ) : (
         <p>
-          Per indicare a che punto sei e dare un voto,{' '}
-          <a href="#/impostazioni">collega prima GitHub</a> e poi torna qui.
+          Per indicare a che punto sei e dare un voto, <a href="#/invito">usa il tuo invito</a> e
+          poi torna qui.
         </p>
       )}
       {errore && (

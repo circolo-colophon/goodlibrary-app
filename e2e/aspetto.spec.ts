@@ -31,6 +31,8 @@ const PAGINE = [
   '#/conflitti',
   '#/raddrizza',
   '#/prova-sync',
+  '#/invito',
+  '#/inviti',
 ];
 const MODI = [
   { aspetto: 'vetrina', tema: 'light' },
@@ -118,7 +120,8 @@ for (const { aspetto, tema } of MODI) {
       for (const rotta of PAGINE) {
         await vai(page, rotta);
         const { provati, esiti } = await pocoLeggibili(page);
-        expect(provati, rotta).toBeGreaterThan(5);
+        // L'invito è apposta una pagina quasi vuota.
+        expect(provati, rotta).toBeGreaterThan(rotta === '#/invito' ? 3 : 5);
         expect(esiti, `${rotta}, ${schermo}`).toEqual([]);
       }
     }
@@ -315,6 +318,8 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
       '#/amici/bea',
       '#/diario',
       '#/statistiche',
+      '#/invito',
+      '#/inviti',
       PAGINE[1] ?? '',
     ]) {
       await vai(page, rotta);

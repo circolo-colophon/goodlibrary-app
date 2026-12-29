@@ -58,7 +58,8 @@ export function Libreria() {
       <div className="pagina">
         <Testata titolo="Libreria" aggiungi={false} />
         <p>
-          Per ritrovare i tuoi libri, <a href="#/impostazioni">collega di nuovo GitHub</a>.
+          Per ritrovare i tuoi libri, <a href="#/invito">usa il tuo invito</a> oppure{' '}
+          <a href="#/impostazioni">ricollegati da Impostazioni</a>.
         </p>
       </div>
     );

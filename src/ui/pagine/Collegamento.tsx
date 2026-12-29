@@ -3,6 +3,7 @@ import { CONFIG } from '../../config';
 import { ErroreSync, tokenPlausibile } from '../../sync/github';
 import { BottoneConferma } from '../BottoneConferma';
 import { servizio, useSync } from '../dati';
+import { AltroDispositivo } from '../inviti/AltroDispositivo';
 import { NomeVisibile } from './NomeVisibile';
 
 /** GitHub apre il modulo già compilato: resta da scegliere la repository, che il link non può dire. */
@@ -17,12 +18,12 @@ const NUOVO_TOKEN = `https://github.com/settings/personal-access-tokens/new?${ne
 const dataOra = new Intl.DateTimeFormat('it-IT', { dateStyle: 'medium', timeStyle: 'short' });
 
 export function Collegamento() {
-  const { fase, login } = useSync();
+  const { fase, login, tramite } = useSync();
   if (fase === 'avvio') return null;
   return (
     <section aria-labelledby="titolo-collegamento">
       <h2 id="titolo-collegamento">Collegamento con gli amici</h2>
-      {login ? <Collegato login={login} /> : <DaCollegare />}
+      {login ? <Collegato login={login} conInvito={tramite === 'invito'} /> : <DaCollegare />}
     </section>
   );
 }
@@ -54,83 +55,98 @@ function DaCollegare() {
 
   return (
     <>
-      <p>
-        Per mostrare la tua libreria agli amici, e vedere le loro, l’app usa una repository privata
-        su GitHub. Le serve un token, una specie di password che vale solo per quella.
-      </p>
+      <p>Per mostrare la tua libreria agli amici, e vedere le loro, ti serve un invito.</p>
       {interno && <p role="alert">{interno.testo}</p>}
-      <ol className="passi">
-        <li>
-          Su iPhone, prima aggiungi l’app alla schermata Home e continua da lì: Safari e l’app
-          installata non condividono i dati.
-        </li>
-        <li>
-          Apri{' '}
-          <a href={NUOVO_TOKEN} target="_blank" rel="noreferrer">
-            la pagina di GitHub per creare il token
-          </a>
-          . Nome, scadenza e permessi sono già compilati.
-        </li>
-        <li>
-          Controlla che <strong>Resource owner</strong> sia <strong>{CONFIG.organizzazione}</strong>
-          , non il tuo account.
-        </li>
-        <li>
-          In <strong>Repository access</strong> scegli <strong>Only select repositories</strong> e
-          poi solo <strong>{CONFIG.repositoryDati}</strong>.
-        </li>
-        <li>
-          In <strong>Permissions</strong> deve esserci <strong>Contents: Read and write</strong>.
-          Metadata si aggiunge da sola; non serve altro.
-        </li>
-        <li>
-          Premi <strong>Generate token</strong>, copialo e incollalo qui. GitHub lo mostra una volta
-          sola.
-        </li>
-      </ol>
-      <form className="modulo" onSubmit={collega}>
-        {/* Senza `name`: un invio del modulo fatto dal browser non lo metterebbe nell'indirizzo. */}
-        <label>
-          Token
-          <input
-            type="password"
-            value={token}
-            onChange={(evento) => setToken(evento.target.value)}
-            autoComplete="off"
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            placeholder="github_pat_…"
-            aria-describedby="nota-token"
-            required
-          />
-        </label>
-        <p id="nota-token" className="nota">
-          Resta su questo dispositivo e va solo a GitHub. Non mandarlo a nessuno.
+      <p>
+        <a className="bottone" href="#/invito">
+          Incolla il tuo invito
+        </a>
+      </p>
+      <details>
+        <summary>Ho un account GitHub</summary>
+        <p>
+          Chi fa parte dell’organizzazione può entrare con un proprio token, una specie di password
+          che vale solo per la repository privata dei libri.
         </p>
-        {errore && (
-          <p role="alert" className="errore">
-            {errore}
+        <ol className="passi">
+          <li>
+            Su iPhone, prima aggiungi l’app alla schermata Home e continua da lì: Safari e l’app
+            installata non condividono i dati.
+          </li>
+          <li>
+            Apri{' '}
+            <a href={NUOVO_TOKEN} target="_blank" rel="noreferrer">
+              la pagina di GitHub per creare il token
+            </a>
+            . Nome, scadenza e permessi sono già compilati.
+          </li>
+          <li>
+            Controlla che <strong>Resource owner</strong> sia{' '}
+            <strong>{CONFIG.organizzazione}</strong>, non il tuo account.
+          </li>
+          <li>
+            In <strong>Repository access</strong> scegli <strong>Only select repositories</strong> e
+            poi solo <strong>{CONFIG.repositoryDati}</strong>.
+          </li>
+          <li>
+            In <strong>Permissions</strong> deve esserci <strong>Contents: Read and write</strong>.
+            Metadata si aggiunge da sola; non serve altro.
+          </li>
+          <li>
+            Premi <strong>Generate token</strong>, copialo e incollalo qui. GitHub lo mostra una
+            volta sola.
+          </li>
+        </ol>
+        <form className="modulo" onSubmit={collega}>
+          {/* Senza `name`: un invio del modulo fatto dal browser non lo metterebbe nell'indirizzo. */}
+          <label>
+            Token
+            <input
+              type="password"
+              value={token}
+              onChange={(evento) => setToken(evento.target.value)}
+              autoComplete="off"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder="github_pat_…"
+              aria-describedby="nota-token"
+              required
+            />
+          </label>
+          <p id="nota-token" className="nota">
+            Resta su questo dispositivo e va solo a GitHub. Non mandarlo a nessuno.
           </p>
-        )}
-        <button type="submit" disabled={attesa}>
-          {attesa ? 'Controllo il token…' : 'Collega'}
-        </button>
-      </form>
+          {errore && (
+            <p role="alert" className="errore">
+              {errore}
+            </p>
+          )}
+          <button type="submit" disabled={attesa}>
+            {attesa ? 'Controllo il token…' : 'Collega'}
+          </button>
+        </form>
+      </details>
     </>
   );
 }
 
-function Collegato({ login }: { login: string }) {
+function Collegato({ login, conInvito }: { login: string; conInvito: boolean }) {
   const { fase, conteggi, errore, avanzamento, ultima, scarti } = useSync();
   const { daInviare, conflitti, soloQui } = conteggi;
   return (
     <>
       <p>
-        Collegato come <strong>{login}</strong>.{' '}
+        {conInvito ? (
+          'Sei nel circolo degli amici.'
+        ) : (
+          <>
+            Collegato come <strong>{login}</strong>.
+          </>
+        )}{' '}
         {ultima
-          ? `Ultima sincronizzazione: ${dataOra.format(new Date(ultima))}.`
-          : 'Non ancora sincronizzato.'}
+          ? `Ultimo aggiornamento: ${dataOra.format(new Date(ultima))}.`
+          : 'Non ancora aggiornato.'}
       </p>
       {avanzamento && (
         <label className="avanzamento">
@@ -141,6 +157,11 @@ function Collegato({ login }: { login: string }) {
       {errore && (
         <p role="alert" className="errore">
           {errore.testo}
+        </p>
+      )}
+      {errore && conInvito && (
+        <p>
+          <a href="#/invito">Hai ricevuto un invito nuovo? Incollalo qui</a>
         </p>
       )}
       <NomeVisibile login={login} />
@@ -162,27 +183,31 @@ function Collegato({ login }: { login: string }) {
           disabled={fase === 'in-corso'}
           onClick={() => void servizio.sincronizza()}
         >
-          {fase === 'in-corso' ? 'Sincronizzo…' : 'Sincronizza ora'}
+          {fase === 'in-corso' ? 'Aggiorno…' : 'Aggiorna ora'}
         </button>
         <BottoneConferma
           domanda={
             <>
-              Il token verrà cancellato da questo dispositivo. I libri restano qui
+              {conInvito
+                ? 'Per rientrare ti servirà il tuo invito.'
+                : 'Il token verrà cancellato da questo dispositivo.'}{' '}
+              I libri restano qui
               {daInviare > 0 && `, comprese ${daInviare} modifiche che gli amici non vedono ancora`}
               .
             </>
           }
-          conferma="Sì, scollega"
+          conferma={conInvito ? 'Sì, esci' : 'Sì, scollega'}
           esegui={() => void servizio.scollega()}
         >
-          Scollega
+          {conInvito ? 'Esci' : 'Scollega'}
         </BottoneConferma>
       </div>
+      <AltroDispositivo />
       {scarti.length > 0 && (
         <details>
           <summary>File con problemi: {scarti.length}</summary>
           <p className="nota">
-            Questi file su GitHub non si possono leggere. Gli altri si sincronizzano lo stesso.
+            Questi file non si possono leggere. Gli altri si aggiornano lo stesso.
           </p>
           <ul>
             {scarti.map(({ percorso, motivo }) => (
@@ -193,9 +218,11 @@ function Collegato({ login }: { login: string }) {
           </ul>
         </details>
       )}
-      <p>
-        <a href="#/prova-sync">Pagina di prova della sincronizzazione</a>
-      </p>
+      {!conInvito && (
+        <p>
+          <a href="#/prova-sync">Pagina di prova della sincronizzazione</a>
+        </p>
+      )}
     </>
   );
 }

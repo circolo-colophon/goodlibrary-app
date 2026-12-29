@@ -7,7 +7,7 @@ export function SenzaLetture({ io }: { io: string | null }) {
     </p>
   ) : (
     <p>
-      Per tenere il diario delle tue letture, <a href="#/impostazioni">collega prima GitHub</a>.
+      Per tenere il diario delle tue letture, <a href="#/invito">usa il tuo invito</a>.
     </p>
   );
 }

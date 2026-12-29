@@ -19,7 +19,7 @@ const memoriaDi = (login: string) => {
 
 /** I libri di un amico, nell'aspetto scelto da chi guarda. */
 export function PaginaAmico({ utente }: { utente: string }) {
-  const { login, fase } = useSync();
+  const { login, fase, circolo } = useSync();
   const dati = useTutti();
   const amico = useMemo(
     () =>
@@ -56,7 +56,8 @@ export function PaginaAmico({ utente }: { utente: string }) {
   const titolo = `I libri di ${amico.nome}`;
   const sotto = (
     <p>
-      {quantiInComune(amico)}. {indietro}
+      {quantiInComune(amico)}.{circolo?.usciti.includes(utente) && ' Non è più nel circolo.'}{' '}
+      {indietro}
     </p>
   );
   if (!voci.length) {
