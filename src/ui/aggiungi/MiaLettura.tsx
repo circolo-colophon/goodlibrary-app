@@ -1,7 +1,5 @@
-import { STATI } from '../../dominio/schemi';
 import { sessione, useSync } from '../dati';
-import { NOMI_STATI } from '../libreria/testi';
-import { SceltaVoto } from '../Voto';
+import { SceltaLettura } from './SceltaLettura';
 import type { Salvato } from './sessione';
 
 /** Si chiede quando il libro è già salvato: chi non vuole rispondere non perde tempo. */
@@ -13,29 +11,11 @@ export function MiaLettura({ salvato, errore }: { salvato: Salvato; errore: stri
       <h2 id="mia-lettura">La tua lettura</h2>
       {io ? (
         <>
-          <label>
-            A che punto sei (facoltativo)
-            <select
-              value={lettura?.stato ?? ''}
-              onChange={(evento) => {
-                const stato = STATI.find((s) => s === evento.target.value) ?? null;
-                void sessione.valuta(stato, lettura?.voto ?? null, io);
-              }}
-            >
-              <option value="">Non lo indico</option>
-              {STATI.map((s) => (
-                <option key={s} value={s}>
-                  {NOMI_STATI[s]}
-                </option>
-              ))}
-            </select>
-          </label>
-          {lettura && (
-            <SceltaVoto
-              voto={lettura.voto}
-              scegli={(voto) => void sessione.valuta(lettura.stato, voto, io)}
-            />
-          )}
+          <SceltaLettura
+            stato={lettura?.stato ?? null}
+            voto={lettura?.voto ?? null}
+            scegli={(stato, voto) => void sessione.valuta(stato, voto, io)}
+          />
           <p className="nota">Si salva appena scegli.</p>
         </>
       ) : (

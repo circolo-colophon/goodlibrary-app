@@ -9,6 +9,7 @@ import { usePrimaApertura } from './inviti/primaApertura';
 import { Navigazione } from './Navigazione';
 import { Aggiungi } from './pagine/Aggiungi';
 import { Amici } from './pagine/Amici';
+import { Completa } from './pagine/Completa';
 import { Conflitti } from './pagine/Conflitti';
 import { Diario } from './pagine/Diario';
 import { Impostazioni } from './pagine/Impostazioni';
@@ -26,10 +27,12 @@ import { Statistiche } from './pagine/Statistiche';
 import { type Rotta, usePosizione } from './rotte';
 import { AggiungiUnLibro, Testata } from './Testata';
 
-const PAGINE: Record<
-  Exclude<Rotta, 'libro' | 'amico'>,
-  { titolo: string; Pagina: ComponentType }
-> = {
+/** Queste mettono nel titolo il nome del libro o della persona. */
+type ConNome = 'libro' | 'completa' | 'amico';
+const conNome = (rotta: Rotta | null): rotta is ConNome =>
+  rotta === 'libro' || rotta === 'completa' || rotta === 'amico';
+
+const PAGINE: Record<Exclude<Rotta, ConNome>, { titolo: string; Pagina: ComponentType }> = {
   libri: { titolo: 'Libreria', Pagina: Libreria },
   aggiungi: { titolo: 'Aggiungi', Pagina: Aggiungi },
   amici: { titolo: 'Amici', Pagina: Amici },
@@ -55,13 +58,10 @@ export function App() {
   const largo = useLargo();
   usePrimaApertura();
   const { titolo, Pagina } =
-    rotta && rotta !== 'libro' && rotta !== 'amico'
-      ? PAGINE[rotta]
-      : { titolo: 'Pagina non trovata', Pagina: NonTrovata };
+    rotta && !conNome(rotta) ? PAGINE[rotta] : { titolo: 'Pagina non trovata', Pagina: NonTrovata };
 
   useEffect(() => {
-    // Queste due mettono il nome del libro o della persona.
-    if (rotta !== 'libro' && rotta !== 'amico') document.title = `${titolo} - GoodLibrary`;
+    if (!conNome(rotta)) document.title = `${titolo} - GoodLibrary`;
   }, [titolo, rotta]);
 
   // Un invito usato o lasciato perdere non resta nemmeno in memoria.
@@ -112,6 +112,8 @@ export function App() {
         <AvvisoGestore />
         {rotta === 'libro' && libroId ? (
           <PaginaLibro key={libroId} id={libroId} />
+        ) : rotta === 'completa' && libroId ? (
+          <Completa key={libroId} id={libroId} />
         ) : rotta === 'amico' && utente ? (
           <PaginaAmico key={utente} utente={utente} />
         ) : rotta && CON_TESTATA.includes(rotta) ? (

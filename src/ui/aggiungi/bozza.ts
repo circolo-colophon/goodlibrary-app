@@ -1,3 +1,4 @@
+import { STATI } from '../../dominio/schemi';
 import { z } from '../../dominio/zod';
 import { estrai } from '../../estrazione/estrai';
 import type { Estrazione, Noti, Pagine, TipoFoto } from '../../estrazione/tipi';
@@ -41,7 +42,11 @@ const foto = z.object({
 export type FotoBozza = z.infer<typeof foto>;
 
 const fonte = z.object({ foto: z.enum(TIPI_FOTO), righe: z.array(z.number()) });
-const scelta = z.object({ testo: z.string(), fonte: fonte.nullable() });
+const scelta = z.object({
+  testo: z.string(),
+  fonte: fonte.nullable(),
+  ripreso: z.boolean().optional(),
+});
 
 export const SCHEMA_BOZZA = z.object({
   versione: z.literal(1),
@@ -51,7 +56,19 @@ export const SCHEMA_BOZZA = z.object({
   tempoFoto: z.number().nullable().default(null),
   /** Da quando si è nel passo delle foto, se ci si è. */
   fotoDal: z.number().nullable().default(null),
-  passo: z.enum(['foto', 'scheda']),
+  /**
+   * `veloce`: solo titolo e autori, il resto dopo. `copia`: è lo stesso libro di un amico, e si
+   * prendono i suoi dati.
+   */
+  passo: z.enum(['foto', 'scheda', 'veloce', 'copia']),
+  /** Il libro da copiare, nel passo `copia`; quello da completare, se non se ne aggiunge uno nuovo. */
+  libroId: z.string().nullable().default(null),
+  /** All'avviso «sembra che tu ce l'abbia già» si è risposto: non torna. */
+  risposto: z.boolean().default(false),
+  /** A che punto si è, se lo si dice prima di salvare. */
+  lettura: z
+    .object({ stato: z.enum(STATI).nullable(), voto: z.number().nullable() })
+    .default({ stato: null, voto: null }),
   foto: z.partialRecord(z.enum(TIPI_FOTO), foto),
   /** Il testo del colophon incollato: se c'è, vale al posto della foto. */
   testo: z.string(),
@@ -82,6 +99,9 @@ export const BOZZA_VUOTA: Bozza = {
   tempoFoto: 0,
   fotoDal: null,
   passo: 'foto',
+  libroId: null,
+  risposto: false,
+  lettura: { stato: null, voto: null },
   foto: {},
   testo: '',
   scelte: {},

@@ -51,10 +51,21 @@ export const PAGINE: Record<TipoFoto, { fondo: string; righe: RigaDisegnata[] }>
  * Mette un motore finto al posto di PaddleOCR. Riconosce la pagina dal colore del fondo e il verso
  * dal quadrato nero in alto a sinistra. `window.ocrFinto` ne regola la lentezza e i guasti.
  */
-export async function motoreFinto(pagina: Page, opzioni: { ms?: number; rotto?: boolean } = {}) {
+export async function motoreFinto(
+  pagina: Page,
+  opzioni: { ms?: number; rotto?: boolean; illeggibile?: boolean } = {},
+) {
   await pagina.addInitScript(
     ({ pagine, opzioni }) => {
-      const finto = { ms: 0, rotto: false, creati: 0, chiusi: 0, letture: 0, ...opzioni };
+      const finto = {
+        ms: 0,
+        rotto: false,
+        illeggibile: false,
+        creati: 0,
+        chiusi: 0,
+        letture: 0,
+        ...opzioni,
+      };
       const colore = (dati: Uint8ClampedArray) => [dati[0] ?? 0, dati[1] ?? 0, dati[2] ?? 0];
       const leggi = async (tela: HTMLCanvasElement) => {
         finto.letture++;
@@ -65,6 +76,10 @@ export async function motoreFinto(pagina: Page, opzioni: { ms?: number; rotto?: 
         const fondo = colore(disegno.getImageData(w * 0.5, h * 0.03, 1, 1).data);
         await new Promise((fatto) => setTimeout(fatto, finto.ms));
         if (finto.rotto) throw new Error('Il motore finto è rotto.');
+        if (finto.illeggibile) {
+          const box = { x: 0.2, y: 0.3, w: 0.6, h: 0.05 };
+          return [{ testo: 'Xqzw Krt', confidenza: 0.5, box, altezza: 0.05 }];
+        }
         const distanza = (altro: string) =>
           [1, 3, 5].reduce(
             (t, i, n) => t + Math.abs(Number.parseInt(altro.slice(i, i + 2), 16) - (fondo[n] ?? 0)),
@@ -108,6 +123,8 @@ export async function motoreFinto(pagina: Page, opzioni: { ms?: number; rotto?: 
 export interface OcrFinto {
   ms: number;
   rotto: boolean;
+  /** Legge una riga senza senso al posto di quelle vere. */
+  illeggibile: boolean;
   creati: number;
   chiusi: number;
   letture: number;

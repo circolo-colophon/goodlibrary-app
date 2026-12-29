@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { creaLibro } from '../../dominio/crea';
 import { pagina } from '../../estrazione/colophonInventati';
 import { estrai } from '../../estrazione/estrai';
 import type { TipoFoto } from '../../estrazione/tipi';
@@ -8,6 +9,7 @@ import {
   completa,
   componi,
   compresa,
+  confrontaCon,
   correzioni,
   daRighe,
   IN_EVIDENZA,
@@ -27,6 +29,33 @@ const vista = (campo: string, scelte: Scelte = {}) => {
   if (!trovata) throw new Error(campo);
   return trovata;
 };
+
+describe('confrontaCon', () => {
+  const libro = creaLibro({ titolo: 'Il faro', editore: 'Del Molo', annoEdizione: 1998 }, null);
+  const di = (campo: string, scelte: Scelte = {}) =>
+    confrontaCon(libro, estrazione, scelte).find((c) => c.campo === campo);
+
+  it('riempie i campi vuoti e non tocca gli altri', () => {
+    expect(di('traduttori')).toMatchObject({ esito: 'nuovo', testo: 'Livia Pasini' });
+    expect(di('annoEdizione')).toMatchObject({ esito: 'uguale', testo: '1998' });
+    // Dalle foto non è uscito nulla: resta com'è.
+    expect(di('titolo')).toMatchObject({ esito: 'uguale', testo: 'Il faro', trovato: null });
+    expect(di('pagine')).toMatchObject({ esito: 'uguale', testo: '' });
+  });
+
+  it('se il valore è diverso, finché non si sceglie resta quello di prima', () => {
+    const editore = di('editore');
+    expect(editore).toMatchObject({ esito: 'diverso', testo: 'Del Molo' });
+    const trovato = editore?.trovato;
+    if (!trovato) throw new Error('editore');
+    expect(di('editore', { editore: trovato })).toMatchObject({
+      esito: 'scelto',
+      testo: trovato.testo,
+    });
+    const tieni = { editore: { testo: 'Del Molo', fonte: null } };
+    expect(di('editore', tieni)).toMatchObject({ esito: 'scelto', testo: 'Del Molo' });
+  });
+});
 
 describe('componi', () => {
   it('mette in evidenza titolo, autori, editore e i tre anni', () => {
@@ -237,4 +266,10 @@ describe('correzioni', () => {
     });
     expect(trovate[2]).toMatchObject({ proposto: '', regola: null, traLeAlternative: true });
   });
+});
+
+it('ciò che viene da un’altra edizione si riconosce, e non è un errore di lettura', () => {
+  const scelte: Scelte = { editore: { testo: 'Del Molo', fonte: null, ripreso: true } };
+  expect(vista('editore', scelte)).toMatchObject({ stato: 'ripreso', testo: 'Del Molo' });
+  expect(correzioni(estrazione, componi(estrazione, scelte), () => [])).toEqual([]);
 });

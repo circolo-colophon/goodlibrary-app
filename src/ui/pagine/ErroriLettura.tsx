@@ -1,6 +1,14 @@
+import { Fragment } from 'react';
 import { REGISTRO } from '../../archivio/archivio';
 import { istante } from '../../dominio/date';
-import { inSecondi, riassumi, SCHEMA_REGISTRO, type VoceRegistro } from '../aggiungi/registro';
+import {
+  inSecondi,
+  MODI,
+  perModo,
+  riassumi,
+  SCHEMA_REGISTRO,
+  type VoceRegistro,
+} from '../aggiungi/registro';
 import { BottoneConferma } from '../BottoneConferma';
 import { archivio, useDati } from '../dati';
 import { scarica } from '../scarica';
@@ -17,7 +25,7 @@ export function ErroriLettura() {
   const voci = useDati(carica);
   if (!voci) return null;
   const riassunto = riassumi(voci);
-  const { libri, correzioni, secondi, secondiFoto, secondiControllo } = riassunto;
+  const { libri, correzioni } = riassunto;
   const { letturaMediana, letturaMassima } = riassunto;
   return (
     <section aria-labelledby="errori-lettura">
@@ -35,20 +43,21 @@ export function ErroriLettura() {
             <dd>{libri}</dd>
             <dt>Campi corretti a mano, in tutto</dt>
             <dd>{correzioni}</dd>
-            {secondi !== null && (
-              <>
-                <dt>Tempo per libro, mediana</dt>
-                <dd>{Math.round(secondi)} s</dd>
-              </>
-            )}
-            {secondiFoto !== null && secondiControllo !== null && (
-              <>
-                <dt>Foto e controllo, mediane</dt>
+            {perModo(voci).map(({ modo, libri: quanti, ...tempi }) => (
+              <Fragment key={modo}>
+                <dt>
+                  {MODI[modo]}: {quanti}
+                </dt>
                 <dd>
-                  {Math.round(secondiFoto)} s e {Math.round(secondiControllo)} s
+                  {tempi.secondi === null
+                    ? 'tempo non noto'
+                    : `${Math.round(tempi.secondi)} s, mediana`}
+                  {tempi.secondiFoto !== null &&
+                    tempi.secondiControllo !== null &&
+                    ` (foto ${Math.round(tempi.secondiFoto)} s, controllo ${Math.round(tempi.secondiControllo)} s)`}
                 </dd>
-              </>
-            )}
+              </Fragment>
+            ))}
             {letturaMediana !== null && letturaMassima !== null && (
               <>
                 <dt>Lettura di una foto, mediana e massimo</dt>

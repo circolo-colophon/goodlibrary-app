@@ -3,21 +3,37 @@ import type { TipoFoto } from '../../estrazione/tipi';
 import { CopertinaPronta } from '../copertina/CopertinaPronta';
 import { EditorCopertina } from '../copertina/EditorCopertina';
 import { RITOCCO_INIZIALE } from '../copertina/ritocco';
-import { sessione } from '../dati';
 import { conFotocamera, immagineIn, PrendiFoto } from '../PrendiFoto';
 import { type FotoBozza, incollato, TIPI_FOTO } from './bozza';
+import { useSessioneAttuale } from './contesto';
+import type { Lettura } from './modulo';
+import { sipuoVeloce } from './PassoVeloce';
 import { RitagliaFoto } from './RitagliaFoto';
 import { Zona } from './Ritaglio';
 import { inSecondi } from './registro';
 import type { StatoSessione } from './sessione';
 import { PAGINE } from './testi';
 
-export function PassoFoto({ stato }: { stato: StatoSessione }) {
+export function PassoFoto({
+  stato,
+  lettura,
+  tipi = TIPI_FOTO,
+  trovato = false,
+}: {
+  stato: StatoSessione;
+  lettura: Lettura;
+  /** Le pagine che servono: di un libro già salvato la copertina c'è. */
+  tipi?: readonly TipoFoto[];
+  /** Sopra c'è una proposta, che può essere fuori dallo schermo. */
+  trovato?: boolean;
+}) {
+  const sessione = useSessioneAttuale();
+  const nuovo = tipi.includes('copertina');
   const { bozza, inArrivo, rifiutate } = stato;
   const [voluta, setVoluta] = useState<TipoFoto | null>(null);
   const vuota = !Object.keys(bozza.foto).length && !inArrivo.length && !incollato(bozza);
 
-  const mancanti = TIPI_FOTO.filter(
+  const mancanti = tipi.filter(
     (tipo) =>
       !bozza.foto[tipo] && !inArrivo.includes(tipo) && !(tipo === 'colophon' && incollato(bozza)),
   );
@@ -46,7 +62,7 @@ export function PassoFoto({ stato }: { stato: StatoSessione }) {
       document.removeEventListener('dragover', ferma);
       document.removeEventListener('drop', ferma);
     };
-  }, [prossima]);
+  }, [prossima, sessione]);
 
   return (
     <>
@@ -55,7 +71,7 @@ export function PassoFoto({ stato }: { stato: StatoSessione }) {
         dispositivo, mentre prepari la successiva.
       </p>
       <div className="riquadri">
-        {TIPI_FOTO.map((tipo) => (
+        {tipi.map((tipo) => (
           <RiquadroFoto
             key={tipo}
             tipo={tipo}
@@ -88,6 +104,9 @@ export function PassoFoto({ stato }: { stato: StatoSessione }) {
         // Il «Finito di stampare» spesso non c'è: di solito, arrivati lì, si va avanti.
         basta={!prossima || (prossima === 'finito' && voluta !== 'finito')}
         vuota={vuota}
+        nuovo={nuovo}
+        veloce={nuovo && sipuoVeloce(stato, lettura)}
+        trovato={trovato}
         daRivedere={TIPI_FOTO.filter(
           (tipo) =>
             rifiutate[tipo] ||
@@ -99,23 +118,29 @@ export function PassoFoto({ stato }: { stato: StatoSessione }) {
   );
 }
 
-const inizia = () => sessione.inizia();
-
 /** Sempre a portata di dito: la foto da fare adesso, oppure avanti. */
 function Comandi({
   nodo,
   prossima,
   basta,
   vuota,
+  nuovo,
+  veloce,
+  trovato,
   daRivedere,
 }: {
   nodo: RefObject<HTMLDivElement | null>;
   prossima: TipoFoto | undefined;
   basta: boolean;
   vuota: boolean;
+  nuovo: boolean;
+  veloce: boolean;
+  trovato: boolean;
   /** Il motivo è scritto nel riquadro, che può essere fuori dallo schermo. */
   daRivedere: TipoFoto[];
 }) {
+  const sessione = useSessioneAttuale();
+  const inizia = () => sessione.inizia();
   const telefono = conFotocamera();
   const prendi = (file: File) => prossima && void sessione.aggiungiFoto(prossima, file);
   return (
@@ -124,6 +149,7 @@ function Comandi({
         {daRivedere.length > 0 &&
           `Foto da rivedere: ${daRivedere.map((tipo) => PAGINE[tipo].nome).join(', ')}`}
       </p>
+      {trovato && <p className="nota">Guarda in alto: forse questo libro c’è già.</p>}
       {prossima && (
         <div className="da-cercare">
           <Disegno tipo={prossima} />
@@ -160,10 +186,20 @@ function Comandi({
         <button
           type="button"
           className={basta ? undefined : 'secondario'}
+          disabled={vuota && !nuovo}
           onClick={() => sessione.imposta({ passo: 'scheda' })}
         >
-          {vuota ? 'Scrivi i dati a mano' : 'Continua'}
+          {vuota && nuovo ? 'Scrivi i dati a mano' : 'Continua'}
         </button>
+        {veloce && (
+          <button
+            type="button"
+            className="secondario"
+            onClick={() => sessione.imposta({ passo: 'veloce' })}
+          >
+            Salva e completa dopo
+          </button>
+        )}
       </div>
     </div>
   );
@@ -185,6 +221,8 @@ function RiquadroFoto({
   /** Manca se la pagina c'è già. */
   passaQui: (() => void) | undefined;
 }) {
+  const sessione = useSessioneAttuale();
+  const inizia = () => sessione.inizia();
   const [ritaglia, setRitaglia] = useState(false);
   const [sopra, setSopra] = useState(false);
   const { nome } = PAGINE[tipo];
@@ -324,6 +362,7 @@ function Azione({
 }
 
 export function AzioniLettura({ tipo, foto }: { tipo: TipoFoto; foto: FotoBozza }) {
+  const sessione = useSessioneAttuale();
   const { nome } = PAGINE[tipo];
   if (foto.stato === 'letta') return null;
   if (foto.stato === 'annullata' || foto.stato === 'errore') {

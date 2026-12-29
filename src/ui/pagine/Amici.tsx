@@ -8,9 +8,8 @@ import { eMio, trovaStesso } from '../../dominio/stesso';
 import { AnchIo } from '../amici/AnchIo';
 import { ChiGestisce } from '../amici/ChiGestisce';
 import { type Decidi, Legame, useDecidi } from '../amici/Legame';
-import { colori, servizio, useSync } from '../dati';
+import { fonte, useSync } from '../dati';
 import { Copertina } from '../libreria/Copertina';
-import type { Fonte } from '../libreria/colori';
 import { autoriDi, quantiLibri, votoInTesto } from '../libreria/testi';
 import { indirizzoAmico, indirizzoLibro } from '../rotte';
 import { Stelle } from '../Voto';
@@ -19,7 +18,6 @@ import '../libreria/libreria.css';
 import '../diario/diario.css';
 import '../amici/amici.css';
 
-const fonte: Fonte = { copertina: (id) => servizio.copertina(id), colori };
 /** Quante attività si mostrano per volta: ognuna ha la sua copertina da caricare. */
 const PER_VOLTA = 30;
 

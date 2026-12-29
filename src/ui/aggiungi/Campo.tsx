@@ -19,6 +19,7 @@ const STATI = {
   'da-controllare': { testo: 'Da controllare', segno: 'M8 2l6.5 12h-13zM8 6.5v3.5M8 12v.01' },
   vuoto: { testo: 'Vuoto', segno: 'M3 8h2M7 8h2M11 8h2' },
   inserito: { testo: 'Inserito da te', segno: 'M3 13l1-3 7-7 2 2-7 7z' },
+  ripreso: { testo: 'Dall’altra edizione', segno: 'M5 2h8v10H5zM3 4v10h8' },
 } as const;
 
 /** Lo stato si capisce dalla parola e dal segno, non solo dal colore. Nessuno dice "sicuro". */
@@ -73,12 +74,19 @@ export function Campo({
   // Il ritaglio resta anche mentre si corregge: è lì che si guarda.
   const scrivi = (nuovo: string) => scegli(campo, { testo: nuovo, fonte });
   return (
-    <div className="campo" data-campo={campo} data-stato={vista.stato}>
+    <div
+      className="campo"
+      id={`${id}-zona`}
+      tabIndex={-1}
+      data-campo={campo}
+      data-stato={vista.stato}
+    >
       <div className="intestazione">
         <label htmlFor={id}>
           {nome}
-          {genere === 'elenco' && <small> separati da virgole</small>}
-          {campo === 'titolo' && <small> obbligatorio</small>}
+          {/* Solo quando servono: lo spazio sul telefono è poco. */}
+          {genere === 'elenco' && (aperto || !testo) && <small> separati da virgole</small>}
+          {campo === 'titolo' && !testo.trim() && <small> obbligatorio</small>}
         </label>
         <span id={`${id}-stato`}>
           <Stato vista={vista} />

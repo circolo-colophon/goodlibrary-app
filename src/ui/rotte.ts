@@ -17,8 +17,11 @@ export const ROTTE = [
   'prova-ocr',
   'prova-libreria',
 ] as const;
-/** `libro` è la scheda di un libro solo, `#/libri/<id>`; `amico` la pagina di uno, `#/amici/<login>`. */
-export type Rotta = (typeof ROTTE)[number] | 'libro' | 'amico';
+/**
+ * `libro` è la scheda di un libro solo, `#/libri/<id>`; `completa` le foto che gli mancano,
+ * `#/libri/<id>/completa`; `amico` la pagina di uno, `#/amici/<login>`.
+ */
+export type Rotta = (typeof ROTTE)[number] | 'libro' | 'completa' | 'amico';
 
 export interface Posizione {
   /** `null` se l'indirizzo non corrisponde a nessuna pagina. */
@@ -31,8 +34,11 @@ export function posizioneDaHash(hash: string): Posizione {
   const percorso = hash.replace(/^#?\/*/, '').replace(/\/+$/, '');
   const vuota = { libroId: null, utente: null };
   if (percorso === '') return { ...vuota, rotta: 'libri' };
-  const libroId = percorso.startsWith('libri/') ? percorso.slice('libri/'.length) : null;
-  if (libroId !== null && ID_LIBRO.test(libroId)) return { ...vuota, rotta: 'libro', libroId };
+  const [prima, libroId, dopo, ...altro] = percorso.split('/');
+  if (prima === 'libri' && libroId && ID_LIBRO.test(libroId) && !altro.length) {
+    if (dopo === undefined) return { ...vuota, rotta: 'libro', libroId };
+    if (dopo === 'completa') return { ...vuota, rotta: 'completa', libroId };
+  }
   // Il codice lo ritira `inviti/codice.ts` prima che la pagina si disegni.
   if (percorso.startsWith('invito/')) return { ...vuota, rotta: 'invito' };
   const utente = percorso.startsWith('amici/') ? percorso.slice('amici/'.length) : null;

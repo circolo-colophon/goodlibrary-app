@@ -1,10 +1,10 @@
 import type { Archivio } from '../../archivio/archivio';
 import { CONFIG } from '../../config';
-import { creaLettura, creaLibro, modificaLettura } from '../../dominio/crea';
-import { istante } from '../../dominio/date';
+import { creaLettura, creaLibro, datiOpera, modificaLettura } from '../../dominio/crea';
+import { istante, oggi } from '../../dominio/date';
 import { type Angoli, giraAngoli } from '../../dominio/prospettiva';
 import type { Riquadro } from '../../dominio/riquadro';
-import type { Lettura, Stato } from '../../dominio/schemi';
+import type { Lettura, Libro, Stato } from '../../dominio/schemi';
 import type { TipoFoto } from '../../estrazione/tipi';
 import type { Foto, normalizza } from '../../ocr/foto';
 import type { Lettore } from '../../ocr/lettore';
@@ -19,7 +19,7 @@ import {
   TIPI_FOTO,
 } from './bozza';
 import type { VoceRegistro } from './registro';
-import type { CampoScheda, Correzione, Scelta, Valori } from './scheda';
+import { type CampoScheda, type Correzione, inTesto, type Scelta, type Valori } from './scheda';
 
 /** Ciò che tocca il browser, separato per poter provare la sessione senza. */
 export interface Strumenti {
@@ -63,9 +63,15 @@ const INIZIALE: StatoSessione = {
   salvato: null,
 };
 
-const BOZZA = 'nuovo';
-const chiaveFoto = (tipo: TipoFoto) => `${BOZZA}/${tipo}`;
-const CHIAVI = [BOZZA, ...TIPI_FOTO.map(chiaveFoto)];
+/** Come sono andate le proposte dell'app. */
+export interface Esito {
+  proposti: number;
+  correzioni: Correzione[];
+}
+const NESSUN_ESITO: Esito = { proposti: 0, correzioni: [] };
+
+/** Di che cosa è la bozza: di un libro nuovo, o di uno già salvato da completare. */
+export type NomeBozza = 'nuovo' | 'completa';
 
 const messaggio = (errore: unknown) =>
   errore instanceof Error ? errore.message : 'Qualcosa è andato storto.';
@@ -76,6 +82,8 @@ const messaggio = (errore: unknown) =>
  */
 export class Sessione {
   readonly #strumenti: Strumenti;
+  /** Il nome della bozza nell'archivio, e la prima parte di quello delle sue foto. */
+  readonly #nome: NomeBozza;
   readonly #ascoltatori = new Set<() => void>();
   #stato = INIZIALE;
   #caricamento: Promise<void> | null = null;
@@ -91,8 +99,17 @@ export class Sessione {
   #scrittura: Promise<void> | null = null;
   #valutazione: Promise<void> = Promise.resolve();
 
-  constructor(strumenti: Strumenti) {
+  constructor(strumenti: Strumenti, nome: NomeBozza = 'nuovo') {
     this.#strumenti = strumenti;
+    this.#nome = nome;
+  }
+
+  #chiaveFoto(tipo: TipoFoto): string {
+    return `${this.#nome}/${tipo}`;
+  }
+
+  get #chiavi(): string[] {
+    return [this.#nome, ...TIPI_FOTO.map((tipo) => this.#chiaveFoto(tipo))];
   }
 
   readonly leggiStato = (): StatoSessione => this.#stato;
@@ -130,12 +147,12 @@ export class Sessione {
     try {
       const righe = await this.#strumenti.archivio.elencaBozze();
       const contenuto = (id: string) => righe.find((r) => r.id === id)?.contenuto;
-      const letta = SCHEMA_BOZZA.safeParse(contenuto(BOZZA));
+      const letta = SCHEMA_BOZZA.safeParse(contenuto(this.#nome));
       if (!letta.success) return this.#cambia({ fase: 'aperta' });
       const bozza = { ...letta.data, foto: { ...letta.data.foto } };
       const immagini: StatoSessione['immagini'] = {};
       for (const tipo of TIPI_FOTO) {
-        const byte = contenuto(chiaveFoto(tipo));
+        const byte = contenuto(this.#chiaveFoto(tipo));
         if (byte instanceof Uint8Array && bozza.foto[tipo]) {
           immagini[tipo] = new Blob([new Uint8Array(byte)], { type: 'image/jpeg' });
         } else delete bozza.foto[tipo];
@@ -168,12 +185,12 @@ export class Sessione {
       this.#fotoDaScrivere.clear();
       const { bozza, immagini } = this.#stato;
       try {
-        const scritte: Record<string, unknown> = { [BOZZA]: bozza };
+        const scritte: Record<string, unknown> = { [this.#nome]: bozza };
         const eliminate: string[] = [];
         for (const tipo of tipi) {
           const jpeg = immagini[tipo];
-          if (jpeg) scritte[chiaveFoto(tipo)] = new Uint8Array(await jpeg.arrayBuffer());
-          else eliminate.push(chiaveFoto(tipo));
+          if (jpeg) scritte[this.#chiaveFoto(tipo)] = new Uint8Array(await jpeg.arrayBuffer());
+          else eliminate.push(this.#chiaveFoto(tipo));
         }
         await this.#strumenti.archivio.aggiornaBozze(scritte, eliminate);
         if (this.#stato.nonConservata) this.#cambia({ nonConservata: false });
@@ -192,7 +209,7 @@ export class Sessione {
   async ricomincia(): Promise<void> {
     this.#svuota();
     await this.conservata();
-    await this.#strumenti.archivio.aggiornaBozze({}, CHIAVI).catch(() => {});
+    await this.#strumenti.archivio.aggiornaBozze({}, this.#chiavi).catch(() => {});
   }
 
   #svuota(parte: Partial<StatoSessione> = {}): void {
@@ -212,14 +229,20 @@ export class Sessione {
       this.#cambia({ fase: 'aperta', salvato: null, errore: null });
   }
 
-  /** Da chiamare al primo gesto: da qui si conta il tempo per libro. */
-  inizia(): void {
+  /**
+   * Da chiamare al primo gesto: da qui si conta il tempo per libro. `quando` serve se il gesto è
+   * di poco prima, come aprire la fotocamera.
+   */
+  inizia(quando = Date.now()): void {
     this.prosegui();
-    const ora = Date.now();
-    if (this.#stato.bozza.iniziata === null) this.#cambiaBozza({ iniziata: ora, fotoDal: ora });
+    if (this.#stato.bozza.iniziata === null) {
+      this.#cambiaBozza({ iniziata: quando, fotoDal: quando });
+    }
   }
 
-  imposta(parte: Partial<Pick<Bozza, 'passo' | 'testo' | 'ritocco'>>): void {
+  imposta(
+    parte: Partial<Pick<Bozza, 'passo' | 'testo' | 'ritocco' | 'libroId' | 'risposto' | 'lettura'>>,
+  ): void {
     this.inizia();
     // Con un altro testo le righe scelte prima indicherebbero punti sbagliati.
     const scelte = parte.testo === undefined ? {} : { scelte: this.#senzaFonte('colophon') };
@@ -232,6 +255,8 @@ export class Sessione {
     if (!passo || passo === bozza.passo) return {};
     if (passo === 'foto') return { fotoDal: Date.now() };
     const { tempoFoto, fotoDal } = bozza;
+    // Tra un passo di controllo e l'altro il tempo delle foto è già stato sommato.
+    if (bozza.passo !== 'foto') return {};
     const noto = tempoFoto !== null && fotoDal !== null;
     return { fotoDal: null, tempoFoto: noto ? tempoFoto + Date.now() - fotoDal : null };
   }
@@ -245,6 +270,21 @@ export class Sessione {
     this.#cambiaBozza({ scelte });
   }
 
+  /**
+   * È un'altra edizione di `libro`: se ne riprende ciò che vale per tutte, da controllare come il
+   * resto. Ciò che si è già scritto a mano non cambia.
+   */
+  altraEdizione(libro: Libro): void {
+    this.inizia();
+    const scelte = { ...this.#stato.bozza.scelte };
+    for (const [campo, valore] of Object.entries(datiOpera(libro))) {
+      const testo = inTesto(valore);
+      const chiave = campo as keyof ReturnType<typeof datiOpera>;
+      if (testo && !scelte[chiave]) scelte[chiave] = { testo, fonte: null, ripreso: true };
+    }
+    this.#cambiaBozza({ scelte, risposto: true });
+  }
+
   #senzaFonte(tipo: TipoFoto): Bozza['scelte'] {
     return Object.fromEntries(
       Object.entries(this.#stato.bozza.scelte).map(([campo, scelta]) => [
@@ -256,8 +296,8 @@ export class Sessione {
 
   // Foto
 
-  async aggiungiFoto(tipo: TipoFoto, file: Blob): Promise<void> {
-    this.inizia();
+  async aggiungiFoto(tipo: TipoFoto, file: Blob, iniziata?: number): Promise<void> {
+    this.inizia(iniziata);
     await this.#prepara(tipo, async () => {
       const { avvisi, ...foto } = await this.#strumenti.normalizza(file);
       return {
@@ -453,48 +493,115 @@ export class Sessione {
 
   // Conferma
 
-  async salva(
+  /** Un libro nuovo. `veloce`: salvato con titolo e autori soltanto, il resto si aggiunge dopo. */
+  salva(
     valori: Valori & { titolo: string },
     login: string | null,
-    esito: { proposti: number; correzioni: Correzione[] },
+    esito: Esito,
+    veloce = false,
+  ): Promise<void> {
+    return this.#concludi(veloce ? 'veloce' : 'completo', esito, async (registro) => {
+      const copertina = await this.#copertinaMia();
+      const libro = creaLibro(
+        {
+          ...valori,
+          copertina: copertina !== null,
+          copertinaDritta: copertina?.dritta ?? false,
+          daCompletare: veloce,
+        },
+        login,
+      );
+      const detta = this.#letturaDetta();
+      const lettura =
+        detta && login ? creaLettura({ ...detta, libroId: libro.id, utente: login }) : null;
+      const voce = registro(libro.titolo);
+      // Senza foto né testo non c'è nulla da imparare.
+      const usato = voce.foto.length > 0 || this.#stato.bozza.testo.trim() !== '';
+      await this.#strumenti.archivio.conferma(
+        { libro, copertina: copertina?.jpeg, lettura, ...(usato && { registro: voce }) },
+        this.#chiavi,
+      );
+      return { ...voce, libroId: libro.id, lettura };
+    });
+  }
+
+  /** Lo stesso libro di un amico: i suoi dati, con la mia copertina o la sua. */
+  copia(id: string, copertina: 'mia' | 'sua'): Promise<void> {
+    return this.#concludi('copia', NESSUN_ESITO, async (registro) => {
+      const mia = copertina === 'mia' ? await this.#copertinaMia() : null;
+      const { libro, lettura } = await this.#strumenti.archivio.confermaCopia(
+        id,
+        {
+          copertina: mia ?? 'sua',
+          lettura: this.#letturaDetta(),
+          registro: ({ titolo }) => registro(titolo),
+        },
+        this.#chiavi,
+      );
+      return { ...registro(libro.titolo), libroId: libro.id, lettura };
+    });
+  }
+
+  /** Riempie un libro già salvato. `cambia` parte da com'è al momento di scrivere. */
+  completa(libro: Libro, cambia: (attuale: Libro) => Libro, esito: Esito): Promise<void> {
+    return this.#concludi('completamento', esito, async (registro) => {
+      const voce = registro(libro.titolo);
+      await this.#strumenti.archivio.completa(libro.id, cambia, voce, this.#chiavi);
+      return { ...voce, libroId: libro.id, lettura: null };
+    });
+  }
+
+  async #copertinaMia(): Promise<{ jpeg: Blob; dritta: boolean } | null> {
+    const { bozza, immagini } = this.#stato;
+    if (!immagini.copertina) return null;
+    const ritocco = bozza.ritocco ?? RITOCCO_INIZIALE;
+    const jpeg = await this.#strumenti.preparaCopertina(immagini.copertina, ritocco);
+    return { jpeg, dritta: ritocco.angoli !== null };
+  }
+
+  #letturaDetta(): { stato: Stato; voto: number | null; inizio: string | null } | null {
+    const { stato, voto } = this.#stato.bozza.lettura;
+    return stato && { stato, voto, inizio: stato === 'in-lettura' ? oggi() : null };
+  }
+
+  /** Salva e svuota la bozza; se non riesce, tutto resta com'era. */
+  async #concludi(
+    modo: VoceRegistro['modo'],
+    esito: Esito,
+    lavoro: (registro: (titolo: string) => VoceRegistro) => Promise<Salvato>,
   ): Promise<void> {
     if (this.#stato.fase !== 'aperta') return;
     this.#cambia({ fase: 'salvo', errore: null });
     try {
-      const { bozza, immagini } = this.#stato;
-      const { preparaCopertina, archivio } = this.#strumenti;
-      const copertina = immagini.copertina
-        ? await preparaCopertina(immagini.copertina, bozza.ritocco ?? RITOCCO_INIZIALE)
-        : null;
-      const copertinaDritta = Boolean(copertina && bozza.ritocco?.angoli);
-      const libro = creaLibro({ ...valori, copertina: copertina !== null, copertinaDritta }, login);
-      const secondi = bozza.iniziata && Math.round((Date.now() - bozza.iniziata) / 1000);
-      const secondiFoto = bozza.tempoFoto === null ? null : Math.round(bozza.tempoFoto / 1000);
-      const registro: VoceRegistro = {
-        quando: istante(),
-        titolo: libro.titolo,
-        modello: CONFIG.modelloOcr,
-        secondi,
-        secondiFoto,
-        secondiControllo:
-          secondi === null || secondiFoto === null ? null : Math.max(0, secondi - secondiFoto),
-        avvioMs: bozza.avvio,
-        foto: TIPI_FOTO.flatMap((tipo) => {
-          const foto = bozza.foto[tipo];
-          return foto ? [{ tipo, ms: foto.ms, tentativi: foto.tentativi }] : [];
-        }),
-        ...esito,
-      };
-      // Senza foto né testo non c'è nulla da imparare.
-      const usato = registro.foto.length > 0 || bozza.testo.trim() !== '';
       await this.conservata();
-      await archivio.conferma({ libro, copertina, ...(usato && { registro }) }, CHIAVI);
-      const salvato = { ...registro, libroId: libro.id, lettura: null };
+      const salvato = await lavoro((titolo) => this.#registro(titolo, modo, esito));
       this.#svuota({ fase: 'salvato', salvato });
     } catch (errore) {
       this.#cambia({ fase: 'aperta', errore: `Non salvato. ${messaggio(errore)}` });
       this.#conserva();
     }
+  }
+
+  #registro(titolo: string, modo: VoceRegistro['modo'], esito: Esito): VoceRegistro {
+    const { bozza } = this.#stato;
+    const secondi = bozza.iniziata && Math.round((Date.now() - bozza.iniziata) / 1000);
+    const secondiFoto = bozza.tempoFoto === null ? null : Math.round(bozza.tempoFoto / 1000);
+    return {
+      quando: istante(),
+      titolo,
+      modello: CONFIG.modelloOcr,
+      modo,
+      secondi,
+      secondiFoto,
+      secondiControllo:
+        secondi === null || secondiFoto === null ? null : Math.max(0, secondi - secondiFoto),
+      avvioMs: bozza.avvio,
+      foto: TIPI_FOTO.flatMap((tipo) => {
+        const foto = bozza.foto[tipo];
+        return foto ? [{ tipo, ms: foto.ms, tentativi: foto.tentativi }] : [];
+      }),
+      ...esito,
+    };
   }
 
   /**

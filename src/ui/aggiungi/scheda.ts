@@ -60,11 +60,13 @@ export interface Fonte {
 export interface Scelta {
   testo: string;
   fonte: Fonte | null;
+  /** Viene da un'altra edizione dello stesso libro, non da queste foto. */
+  ripreso?: boolean | undefined;
 }
 export type Scelte = { [C in CampoScheda]?: Scelta | undefined };
 
 /** Nessuno stato dice "sicuro": un valore letto può sempre essere sbagliato. */
-export type StatoCampo = 'letto' | 'da-controllare' | 'vuoto' | 'inserito';
+export type StatoCampo = 'letto' | 'da-controllare' | 'vuoto' | 'inserito' | 'ripreso';
 
 export interface Alternativa {
   testo: string;
@@ -106,7 +108,7 @@ export function componi(estrazione: Estrazione, scelte: Scelte): Vista[] {
     const scelta = scelte[campo];
     const { testo, fonte } = scelta ?? proposta ?? { testo: '', fonte: null };
     let stato: StatoCampo = incerti.has(campo) ? 'da-controllare' : 'letto';
-    if (scelta) stato = 'inserito';
+    if (scelta) stato = scelta.ripreso ? 'ripreso' : 'inserito';
     if (!testo.trim()) stato = 'vuoto';
     return {
       campo,
@@ -185,6 +187,39 @@ export const separa = (testo: string): string[] =>
     .map((voce) => voce.trim())
     .filter(Boolean);
 
+/** Come sta un campo di un libro già salvato, dopo aver letto altre pagine. */
+export interface Confronto {
+  campo: CampoScheda;
+  /** `uguale` anche se non si è letto nulla; `diverso` finché non si sceglie. */
+  esito: 'nuovo' | 'uguale' | 'diverso' | 'scelto';
+  attuale: string;
+  trovato: Alternativa | null;
+  /** Ciò che si salverà. */
+  testo: string;
+}
+
+/**
+ * Mette accanto i dati di un libro e quelli letti dalle foto. Un campo vuoto si riempie; uno già
+ * scritto non cambia finché l'utente non lo dice.
+ */
+export function confrontaCon(libro: Libro, estrazione: Estrazione, scelte: Scelte): Confronto[] {
+  return componi(estrazione, {}).map(({ campo, testo, fonte }) => {
+    const attuale = inTesto(libro[campo]);
+    const scelta = scelte[campo];
+    const trovato = testo && fonte ? { testo, fonte } : null;
+    const base = { campo, attuale, trovato };
+    if (!attuale) {
+      const nuovo = trovato !== null || scelta !== undefined;
+      return { ...base, esito: nuovo ? 'nuovo' : 'uguale', testo: scelta?.testo ?? testo };
+    }
+    if (!trovato || perConfronto(attuale) === perConfronto(testo)) {
+      return { ...base, esito: 'uguale', testo: attuale };
+    }
+    if (scelta) return { ...base, esito: 'scelto', testo: scelta.testo };
+    return { ...base, esito: 'diverso', testo: attuale };
+  });
+}
+
 /** Il valore di un campo ricavato da righe scelte a mano; `null` se lì non c'è. */
 export function daRighe(campo: CampoScheda, testi: string[]): string | null {
   const testo = testi.join(' ').replace(/\s+/g, ' ').trim();
@@ -246,11 +281,11 @@ export function correzioni(
   testiDi: (fonte: Fonte) => string[],
 ): Correzione[] {
   const proposte = new Map(componi(estrazione, {}).map((v) => [v.campo, v]));
-  return viste.flatMap(({ campo, testo }): Correzione[] => {
+  return viste.flatMap(({ campo, testo, stato }): Correzione[] => {
     const chiave = estratto(campo);
     const proposta = proposte.get(campo);
     const confermato = testo.trim();
-    if (!chiave || !proposta || proposta.testo === confermato) return [];
+    if (!chiave || !proposta || proposta.testo === confermato || stato === 'ripreso') return [];
     const primo = proposta.testo ? candidati(estrazione, campo)[0] : undefined;
     return [
       {

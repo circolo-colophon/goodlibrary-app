@@ -8,18 +8,16 @@ import {
   primeParole,
 } from '../../dominio/diario';
 import { useLargo } from '../aspetto';
-import { colori, servizio } from '../dati';
+import { fonte } from '../dati';
 import { useFinite } from '../diario/letture';
 import { SenzaLetture } from '../diario/SenzaLetture';
 import { Copertina } from '../libreria/Copertina';
-import type { Fonte } from '../libreria/colori';
 import { autoriDi, quantiLibri, votoInTesto } from '../libreria/testi';
 import { indirizzoLibro } from '../rotte';
 import { Stelle } from '../Voto';
 import '../libreria/libreria.css';
 import '../diario/diario.css';
 
-const fonte: Fonte = { copertina: (id) => servizio.copertina(id), colori };
 /** Quante letture si mostrano per volta: ognuna ha la sua copertina da caricare. */
 const PER_VOLTA = 60;
 

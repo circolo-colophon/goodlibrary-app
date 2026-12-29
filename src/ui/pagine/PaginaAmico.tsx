@@ -3,14 +3,12 @@ import { amiciDi } from '../../dominio/amici';
 import { componiLibreria } from '../../dominio/libreria';
 import { Legame, useDecidi } from '../amici/Legame';
 import { BottoneConferma } from '../BottoneConferma';
-import { colori, servizio, useSync } from '../dati';
-import type { Fonte } from '../libreria/colori';
+import { fonte, useSync } from '../dati';
 import { type Memoria, nuovaMemoria, VistaLibreria } from '../libreria/VistaLibreria';
 import { Testata } from '../Testata';
 import { useVisibili } from '../visibili';
 import { DaCollegare, quantiInComune } from './Amici';
 
-const fonte: Fonte = { copertina: (id) => servizio.copertina(id), colori };
 /** Come si era lasciata la pagina di ognuno. */
 const memorie = new Map<string, Memoria>();
 const memoriaDi = (login: string) => {

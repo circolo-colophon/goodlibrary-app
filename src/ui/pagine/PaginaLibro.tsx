@@ -6,13 +6,13 @@ import { dallaPiuRecente } from '../../dominio/libreria';
 import type { Lettura } from '../../dominio/schemi';
 import { eMio, trovaStesso } from '../../dominio/stesso';
 import type { Valori } from '../aggiungi/scheda';
-import { archivio, colori, servizio, useSync, visibili } from '../dati';
+import { archivio, fonte, useSync, visibili } from '../dati';
 import { Copertina } from '../libreria/Copertina';
-import type { Fonte } from '../libreria/colori';
 import { autoriDi } from '../libreria/testi';
 import { CambiaCopertina, type CopertinaCambiata } from '../libro/CambiaCopertina';
 import { CancellaLibro } from '../libro/CancellaLibro';
 import { ChiAltro } from '../libro/ChiAltro';
+import { DaCompletare } from '../libro/DaCompletare';
 import { DatiLibro } from '../libro/DatiLibro';
 import { LibroAmico } from '../libro/LibroAmico';
 import { MieLetture } from '../libro/MieLetture';
@@ -22,8 +22,6 @@ import { useVisibili } from '../visibili';
 import '../libreria/libreria.css';
 import '../libro/libro.css';
 import '../amici/amici.css';
-
-const fonte: Fonte = { copertina: (id) => servizio.copertina(id), colori };
 
 /** I libri cancellati da quando l'app è aperta: tornando sulla scheda si può ancora annullare. */
 const cancellati = new Map<string, Cancellazione>();
@@ -223,6 +221,7 @@ export function PaginaLibro({ id }: { id: string }) {
               </p>
             )}
           </div>
+          <DaCompletare libro={libro} io={io} prova={prova} />
           <MieLetture
             libro={libro}
             letture={mie}

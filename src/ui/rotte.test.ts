@@ -23,6 +23,17 @@ describe('posizioneDaHash', () => {
     });
   });
 
+  it('riconosce la pagina per completare un libro, e solo quella', () => {
+    const id = nuovoIdLibro({ titolo: 'Il faro di carta' });
+    expect(posizioneDaHash(`${indirizzoLibro(id)}/completa`)).toMatchObject({
+      rotta: 'completa',
+      libroId: id,
+    });
+    for (const dopo of ['/altro', '/completa/ancora', '//']) {
+      expect(posizioneDaHash(`${indirizzoLibro(id)}${dopo}x`).rotta).toBeNull();
+    }
+  });
+
   it('riconosce la pagina di un amico', () => {
     expect(posizioneDaHash(indirizzoAmico('bea-2'))).toEqual({
       rotta: 'amico',

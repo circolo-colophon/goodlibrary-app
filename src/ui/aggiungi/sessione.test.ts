@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Archivio, REGISTRO } from '../../archivio/archivio';
 import { DepositoMemoria } from '../../archivio/depositoMemoria';
 import { ACCESSO } from '../../archivio/identita';
+import { creaLibro } from '../../dominio/crea';
 import { type Angoli, giraAngoli, RIENTRATI, sposta } from '../../dominio/prospettiva';
 import type { TipoFoto } from '../../estrazione/tipi';
 import { Lettore } from '../../ocr/lettore';
@@ -361,6 +362,69 @@ describe('salvataggio', () => {
     expect(s.leggiStato().errore).toContain('Non salvato');
     await s.conservata();
     expect(await archivio.elencaBozze()).toHaveLength(1);
+  });
+});
+
+describe('in fretta', () => {
+  const amico = creaLibro(
+    { titolo: 'Mare interno', autori: ['Ada Moro'], editore: 'Del Molo', generi: ['romanzo'] },
+    'bea',
+  );
+
+  it('salva un libro da completare, con stato e voto già detti', async () => {
+    const s = await nuova();
+    await scatta(s, 'copertina');
+    letture[0]?.finisci('Il faro');
+    await letta(s, 'copertina');
+    s.imposta({ passo: 'veloce' });
+    s.imposta({ lettura: { stato: 'letto', voto: 4 } });
+    await s.salva({ titolo: 'Il faro' }, 'anna', { proposti: 1, correzioni: [] }, true);
+    const { salvato } = s.leggiStato();
+    expect(salvato).toMatchObject({ modo: 'veloce', lettura: { stato: 'letto', voto: 4 } });
+    expect((await archivio.elenca('libri')).dati).toMatchObject([
+      { titolo: 'Il faro', daCompletare: true, copertina: true },
+    ]);
+    expect((await archivio.elenca('letture')).dati).toMatchObject([{ stato: 'letto', voto: 4 }]);
+  });
+
+  it('di un’altra edizione riprende solo l’opera, senza toccare ciò che si è scritto', async () => {
+    const s = await nuova();
+    s.scegli('autori', { testo: 'A. Moro', fonte: null });
+    s.altraEdizione(amico);
+    const { bozza } = s.leggiStato();
+    expect(bozza.risposto).toBe(true);
+    expect(bozza.scelte).toEqual({
+      titolo: { testo: 'Mare interno', fonte: null, ripreso: true },
+      autori: { testo: 'A. Moro', fonte: null },
+      generi: { testo: 'romanzo', fonte: null, ripreso: true },
+    });
+    await s.conservata();
+    expect((await nuova()).leggiStato().bozza).toEqual(bozza);
+  });
+
+  it('il tempo parte dal tocco che ha aperto la fotocamera', async () => {
+    const s = await nuova();
+    const prima = Date.now() - 5000;
+    await s.aggiungiFoto('copertina', new Blob(['foto']), prima);
+    expect(s.leggiStato().bozza).toMatchObject({ iniziata: prima, fotoDal: prima });
+  });
+
+  it('un libro da completare ha la sua bozza, separata da quella di uno nuovo', async () => {
+    const s = await nuova();
+    s.imposta({ testo: '© 1998 Garzanti' });
+    await s.conservata();
+    const altra = new Sessione(strumenti(), 'completa');
+    await altra.carica();
+    expect(altra.leggiStato().bozza.iniziata).toBeNull();
+    const mio = creaLibro({ titolo: 'Il faro', daCompletare: true }, 'anna');
+    await archivio.salva('libri', mio);
+    altra.imposta({ libroId: mio.id });
+    await altra.completa(mio, (l) => ({ ...l, daCompletare: false }), {
+      proposti: 0,
+      correzioni: [],
+    });
+    expect(altra.leggiStato().salvato?.modo).toBe('completamento');
+    expect((await archivio.elencaBozze()).map(({ id }) => id)).toEqual(['nuovo']);
   });
 });
 

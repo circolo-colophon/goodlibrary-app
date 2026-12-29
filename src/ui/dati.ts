@@ -3,14 +3,15 @@ import { Archivio } from '../archivio/archivio';
 import { esporta } from '../archivio/copia';
 import type { NomeTabella } from '../archivio/deposito';
 import { DepositoDexie } from '../archivio/depositoDexie';
-import { COLORI, DepositoOsservato } from '../archivio/depositoOsservato';
+import { COLORI, DepositoOsservato, IMPRONTE } from '../archivio/depositoOsservato';
 import { Visibili } from '../archivio/visibili';
 import { giraFoto, normalizza, ritagliaFoto } from '../ocr/foto';
 import { nuovoLettore } from '../ocr/lettore';
 import { Servizio, type StatoServizio } from '../sync/servizio';
-import { Sessione, type StatoSessione } from './aggiungi/sessione';
-import { cercaAngoli, preparaCopertina } from './copertina/elabora';
-import { RegistroColori, SCHEMA_COLORI } from './libreria/colori';
+import { RegistroImpronte, SCHEMA_IMPRONTE } from './aggiungi/impronte';
+import { Sessione, type StatoSessione, type Strumenti } from './aggiungi/sessione';
+import { cercaAngoli, improntaSalvata, preparaCopertina } from './copertina/elabora';
+import { type Fonte, RegistroColori, SCHEMA_COLORI } from './libreria/colori';
 
 const canale =
   typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('goodlibrary-dati');
@@ -24,8 +25,7 @@ export const archivio: Omit<Archivio, Letture> = interno;
 export const visibili = new Visibili(deposito);
 export const esportaLibreria = () => esporta(interno);
 export const servizio = new Servizio(deposito);
-/** Il libro che si sta aggiungendo: uno solo, anche cambiando pagina. */
-export const sessione = new Sessione({
+const strumenti: Strumenti = {
   archivio: interno,
   lettore: nuovoLettore(),
   normalizza,
@@ -33,7 +33,11 @@ export const sessione = new Sessione({
   ritagliaFoto,
   cercaAngoli,
   preparaCopertina,
-});
+};
+/** Il libro che si sta aggiungendo: uno solo, anche cambiando pagina. */
+export const sessione = new Sessione(strumenti);
+/** Quello già in libreria di cui si stanno fotografando le pagine che mancavano. */
+export const completamento = new Sessione(strumenti, 'completa');
 
 /** I colori dei dorsi: restano su questo dispositivo, mai tra i dati condivisi. */
 export const colori = new RegistroColori({
@@ -41,8 +45,20 @@ export const colori = new RegistroColori({
   scrivi: (valore) => archivio.scriviMeta(COLORI, valore),
 });
 
-export function useSessione(): StatoSessione {
-  return useSyncExternalStore(sessione.osserva, sessione.leggiStato);
+/** Le copertine dei libri che si possono vedere, scaricate quando servono. */
+export const fonte: Fonte = { copertina: (id) => servizio.copertina(id), colori };
+
+/** Le impronte delle copertine: anche queste solo su questo dispositivo. */
+export const impronte = new RegistroImpronte({
+  leggi: () => archivio.leggiMeta(IMPRONTE, SCHEMA_IMPRONTE),
+  scrivi: (valore) => archivio.scriviMeta(IMPRONTE, valore),
+  mia: (id) => servizio.copertina(id),
+  diAmico: (id) => visibili.immagine(id),
+  calcola: improntaSalvata,
+});
+
+export function useSessione(quale = sessione): StatoSessione {
+  return useSyncExternalStore(quale.osserva, quale.leggiStato);
 }
 
 export function useSync(): StatoServizio {

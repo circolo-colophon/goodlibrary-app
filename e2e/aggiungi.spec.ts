@@ -377,13 +377,20 @@ test('a mano, senza foto: solo il titolo è obbligatorio, e i doppioni si segnal
   await salva.click();
   await expect(page.getByRole('heading', { name: /è in libreria$/ })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Aggiungi un altro libro' }).click();
+  await page.getByRole('button', { name: 'Dalla galleria o a mano' }).click();
   await page.getByRole('button', { name: 'Scrivi i dati a mano' }).click();
   await casella(page, /^Titolo( obbligatorio)?$/).fill('IL FARO DI CARTA!');
   await casella(page, /^Autori/).fill('Elio Bruni, ver');
   await page.getByRole('button', { name: 'Elio Bruni, Anna Verdi' }).click();
   await expect(casella(page, /^Autori/)).toHaveValue('Elio Bruni, Anna Verdi');
-  await expect(page.getByText(/Forse è già in libreria: «Il faro di carta»/)).toBeVisible();
+  // Ora il titolo è lo stesso e un autore pure: lo si dice, senza impedire nulla.
+  const avviso = page.getByRole('region', { name: 'Sembra che tu ce l’abbia già' });
+  await expect(avviso).toContainText('Il faro di carta');
+  await avviso.getByRole('button', { name: 'No, è un altro libro' }).click();
+  await expect(avviso).toHaveCount(0);
+  await casella(page, /^Autori/).fill('Anna Verdi');
+  await expect(avviso).toHaveCount(0);
+  await casella(page, /^Autori/).fill('Elio Bruni, Anna Verdi');
   await salva.click();
   await expect(page.getByRole('heading', { name: /è in libreria$/ })).toBeVisible();
   expect((await archivio(page)).libri?.righe).toHaveLength(2);

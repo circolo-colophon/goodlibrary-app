@@ -3,14 +3,13 @@ import { modificaLettura } from '../../dominio/crea';
 import { oggi } from '../../dominio/date';
 import { componiLibreria } from '../../dominio/libreria';
 import { eMio } from '../../dominio/stesso';
-import { archivio, colori, servizio, useSync, visibili } from '../dati';
-import type { Fonte } from '../libreria/colori';
+import { useImpronte } from '../aggiungi/ritrovati';
+import { archivio, fonte, useSync, visibili } from '../dati';
 import { type AzioniLibreria, nuovaMemoria, VistaLibreria } from '../libreria/VistaLibreria';
 import { Testata } from '../Testata';
 import { useVisibili } from '../visibili';
 
 const memoria = nuovaMemoria();
-const fonte: Fonte = { copertina: (id) => servizio.copertina(id), colori };
 
 const azioni: AzioniLibreria = {
   async finisci({ lettura }) {
@@ -40,6 +39,7 @@ export function Libreria() {
       ),
     [dati, io],
   );
+  useImpronte();
   const riprova = useCallback(() => window.location.reload(), []);
   // Prima di sapere chi usa l'app, la libreria sembrerebbe vuota.
   if (!voci || !dati || fase === 'avvio') return null;
