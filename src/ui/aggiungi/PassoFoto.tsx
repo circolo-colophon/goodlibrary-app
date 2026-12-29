@@ -1,15 +1,16 @@
 import { type DragEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import type { TipoFoto } from '../../estrazione/tipi';
+import { CopertinaPronta } from '../copertina/CopertinaPronta';
+import { EditorCopertina } from '../copertina/EditorCopertina';
+import { RITOCCO_INIZIALE } from '../copertina/ritocco';
 import { sessione } from '../dati';
+import { conFotocamera, immagineIn, PrendiFoto } from '../PrendiFoto';
 import { type FotoBozza, incollato, TIPI_FOTO } from './bozza';
 import { RitagliaFoto } from './RitagliaFoto';
 import { Zona } from './Ritaglio';
 import { inSecondi } from './registro';
 import type { StatoSessione } from './sessione';
 import { PAGINE } from './testi';
-
-const immagineIn = (dati: DataTransfer | null): File | undefined =>
-  [...(dati?.files ?? [])].find((file) => file.type.startsWith('image/'));
 
 export function PassoFoto({ stato }: { stato: StatoSessione }) {
   const { bozza, inArrivo, rifiutate } = stato;
@@ -98,6 +99,8 @@ export function PassoFoto({ stato }: { stato: StatoSessione }) {
   );
 }
 
+const inizia = () => sessione.inizia();
+
 /** Sempre a portata di dito: la foto da fare adesso, oppure avanti. */
 function Comandi({
   nodo,
@@ -136,6 +139,7 @@ function Comandi({
               nome={PAGINE[prossima].nome}
               fotocamera={telefono}
               prendi={prendi}
+              inizia={inizia}
               secondario={basta}
             >
               {telefono ? 'Scatta la prossima' : 'Scegli la prossima'}
@@ -145,6 +149,7 @@ function Comandi({
                 nome={PAGINE[prossima].nome}
                 fotocamera={false}
                 prendi={prendi}
+                inizia={inizia}
                 secondario
               >
                 Galleria
@@ -163,9 +168,6 @@ function Comandi({
     </div>
   );
 }
-
-/** Il telefono ha una fotocamera da aprire subito; sul computer si sceglie un file. */
-const conFotocamera = () => matchMedia('(pointer: coarse)').matches;
 
 function RiquadroFoto({
   tipo,
@@ -187,7 +189,9 @@ function RiquadroFoto({
   const [sopra, setSopra] = useState(false);
   const { nome } = PAGINE[tipo];
   const prendi = (file: File) => void sessione.aggiungiFoto(tipo, file);
-  const { ritaglio } = sessione.leggiStato().bozza;
+  const { bozza, immagini } = sessione.leggiStato();
+  const copertina = tipo === 'copertina' ? immagini.copertina : undefined;
+  const ritocco = bozza.ritocco ?? RITOCCO_INIZIALE;
 
   return (
     <section
@@ -209,13 +213,16 @@ function RiquadroFoto({
       <h2>{nome}</h2>
       {foto && (
         <div className="anteprima">
-          <Zona
-            tipo={tipo}
-            misure={foto}
-            altezza={5}
-            alt={`La tua foto: ${nome}`}
-            {...(tipo === 'copertina' && ritaglio && { zona: ritaglio })}
-          />
+          {copertina ? (
+            <CopertinaPronta
+              foto={copertina}
+              ritocco={ritocco}
+              altezza={5}
+              alt="La copertina come sarà salvata"
+            />
+          ) : (
+            <Zona tipo={tipo} misure={foto} altezza={5} alt={`La tua foto: ${nome}`} />
+          )}
         </div>
       )}
       <div className="stato-foto">
@@ -244,7 +251,13 @@ function RiquadroFoto({
       )}
       {foto && (
         <div className="azioni">
-          <PrendiFoto nome={nome} fotocamera={conFotocamera()} prendi={prendi} secondario>
+          <PrendiFoto
+            nome={nome}
+            fotocamera={conFotocamera()}
+            prendi={prendi}
+            inizia={inizia}
+            secondario
+          >
             Rifai
           </PrendiFoto>
           <Azione nome={nome} esegui={() => void sessione.gira(tipo)}>
@@ -259,13 +272,25 @@ function RiquadroFoto({
           <AzioniLettura tipo={tipo} foto={foto} />
         </div>
       )}
-      {ritaglia && foto && (
+      {ritaglia && foto && copertina && (
+        <EditorCopertina
+          key={foto.id}
+          foto={copertina}
+          iniziale={ritocco}
+          conferma="Usa questa copertina"
+          chiudi={() => setRitaglia(false)}
+          usa={(scelto) => {
+            setRitaglia(false);
+            sessione.imposta({ ritocco: scelto });
+          }}
+        />
+      )}
+      {ritaglia && foto && !copertina && (
         <RitagliaFoto
           // Se intanto la lettura ha raddrizzato la foto, il riquadro riparte da quella nuova.
           key={foto.id}
           tipo={tipo}
           foto={foto}
-          iniziale={tipo === 'copertina' ? ritaglio : null}
           chiudi={() => setRitaglia(false)}
           usa={(riquadro) => {
             setRitaglia(false);
@@ -312,53 +337,6 @@ export function AzioniLettura({ tipo, foto }: { tipo: TipoFoto; foto: FotoBozza 
     <Azione nome={nome} esegui={() => sessione.annulla(tipo)}>
       Annulla la lettura
     </Azione>
-  );
-}
-
-function PrendiFoto({
-  nome,
-  fotocamera,
-  prendi,
-  secondario,
-  children,
-}: {
-  nome: string;
-  fotocamera: boolean;
-  prendi: (file: File) => void;
-  secondario: boolean;
-  children: string;
-}) {
-  const campo = useRef<HTMLInputElement>(null);
-  // La foto è della pagina chiesta al tocco, anche se intanto «la prossima» è cambiata.
-  const alTocco = useRef(prendi);
-  return (
-    <>
-      <button
-        type="button"
-        className={secondario ? 'secondario' : undefined}
-        aria-label={`${children}: ${nome}`}
-        onClick={() => {
-          alTocco.current = prendi;
-          sessione.inizia();
-          campo.current?.click();
-        }}
-      >
-        {children}
-      </button>
-      <input
-        ref={campo}
-        type="file"
-        accept="image/*"
-        hidden
-        {...(fotocamera && { capture: 'environment' as const })}
-        onChange={(evento) => {
-          const file = evento.target.files?.[0];
-          // Così si può scegliere di nuovo lo stesso file.
-          evento.target.value = '';
-          if (file) alTocco.current(file);
-        }}
-      />
-    </>
   );
 }
 

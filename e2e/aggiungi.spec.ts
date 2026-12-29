@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { TipoFoto } from '../src/estrazione/tipi';
 import { GitHubFinto } from '../src/sync/githubFinto';
 import type { CampoScheda } from '../src/ui/aggiungi/scheda';
@@ -458,13 +458,14 @@ test('foto trascinate, incollate, girate, ritagliate e sfocate', async ({ page, 
   await page.mouse.down();
   await page.mouse.move(da.x + da.width / 2 + 40, da.y + da.height / 2 + 60, { steps: 4 });
   await page.mouse.up();
-  await page.getByRole('button', { name: 'Usa il ritaglio' }).click();
-  const forma = await page.getByAltText('La tua foto: Copertina').evaluate((img) => {
-    const zona = img.parentElement?.getBoundingClientRect();
-    return (zona?.width ?? 0) / img.getBoundingClientRect().width;
-  });
-  expect(forma).toBeLessThan(0.95);
-  expect(forma).toBeGreaterThan(0.5);
+  await page.getByRole('checkbox', { name: 'Colori originali' }).check();
+  const forma = (nodo: Locator) =>
+    nodo.evaluate((tela) => (tela as HTMLCanvasElement).width / (tela as HTMLCanvasElement).height);
+  const risultato = page.getByRole('dialog').getByRole('img', { name: /come sarà salvata/ });
+  const scelta = await forma(risultato);
+  await page.getByRole('button', { name: 'Usa questa copertina' }).click();
+  const anteprima = riquadro(page, 'copertina').getByRole('img', { name: /come sarà salvata/ });
+  await expect.poll(() => forma(anteprima)).toBeCloseTo(scelta, 1);
   expect(await page.evaluate(() => window.ocrFinto.letture)).toBe(primaDelRitaglio);
 
   await scatta(page, 'colophon', { buia: true });

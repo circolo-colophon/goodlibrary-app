@@ -3,12 +3,14 @@ import { flushSync } from 'react-dom';
 import { doppioni } from '../../dominio/doppioni';
 import type { Libro } from '../../dominio/schemi';
 import type { Estrazione } from '../../estrazione/tipi';
+import { CopertinaPronta } from '../copertina/CopertinaPronta';
+import { EditorCopertina } from '../copertina/EditorCopertina';
+import { RITOCCO_INIZIALE } from '../copertina/ritocco';
 import { archivio, sessione, useDati, useSync } from '../dati';
+import { Finestra } from '../Finestra';
 import { type Bozza, daLeggere, estraiDa, TIPI_FOTO, testiDellaFonte } from './bozza';
 import { Campo, idCampo, Stato } from './Campo';
-import { Finestra } from './Finestra';
 import { AzioniLettura, StatoLettura } from './PassoFoto';
-import { RitagliaFoto } from './RitagliaFoto';
 import { Ritaglio, Zona } from './Ritaglio';
 import {
   type CampoScheda,
@@ -353,35 +355,39 @@ function StrisciaFoto({ bozza }: { bozza: Bozza }) {
 function CopertinaDaSalvare({ bozza }: { bozza: Bozza }) {
   const [ritaglia, setRitaglia] = useState(false);
   const foto = bozza.foto.copertina;
-  if (!foto) return null;
+  const { copertina } = sessione.leggiStato().immagini;
+  if (!foto || !copertina) return null;
+  const ritocco = bozza.ritocco ?? RITOCCO_INIZIALE;
   return (
     <section aria-labelledby="copertina-da-salvare">
       <h2 id="copertina-da-salvare">Copertina</h2>
       <p className="nota">
         È l’unica foto che si conserva. Le altre si eliminano dopo il salvataggio.
       </p>
-      <Zona
-        tipo="copertina"
-        misure={foto}
+      <CopertinaPronta
+        foto={copertina}
+        ritocco={ritocco}
         altezza={14}
         alt="La copertina come sarà salvata"
-        {...(bozza.ritaglio && { zona: bozza.ritaglio })}
       />
+      {!ritocco.angoli && (
+        <p className="nota">Non ho trovato i bordi del libro: così si salva la foto intera.</p>
+      )}
       <div className="azioni">
         <button type="button" className="secondario" onClick={() => setRitaglia(true)}>
-          Ritaglia la copertina
+          Sistema la copertina
         </button>
       </div>
       {ritaglia && (
-        <RitagliaFoto
+        <EditorCopertina
           key={foto.id}
-          tipo="copertina"
-          foto={foto}
-          iniziale={bozza.ritaglio}
+          foto={copertina}
+          iniziale={ritocco}
+          conferma="Usa questa copertina"
           chiudi={() => setRitaglia(false)}
-          usa={(ritaglio) => {
+          usa={(scelto) => {
             setRitaglia(false);
-            sessione.imposta({ ritaglio });
+            sessione.imposta({ ritocco: scelto });
           }}
         />
       )}

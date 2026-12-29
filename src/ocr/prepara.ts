@@ -58,7 +58,7 @@ export function libera(tela: HTMLCanvasElement): void {
   tela.height = 0;
 }
 
-function contesto(tela: HTMLCanvasElement): CanvasRenderingContext2D {
+export function contesto(tela: HTMLCanvasElement): CanvasRenderingContext2D {
   const disegno = tela.getContext('2d', { willReadFrequently: true });
   if (!disegno) throw new Error('Il browser non permette di elaborare le immagini.');
   return disegno;

@@ -592,3 +592,28 @@ summary {
   background: var(--fondo);
   color: var(--testo);
 }
+
+/* Finestre sopra la pagina */
+
+.finestra {
+  width: min(100dvw - 1rem, 60rem);
+  max-width: none;
+  max-height: calc(100dvh - 1rem);
+  padding: 1rem;
+  border: 0;
+  border-radius: var(--raggio-scheda);
+  background: var(--fondo);
+  color: var(--testo);
+}
+
+.finestra::backdrop {
+  background: var(--velo);
+}
+
+.finestra h2 {
+  margin-top: 0;
+}
+
+.finestra h2:focus {
+  outline: none;
+}

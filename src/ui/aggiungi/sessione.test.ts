@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Archivio, REGISTRO } from '../../archivio/archivio';
 import { DepositoMemoria } from '../../archivio/depositoMemoria';
+import { type Angoli, giraAngoli, RIENTRATI, sposta } from '../../dominio/prospettiva';
 import type { TipoFoto } from '../../estrazione/tipi';
 import { Lettore } from '../../ocr/lettore';
 import type { RigaOcr } from '../../ocr/motore';
+import type { Ritocco } from '../copertina/ritocco';
 import { riassumi, SCHEMA_REGISTRO } from './registro';
 import { Sessione, type Strumenti } from './sessione';
 
@@ -21,6 +23,8 @@ let letture: { foto: Blob; verso: number | undefined; finisci: (testo: string) =
 let rotazione: 0 | 90 | 180 | 270;
 let rompi: string | null;
 let ultima: number;
+let bordi: Angoli | null;
+let ritocchi: Ritocco[];
 
 function strumenti(): Strumenti {
   const foto = (nome: string) => ({
@@ -57,7 +61,11 @@ function strumenti(): Strumenti {
     },
     giraFoto: async (_, gradi) => foto(`g${gradi}`),
     ritagliaFoto: async () => foto('r'),
-    creaMiniatura: async () => new Blob([JPEG], { type: 'image/jpeg' }),
+    cercaAngoli: async () => bordi,
+    preparaCopertina: async (_, ritocco) => {
+      ritocchi.push(ritocco);
+      return new Blob([JPEG], { type: 'image/jpeg' });
+    },
   };
 }
 
@@ -78,6 +86,8 @@ beforeEach(() => {
   rotazione = 0;
   rompi = null;
   ultima = 0;
+  bordi = null;
+  ritocchi = [];
 });
 
 describe('lettura', () => {
@@ -92,20 +102,44 @@ describe('lettura', () => {
     expect(fotoDi(s, 'colophon')?.righe[0]?.testo).toBe('© 1998 Garzanti');
   });
 
-  it('raddrizza la foto nel verso trovato, con il ritaglio della copertina', async () => {
+  it('raddrizza la foto nel verso trovato, con gli angoli scelti per la copertina', async () => {
     rotazione = 90;
     const s = await nuova();
     await scatta(s, 'copertina');
     const prima = fotoDi(s, 'copertina')?.id;
-    await s.ritaglia('copertina', { x: 0.1, y: 0.2, w: 0.5, h: 0.6 });
+    const angoli = sposta(RIENTRATI, 'alto-destra', -0.2, 0.05);
+    s.imposta({ ritocco: { angoli, coloriOriginali: true } });
     letture[0]?.finisci('Il faro');
     await letta(s, 'copertina');
     expect(fotoDi(s, 'copertina')?.id).not.toBe(prima);
     expect(await s.leggiStato().immagini.copertina?.text()).toContain('g90');
-    const { ritaglio } = s.leggiStato().bozza;
-    expect(ritaglio?.x).toBeCloseTo(0.2);
-    expect(ritaglio?.w).toBeCloseTo(0.6);
+    expect(s.leggiStato().bozza.ritocco).toEqual({
+      angoli: giraAngoli(angoli),
+      coloriOriginali: true,
+    });
     expect(letture).toHaveLength(1);
+  });
+
+  it('propone i bordi della copertina, e li ricerca se la foto cambia o manca la proposta', async () => {
+    bordi = RIENTRATI;
+    const s = await nuova();
+    await scatta(s, 'colophon');
+    expect(s.leggiStato().bozza.ritocco).toBeNull();
+    await scatta(s, 'copertina');
+    expect(s.leggiStato().bozza.ritocco).toEqual({ angoli: RIENTRATI, coloriOriginali: false });
+    bordi = null;
+    await scatta(s, 'copertina', 'altra');
+    expect(s.leggiStato().bozza.ritocco?.angoli).toBeNull();
+
+    // Una bozza scritta da una versione che non aveva ancora il ritocco.
+    await s.conservata();
+    const { ritocco: _, ...vecchia } = s.leggiStato().bozza;
+    await archivio.aggiornaBozze({ nuovo: { ...vecchia, ritaglio: null } }, []);
+    bordi = RIENTRATI;
+    const dopo = await nuova();
+    expect(dopo.leggiStato().bozza.ritocco?.angoli).toEqual(RIENTRATI);
+    s.togli('copertina');
+    expect(s.leggiStato().bozza.ritocco).toBeNull();
   });
 
   it('una foto girata a mano si rilegge solo in quel verso', async () => {

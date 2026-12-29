@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gira, INTERO, LATO_MINIMO, type Riquadro, spostaAngolo, zone } from './riquadro';
+import { INTERO, LATO_MINIMO, type Riquadro, spostaAngolo, zone } from './riquadro';
 
 const vicino = (a: Riquadro | undefined, b: Riquadro) => {
   for (const k of ['x', 'y', 'w', 'h'] as const) expect(a?.[k]).toBeCloseTo(b[k], 6);
@@ -16,14 +16,6 @@ describe('spostaAngolo', () => {
     vicino(spostaAngolo(INTERO, 'basso-destra', 5, 5), INTERO);
     const minimo = spostaAngolo(INTERO, 'alto-sinistra', 5, 5);
     vicino(minimo, { x: 1 - LATO_MINIMO, y: 1 - LATO_MINIMO, w: LATO_MINIMO, h: LATO_MINIMO });
-  });
-});
-
-describe('gira', () => {
-  it('quattro volte riporta al punto di partenza', () => {
-    const r = { x: 0.1, y: 0.2, w: 0.3, h: 0.05 };
-    vicino(gira(r), { x: 0.75, y: 0.1, w: 0.05, h: 0.3 });
-    vicino(gira(gira(gira(gira(r)))), r);
   });
 });
 

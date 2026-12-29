@@ -2,12 +2,14 @@ import type { Archivio } from '../../archivio/archivio';
 import { CONFIG } from '../../config';
 import { creaLettura, creaLibro, modificaLettura } from '../../dominio/crea';
 import { istante } from '../../dominio/date';
-import { gira, type Riquadro } from '../../dominio/riquadro';
+import { type Angoli, giraAngoli } from '../../dominio/prospettiva';
+import type { Riquadro } from '../../dominio/riquadro';
 import type { Lettura, Stato } from '../../dominio/schemi';
 import type { TipoFoto } from '../../estrazione/tipi';
 import type { Foto, normalizza } from '../../ocr/foto';
 import type { Lettore } from '../../ocr/lettore';
 import type { Rotazione } from '../../ocr/prepara';
+import { RITOCCO_INIZIALE, type Ritocco } from '../copertina/ritocco';
 import {
   BOZZA_VUOTA,
   type Bozza,
@@ -26,7 +28,9 @@ export interface Strumenti {
   normalizza: typeof normalizza;
   giraFoto(foto: Blob, rotazione: Rotazione): Promise<Foto>;
   ritagliaFoto(foto: Blob, riquadro: Riquadro): Promise<Foto>;
-  creaMiniatura(foto: Blob): Promise<Blob>;
+  /** I bordi del libro nella foto di copertina, o `null` se non si capisce. */
+  cercaAngoli(foto: Blob): Promise<Angoli | null>;
+  preparaCopertina(foto: Blob, ritocco: Ritocco): Promise<Blob>;
 }
 
 export type Salvato = VoceRegistro & { libroId: string; lettura: Lettura | null };
@@ -137,6 +141,10 @@ export class Sessione {
         } else delete bozza.foto[tipo];
       }
       this.#cambia({ fase: 'aperta', bozza, immagini, ripresa: bozza.iniziata !== null });
+      if (immagini.copertina && !bozza.ritocco) {
+        // Una bozza di una versione precedente, o interrotta a metà.
+        this.#cambiaBozza({ ritocco: await this.#proponi(immagini.copertina) });
+      }
       for (const tipo of TIPI_FOTO) if (daLeggere(bozza.foto[tipo])) this.#leggi(tipo);
     } catch {
       this.#cambia({ fase: 'aperta', nonConservata: true });
@@ -211,7 +219,7 @@ export class Sessione {
     if (this.#stato.bozza.iniziata === null) this.#cambiaBozza({ iniziata: ora, fotoDal: ora });
   }
 
-  imposta(parte: Partial<Pick<Bozza, 'passo' | 'testo' | 'ritaglio'>>): void {
+  imposta(parte: Partial<Pick<Bozza, 'passo' | 'testo' | 'ritocco'>>): void {
     this.inizia();
     // Con un altro testo le righe scelte prima indicherebbero punti sbagliati.
     const scelte = parte.testo === undefined ? {} : { scelte: this.#senzaFonte('colophon') };
@@ -252,7 +260,12 @@ export class Sessione {
     this.inizia();
     await this.#prepara(tipo, async () => {
       const { avvisi, ...foto } = await this.#strumenti.normalizza(file);
-      return { foto, dati: { avvisi, dritta: false }, originale: file };
+      return {
+        foto,
+        dati: { avvisi, dritta: false },
+        originale: file,
+        ...(tipo === 'copertina' && { ritocco: await this.#proponi(foto.jpeg) }),
+      };
     });
   }
 
@@ -260,18 +273,29 @@ export class Sessione {
   async gira(tipo: TipoFoto): Promise<void> {
     await this.#prepara(tipo, async (jpeg) => {
       const foto = await this.#strumenti.giraFoto(jpeg, 90);
-      const { ritaglio } = this.#stato.bozza;
-      if (tipo === 'copertina' && ritaglio) this.#cambiaBozza({ ritaglio: gira(ritaglio) });
-      return { foto, dati: { dritta: true } };
+      return { foto, dati: { dritta: true }, ...(tipo === 'copertina' && this.#ritoccoGirato(90)) };
     });
   }
 
+  async #proponi(copertina: Blob): Promise<Ritocco> {
+    const angoli = await this.#strumenti.cercaAngoli(copertina).catch(() => null);
+    return { ...RITOCCO_INIZIALE, angoli };
+  }
+
+  /** Gli angoli scelti seguono la foto della copertina quando si gira. */
+  #ritoccoGirato(rotazione: Rotazione): { ritocco?: Ritocco } {
+    const { ritocco } = this.#stato.bozza;
+    if (!ritocco?.angoli) return {};
+    let { angoli } = ritocco;
+    for (let gradi = 0; gradi < rotazione; gradi += 90) angoli = giraAngoli(angoli);
+    return { ritocco: { ...ritocco, angoli } };
+  }
+
   /**
-   * Della copertina si ritaglia solo l'immagine da conservare. Le altre pagine invece si tagliano
-   * davvero e si rileggono: è il modo per escludere la pagina accanto.
+   * Taglia davvero la pagina e la rilegge: è il modo per escludere quella accanto. La copertina
+   * invece resta intera, e cambia solo il suo `ritocco`.
    */
   async ritaglia(tipo: TipoFoto, riquadro: Riquadro): Promise<void> {
-    if (tipo === 'copertina') return this.imposta({ ritaglio: riquadro });
     await this.#prepara(tipo, async (jpeg) => ({
       foto: await this.#strumenti.ritagliaFoto(jpeg, riquadro),
       dati: {},
@@ -294,7 +318,7 @@ export class Sessione {
     this.#cambiaBozza({
       foto,
       scelte: this.#senzaFonte(tipo),
-      ...(tipo === 'copertina' && { ritaglio: null }),
+      ...(tipo === 'copertina' && { ritocco: null }),
     });
   }
 
@@ -307,9 +331,12 @@ export class Sessione {
 
   async #prepara(
     tipo: TipoFoto,
-    lavoro: (
-      jpeg: Blob,
-    ) => Promise<{ foto: Foto; dati: Partial<FotoBozza>; originale?: Blob | undefined }>,
+    lavoro: (jpeg: Blob) => Promise<{
+      foto: Foto;
+      dati: Partial<FotoBozza>;
+      originale?: Blob;
+      ritocco?: Ritocco;
+    }>,
   ): Promise<void> {
     const turno = this.#avanzaTurno(tipo);
     this.#ferma(tipo);
@@ -321,12 +348,12 @@ export class Sessione {
     const esito = this.#preparazione.then(async () => {
       if (this.#turni.get(tipo) !== turno) return;
       const prima = this.#stato.immagini[tipo] ?? new Blob();
-      const { foto, dati, originale } = await lavoro(prima);
+      const { foto, dati, originale, ritocco } = await lavoro(prima);
       // Nel frattempo la foto può essere stata cambiata o tolta.
       if (this.#turni.get(tipo) !== turno) return;
       if (originale) this.#originali.set(tipo, originale);
       else this.#originali.delete(tipo);
-      if (originale && tipo === 'copertina') this.#cambiaBozza({ ritaglio: null });
+      if (ritocco) this.#cambiaBozza({ ritocco });
       this.#sostituisci(tipo, foto, dati);
       this.#leggi(tipo);
     });
@@ -411,12 +438,7 @@ export class Sessione {
       if (avvio !== null) this.#cambiaBozza({ avvio });
       if (dritta) {
         this.#sostituisci(tipo, dritta, {});
-        const { ritaglio } = this.#stato.bozza;
-        if (tipo === 'copertina' && ritaglio) {
-          let girato = ritaglio;
-          for (let gradi = 0; gradi < rotazione; gradi += 90) girato = gira(girato);
-          this.#cambiaBozza({ ritaglio: girato });
-        }
+        if (tipo === 'copertina') this.#cambiaBozza(this.#ritoccoGirato(rotazione));
       }
       const letta = { stato: 'letta', dritta: true, tentativi: tentativi.length } as const;
       this.#cambiaFoto(tipo, { ...letta, righe, ms });
@@ -440,12 +462,10 @@ export class Sessione {
     this.#cambia({ fase: 'salvo', errore: null });
     try {
       const { bozza, immagini } = this.#stato;
-      const { creaMiniatura, ritagliaFoto, archivio } = this.#strumenti;
-      let copertina = immagini.copertina ?? null;
-      if (copertina && bozza.ritaglio) {
-        copertina = (await ritagliaFoto(copertina, bozza.ritaglio)).jpeg;
-      }
-      if (copertina) copertina = await creaMiniatura(copertina);
+      const { preparaCopertina, archivio } = this.#strumenti;
+      const copertina = immagini.copertina
+        ? await preparaCopertina(immagini.copertina, bozza.ritocco ?? RITOCCO_INIZIALE)
+        : null;
       const libro = creaLibro({ ...valori, copertina: copertina !== null }, login);
       const secondi = bozza.iniziata && Math.round((Date.now() - bozza.iniziata) / 1000);
       const secondiFoto = bozza.tempoFoto === null ? null : Math.round(bozza.tempoFoto / 1000);

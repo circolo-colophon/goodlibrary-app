@@ -37,9 +37,6 @@ export function allarga(r: Riquadro, orizzontale: number, verticale: number): Ri
   };
 }
 
-/** Lo stesso riquadro dopo aver girato la foto di 90 gradi in senso orario. */
-export const gira = ({ x, y, w, h }: Riquadro): Riquadro => ({ x: 1 - y - h, y: x, w: h, h: w });
-
 /**
  * Le zone della foto da mostrare per far vedere queste righe. Righe vicine stanno in una zona
  * sola; quelle lontane, come nome e cognome ai due lati del titolo, in zone separate, così ognuna

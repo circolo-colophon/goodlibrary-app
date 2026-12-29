@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext } from 'react';
 import type { TipoFoto } from '../../estrazione/tipi';
+import { useBlob } from '../useBlob';
 import type { TIPI_FOTO } from './bozza';
 import type { StatoSessione } from './sessione';
 
@@ -23,11 +24,3 @@ export function useIndirizzi(immagini: StatoSessione['immagini']): Indirizzi {
 
 const indirizzo = (tipo: (typeof TIPI_FOTO)[number], url: string | undefined): Indirizzi =>
   url ? { [tipo]: url } : {};
-
-function useBlob(blob: Blob | undefined): string | undefined {
-  const [url, setUrl] = useState<string>();
-  useEffect(() => setUrl(blob && URL.createObjectURL(blob)), [blob]);
-  // Come in Copertina.tsx: il vecchio si revoca solo quando le immagini usano già il nuovo.
-  useEffect(() => (url ? () => URL.revokeObjectURL(url) : undefined), [url]);
-  return url;
-}

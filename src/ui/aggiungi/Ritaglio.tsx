@@ -1,8 +1,8 @@
 import { type CSSProperties, useState } from 'react';
 import { allarga, INTERO, type Riquadro, zone } from '../../dominio/riquadro';
 import type { TipoFoto } from '../../estrazione/tipi';
+import { Finestra } from '../Finestra';
 import { type Bozza, incollato, testiDellaFonte } from './bozza';
-import { Finestra } from './Finestra';
 import { useIndirizzo } from './immagini';
 import type { Fonte } from './scheda';
 import { PAGINE } from './testi';

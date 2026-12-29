@@ -28,35 +28,41 @@ export async function creaMiniatura(foto: Blob): Promise<Blob> {
     await immagine.decode().catch(() => {
       throw new Error('Questa immagine non si può aprire.');
     });
-    const { larghezza, altezza } = dimensioniMiniatura(
-      immagine.naturalWidth,
-      immagine.naturalHeight,
-    );
-    const tela = document.createElement('canvas');
-    tela.width = larghezza;
-    tela.height = altezza;
-    const disegno = tela.getContext('2d');
-    if (!disegno) throw new Error('Il browser non permette di elaborare le immagini.');
-    // Il JPEG non ha trasparenza: senza sfondo un PNG trasparente diventerebbe nero.
-    disegno.fillStyle = '#fff';
-    disegno.fillRect(0, 0, larghezza, altezza);
-    disegno.imageSmoothingQuality = 'high';
-    disegno.drawImage(immagine, 0, 0, larghezza, altezza);
-
-    let migliore: Blob | null = null;
-    for (const qualita of QUALITA) {
-      const jpeg = await inJpeg(tela, qualita);
-      migliore = new Blob([senzaMetadati(new Uint8Array(await jpeg.arrayBuffer()))], {
-        type: 'image/jpeg',
-      });
-      if (migliore.size <= PESO_OBIETTIVO) break;
-    }
-    tela.width = 0; // iOS libera la memoria del canvas solo così
-    if (!migliore) throw new Error('Miniatura non riuscita.');
-    return migliore;
+    return await comprimi(immagine, immagine.naturalWidth, immagine.naturalHeight);
   } finally {
     URL.revokeObjectURL(indirizzo);
   }
+}
+
+/** Come `creaMiniatura`, da un'immagine già aperta o da un canvas. */
+export async function comprimi(
+  sorgente: HTMLImageElement | HTMLCanvasElement,
+  larga: number,
+  alta: number,
+): Promise<Blob> {
+  const { larghezza, altezza } = dimensioniMiniatura(larga, alta);
+  const tela = document.createElement('canvas');
+  tela.width = larghezza;
+  tela.height = altezza;
+  const disegno = tela.getContext('2d');
+  if (!disegno) throw new Error('Il browser non permette di elaborare le immagini.');
+  // Il JPEG non ha trasparenza: senza sfondo un PNG trasparente diventerebbe nero.
+  disegno.fillStyle = '#fff';
+  disegno.fillRect(0, 0, larghezza, altezza);
+  disegno.imageSmoothingQuality = 'high';
+  disegno.drawImage(sorgente, 0, 0, larghezza, altezza);
+
+  let migliore: Blob | null = null;
+  for (const qualita of QUALITA) {
+    const jpeg = await inJpeg(tela, qualita);
+    migliore = new Blob([senzaMetadati(new Uint8Array(await jpeg.arrayBuffer()))], {
+      type: 'image/jpeg',
+    });
+    if (migliore.size <= PESO_OBIETTIVO) break;
+  }
+  tela.width = 0; // iOS libera la memoria del canvas solo così
+  if (!migliore) throw new Error('Miniatura non riuscita.');
+  return migliore;
 }
 
 export function inJpeg(tela: HTMLCanvasElement, qualita: number): Promise<Blob> {

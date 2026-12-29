@@ -3,11 +3,11 @@ import { Archivio } from '../archivio/archivio';
 import type { NomeTabella } from '../archivio/deposito';
 import { DepositoDexie } from '../archivio/depositoDexie';
 import { COLORI, DepositoOsservato } from '../archivio/depositoOsservato';
-import { creaMiniatura } from '../archivio/miniatura';
 import { giraFoto, normalizza, ritagliaFoto } from '../ocr/foto';
 import { nuovoLettore } from '../ocr/lettore';
 import { Servizio, type StatoServizio } from '../sync/servizio';
 import { Sessione, type StatoSessione } from './aggiungi/sessione';
+import { cercaAngoli, preparaCopertina } from './copertina/elabora';
 import { RegistroColori, SCHEMA_COLORI } from './libreria/colori';
 
 const canale =
@@ -23,7 +23,8 @@ export const sessione = new Sessione({
   normalizza,
   giraFoto,
   ritagliaFoto,
-  creaMiniatura,
+  cercaAngoli,
+  preparaCopertina,
 });
 
 /** I colori dei dorsi: restano su questo dispositivo, mai tra i dati condivisi. */

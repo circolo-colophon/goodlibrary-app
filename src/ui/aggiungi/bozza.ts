@@ -15,7 +15,7 @@ export const TIPI_FOTO = [
 const quota = z.number().min(0).max(1);
 /** L'OCR può uscire di qualche pixel dal bordo della foto. */
 const misura = z.number().min(-0.5).max(1.5);
-const riquadro = z.object({ x: quota, y: quota, w: quota, h: quota });
+const punto = z.object({ x: quota, y: quota });
 
 const riga = z.object({
   testo: z.string(),
@@ -56,8 +56,21 @@ export const SCHEMA_BOZZA = z.object({
   /** Il testo del colophon incollato: se c'è, vale al posto della foto. */
   testo: z.string(),
   scelte: z.partialRecord(z.enum(CAMPI_SCHEDA), scelta),
-  /** La parte della foto da conservare come copertina. */
-  ritaglio: riquadro.nullable(),
+  /** Come ricavare dalla foto la copertina da conservare; `null` se i bordi sono da cercare. */
+  ritocco: z
+    .object({
+      angoli: z
+        .object({
+          'alto-sinistra': punto,
+          'alto-destra': punto,
+          'basso-destra': punto,
+          'basso-sinistra': punto,
+        })
+        .nullable(),
+      coloriOriginali: z.boolean(),
+    })
+    .nullable()
+    .default(null),
   /** Millisecondi per preparare il motore, l'ultima volta che è servito. */
   avvio: z.number().nullable(),
 });
@@ -72,7 +85,7 @@ export const BOZZA_VUOTA: Bozza = {
   foto: {},
   testo: '',
   scelte: {},
-  ritaglio: null,
+  ritocco: null,
   avvio: null,
 };
 
