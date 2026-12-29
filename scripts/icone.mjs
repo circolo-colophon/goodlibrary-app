@@ -1,20 +1,15 @@
 // Disegna le icone dell'app in public/icone/. Uso: npm run icone
 import { chromium } from '@playwright/test';
 
-/** Tre dorsi su uno scaffale. `scala` rimpicciolisce il disegno per l'icona maskable. */
+/** Un libro con il segnalibro, sul giallo del libro in lettura. `scala` rimpicciolisce il disegno. */
 const disegno = (scala) => `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
-  <rect width="512" height="512" fill="#1f4d3f"/>
+  <rect width="512" height="512" fill="#f6c445"/>
   <g transform="translate(256 256) scale(${scala}) translate(-256 -256)">
-    <rect x="112" y="124" width="76" height="248" rx="8" fill="#f2efe4"/>
-    <rect x="112" y="160" width="76" height="16" fill="#1f4d3f"/>
-    <rect x="200" y="156" width="64" height="216" rx="8" fill="#e3a94b"/>
-    <rect x="200" y="320" width="64" height="16" fill="#1f4d3f"/>
-    <g transform="translate(50 0) rotate(-16 348 372)">
-      <rect x="284" y="140" width="68" height="232" rx="8" fill="#a9d3c3"/>
-      <rect x="284" y="176" width="68" height="16" fill="#1f4d3f"/>
-    </g>
-    <rect x="88" y="384" width="336" height="20" rx="10" fill="#f2efe4"/>
+    <path d="M88 108h248v360H88z" fill="#b5452f"/>
+    <path d="M124 52h260a44 44 0 0 1 44 44v288a44 44 0 0 1-44 44H124z" fill="#1a2142"/>
+    <path d="M240 52h136v244l-68-54-68 54z" fill="#fff"/>
+    <path d="M272 142l28 28 46-54" fill="none" stroke="#1a2142" stroke-width="24"/>
   </g>
 </svg>`;
 
