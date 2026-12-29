@@ -1,0 +1,59 @@
+/* Gli amici e le loro ultime attività. L'elenco usa le voci del Diario. */
+
+.amici {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: 0.75rem;
+  margin: 0 0 2rem;
+  padding: 0;
+  list-style: none;
+}
+
+.amici a {
+  display: grid;
+  gap: 0.125rem;
+  height: 100%;
+  padding: 0.875rem 1.125rem;
+  border-radius: var(--raggio-scheda);
+  background: var(--superficie);
+  line-height: 1.35;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.amici strong {
+  font-size: 1.125rem;
+}
+
+.anch-io {
+  margin-top: 0.625rem;
+}
+
+/* Sotto il testo, non sotto la copertina: si riferisce a quel libro. */
+.diario .anch-io {
+  margin-left: calc(min(4.5rem, 22vw) + 1rem);
+}
+
+.anch-io:focus {
+  outline: none;
+}
+
+.anch-io p {
+  margin: 0;
+}
+
+.anch-io .azioni {
+  margin: 0.5rem 0 0;
+}
+
+#attivita {
+  margin-bottom: 1rem;
+}
+
+.indirizzo {
+  overflow-wrap: anywhere;
+}
+
+.invita {
+  margin-top: 2rem;
+}

@@ -3,6 +3,7 @@ import { chiediPersistenza, type EsitoPersistenza } from '../../archivio/persist
 import { ASPETTI, type Aspetto, scegliAspetto, useAspetto } from '../aspetto';
 import { Collegamento } from './Collegamento';
 import { ErroriLettura } from './ErroriLettura';
+import { Visibilita } from './Visibilita';
 
 const TESTI: Record<EsitoPersistenza, string> = {
   concessa: 'Sì: il browser non cancellerà i dati da solo.',
@@ -26,6 +27,7 @@ export function Impostazioni() {
     <>
       <SceltaAspetto />
       <Collegamento />
+      <Visibilita />
       <h2>Copertine</h2>
       <p>
         Ritaglia sui bordi del libro le copertine salvate quando l’app conservava ancora la foto

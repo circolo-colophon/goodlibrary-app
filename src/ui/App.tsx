@@ -5,21 +5,26 @@ import { Icona } from './Icona';
 import { IndicatoreSync } from './IndicatoreSync';
 import { Navigazione } from './Navigazione';
 import { Aggiungi } from './pagine/Aggiungi';
+import { Amici } from './pagine/Amici';
 import { Conflitti } from './pagine/Conflitti';
 import { Diario } from './pagine/Diario';
 import { Impostazioni } from './pagine/Impostazioni';
 import { Libreria } from './pagine/Libreria';
+import { NonTrovata } from './pagine/NonTrovata';
+import { PaginaAmico } from './pagine/PaginaAmico';
 import { PaginaLibro } from './pagine/PaginaLibro';
 import { ProvaLibreria } from './pagine/ProvaLibreria';
 import { ProvaOcr } from './pagine/ProvaOcr';
 import { ProvaSync } from './pagine/ProvaSync';
 import { Raddrizza } from './pagine/Raddrizza';
 import { Statistiche } from './pagine/Statistiche';
-import { Amici, NonTrovata } from './pagine/segnaposto';
 import { type Rotta, usePosizione } from './rotte';
 import { AggiungiUnLibro, Testata } from './Testata';
 
-const PAGINE: Record<Exclude<Rotta, 'libro'>, { titolo: string; Pagina: ComponentType }> = {
+const PAGINE: Record<
+  Exclude<Rotta, 'libro' | 'amico'>,
+  { titolo: string; Pagina: ComponentType }
+> = {
   libri: { titolo: 'Libreria', Pagina: Libreria },
   aggiungi: { titolo: 'Aggiungi', Pagina: Aggiungi },
   amici: { titolo: 'Amici', Pagina: Amici },
@@ -34,22 +39,23 @@ const PAGINE: Record<Exclude<Rotta, 'libro'>, { titolo: string; Pagina: Componen
   'prova-libreria': { titolo: 'Libreria', Pagina: ProvaLibreria },
 };
 /** Queste mettono da sé la testata, con i propri comandi. */
-const CON_TESTATA: Rotta[] = ['libri', 'prova-libreria'];
+const CON_TESTATA: Rotta[] = ['libri', 'amico', 'prova-libreria'];
 
 export function App() {
-  const { rotta, libroId } = usePosizione();
+  const { rotta, libroId, utente } = usePosizione();
   const aspetto = useAspetto();
   const largo = useLargo();
   const { titolo, Pagina } =
-    rotta && rotta !== 'libro'
+    rotta && rotta !== 'libro' && rotta !== 'amico'
       ? PAGINE[rotta]
       : { titolo: 'Pagina non trovata', Pagina: NonTrovata };
 
   useEffect(() => {
-    if (rotta !== 'libro') document.title = `${titolo} - GoodLibrary`;
+    // Queste due mettono il nome del libro o della persona.
+    if (rotta !== 'libro' && rotta !== 'amico') document.title = `${titolo} - GoodLibrary`;
   }, [titolo, rotta]);
 
-  // La libreria torna da sé dove la si era lasciata; le altre pagine si aprono dall'inizio.
+  // La libreria, mia o di un amico, torna da sé dove la si era lasciata; le altre pagine si aprono dall'inizio.
   // biome-ignore lint/correctness/useExhaustiveDependencies: conta il cambio di pagina.
   useEffect(() => {
     if (!rotta || !CON_TESTATA.includes(rotta)) window.scrollTo(0, 0);
@@ -83,6 +89,8 @@ export function App() {
       <main>
         {rotta === 'libro' && libroId ? (
           <PaginaLibro key={libroId} id={libroId} />
+        ) : rotta === 'amico' && utente ? (
+          <PaginaAmico key={utente} utente={utente} />
         ) : rotta && CON_TESTATA.includes(rotta) ? (
           <Pagina />
         ) : (

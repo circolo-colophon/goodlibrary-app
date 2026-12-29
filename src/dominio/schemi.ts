@@ -93,6 +93,8 @@ const lettura = z
     recensione: z.string().default(''),
     /** La recensione svela la trama: agli altri si mostra coperta. */
     spoiler: z.boolean().default(false),
+    /** Quando la recensione è comparsa. Correggerla non la fa tornare nuova. */
+    recensitoIl: momento,
     /** Di chi legge, non del libro. Come il resto della lettura, gli amici le possono vedere. */
     etichette: elenco,
     creatoIl: momento,

@@ -29,7 +29,14 @@ const INSIEMI: Record<Tipo, string[]> = {
 };
 
 /** Li scrive l'app a ogni modifica: seguono la versione più recente e non si chiedono mai. */
-const AUTOMATICI = ['schema', 'creatoDa', 'creatoIl', 'modificatoDa', 'modificatoIl'];
+const AUTOMATICI = [
+  'schema',
+  'creatoDa',
+  'creatoIl',
+  'modificatoDa',
+  'modificatoIl',
+  'recensitoIl',
+];
 const SULLA_COPERTINA = ['copertinaDa', 'copertinaDritta'];
 
 export function fondi<T extends Tipo>(
@@ -150,6 +157,11 @@ function fondiAutomatici(dati: Oggetto, l: Oggetto, r: Oggetto): void {
     ['modificatoIl', recente],
   ] as const) {
     if (campo in da) dati[campo] = da[campo];
+  }
+  // Dipende dalla recensione che resta: se c'è, vale la prima volta che è comparsa.
+  if ('recensitoIl' in l || 'recensitoIl' in r) {
+    const [prima] = [testo(l.recensitoIl), testo(r.recensitoIl)].filter(Boolean).sort();
+    dati.recensitoIl = (testo(dati.recensione).trim() && prima) || null;
   }
 }
 

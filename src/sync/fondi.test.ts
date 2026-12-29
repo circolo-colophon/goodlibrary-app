@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Voce } from '../archivio/deposito';
-import { conCopertina, creaLettura, creaLibro, creaUtente } from '../dominio/crea';
+import { conCopertina, creaLettura, creaLibro, creaUtente, modificaLettura } from '../dominio/crea';
 import { leggi } from '../dominio/formato';
 import type { Lettura, Libro } from '../dominio/schemi';
 import { shaDiGit } from '../dominio/sha';
@@ -53,6 +53,26 @@ describe('fusione campo per campo', () => {
       expect(conflitti).toEqual([]);
       expect(dati).toMatchObject({ copertina: true, copertinaDa: 'bea', modificatoDa: 'bea' });
     }
+  });
+
+  it('la data della recensione segue la recensione che resta, e non si chiede', () => {
+    const prima = creaLettura({ libroId: base.id, utente: 'anna', stato: 'letto' }, ieri);
+    const [alle10, alle11] = [new Date('2026-12-28T10:00:00Z'), new Date('2026-12-28T11:00:00Z')];
+    const recensita = modificaLettura(prima, { recensione: 'Bello.' }, alle10);
+    const votata = modificaLettura(prima, { voto: 4 }, alle11);
+    const anche = modificaLettura(prima, { recensione: 'Bello.' }, alle11);
+    for (const [l, r] of [
+      [recensita, votata],
+      [votata, recensita],
+      [recensita, anche],
+      [anche, recensita],
+    ] as const) {
+      const { dati, conflitti } = fondi('letture', prima, l, r);
+      expect(conflitti).toEqual([]);
+      expect(dati).toMatchObject({ recensione: 'Bello.', recensitoIl: '2026-12-28T10:00:00Z' });
+    }
+    const tolta = modificaLettura(recensita, { recensione: '' }, alle11);
+    expect(fondi('letture', recensita, tolta, recensita).dati.recensitoIl).toBeNull();
   });
 
   it('svuotare un campo è una modifica come le altre', () => {

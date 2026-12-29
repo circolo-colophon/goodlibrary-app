@@ -25,6 +25,8 @@ export const NOMI_STATI: Record<Stato, string> = {
   abbandonato: 'Abbandonato',
 };
 
+export const quantiLibri = (n: number) => (n === 1 ? '1 libro' : `${n} libri`);
+
 export const votoInTesto = (voto: number) => `${String(voto).replace('.', ',')} su 5`;
 
 export const autoriDi = (libro: Libro): string => libro.autori.join(', ');

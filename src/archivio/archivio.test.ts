@@ -174,6 +174,14 @@ describe('cancellazione di un libro', () => {
     await expect(archivio.segnaCopia('anna', libro.id, true)).rejects.toThrow('cancellato');
   });
 
+  it('cambiaNome tocca solo il nome di chi lo cambia', async () => {
+    const prima = await archivio.leggi('utenti', 'anna');
+    await archivio.cambiaNome('Anna', 'Annina');
+    expect(await archivio.leggi('utenti', 'anna')).toEqual({ ...prima, nome: 'Annina' });
+    await expect(archivio.cambiaNome('anna', ' ')).rejects.toThrow();
+    await expect(archivio.cambiaNome('bea', 'Bea')).rejects.toThrow('sincronizzazione');
+  });
+
   it('porta con sé le proprie letture, la propria copia e la copertina', async () => {
     await archivio.cancellaLibro(libro.id, 'Anna');
     expect(await archivio.leggi('libri', libro.id)).toBeNull();

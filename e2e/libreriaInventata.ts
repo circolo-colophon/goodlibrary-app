@@ -10,6 +10,8 @@ export type LibroFinto = Partial<Libro> & {
   lettura?: Partial<Lettura>;
   /** La lettura di un altro, che si chiama `Bea`. */
   diBea?: Partial<Lettura>;
+  /** Le letture di altri ancora, per login. */
+  di?: Record<string, Partial<Lettura>>;
   /** Colore della copertina; con due colori il secondo occupa la fascia in basso. */
   foto?: [string, string?];
 };
@@ -59,7 +61,16 @@ export async function apriLibreria(
   pagina: Page,
   sito: Sito,
   libri: LibroFinto[],
-  { rotta = '#/libri', collegato = true } = {},
+  {
+    rotta = '#/libri',
+    collegato = true,
+    amici = { bea: 'Bea' },
+  }: {
+    rotta?: string;
+    collegato?: boolean;
+    /** Login e nome di chi altro usa la libreria; `{}` per essere soli. */
+    amici?: Record<string, string>;
+  } = {},
 ) {
   await pagina.context().route('https://api.github.com/**', (r) => r.abort('internetdisconnected'));
   // La prima apertura crea le tabelle.
@@ -72,7 +83,7 @@ export async function apriLibreria(
     .first()
     .waitFor();
   await pagina.evaluate(
-    async ({ libri, collegato, login }) => {
+    async ({ libri, collegato, login, amici }) => {
       const attendi = <T>(richiesta: IDBRequest<T>) =>
         new Promise<T>((risolvi, rifiuta) => {
           richiesta.onsuccess = () => risolvi(richiesta.result);
@@ -103,25 +114,27 @@ export async function apriLibreria(
       }
       const db = await attendi(indexedDB.open('goodlibrary'));
       const t = db.transaction(['libri', 'letture', 'utenti', 'copertine', 'meta'], 'readwrite');
-      libri.forEach(({ lettura, diBea, foto, ...libro }, i) => {
+      let quante = 0;
+      libri.forEach(({ lettura, diBea, di, foto, ...libro }, i) => {
         // Il primo dell'elenco è l'ultimo aggiunto.
         const creatoIl = new Date(Date.UTC(2026, 0, 1) - i * 86_400_000)
           .toISOString()
           .replace('.000', '');
         const dati = { schema: 1, creatoIl, modificatoIl: creatoIl, copertina: !!foto, ...libro };
         t.objectStore('libri').put(voce(libro.id, dati));
-        for (const [utente, campi] of Object.entries({ [login]: lettura, bea: diBea })) {
+        for (const [utente, campi] of Object.entries({
+          [login]: lettura,
+          bea: diBea,
+          ...di,
+        })) {
           if (!campi) continue;
-          const id = `01${String(2 * i + (utente === 'bea' ? 1 : 0)).padStart(24, '0')}`;
+          const id = `01${String(quante++).padStart(24, '0')}`;
           const sua = { schema: 1, id, libroId: libro.id, utente, stato: 'letto', ...campi };
           t.objectStore('letture').put(voce(sua.id, sua));
         }
       });
-      for (const [login, nome] of [
-        ['anna', 'Anna'],
-        ['bea', 'Bea'],
-      ]) {
-        t.objectStore('utenti').put(voce(String(login), { schema: 1, login, nome, copie: [] }));
+      for (const [chi, nome] of Object.entries({ [login]: 'Anna', ...amici })) {
+        t.objectStore('utenti').put(voce(chi, { schema: 1, login: chi, nome, copie: [] }));
       }
       for (const [id, dati] of copertine) t.objectStore('copertine').put(voce(id, dati));
       if (collegato) {
@@ -133,7 +146,7 @@ export async function apriLibreria(
       });
       db.close();
     },
-    { libri, collegato, login: LOGIN },
+    { libri, collegato, login: LOGIN, amici },
   );
   await pagina.goto(`${sito.url}${rotta}`);
   await pagina.reload();

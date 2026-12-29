@@ -3,6 +3,7 @@ import { CONFIG } from '../../config';
 import { ErroreSync, tokenPlausibile } from '../../sync/github';
 import { BottoneConferma } from '../BottoneConferma';
 import { servizio, useSync } from '../dati';
+import { NomeVisibile } from './NomeVisibile';
 
 /** GitHub apre il modulo già compilato: resta da scegliere la repository, che il link non può dire. */
 const NUOVO_TOKEN = `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({
@@ -142,6 +143,7 @@ function Collegato({ login }: { login: string }) {
           {errore.testo}
         </p>
       )}
+      <NomeVisibile login={login} />
       {daInviare > 0 && <p>Modifiche da inviare: {daInviare}.</p>}
       {conflitti > 0 && (
         <p>

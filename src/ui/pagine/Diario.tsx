@@ -13,7 +13,7 @@ import { useFinite } from '../diario/letture';
 import { SenzaLetture } from '../diario/SenzaLetture';
 import { Copertina } from '../libreria/Copertina';
 import type { Fonte } from '../libreria/colori';
-import { autoriDi, votoInTesto } from '../libreria/testi';
+import { autoriDi, quantiLibri, votoInTesto } from '../libreria/testi';
 import { indirizzoLibro } from '../rotte';
 import { Stelle } from '../Voto';
 import '../libreria/libreria.css';
@@ -22,8 +22,6 @@ import '../diario/diario.css';
 const fonte: Fonte = { copertina: (id) => servizio.copertina(id), colori };
 /** Quante letture si mostrano per volta: ognuna ha la sua copertina da caricare. */
 const PER_VOLTA = 60;
-
-const inLettere = (n: number) => (n === 1 ? '1 libro' : `${n} libri`);
 
 export function Diario() {
   const { finite, login } = useFinite();
@@ -58,7 +56,7 @@ function Anno({ anno: { anno, mesi }, quanti }: { anno: AnnoDiario; quanti: numb
   return (
     <section aria-labelledby={id} className="diario-anno">
       <h2 id={id}>
-        {anno ?? 'Senza data'} <small>{inLettere(quanti)}</small>
+        {anno ?? 'Senza data'} <small>{quantiLibri(quanti)}</small>
       </h2>
       {mesi.map(({ mese, finite }) => (
         <div key={mese}>

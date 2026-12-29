@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import { ID_LIBRO } from '../dominio/id';
+import { ID_LIBRO, LOGIN } from '../dominio/id';
 
 /** Pages non riscrive gli URL: le pagine stanno dopo il #, es. `#/libri`. */
 export const ROTTE = [
@@ -15,24 +15,29 @@ export const ROTTE = [
   'prova-ocr',
   'prova-libreria',
 ] as const;
-/** `libro` è la scheda di un libro solo: `#/libri/<id>`. */
-export type Rotta = (typeof ROTTE)[number] | 'libro';
+/** `libro` è la scheda di un libro solo, `#/libri/<id>`; `amico` la pagina di uno, `#/amici/<login>`. */
+export type Rotta = (typeof ROTTE)[number] | 'libro' | 'amico';
 
 export interface Posizione {
   /** `null` se l'indirizzo non corrisponde a nessuna pagina. */
   rotta: Rotta | null;
   libroId: string | null;
+  utente: string | null;
 }
 
 export function posizioneDaHash(hash: string): Posizione {
   const percorso = hash.replace(/^#?\/*/, '').replace(/\/+$/, '');
-  if (percorso === '') return { rotta: 'libri', libroId: null };
+  const vuota = { libroId: null, utente: null };
+  if (percorso === '') return { ...vuota, rotta: 'libri' };
   const libroId = percorso.startsWith('libri/') ? percorso.slice('libri/'.length) : null;
-  if (libroId !== null && ID_LIBRO.test(libroId)) return { rotta: 'libro', libroId };
-  return { rotta: ROTTE.find((rotta) => rotta === percorso) ?? null, libroId: null };
+  if (libroId !== null && ID_LIBRO.test(libroId)) return { ...vuota, rotta: 'libro', libroId };
+  const utente = percorso.startsWith('amici/') ? percorso.slice('amici/'.length) : null;
+  if (utente !== null && LOGIN.test(utente)) return { ...vuota, rotta: 'amico', utente };
+  return { ...vuota, rotta: ROTTE.find((rotta) => rotta === percorso) ?? null };
 }
 
 export const indirizzoLibro = (id: string): string => `#/libri/${id}`;
+export const indirizzoAmico = (login: string): string => `#/amici/${login}`;
 
 function ascolta(avvisa: () => void): () => void {
   window.addEventListener('hashchange', avvisa);

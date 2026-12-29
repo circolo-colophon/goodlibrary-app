@@ -5,7 +5,7 @@ import { type Lettura, type Libro, type Utente, VERSIONE_SCHEMA } from './schemi
 
 type Automatici = 'schema' | 'id' | 'creatoDa' | 'creatoIl' | 'modificatoDa' | 'modificatoIl';
 export type CampiLibro = Omit<Libro, Automatici>;
-export type CampiLettura = Omit<Lettura, Automatici | 'libroId' | 'utente'>;
+export type CampiLettura = Omit<Lettura, Automatici | 'libroId' | 'utente' | 'recensitoIl'>;
 
 /** `login` è `null` finché l'utente non ha collegato GitHub. */
 export function creaLibro(
@@ -73,6 +73,8 @@ export const autoreCopertina = ({ copertina, copertinaDa, creatoDa }: Libro): st
 export const giaDritta = ({ copertinaDritta, copertinaDa }: Libro): boolean =>
   copertinaDritta ?? copertinaDa !== null;
 
+const scritta = (recensione = '') => recensione.trim() !== '';
+
 /** Una rilettura è una nuova lettura, con un id proprio. */
 export function creaLettura(
   campi: Partial<CampiLettura> & Pick<Lettura, 'libroId' | 'utente' | 'stato'>,
@@ -84,6 +86,7 @@ export function creaLettura(
     utente: normalizzaLogin(campi.utente),
     schema: VERSIONE_SCHEMA,
     id: nuovoIdLettura(quando),
+    recensitoIl: scritta(campi.recensione) ? ora : null,
     creatoIl: ora,
     modificatoIl: ora,
   });
@@ -96,6 +99,9 @@ export function modificaLettura(
 ): Lettura {
   assicuraModificabile(lettura);
   const { schema, id, libroId, utente, creatoIl } = lettura;
+  const ora = istante(quando);
+  const cera = scritta(lettura.recensione);
+  const ce = scritta(campi.recensione ?? lettura.recensione);
   return leggi('letture', {
     ...lettura,
     ...campi,
@@ -103,8 +109,9 @@ export function modificaLettura(
     id,
     libroId,
     utente,
+    recensitoIl: !ce ? null : cera ? lettura.recensitoIl : ora,
     creatoIl,
-    modificatoIl: istante(quando),
+    modificatoIl: ora,
   });
 }
 

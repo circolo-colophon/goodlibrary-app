@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { creaLettura, modificaLettura } from '../../dominio/crea';
-import type { Lettura } from '../../dominio/schemi';
+import type { Lettura, Libro } from '../../dominio/schemi';
+import { AnchIo } from '../amici/AnchIo';
 import { archivio } from '../dati';
 import { ModuloLettura, type SceltaLettura } from './ModuloLettura';
 import { MiaRecensione } from './Recensione';
@@ -8,16 +9,19 @@ import { Etichette, riassunto } from './riassunto';
 
 /** Le letture di chi usa l'app. Di solito è una sola; dopo una rilettura di più. */
 export function MieLetture({
-  libroId,
+  libro,
   letture,
+  diAmici,
   etichetteNote,
   login,
   prova,
   togli,
 }: {
-  libroId: string;
+  libro: Libro;
   /** Dalla più recente. */
   letture: Lettura[];
+  /** Un amico l'ha inserito, segnato o ce l'ha: allora si può dire «Anch'io». */
+  diAmici: boolean;
   etichetteNote: string[];
   login: string | null;
   prova: (lavoro: () => Promise<void>) => Promise<boolean>;
@@ -36,7 +40,10 @@ export function MieLetture({
     const riuscito = await prova(async () => {
       if (!lettura) {
         if (!login) return;
-        await archivio.salva('letture', creaLettura({ ...scelta, libroId, utente: login }));
+        await archivio.salva(
+          'letture',
+          creaLettura({ ...scelta, libroId: libro.id, utente: login }),
+        );
         return;
       }
       // La recensione resta: si parte da com'è adesso nell'archivio.
@@ -70,9 +77,13 @@ export function MieLetture({
         !letture.length && (
           <>
             <p>Non hai ancora segnato questo libro.</p>
-            <button type="button" onClick={() => passaA('nuova')}>
-              Segna a che punto sei
-            </button>
+            {diAmici ? (
+              <AnchIo libro={libro} login={login} mio={null} poi={() => passaA(null)} />
+            ) : (
+              <button type="button" onClick={() => passaA('nuova')}>
+                Segna a che punto sei
+              </button>
+            )}
           </>
         )
       )}

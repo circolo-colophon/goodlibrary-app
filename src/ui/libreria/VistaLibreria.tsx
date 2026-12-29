@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
   conta,
   FILTRI,
@@ -44,11 +44,14 @@ export function VistaLibreria({
   fonte,
   memoria,
   azioni,
+  diAltri,
 }: {
   voci: VoceLibreria[];
   fonte: Fonte;
   memoria: Memoria;
-  azioni: AzioniLibreria;
+  azioni?: AzioniLibreria;
+  /** Per i libri di un amico: titolo della pagina e che cosa scriverci sotto. */
+  diAltri?: { titolo: string; sotto: ReactNode };
 }) {
   const aspetto = useAspetto();
   const largo = useLargo();
@@ -94,8 +97,10 @@ export function VistaLibreria({
       setErrore(problema instanceof Error ? problema.message : 'Non riuscito.');
     }
   };
-  const finisci = (voce: VoceLibreria) =>
-    prova(async () => setFinito({ voce, annulla: await azioni.finisci(voce) }));
+  const finisci =
+    azioni &&
+    ((voce: VoceLibreria) =>
+      void prova(async () => setFinito({ voce, annulla: await azioni.finisci(voce) })));
 
   const avvisi = (
     <>
@@ -170,11 +175,12 @@ export function VistaLibreria({
   if (aspetto === 'vetrina') {
     return (
       <div className="vetrina">
-        <Testata titolo="Libreria">
+        <Testata titolo={diAltri?.titolo ?? 'Libreria'} aggiungi={!diAltri}>
           {largo && campo}
           {pulsanteCerca}
           <CambiaAspetto />
         </Testata>
+        {diAltri?.sotto}
         {!largo && campo}
         {quanti}
         {/* Chi cerca vuole vedere subito i risultati. */}
@@ -182,7 +188,7 @@ export function VistaLibreria({
           <InLettura
             voci={voci}
             fonte={fonte}
-            finisci={(voce) => void finisci(voce)}
+            finisci={finisci}
             mostraTutti={() => setFiltro('in-lettura')}
           />
         )}
@@ -199,9 +205,9 @@ export function VistaLibreria({
   }
 
   const inVista = visibili.find(({ libro }) => libro.id === scelto) ?? visibili[0];
-  return (
+  const scaffale = (
     <div className="vista-scaffale">
-      <h1 className="nascosto">Libreria</h1>
+      {!diAltri && <h1 className="nascosto">Libreria</h1>}
       {inVista && <InEvidenza voce={inVista} fonte={fonte} />}
       <div className="lato-mensole">
         {avvisi}
@@ -220,6 +226,14 @@ export function VistaLibreria({
         )}
       </div>
     </div>
+  );
+  if (!diAltri) return scaffale;
+  return (
+    <>
+      <Testata titolo={diAltri.titolo} aggiungi={false} />
+      {diAltri.sotto}
+      {scaffale}
+    </>
   );
 }
 

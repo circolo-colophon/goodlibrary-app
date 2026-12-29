@@ -16,7 +16,8 @@ export function InLettura({
 }: {
   voci: VoceLibreria[];
   fonte: Fonte;
-  finisci: (voce: VoceLibreria) => void;
+  /** Manca quando si guardano i libri di un altro: si possono solo aprire. */
+  finisci: ((voce: VoceLibreria) => void) | undefined;
   mostraTutti: () => void;
 }) {
   const largo = useLargo();
@@ -31,7 +32,7 @@ export function InLettura({
       <Copertina key={libro.id} libro={libro} fonte={fonte} grande />
       <div className="in-lettura-testo">
         <p>
-          <strong>Stai leggendo</strong>
+          <strong>{finisci ? 'Stai leggendo' : 'In lettura ora'}</strong>
         </p>
         <h2>{libro.titolo}</h2>
         <p className="in-lettura-autore">
@@ -40,9 +41,11 @@ export function InLettura({
             : autoriDi(libro)}
         </p>
         <div className="azioni">
-          <button type="button" onClick={() => finisci(primo)}>
-            L’ho finito
-          </button>
+          {finisci && (
+            <button type="button" onClick={() => finisci(primo)}>
+              L’ho finito
+            </button>
+          )}
           <a className="bottone secondario" href={indirizzoLibro(libro.id)}>
             Apri la scheda
           </a>

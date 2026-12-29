@@ -20,6 +20,7 @@ import { ModuloLibro } from '../libro/ModuloLibro';
 import { Testata } from '../Testata';
 import '../libreria/libreria.css';
 import '../libro/libro.css';
+import '../amici/amici.css';
 
 const TABELLE: NomeTabella[] = ['libri', 'letture', 'utenti'];
 const fonte: Fonte = { copertina: (id) => servizio.copertina(id), colori };
@@ -218,8 +219,9 @@ export function PaginaLibro({ id }: { id: string }) {
             )}
           </div>
           <MieLetture
-            libroId={id}
+            libro={libro}
             letture={mie}
+            diAmici={altri.length > 0 || (libro.creatoDa !== null && libro.creatoDa !== login)}
             etichetteNote={etichetteNote}
             login={login}
             prova={prova}

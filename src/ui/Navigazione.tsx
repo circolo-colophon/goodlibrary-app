@@ -33,8 +33,12 @@ export function Navigazione({ attuale }: { attuale: Rotta | null }) {
   const largo = useLargo();
   const voci = largo ? SU_COMPUTER : SU_TELEFONO;
   // La scheda di un libro fa parte della Libreria e, su telefono, le Statistiche del Diario.
-  const accesa =
-    attuale === 'libro' ? 'libri' : attuale === 'statistiche' && !largo ? 'diario' : attuale;
+  const madri: Partial<Record<Rotta, Rotta>> = {
+    libro: 'libri',
+    amico: 'amici',
+    ...(!largo && { statistiche: 'diario' }),
+  };
+  const accesa = attuale && (madri[attuale] ?? attuale);
   return (
     <nav className="navigazione" aria-label="Pagine">
       {voci.map(({ rotta, nome, icona }) => (

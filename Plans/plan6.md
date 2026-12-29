@@ -95,11 +95,11 @@ Su richiesta dell'utente (29/12/2026) prima di questa parte si anticipano dalla 
 - [x] Salvataggio automatico mentre si scrive, ma sincronizzazione solo quando ci si ferma: niente un commit per ogni parola.
 
 **Amici**
-- [ ] Ultime attività ricavate dalle letture: iniziato, finito, recensito.
-- [ ] Pagina di ogni amico: i suoi libri, nell'aspetto scelto da chi guarda, e quanti ne abbiamo in comune.
-- [ ] "Anch'io": aggiunge ai miei un libro già inserito da un amico, senza rifare le foto.
-- [ ] Nome visibile modificabile in Impostazioni.
-- [ ] Spiegazione in Impostazioni: tutto ciò che si scrive è visibile agli amici collegati e resta nella cronologia di git anche dopo la cancellazione.
+- [x] Ultime attività ricavate dalle letture: iniziato, finito, recensito.
+- [x] Pagina di ogni amico: i suoi libri, nell'aspetto scelto da chi guarda, e quanti ne abbiamo in comune.
+- [x] "Anch'io": aggiunge ai miei un libro già inserito da un amico, senza rifare le foto.
+- [x] Nome visibile modificabile in Impostazioni.
+- [x] Spiegazione in Impostazioni: tutto ciò che si scrive è visibile agli amici collegati e resta nella cronologia di git anche dopo la cancellazione.
 
 **Diario**
 - [x] Le mie letture finite, dalla più recente, per anno e mese, con copertina, voto e prime parole della recensione.
@@ -224,6 +224,8 @@ Commenti alle recensioni, notifiche, Obiettivi, Atlante, ricerca automatica dell
 
 ### Parte C, punto 2: mezze stelle, Diario e Statistiche (29/12/2026)
 
+Confermate dall'utente le due scelte su libri abbandonati e riletture.
+
 - Le stelle sono dieci pulsanti di scelta veri, uno per metà stella: si toccano, o si cambiano con le frecce. Ogni stella è 44 x 44 px, quindi la metà da toccare è larga 22 px. Accanto c'è sempre il valore, e "Togli il voto". Stanno nella scheda e nell'ultimo passo di Aggiungi.
 - Nel Diario entrano solo le letture finite ("Letto"). Le **abbandonate** non ci sono e non contano nelle Statistiche, nemmeno nel voto medio: il piano parla di letture finite e libri letti.
 - Una **rilettura** è una voce a sé nel Diario e conta ogni volta tra libri, pagine, autori, editori e generi; le Statistiche dicono quante sono. È rilettura solo se il libro era già stato finito un'altra volta.
@@ -233,3 +235,16 @@ Commenti alle recensioni, notifiche, Obiettivi, Atlante, ricerca automatica dell
 - Classifiche di cinque nomi, con scritto quanti restano fuori. Grafie diverse dello stesso nome contano insieme.
 - Il Diario mostra 60 letture per volta, per non caricare insieme tutte le copertine.
 - Su telefono alle Statistiche si arriva dal Diario, come in `stile.md`; su computer dalla barra.
+
+### Parte C, punto 3: Amici (29/12/2026)
+
+Provato solo con utenti inventati, in locale: finché nessun altro si collega, sul telefono si vede solo la pagina di chi è solo.
+
+- **Da soli**: la pagina dice che cosa ci sarà e come invitare qualcuno, in cinque passi con i collegamenti a GitHub (controllati sulla sua documentazione il 29/12/2026). Se la libreria non è ancora stata scaricata lo dice, invece di affermare che non c'è nessuno. Con almeno un amico i passi restano in fondo, chiusi.
+- **I libri di una persona** sono quelli che ha inserito, segnato o che ha in casa. "In comune" usa la stessa regola per entrambi.
+- **Ultime attività**: conta la data di lettura, non quando è stata scritta, così chi inserisce i libri letti anni fa non riempie l'elenco. Chi non indica la data compare nel giorno in cui ha aggiunto la lettura. I libri "Da leggere" non sono attività.
+- **Recensito**: aggiunto alla lettura il campo `recensitoIl`, scritto dall'app quando la recensione compare. Se è successivo alla fine è un'attività a parte, altrimenti si legge "ha finito e recensito". Correggere il testo non la fa tornare nuova. Le recensioni di prima non ce l'hanno e restano unite alla lettura.
+- Le recensioni con spoiler nelle attività non si vedono: si leggono nella scheda, coperte.
+- **"Anch'io"** chiede solo a che punto sei, e si annulla. È accanto a ogni attività e nella scheda, al posto di "Segna a che punto sei", per i libri di un amico. "L'ho letto" non mette una data, come già nella scheda.
+- **La pagina di un amico** è la stessa vista della Libreria, con i suoi stati e i suoi voti, in sola lettura.
+- **Il nome** si cambia in Impostazioni dopo la prima sincronizzazione. Il login di GitHub resta lo stesso.

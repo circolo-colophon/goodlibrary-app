@@ -157,6 +157,17 @@ export class Archivio {
     });
   }
 
+  /** Il nome con cui gli altri vedono `login`. Tocca solo il suo file. */
+  async cambiaNome(login: string, nome: string): Promise<void> {
+    await this.#deposito.transazione('scrittura', async (t) => {
+      const riga = await t.utenti.leggi(normalizzaLogin(login));
+      if (!riga || riga.cancellato) throw new Error('Prima serve una sincronizzazione.');
+      const utente = leggi('utenti', riga.dati);
+      if (utente.nome === nome) return;
+      await scriviVoce(t, 'utenti', daScrivere('utenti', { ...utente, nome }));
+    });
+  }
+
   /** Rimette ciò che `cancellaLibro` ha tolto, anche se la cancellazione è già su GitHub. */
   async annullaCancellazione(
     { libro, letture, copia }: Cancellazione,
