@@ -1,0 +1,122 @@
+import { cognome } from './id';
+import { perConfronto } from './normalizza';
+import type { Lettura, Libro, Stato } from './schemi';
+
+/** Un libro come lo vede chi usa l'app: con le proprie letture, non con quelle degli amici. */
+export interface VoceLibreria {
+  libro: Libro;
+  /** Quella in corso, altrimenti l'ultima. `null` se il libro è lì per merito di altri. */
+  lettura: Lettura | null;
+  /** Letto almeno una volta, anche se ora lo si sta rileggendo. */
+  letto: boolean;
+  voto: number | null;
+  /** Titolo, autori ed editore, pronti per la ricerca. */
+  testo: string;
+}
+
+export function componiLibreria(
+  libri: Libro[],
+  letture: Lettura[],
+  login: string | null,
+): VoceLibreria[] {
+  const mie = new Map<string, Lettura[]>();
+  for (const lettura of letture) {
+    if (lettura.utente !== login) continue;
+    const altre = mie.get(lettura.libroId);
+    if (altre) altre.push(lettura);
+    else mie.set(lettura.libroId, [lettura]);
+  }
+  return libri.map((libro) => {
+    // Gli id delle letture sono in ordine di creazione.
+    const sue = (mie.get(libro.id) ?? []).sort((a, b) => (a.id < b.id ? 1 : -1));
+    return {
+      libro,
+      lettura: sue.find(({ stato }) => stato === 'in-lettura') ?? sue[0] ?? null,
+      letto: sue.some(({ stato }) => stato === 'letto'),
+      voto: sue.find(({ voto }) => voto !== null)?.voto ?? null,
+      testo: perConfronto([libro.titolo, ...libro.autori, libro.editore ?? ''].join(' ')),
+    };
+  });
+}
+
+export const FILTRI = ['tutti', 'in-lettura', 'da-leggere', 'letto', 'abbandonato'] as const;
+export type Filtro = (typeof FILTRI)[number];
+
+export const statoDi = ({ lettura }: VoceLibreria): Stato | null => lettura?.stato ?? null;
+
+export function conta(voci: VoceLibreria[]): Record<Filtro, number> {
+  const conti = { tutti: voci.length, 'in-lettura': 0, 'da-leggere': 0, letto: 0, abbandonato: 0 };
+  for (const voce of voci) {
+    const stato = statoDi(voce);
+    if (stato) conti[stato]++;
+  }
+  return conti;
+}
+
+/** Tutte le parole cercate devono esserci, in qualunque ordine e anche solo in parte. */
+export function filtra(voci: VoceLibreria[], filtro: Filtro, cercato = ''): VoceLibreria[] {
+  const parole = perConfronto(cercato).split(' ').filter(Boolean);
+  return voci.filter(
+    (voce) =>
+      (filtro === 'tutti' || statoDi(voce) === filtro) &&
+      parole.every((parola) => voce.testo.includes(parola)),
+  );
+}
+
+export const ORDINI = ['aggiunta', 'lettura', 'titolo', 'autore', 'voto'] as const;
+export type Ordine = (typeof ORDINI)[number];
+
+const alfabeto = new Intl.Collator('it', { numeric: true, sensitivity: 'base' });
+
+/** Particelle che nei cognomi italiani, scritte maiuscole, contano nell'ordine: `De Carlo`. */
+const PARTICELLA =
+  /^(?:D[aei]|D[ae]l|Del?l[aeo]|D[ae]gli|Dei|L[aeio]|Lo|D['’].*|Van|Von|Mc|Mac|O['’])$/;
+
+/** `Andrea De Carlo` → `De Carlo Andrea`; `Ludwig van Beethoven` → `Beethoven Ludwig van`. */
+function chiaveAutore({ autori }: Libro): string | null {
+  const autore = autori[0]?.trim();
+  if (!autore) return null;
+  if (autore.includes(',')) return autore.replace(',', '');
+  const parole = autore.split(/\s+/);
+  let inizio = parole.lastIndexOf(cognome(autore));
+  while (inizio > 1 && PARTICELLA.test(parole[inizio - 1] ?? '')) inizio--;
+  return [...parole.slice(inizio), ...parole.slice(0, inizio)].join(' ');
+}
+
+const chiavi: Record<Ordine, (voce: VoceLibreria) => string | number | null> = {
+  aggiunta: ({ libro }) => libro.creatoIl,
+  lettura: ({ lettura }) => lettura?.fine ?? lettura?.inizio ?? null,
+  voto: ({ voto }) => voto,
+  titolo: ({ libro }) => libro.titolo,
+  autore: ({ libro }) => chiaveAutore(libro),
+};
+
+/**
+ * Date e voti dal più alto, testi dalla A. Chi non ha il dato va in fondo; a pari merito decide il
+ * titolo. `2026` finisce dopo tutte le date più precise dello stesso anno.
+ */
+export function ordina(voci: VoceLibreria[], ordine: Ordine): VoceLibreria[] {
+  const crescente = ordine === 'titolo' || ordine === 'autore';
+  const confronta = (a: string | number, b: string | number) => {
+    if (crescente) return alfabeto.compare(String(a), String(b));
+    if (a === b) return 0;
+    return a < b ? 1 : -1;
+  };
+  return voci
+    .map((voce) => ({ voce, chiave: chiavi[ordine](voce) }))
+    .sort((a, b) => {
+      if (a.chiave === null || b.chiave === null) {
+        if (a.chiave !== b.chiave) return a.chiave === null ? 1 : -1;
+      } else {
+        const esito = confronta(a.chiave, b.chiave);
+        if (esito) return esito;
+      }
+      return alfabeto.compare(a.voce.libro.titolo, b.voce.libro.titolo);
+    })
+    .map(({ voce }) => voce);
+}
+
+/** I libri che si stanno leggendo, dal cominciato più di recente. */
+export function inCorso(voci: VoceLibreria[]): VoceLibreria[] {
+  return ordina(filtra(voci, 'in-lettura'), 'lettura');
+}

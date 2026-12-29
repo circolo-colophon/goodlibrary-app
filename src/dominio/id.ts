@@ -23,7 +23,7 @@ function accorcia(testo: string, massimo: number): string {
 }
 
 /** `Anna Verdi` e `Verdi, Anna` danno entrambi `Verdi`. */
-function cognome(autore: string): string {
+export function cognome(autore: string): string {
   const [prima = '', dopo] = autore.split(',');
   return dopo === undefined ? (autore.trim().split(/\s+/).at(-1) ?? '') : prima;
 }

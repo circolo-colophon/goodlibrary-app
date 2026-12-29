@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { confrontaDate, dataParzialeValida, istante } from './date';
+import { confrontaDate, dataParzialeValida, istante, oggi } from './date';
 
 describe('dataParzialeValida', () => {
   it('accetta anno, mese e giorno', () => {
@@ -28,4 +28,9 @@ describe('confrontaDate', () => {
 
 it('istante è in UTC e senza millisecondi', () => {
   expect(istante(new Date('2026-12-28T20:10:00.123+01:00'))).toBe('2026-12-28T19:10:00Z');
+});
+
+it('oggi è il giorno del luogo, non quello in UTC', () => {
+  expect(oggi(new Date(2026, 0, 5, 0, 30))).toBe('2026-01-05');
+  expect(oggi(new Date(2026, 11, 31, 23, 59))).toBe('2026-12-31');
 });

@@ -31,3 +31,9 @@ export function confrontaDate(a: string, b: string): -1 | 0 | 1 {
 export function istante(quando: Date = new Date()): string {
   return quando.toISOString().replace(/\.\d+Z$/, 'Z');
 }
+
+/** Il giorno di oggi dove si trova l'utente: `istante` a mezzanotte e mezza darebbe ieri. */
+export function oggi(quando: Date = new Date()): string {
+  const due = (n: number) => String(n).padStart(2, '0');
+  return `${quando.getFullYear()}-${due(quando.getMonth() + 1)}-${due(quando.getDate())}`;
+}
