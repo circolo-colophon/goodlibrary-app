@@ -167,7 +167,7 @@ Correzioni fatte dall'utente: **5** (3 valori sbagliati, 2 vuoti). Gli altri **2
 - Tempo per libro: 120 s contro 60.
 - Due valori sbagliati ancora nei dati di prova (un sottotitolo e un titolo originale): si correggono quando il piano 6 permetterà di modificare un libro.
 - Il registro non dice quali campi sono stati accettati o lasciati vuoti: per contarli serve la repository dei dati.
-- I passaggi con cui l'utente ha copiato il testo non sono noti: le istruzioni restano generiche.
+- Istruzioni per il testo incollato su Android, indicate dall'utente il 2026-12-29 e **da verificare**: aprire la foto in Google Foto, toccare Lens, selezionare il testo, copiarlo, incollarlo nell'app. Finché non sono verificate, nell'app restano quelle generiche. Da verificare anche se Lens invia la foto a Google: in quel caso le istruzioni devono dirlo, perché l'app promette che le foto si leggono sul dispositivo. iPhone e Mac: ancora da provare.
 - Tutte le prove su iPhone.
 
 **Difetto corretto:** dopo il salvataggio "Vai alla libreria" apriva una pagina senza libri. Ora la Libreria mostra un elenco essenziale (titolo, autori, editore, anno), in attesa del piano 6.
