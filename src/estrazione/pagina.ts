@@ -47,6 +47,7 @@ const TRONCO =
 
 const compatto = (testo: string) => perConfrontoOcr(testo).replaceAll(' ', '');
 const lettere = (testo: string) => testo.match(/\p{L}/gu)?.length ?? 0;
+const segni = (testo: string) => testo.match(/[\p{L}\d]/gu)?.length ?? 0;
 
 interface Voce {
   riga: Riga;
@@ -66,6 +67,18 @@ interface Ipotesi {
   autore: Autore | null;
   punti: number;
 }
+
+/**
+ * Un titolo può essere fatto di sole cifre: un anno, una data. Sono grandi quasi quanto il resto;
+ * numeri di collana, prezzi e codici a barre no, o hanno un'altra forma. In fondo al frontespizio
+ * c'è l'anno di stampa. Senza posizioni non si distinguono, e si rinuncia.
+ */
+const titoloInCifre = (riga: Riga, massimo: number, foto: 'copertina' | 'frontespizio') =>
+  riga.conPosizione &&
+  /^\d(?:[\d ./'-]{0,8}\d)$/.test(riga.testo) &&
+  segni(riga.testo) <= 8 &&
+  riga.corpo > 0.6 * massimo &&
+  (foto === 'copertina' || riga.y < 0.65);
 
 export function leggiPagina(
   foto: 'copertina' | 'frontespizio',
@@ -122,7 +135,9 @@ export function leggiPagina(
     const { testo } = riga;
     const noto = trovaEditore(testo);
     if (fuoriColonna.has(riga) || /^[.,;:)\]]/.test(testo)) continue;
-    if (lettere(testo) < 1 || PROMOZIONE.test(testo) || soloCitta(testo)) continue;
+    if (!titoloInCifre(riga, massimo, foto)) {
+      if (lettere(testo) < 1 || PROMOZIONE.test(testo) || soloCitta(testo)) continue;
+    }
     const persona = leggiPersona(testo)?.sicurezza === 1;
     if (noto?.daSolo || (noto && noto.quanto > 0.95 && !persona && testo.split(' ').length <= 5)) {
       continue;
@@ -263,7 +278,7 @@ function ordinaIpotesi(
     for (let n = 1; n <= 5 && i + n <= utili.length; n++) {
       const titolo = utili.slice(i, i + n);
       const testo = titolo.map((v) => v.riga.testo).join(' ');
-      if (lettere(testo) < 2) continue;
+      if (segni(testo) < 2) continue;
       const puntiTitolo = valutaTitolo(titolo, massimo, altrove, foto);
       for (const autore of autori) {
         if (autore?.voci.some((v) => titolo.includes(v))) continue;
@@ -297,7 +312,9 @@ function valutaTitolo(titolo: Voce[], massimo: number, altrove: string, foto: st
     punti -= 0.8 * (1 - proporzione(sopra, riga));
     if (!vicine(sopra, riga)) punti -= 0.5;
     if (!incolonnate(sopra, riga)) punti -= 0.5;
-    if (tuttoMaiuscolo(sopra.testo) !== tuttoMaiuscolo(riga.testo)) punti -= 0.3;
+    // Le cifre non sono né maiuscole né minuscole.
+    const conLettere = lettere(sopra.testo) > 0 && lettere(riga.testo) > 0;
+    if (conLettere && tuttoMaiuscolo(sopra.testo) !== tuttoMaiuscolo(riga.testo)) punti -= 0.3;
     // Senza posizioni ogni riga è un'unità a sé, salvo prova contraria.
     const continua = TRONCO.test(sopra.testo) || /^\p{Ll}/u.test(riga.testo);
     if (continua) punti += 0.15;

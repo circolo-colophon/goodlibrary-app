@@ -61,8 +61,12 @@ const SOLITARI = new Set(
 const PARTICELLE = new Set(
   "da dal dalla dalle dall de dei del della delle degli der des di du la le lo van von y e d' dell'"
     .split(' ')
-    .concat(['ten', 'den', 'dos', 'el', 'al', 'ibn', 'ben', 'zu', 'af']),
+    .concat(['ten', 'den', 'dos', 'el', 'al', 'ibn', 'ben', 'zu', 'af'])
+    .concat(['i', 'do', 'das', 'ter', 'te', 'zum', 'zur', 'vom', 'av']),
 );
+
+/** Restano minuscole anche in un nome scritto tutto in maiuscolo. `DE` e `DA` sono ambigue. */
+const STRANIERE = /^(?:van|von|der|den|ten|ter|te|zu|zum|zur|vom|af|av|y|i|dos|do|das)$/i;
 
 /** Parole che non stanno in un nome di persona: chiudono la porta a titoli, marchi e formule. */
 const NON_NOMI = new Set(
@@ -107,7 +111,11 @@ export function leggiPersona(testo: string): Persona | null {
     return tuttoMaiuscolo(parola) && !/^\p{Lu}\.?$/u.test(parola) ? maiuscola(parola) : parola;
   });
   const nome = forma
-    .map((p, i) => (caps && i > 0 && /^(DE|DI|DA|VAN|VON)$/i.test(p) ? particellaDi(p) : p))
+    .map((p, i) => {
+      if (!caps || i === 0) return p;
+      if (STRANIERE.test(p)) return p.toLowerCase();
+      return /^(DE|DI|DA)$/i.test(p) ? maiuscola(p) : p;
+    })
     .join(' ');
   const primo = chiavi[0] ?? '';
   if (parole.length === 1) {
@@ -121,6 +129,9 @@ export function leggiPersona(testo: string): Persona | null {
       /^(?:\p{L}{1,3}')?\p{Lu}[\p{L}\p{M}'-]*\.?$/u.test(p) ||
       (i > 0 && i < parole.length - 1 && PARTICELLE.has(p.toLowerCase())),
   );
+  // La `i` catalana lega i due cognomi: prima ci sono già nome e cognome. Altrove è un articolo.
+  const legame = parole.indexOf('i');
+  if (legame >= 0 && legame < 2) return null;
   const ultima = parole.at(-1) ?? '';
   if (!valida || /^\p{L}\.?$/u.test(ultima)) return null;
   // Un articolo all'inizio è un titolo: `La Morte`. `Le Clézio` da solo non capita.
@@ -131,10 +142,6 @@ export function leggiPersona(testo: string): Persona | null {
   const iniziale = /^(\p{Lu}\.-?)+$/u.test(parole[0] ?? '');
   const noto = NOMI.has(primo) || primo.split(' ').some((p) => p.length > 2 && NOMI.has(p));
   return { nome, sicurezza: noto ? 1 : iniziale ? 0.8 : 0.5 };
-}
-
-function particellaDi(parola: string): string {
-  return /^v[ao]n$/i.test(parola) ? parola.toLowerCase() : maiuscola(parola);
 }
 
 /** `Anna Verdi e Carlo Neri`, `A. VERDI, C. NERI` → elenco di persone; vuoto se non lo è. */

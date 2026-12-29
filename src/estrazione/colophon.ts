@@ -1,6 +1,6 @@
 import { perConfronto, somiglianza } from '../dominio/normalizza';
 import { type Credito, leggiCrediti } from './crediti';
-import { sembraEditore, soloCitta, trovaEditore } from './editori';
+import { cominciaConEditore, sembraEditore, soloCitta, trovaEditore } from './editori';
 import { FORMULA, type Frase, unisciFrasi } from './frasi';
 import { leggiIsbn } from './isbn';
 import { leggiPersona, leggiPersone } from './nomi';
@@ -113,17 +113,42 @@ function titoliOriginali(righe: Riga[]): Fatto<string>[] {
   return [];
 }
 
+const SOCIETA =
+  /&|\b(?:books?|press|verlag|publish(?:ers|ing)|publications|house|[ée]ditions|editorial|ltd|limited|inc|gmbh|company)\b/i;
+
+/**
+ * Dopo il titolo originale può seguire, sulla stessa riga, chi lo ha pubblicato e quando. Un anno o
+ * una virgola possono però far parte del titolo: si taglia solo se ciò che segue è un editore.
+ */
+function senzaPubblicazione(testo: string): string {
+  const editore = (t: string) => cominciaConEditore(t) || sembraEditore(t) || SOCIETA.test(t);
+  for (const { index } of testo.matchAll(/(?<=[\p{L}\d)!?.])[\s,;:.–—-]+(?=[\p{L}\d(])/gu)) {
+    const seguito = testo.slice(index).replace(/^[\s,;:.–—-]+/, '');
+    const stacco = /[,;:.–—]|\s-/.test(testo.slice(index, testo.length - seguito.length));
+    const conAnno = /^\(?(?:1[5-9]|20)\d\d\)?(?=[\s,;:.]|$)[\s,;:.–—-]*(.*)$/.exec(seguito);
+    const dopo = conAnno?.[1] ?? '';
+    if (conAnno && (/^(?:by|di)\s|^$/i.test(dopo) || editore(dopo))) return testo.slice(0, index);
+    if (cominciaConEditore(seguito)) return testo.slice(0, index);
+    // Un editore fuori elenco, staccato dal titolo e con una data: `, Hollow Books, London 1950`.
+    if (stacco && SOCIETA.test(seguito) && /\b(?:1[5-9]|20)\d\d\b/.test(seguito)) {
+      return testo.slice(0, index);
+    }
+  }
+  return testo;
+}
+
 /**
  * Il primo valore è il migliore. Tra parentesi c'è di solito la traslitterazione di un titolo in
  * un altro alfabeto, che i nostri modelli leggono come lettere a caso.
  */
 function pulisciOriginale(testo: string): string[] {
-  const senzaCopyright = testo.split(/©|\(c\)|copyright/i)[0] ?? '';
+  const senzaCopyright = senzaPubblicazione(testo.split(/©|\(c\)|copyright/i)[0] ?? '');
   const parentesi = /^(.*?)\s*\(([^()]*\p{L}{2}[^()]*)\)\s*$/u.exec(senzaCopyright);
   const pulisci = (t: string) =>
     senzaBordi(t.replace(/\(\s*\d{4}\s*\)/g, '').replace(/,?\s+(?:1[5-9]|20)\d\d\s*$/, ''));
   const valori = parentesi ? [parentesi[2] ?? '', parentesi[1] ?? ''] : [senzaCopyright];
-  return valori.map(pulisci).filter((v) => lettere(v) > 0);
+  // Anche il titolo originale può essere di sole cifre.
+  return valori.map(pulisci).filter((v) => lettere(v) > 0 || /^\d{2,4}$/.test(v));
 }
 
 const ANNI = /^(?:(?:1[5-9]|20)\d\d(?:\s*(?:,|e|-|–|\/)\s*(?=\d))?)+/;

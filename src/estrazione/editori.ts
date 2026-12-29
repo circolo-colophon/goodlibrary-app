@@ -106,6 +106,25 @@ export function trovaCollana(testo: string, editore: Editore): CollanaTrovata | 
   return null;
 }
 
+/** Comincia con un editore dell'elenco, purché il nome non sia anche una parola comune. */
+export function cominciaConEditore(testo: string): boolean {
+  const inizio = `${perConfronto(testo)} `;
+  return FORME.some(
+    ({ editore, testo: forma }) => !editore.ambiguo && inizio.startsWith(`${forma} `),
+  );
+}
+
+/**
+ * Due collane della stessa linea: un editore le ribattezza, e il colophon conserva il nome
+ * vecchio. Vale se il nome di una collana dell'elenco apre entrambe: `Oscar`, `Oscar Classici`.
+ */
+export function stessaLinea(a: string, b: string, editore: Editore): boolean {
+  const [x, y] = [`${perConfronto(a)} `, `${perConfronto(b)} `];
+  return Object.keys(editore.collane)
+    .map((nome) => `${perConfronto(nome)} `)
+    .some((nome) => x.startsWith(nome) && y.startsWith(nome));
+}
+
 /** Riga che dichiara un editore anche se non è nell'elenco: `Edizioni Inventate`. */
 export function sembraEditore(testo: string): boolean {
   return /\b(edizioni|editore|editori|editrice|editoriale|libri|press|s\.?\s?r\.?\s?l|s\.?\s?p\.?\s?a|s\.?\s?a\.?\s?s|s\.?\s?n\.?\s?c)\b/i.test(

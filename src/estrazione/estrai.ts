@@ -13,6 +13,7 @@ import {
   type Editore,
   nomeEditore,
   sembraEditore,
+  stessaLinea,
   trovaCollana,
   trovaEditore,
 } from './editori';
@@ -97,12 +98,14 @@ export function estrai(pagine: Pagine, noti: Noti = {}): Estrazione {
     (t) => titoloLeggibile(t, nomi),
   );
   const titoloScelto = titolo[0]?.valore ?? '';
+  // Chi si legge sulle pagine come autore, se si legge.
+  const sullePagine = [frontespizio, copertina].flatMap((p) => p.autori[0]?.valore ?? []);
   const autori = combinaPersone(
     [
       ...voti('frontespizio', frontespizio.autori),
       ...voti('copertina', copertina.autori),
       ...voti('colophon', colophon.autori),
-      ...voti('colophon', autoriDaCopyright(colophon)),
+      ...voti('colophon', autoriDaCopyright(colophon, sullePagine)),
     ],
     noti.autori ?? [],
   );
@@ -116,7 +119,7 @@ export function estrai(pagine: Pagine, noti: Noti = {}): Estrazione {
         ...voti('copertina', copertina.sottotitoli),
       ],
       (t) => titoloLeggibile(t, nomi),
-    ).filter((c) => compatto(c.valore) !== compatto(titoloScelto)),
+    ).filter((c) => !ripete(c.valore, titoloScelto)),
     autori,
     ...crediti(frontespizio, copertina, note),
     editore: editore.candidati,
@@ -149,6 +152,12 @@ export function precompila(estrazione: Estrazione): {
     valori: Object.fromEntries(scelti.map((c) => [c.campo, c.valore])) as Precompilati,
     incerti: scelti.filter((c) => c.punteggio < SOGLIA_INCERTO).map((c) => c.campo),
   };
+}
+
+/** Un sottotitolo già contenuto nel titolo, o uguale a meno di qualche lettera, non dice nulla. */
+export function ripete(sottotitolo: string, titolo: string): boolean {
+  const [s, t] = [compatto(sottotitolo), compatto(titolo)];
+  return Boolean(s) && (t.includes(s) || somiglianza(s, t) >= 0.88);
 }
 
 const voti = <T>(foto: TipoFoto, fatti: Fatto<T>[]): Voto<T>[] =>
@@ -239,6 +248,8 @@ function titoloLeggibile(testo: string, nomi: Set<string>): string {
   return minuscoloDaTitolo(pulito, nomi);
 }
 
+const EREDI = /\b(?:estate|heirs?|eredi|the late|erben|h[ée]ritiers|herederos)\b/i;
+
 function autoriDelCopyright(intestatario: string): string[] {
   if (sembraEditore(intestatario) || trovaEditore(intestatario)?.quanto === 1) return [];
   if (/traduzion|introduzion|prefazion|postfazion|\bnot[ae]\b/i.test(intestatario)) return [];
@@ -250,11 +261,17 @@ function autoriDelCopyright(intestatario: string): string[] {
   return leggiPersone(testo ?? '').map((p) => p.nome);
 }
 
-function autoriDaCopyright(colophon: Colophon): Fatto<string[]>[] {
+/**
+ * Chi firma il ©, se è una persona. Un erede non è l'autore: si propone solo se sulle pagine non si
+ * legge nessun altro nome, perché `Estate of ...` nomina a volte l'autore e a volte chi gli succede.
+ */
+function autoriDaCopyright(colophon: Colophon, sullePagine: string[]): Fatto<string[]>[] {
   const traduttori = new Set(colophon.crediti.flatMap((c) => c.nomi).map(compatto));
   return colophon.copyright.flatMap(({ intestatario, riga, righe }) => {
     const valore = autoriDelCopyright(intestatario);
     if (!valore.length || valore.some((n) => traduttori.has(compatto(n)))) return [];
+    const altri = sullePagine.length > 0 && !valore.some((n) => riconosci(n, sullePagine));
+    if (altri && EREDI.test(intestatario)) return [];
     return [{ valore, peso: 0.55, riga, righe, regola: 'copyright-persona' }];
   });
 }
@@ -564,7 +581,10 @@ function edizione(
       collana !== null &&
       !trovaEditore(collana)?.daSolo &&
       !stessaCollana(collana, attuale, editore.scheda);
-    return [{ ...e, anno, peso: altra || anno < recente ? 0.3 : e.peso }];
+    // Una collana ribattezzata è la stessa edizione, ma resta da controllare.
+    const linea = altra && editore.scheda !== null && stessaLinea(collana, attuale, editore.scheda);
+    if (anno < recente || (altra && !linea)) return [{ ...e, anno, peso: 0.3 }];
+    return [{ ...e, anno, peso: linea ? Math.min(e.peso, 0.5) : e.peso }];
   });
   // `Milano 1987` sotto il nome dell'editore, com'era d'uso nei libri vecchi.
   const inFondo = frontespizio.righe

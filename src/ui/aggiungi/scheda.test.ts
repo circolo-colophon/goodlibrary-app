@@ -66,6 +66,28 @@ describe('componi', () => {
   });
 });
 
+describe('un sottotitolo che ripete il titolo corretto a mano', () => {
+  const prova = { foto: 'copertina' as const, riga: 1, righe: [1], regola: 'x' };
+  const letta = {
+    titolo: [{ valore: 'Collettivo 70', punteggio: 0.8, prova: { ...prova, riga: 0, righe: [0] } }],
+    sottotitolo: [{ valore: 'La barca ferma', punteggio: 0.7, prova }],
+  };
+  const con = (titolo: string, scelte: Scelte = {}) =>
+    componi(letta, { titolo: { testo: titolo, fonte: null }, ...scelte }).find(
+      (v) => v.campo === 'sottotitolo',
+    );
+
+  it('sparisce, anche dai suggerimenti', () => {
+    expect(con('LA BARCA FERMA')).toMatchObject({ testo: '', stato: 'vuoto', alternative: [] });
+    expect(con('Il lago')).toMatchObject({ testo: 'La barca ferma', stato: 'letto' });
+  });
+
+  it('resta se l’ha scritto l’utente', () => {
+    const sottotitolo = { testo: 'La barca ferma', fonte: null };
+    expect(con('La barca ferma', { sottotitolo })?.testo).toBe('La barca ferma');
+  });
+});
+
 describe('interpreta', () => {
   const con = (scelte: Record<string, string>) =>
     interpreta(

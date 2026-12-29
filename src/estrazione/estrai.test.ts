@@ -3,6 +3,7 @@ import { CASI, pagina } from './colophonInventati';
 import { estrai, precompila, SOGLIA } from './estrai';
 import { isbnValido, leggiIsbn } from './isbn';
 import { leggiPersona, leggiPersone } from './nomi';
+import type { Pagine } from './tipi';
 
 describe('colophon inventati', () => {
   it('coprono i casi rari nei campioni veri', () => {
@@ -231,6 +232,185 @@ describe('ristampa ed edizione', () => {
   });
 });
 
+const valoriDi = (pagine: Pagine) => precompila(estrai(pagine)).valori;
+
+describe('titolo di sole cifre', () => {
+  const autore = ['Peter Holloway', 180, 34] as const;
+
+  it('si riconosce sul frontespizio e in copertina', () => {
+    const frontespizio = pagina([...autore], ['2071', 250, 40], ['Garzanti', 870, 18]);
+    const copertina = pagina(['PETER HOLLOWAY', 700, 34], ['2071', 750, 34], ['GARZANTI', 900, 14]);
+    for (const pagine of [{ frontespizio }, { copertina }, { frontespizio, copertina }]) {
+      expect(valoriDi(pagine)).toEqual({
+        titolo: '2071',
+        autori: ['Peter Holloway'],
+        editore: 'Garzanti',
+      });
+    }
+  });
+
+  it('vale anche per date, titoli misti e titoli su più righe', () => {
+    const titolo = (...righe: Parameters<typeof pagina>) =>
+      valoriDi({ frontespizio: pagina([...autore], ...righe) }).titolo;
+    expect(titolo(['12/9/43', 250, 40])).toBe('12/9/43');
+    expect(titolo(['3P70', 250, 40])).toBe('3P70');
+    expect(titolo(['2071', 250, 40], ['L’ANNO DEL SALE', 295, 40])).toBe("2071 L'anno del sale");
+  });
+
+  it('un anno, un prezzo, un codice o un numero di collana non sono titoli', () => {
+    const frontespizio = pagina(
+      ['115', 90, 14],
+      [...autore],
+      ['La barca ferma', 250, 40],
+      ['Garzanti', 850, 30],
+      ['1987', 890, 30],
+    );
+    const copertina = pagina(
+      ['PETER HOLLOWAY', 200, 34],
+      ['LA BARCA FERMA', 260, 40],
+      ['9 788899 999018', 850, 40],
+      ['12,50', 900, 40],
+    );
+    for (const pagine of [{ frontespizio }, { copertina }]) {
+      const { titolo, autori } = valoriDi(pagine);
+      expect({ titolo, autori }).toEqual({ titolo: 'La barca ferma', autori: ['Peter Holloway'] });
+    }
+  });
+});
+
+describe('titolo originale', () => {
+  const originale = (riga: string) =>
+    valoriDi({ colophon: `Titolo originale dell’opera: ${riga}` }).titoloOriginale;
+
+  it('si ferma prima di un anno o di un editore, anche senza ©', () => {
+    for (const seguito of [
+      ' 1950 Arnoldo Mondadori Editore S.p.A., Milano',
+      ' © 1950 Arnoldo Mondadori Editore S.p.A., Milano',
+      ' Arnoldo Mondadori Editore S.p.A., Milano 1950',
+      ', 1950 by Peter Holloway',
+      ' 1950 Hollow & Pike, London',
+      ', Hollow Books, London 1950',
+      ' - Garzanti, Milano',
+      ' (1950)',
+      ', 1950',
+    ]) {
+      expect(originale(`The Quiet Lake${seguito}`), seguito).toBe('The Quiet Lake');
+    }
+  });
+
+  it('un anno o una virgola che fanno parte del titolo restano', () => {
+    for (const titolo of [
+      'Summer 1950 in the Valley',
+      '2071',
+      'Salt, Bread and Ashes',
+      'The Little House of Books',
+      'The Press of Time',
+    ]) {
+      expect(originale(titolo)).toBe(titolo);
+    }
+  });
+});
+
+describe('sottotitolo', () => {
+  it('non ripete il titolo, nemmeno se il titolo si è portato dietro altro', () => {
+    const frontespizio = pagina(
+      ['COLLETTIVO 70', 180, 40],
+      ['LA BARCA', 225, 40],
+      ['FERMA', 270, 40],
+      ['Garzanti', 870, 18],
+    );
+    const copertina = pagina(
+      ['COLLETTIVO 70', 200, 60],
+      ['LA BARCA FERMA', 280, 24],
+      ['GARZANTI', 900, 14],
+    );
+    for (const pagine of [{ copertina }, { copertina, frontespizio }]) {
+      const { titolo, sottotitolo } = estrai(pagine);
+      const intero = titolo?.[0]?.valore.toLowerCase() ?? '';
+      expect(intero).toContain('collettivo 70');
+      for (const s of sottotitolo ?? []) expect(intero).not.toContain(s.valore.toLowerCase());
+    }
+  });
+
+  it('resta se comincia come il titolo ma dice altro', () => {
+    const frontespizio = pagina(
+      ['Nives Cadorin', 180, 26],
+      ['La barca', 250, 40],
+      ['La barca ferma e altre storie di lago', 310, 20],
+    );
+    expect(valoriDi({ frontespizio }).sottotitolo).toBe('La barca ferma e altre storie di lago');
+  });
+});
+
+describe('eredi citati nel ©', () => {
+  const frontespizio = pagina(
+    ['Peter Holloway', 180, 26],
+    ['La barca ferma', 250, 40],
+    ['Garzanti', 870, 18],
+  );
+  const forme = [
+    'The Estate of the late Clara Benson Holloway',
+    'Heirs of Clara Benson',
+    'Eredi di Clara Benson',
+    'Clara Benson Estate',
+  ];
+
+  it('non sono proposti, nemmeno tra i suggerimenti, se le pagine indicano un altro nome', () => {
+    for (const chi of forme) {
+      const { autori } = estrai({ frontespizio, colophon: `© 1987 by ${chi}` });
+      expect(autori?.map((a) => a.valore)).toEqual([['Peter Holloway']]);
+    }
+  });
+
+  it('restano, da controllare, se nessuna pagina dice chi è l’autore', () => {
+    for (const chi of forme) {
+      const { valori, incerti } = precompila(estrai({ colophon: `© 1987 by ${chi}` }));
+      expect(valori.autori?.[0]).toMatch(/^Clara Benson/);
+      expect(incerti).toContain('autori');
+    }
+  });
+
+  it('confermano l’autore se portano il suo nome', () => {
+    const punti = (colophon: string) =>
+      estrai({ frontespizio, colophon }).autori?.[0]?.punteggio ?? 0;
+    expect(punti('© 1987 by The Estate of Peter Holloway')).toBeGreaterThan(punti(''));
+  });
+});
+
+describe('anno di edizione e collane', () => {
+  const con = (inCopertina: string, colophon: string) => {
+    const copertina = pagina(
+      ['NIVES CADORIN', 200, 34],
+      ['LA BARCA FERMA', 260, 40],
+      [inCopertina, 80, 16],
+      ['MONDADORI', 900, 14],
+    );
+    const { valori, incerti } = precompila(estrai({ copertina, colophon }));
+    return {
+      collana: valori.collana,
+      anno: valori.annoEdizione,
+      incerto: incerti.includes('annoEdizione'),
+    };
+  };
+
+  it('una collana ribattezzata della stessa linea compila l’anno, da controllare', () => {
+    expect(con('OSCAR CULT', 'I edizione Oscar classici greci e latini marzo 1991')).toEqual({
+      collana: 'Oscar Cult',
+      anno: 1991,
+      incerto: true,
+    });
+  });
+
+  it('vince comunque l’edizione della collana in copertina', () => {
+    const colophon = 'I edizione Oscar Classici marzo 1991\nI edizione Oscar Cult maggio 2017';
+    expect(con('OSCAR CULT', colophon)).toMatchObject({ anno: 2017, incerto: false });
+  });
+
+  it('una collana davvero diversa lascia il campo vuoto', () => {
+    expect(con('OSCAR CULT', 'I edizione Lo Specchio marzo 1991').anno).toBeUndefined();
+  });
+});
+
 describe('isbn', () => {
   it('accetta solo quelli con la cifra di controllo giusta', () => {
     expect(isbnValido('9788899999018')).toBe(true);
@@ -256,6 +436,48 @@ describe('nomi di persona', () => {
     for (const titolo of ['La Notte', 'Racconti Romani', 'il faro', 'Anna', 'Edizioni Verdi']) {
       expect(leggiPersona(titolo)).toBeNull();
     }
+  });
+
+  it('accetta le particelle straniere, anche tutto in maiuscolo', () => {
+    for (const nome of [
+      'Martí Serra i Vidal',
+      'Joaquín Robles y Luna',
+      'Clara de Winterfeld',
+      'Joost van der Velde',
+      'Otto von Lindenau',
+      'Vasco da Ribeira',
+      'Sven af Klinteberg',
+      'Hanna zu Rabenau',
+      'Rui dos Santos',
+      'Pieter ter Horst',
+    ]) {
+      expect(leggiPersona(nome)?.nome).toBe(nome);
+      const maiuscolo = leggiPersona(nome.toUpperCase())?.nome;
+      // `DE` e `DA` in maiuscolo sono ambigui: in italiano `De Rossi`, in spagnolo `de Rossi`.
+      expect(maiuscolo?.toLowerCase()).toBe(nome.toLowerCase());
+      if (!/ d[ea] /.test(nome)) expect(maiuscolo).toBe(nome);
+    }
+  });
+
+  it('una "i" in mezzo a parole comuni non fa un nome', () => {
+    for (const testo of ['Vento i Canti', 'Amici i Nemici', 'Marco i', 'Anna Verdi i mari']) {
+      expect(leggiPersona(testo)).toBeNull();
+    }
+  });
+
+  it('un autore con particella non finisce nel titolo', () => {
+    const frontespizio = pagina(
+      ['Martí Serra i Vidal', 180, 40],
+      ['LUPO', 230, 40],
+      ['E LA LANTERNA', 275, 40],
+      ['CAMMINATRICE', 320, 40],
+      ['Garzanti', 870, 18],
+    );
+    expect(precompila(estrai({ frontespizio })).valori).toEqual({
+      titolo: 'Lupo e la lanterna camminatrice',
+      autori: ['Martí Serra i Vidal'],
+      editore: 'Garzanti',
+    });
   });
 
   it('separa più persone, e rinuncia se una non lo è', () => {

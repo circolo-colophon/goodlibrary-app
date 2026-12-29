@@ -1,7 +1,7 @@
 import { annoPlausibile } from '../../dominio/date';
 import { minuscoloDaTitolo, perConfronto } from '../../dominio/normalizza';
 import type { Libro } from '../../dominio/schemi';
-import { precompila, SOGLIA } from '../../estrazione/estrai';
+import { precompila, ripete, SOGLIA } from '../../estrazione/estrai';
 import { leggiIsbn } from '../../estrazione/isbn';
 import { leggiPersone } from '../../estrazione/nomi';
 import { leggiData, leggiOrdinale } from '../../estrazione/numeri';
@@ -91,12 +91,17 @@ const candidati = (estrazione: Estrazione, campo: CampoScheda): Candidato<unknow
 /** La scheda com'è ora: i valori proposti, tranne dove l'utente ha deciso altro. */
 export function componi(estrazione: Estrazione, scelte: Scelte): Vista[] {
   const incerti = new Set<string>(precompila(estrazione).incerti);
+  // Correggendo il titolo, un sottotitolo che sembrava dire altro può diventarne una copia.
+  const titolo = scelte.titolo?.testo ?? '';
   return CAMPI_SCHEDA.map((campo) => {
-    const tutte = candidati(estrazione, campo).map((c) => ({
+    const trovati = candidati(estrazione, campo).filter(
+      (c) => campo !== 'sottotitolo' || !ripete(inTesto(c.valore), titolo),
+    );
+    const tutte = trovati.map((c) => ({
       testo: inTesto(c.valore),
       fonte: { foto: c.prova.foto, righe: c.prova.righe },
     }));
-    const primo = candidati(estrazione, campo)[0];
+    const primo = trovati[0];
     const proposta = primo && primo.punteggio >= SOGLIA ? tutte[0] : undefined;
     const scelta = scelte[campo];
     const { testo, fonte } = scelta ?? proposta ?? { testo: '', fonte: null };
