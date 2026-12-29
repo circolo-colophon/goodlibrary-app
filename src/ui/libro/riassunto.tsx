@@ -1,8 +1,6 @@
 import { dataInParole } from '../../dominio/date';
 import type { Lettura } from '../../dominio/schemi';
-import { NOMI_STATI } from '../libreria/testi';
-
-export const votoInTesto = (voto: number) => `${String(voto).replace('.', ',')} su 5`;
+import { NOMI_STATI, votoInTesto } from '../libreria/testi';
 
 /** `Letto, iniziato: 3 marzo 2026, finito: 12 aprile 2026, voto 4,5 su 5`. */
 export function riassunto({ stato, inizio, fine, voto }: Lettura): string {

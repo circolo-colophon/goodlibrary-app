@@ -110,7 +110,7 @@ test('un libro già inserito si segna come letto, con date anche parziali e voto
   await data(page, 'Iniziato').getByLabel('Anno').fill('2025');
   await data(page, 'Iniziato').getByLabel('Mese').selectOption('marzo');
   await data(page, 'Finito').getByLabel('Anno').fill('2024');
-  await page.getByLabel('Voto').selectOption('4,5 su 5');
+  await page.getByRole('radio', { name: '4,5 su 5' }).check();
   await pulsante(page, 'Salva la lettura').click();
   await expect(page.getByText('La fine viene prima dell’inizio.')).toBeVisible();
   expect(await mia(page, MARE)).toBeUndefined();

@@ -309,6 +309,8 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
       '#/aggiungi',
       '#/impostazioni',
       '#/raddrizza',
+      '#/diario',
+      '#/statistiche',
       PAGINE[1] ?? '',
     ]) {
       await vai(page, rotta);

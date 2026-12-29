@@ -4,10 +4,8 @@ import { componiData, confrontaDate, dividiData, oggi } from '../../dominio/date
 import { type Lettura, STATI, type Stato } from '../../dominio/schemi';
 import { completa, separa } from '../aggiungi/scheda';
 import { NOMI_STATI } from '../libreria/testi';
+import { SceltaVoto } from '../Voto';
 import { CampoData } from './CampoData';
-import { votoInTesto } from './riassunto';
-
-const VOTI = Array.from({ length: 10 }, (_, i) => (i + 1) / 2);
 
 export type SceltaLettura = Pick<CampiLettura, 'stato' | 'inizio' | 'fine' | 'voto' | 'etichette'>;
 
@@ -102,20 +100,7 @@ export function ModuloLettura({
           cambia={setFine}
         />
       )}
-      <label>
-        Voto
-        <select
-          value={voto ?? ''}
-          onChange={(evento) => setVoto(Number(evento.target.value) || null)}
-        >
-          <option value="">Nessun voto</option>
-          {VOTI.map((v) => (
-            <option key={v} value={v}>
-              {votoInTesto(v)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <SceltaVoto voto={voto} scegli={setVoto} />
       <div className="campo-etichette">
         <label htmlFor={idEtichette}>
           <span>

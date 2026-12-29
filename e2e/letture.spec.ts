@@ -196,7 +196,7 @@ test('aggiungo, inizio, finisco, voto e recensisco: arriva tutto su un secondo d
   await expect(mia(page)).toContainText('In lettura, iniziato');
   await pulsante(page, 'Modifica la lettura').click();
   await page.getByLabel('A che punto sei').selectOption('Letto');
-  await page.getByLabel('Voto').selectOption('4,5 su 5');
+  await page.getByRole('radio', { name: '4,5 su 5' }).check();
   await page.getByRole('textbox', { name: /^Etichette/ }).fill('inverno');
   await pulsante(page, 'Salva la lettura').click();
   await page.getByRole('checkbox', { name: 'Ne ho una copia' }).check();

@@ -152,7 +152,7 @@ for (const larghezza of [375, 1280]) {
     await expect(page.getByRole('heading', { name: /è in libreria$/ })).toBeVisible();
     expect((await archivio(page)).letture?.righe).toEqual([]);
     await page.getByLabel('A che punto sei').selectOption({ label: 'Letto' });
-    await page.getByLabel('Voto').selectOption({ label: '4,5 su 5' });
+    await page.getByRole('radio', { name: '4,5 su 5' }).check();
     await expect
       .poll(async () => (await archivio(page)).letture?.righe)
       .toMatchObject([{ dati: { stato: 'letto', voto: 4.5, utente: 'anna' } }]);

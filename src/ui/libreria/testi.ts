@@ -25,6 +25,8 @@ export const NOMI_STATI: Record<Stato, string> = {
   abbandonato: 'Abbandonato',
 };
 
+export const votoInTesto = (voto: number) => `${String(voto).replace('.', ',')} su 5`;
+
 export const autoriDi = (libro: Libro): string => libro.autori.join(', ');
 export const edizioneDi = (libro: Libro): string =>
   [libro.editore, libro.annoEdizione].filter(Boolean).join(', ');

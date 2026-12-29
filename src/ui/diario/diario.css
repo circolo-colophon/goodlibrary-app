@@ -1,0 +1,120 @@
+/* Diario e Statistiche. */
+
+.diario-anno + .diario-anno {
+  margin-top: 2.5rem;
+}
+
+.diario-anno h2 small {
+  font-family: var(--carattere-testo);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.diario-anno h3 {
+  margin: 1.25rem 0 0.75rem;
+}
+
+.diario {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: 1.25rem 2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.diario li {
+  min-width: 0;
+}
+
+.diario a {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  text-decoration: none;
+}
+
+.diario .faccia {
+  flex: none;
+  width: min(4.5rem, 22vw);
+}
+
+.diario-testo {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.diario-testo strong {
+  font-size: 1.0625rem;
+}
+
+.diario-recensione {
+  margin-top: 0.25rem;
+}
+
+.numeri {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 1.25rem;
+  margin: 0 0 2rem;
+}
+
+.numeri dt {
+  color: var(--testo-tenue);
+}
+
+.numeri dd {
+  display: grid;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.numeri strong {
+  font-family: var(--carattere-titoli);
+  font-size: 2rem;
+  font-weight: var(--peso-sottotitolo);
+  line-height: 1.15;
+}
+
+.barre {
+  max-width: 36rem;
+  margin-bottom: 2rem;
+}
+
+.barre dl {
+  margin: 0;
+}
+
+.barre dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.25rem 0;
+}
+
+.barre dt {
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.barre dd {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Lo spazio per il numero resta sempre: la barra più lunga non lo spinge fuori. */
+.barra {
+  flex: none;
+  width: calc((100% - 2.75rem) * var(--parte));
+  min-width: 0.25rem;
+  height: 0.875rem;
+  border-radius: 0 0.25rem 0.25rem 0;
+  background: var(--pulsante);
+}

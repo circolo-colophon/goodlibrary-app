@@ -82,6 +82,7 @@ library/
     ui/                componenti e pagine
       aggiungi/        libro dalle foto: `sessione.ts` (bozza e letture), `scheda.ts` (campi, codice puro)
       copertina/       editor degli angoli, anteprima; `elabora.ts` va dalla foto alla copertina da salvare
+      diario/          ciò che Diario e Statistiche hanno in comune; i conti stanno in `dominio/diario.ts`
       libreria/        Vetrina, Scaffale, copertine e colori dei dorsi
       libro/           moduli della scheda di un libro: dati, lettura, copertina, cancellazione
       stile/           caratteri, variabili CSS dei due aspetti, regole comuni
@@ -148,6 +149,7 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - Per cambiare una copertina usa `archivio.cambiaCopertina` con `conCopertina`: scrive insieme immagine, `copertinaDa` e `modificatoIl`.
 - Per cambiarne molte insieme c'è `archivio.cambiaCopertine`. `giaDritta(libro)` dice se una copertina è già ritagliata sui bordi.
 - Un testo che si salva da solo deve chiamare `servizio.staScrivendo()` quando si apre e la funzione che restituisce quando si chiude: altrimenti ogni pausa fa un commit.
+- Il voto è un gruppo di radio trasparenti sopra le stelle (`ui/Voto.tsx`): nei test si sceglie con `getByRole('radio', { name: '4,5 su 5' }).check()`.
 - L'ordine delle letture di un libro lo decide `dallaPiuRecente` in `dominio/libreria.ts`, non l'id.
 - La ricerca dei bordi (`dominio/bordi.ts`) va usata sulle foto, non sulle copertine già ritagliate: lì scambia le cornici stampate per il bordo. Le soglie sono tarate sulle 20 foto di `samples/`.
 - Safari non dà il fuoco ai pulsanti con un clic: nei test e2e sul ritorno del fuoco apri con `press('Enter')`.

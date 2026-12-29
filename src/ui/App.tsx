@@ -6,6 +6,7 @@ import { IndicatoreSync } from './IndicatoreSync';
 import { Navigazione } from './Navigazione';
 import { Aggiungi } from './pagine/Aggiungi';
 import { Conflitti } from './pagine/Conflitti';
+import { Diario } from './pagine/Diario';
 import { Impostazioni } from './pagine/Impostazioni';
 import { Libreria } from './pagine/Libreria';
 import { PaginaLibro } from './pagine/PaginaLibro';
@@ -13,7 +14,8 @@ import { ProvaLibreria } from './pagine/ProvaLibreria';
 import { ProvaOcr } from './pagine/ProvaOcr';
 import { ProvaSync } from './pagine/ProvaSync';
 import { Raddrizza } from './pagine/Raddrizza';
-import { Amici, Diario, NonTrovata, Statistiche } from './pagine/segnaposto';
+import { Statistiche } from './pagine/Statistiche';
+import { Amici, NonTrovata } from './pagine/segnaposto';
 import { type Rotta, usePosizione } from './rotte';
 import { AggiungiUnLibro, Testata } from './Testata';
 

@@ -30,9 +30,11 @@ const SU_COMPUTER: Voce[] = [
 ];
 
 export function Navigazione({ attuale }: { attuale: Rotta | null }) {
-  const voci = useLargo() ? SU_COMPUTER : SU_TELEFONO;
-  // La scheda di un libro fa parte della Libreria.
-  const accesa = attuale === 'libro' ? 'libri' : attuale;
+  const largo = useLargo();
+  const voci = largo ? SU_COMPUTER : SU_TELEFONO;
+  // La scheda di un libro fa parte della Libreria e, su telefono, le Statistiche del Diario.
+  const accesa =
+    attuale === 'libro' ? 'libri' : attuale === 'statistiche' && !largo ? 'diario' : attuale;
   return (
     <nav className="navigazione" aria-label="Pagine">
       {voci.map(({ rotta, nome, icona }) => (

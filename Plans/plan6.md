@@ -89,7 +89,7 @@ Su richiesta dell'utente (29/12/2026) prima di questa parte si anticipano dalla 
 - [x] "Ne ho una copia": aggiorna `copie` nel proprio file utente. La scheda mostra chi possiede il libro.
 
 **Voti e recensioni**
-- [ ] Mezze stelle, usabili con tocco e tastiera, con il valore scritto accanto (`4,5`).
+- [x] Mezze stelle, usabili con tocco e tastiera, con il valore scritto accanto (`4,5`).
 - [x] Recensione in testo semplice con gli a capo rispettati. **Mai interpretata come HTML.**
 - [x] "Contiene spoiler": testo coperto finché non si tocca. Aggiungere `spoiler` allo schema della lettura; se manca vale falso.
 - [x] Salvataggio automatico mentre si scrive, ma sincronizzazione solo quando ci si ferma: niente un commit per ogni parola.
@@ -102,12 +102,12 @@ Su richiesta dell'utente (29/12/2026) prima di questa parte si anticipano dalla 
 - [ ] Spiegazione in Impostazioni: tutto ciò che si scrive è visibile agli amici collegati e resta nella cronologia di git anche dopo la cancellazione.
 
 **Diario**
-- [ ] Le mie letture finite, dalla più recente, per anno e mese, con copertina, voto e prime parole della recensione.
-- [ ] Date parziali: `2026` va in fondo all'anno sotto "Senza mese". Le letture senza data hanno un gruppo a parte.
+- [x] Le mie letture finite, dalla più recente, per anno e mese, con copertina, voto e prime parole della recensione.
+- [x] Date parziali: `2026` va in fondo all'anno sotto "Senza mese". Le letture senza data hanno un gruppo a parte.
 
 **Statistiche**
-- [ ] Per anno: libri letti, pagine (dicendo per quanti libri mancano), voto medio, autori, editori e generi più letti.
-- [ ] Una data parziale come `2026` conta nell'anno, non in un mese.
+- [x] Per anno: libri letti, pagine (dicendo per quanti libri mancano), voto medio, autori, editori e generi più letti.
+- [x] Una data parziale come `2026` conta nell'anno, non in un mese.
 
 ## Criteri di accettazione
 
@@ -127,7 +127,7 @@ Parte B
 Parte C
 - [x] Test e2e: aggiungo, inizio, finisco, voto, recensisco; il risultato è corretto su un secondo dispositivo simulato.
 - [x] Test: una recensione con `<script>` o tag HTML appare come testo.
-- [ ] Test: Diario e Statistiche corretti con riletture, date parziali e libri abbandonati.
+- [x] Test: Diario e Statistiche corretti con riletture, date parziali e libri abbandonati.
 - [ ] L'utente, e se possibile un amico, usano l'app per qualche giorno sul ramo `prova`. Problemi raccolti nelle note di chiusura.
 
 ## Fuori ambito
@@ -215,9 +215,21 @@ Commenti alle recensioni, notifiche, Obiettivi, Atlante, ricerca automatica dell
 
 ### Parte C, punto 1: recensioni, riletture, etichette, copie (29/12/2026)
 
-- L'utente ha chiesto di saltare ciò che era già anticipato, voto compreso: resta il menu da 0,5 a 5. Le **mezze stelle** del piano non sono fatte; da decidere con l'utente.
+- L'utente ha chiesto di saltare ciò che era già anticipato, voto compreso: il menu da 0,5 a 5 è rimasto fino al punto 2, dove l'utente ha voluto le mezze stelle.
 - Recensione: si salva sul dispositivo poco dopo l'ultima lettera, e subito quando si cambia pagina o app. Verso GitHub parte con "Fatto" o dopo 30 secondi di pausa (`servizio.staScrivendo`), in un commit solo.
 - Se la stessa recensione cambia intanto su un altro dispositivo, resta quella che si sta scrivendo, e lo si dice.
 - Le letture degli amici sono già nella scheda, prima della pagina Amici: senza, gli spoiler coperti non si potrebbero provare.
 - Più letture dello stesso libro si ordinano per data di lettura, non di inserimento (`dallaPiuRecente`). Vale anche in Libreria: aggiungere dopo una lettura del 2008 non cambia lo stato di oggi.
 - `spoiler` aggiunto allo schema della lettura; dove manca vale falso.
+
+### Parte C, punto 2: mezze stelle, Diario e Statistiche (29/12/2026)
+
+- Le stelle sono dieci pulsanti di scelta veri, uno per metà stella: si toccano, o si cambiano con le frecce. Ogni stella è 44 x 44 px, quindi la metà da toccare è larga 22 px. Accanto c'è sempre il valore, e "Togli il voto". Stanno nella scheda e nell'ultimo passo di Aggiungi.
+- Nel Diario entrano solo le letture finite ("Letto"). Le **abbandonate** non ci sono e non contano nelle Statistiche, nemmeno nel voto medio: il piano parla di letture finite e libri letti.
+- Una **rilettura** è una voce a sé nel Diario e conta ogni volta tra libri, pagine, autori, editori e generi; le Statistiche dicono quante sono. È rilettura solo se il libro era già stato finito un'altra volta.
+- Conta la data di fine. Una lettura finita con la sola data di inizio va in "Senza data", e nelle Statistiche compare solo in "Tutti gli anni".
+- Le date con il solo mese vanno in fondo al loro mese, quelle con il solo anno in fondo all'anno.
+- Aggiunti rispetto al piano: libri per mese, e "Tutti gli anni" con i libri per anno.
+- Classifiche di cinque nomi, con scritto quanti restano fuori. Grafie diverse dello stesso nome contano insieme.
+- Il Diario mostra 60 letture per volta, per non caricare insieme tutte le copertine.
+- Su telefono alle Statistiche si arriva dal Diario, come in `stile.md`; su computer dalla barra.
