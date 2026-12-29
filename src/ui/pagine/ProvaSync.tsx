@@ -19,7 +19,7 @@ export function ProvaSync() {
   const [errore, setErrore] = useState<string | null>(null);
   if (!dati) return null;
 
-  const prova = (lavoro: () => Promise<void>) => {
+  const prova = (lavoro: () => Promise<unknown>) => {
     setErrore(null);
     lavoro().catch((problema: unknown) => {
       setErrore(problema instanceof Error ? problema.message : 'Non riuscito.');
@@ -123,7 +123,7 @@ function SchedaLettura({
 }: {
   lettura: Lettura;
   mia: boolean;
-  prova: (lavoro: () => Promise<void>) => void;
+  prova: (lavoro: () => Promise<unknown>) => void;
 }) {
   return (
     <div className="lettura">

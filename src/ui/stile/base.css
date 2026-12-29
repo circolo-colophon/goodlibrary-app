@@ -490,6 +490,18 @@ textarea {
   background: var(--superficie);
 }
 
+/* Safari dà ai menu un'altezza sua, e troppo piccola, finché li disegna lui: la freccia è nostra. */
+.modulo select {
+  padding-right: 2rem;
+  background:
+    linear-gradient(45deg, transparent 50%, var(--testo) 50%) right 1.0625rem center / 0.375rem
+    0.375rem no-repeat,
+    linear-gradient(135deg, var(--testo) 50%, transparent 50%) right 0.6875rem center / 0.375rem
+    0.375rem no-repeat,
+    var(--superficie);
+  appearance: none;
+}
+
 ::placeholder {
   color: var(--testo-tenue);
   opacity: 1;

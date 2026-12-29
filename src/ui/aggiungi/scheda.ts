@@ -155,7 +155,7 @@ export function raggruppa(proposte: Vista[]): Gruppo[] {
 export type Valori = Partial<Pick<Libro, CampoScheda>>;
 
 /** Trasforma i testi nei dati del libro, o dice campo per campo che cosa non va. */
-export function interpreta(viste: Vista[]): {
+export function interpreta(viste: Pick<Vista, 'campo' | 'testo'>[]): {
   valori: Valori;
   errori: { [C in CampoScheda]?: string };
 } {

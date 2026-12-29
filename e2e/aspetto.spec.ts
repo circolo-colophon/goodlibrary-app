@@ -110,6 +110,14 @@ for (const { aspetto, tema } of MODI) {
     await page.getByRole('button', { name: 'Salva in libreria' }).click();
     await expect(page.getByText('Prima di salvare correggi')).toBeVisible();
     expect((await pocoLeggibili(page)).esiti).toEqual([]);
+
+    await vai(page, `#/libri/${LIBRI[0]?.id}`);
+    await page.getByRole('button', { name: 'Modifica la lettura' }).click();
+    await page.getByRole('button', { name: 'Modifica i dati' }).click();
+    await page.getByLabel(/^Titolo obbligatorio/).fill('');
+    await page.getByRole('button', { name: 'Salva le modifiche' }).click();
+    await expect(page.getByText('Il titolo è obbligatorio.')).toBeVisible();
+    expect((await pocoLeggibili(page)).esiti).toEqual([]);
   });
 }
 
@@ -129,6 +137,11 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
       await page.setViewportSize(misure);
       for (const rotta of PAGINE) {
         await vai(page, rotta);
+        // Nella scheda contano anche i moduli aperti.
+        for (const nome of ['Modifica la lettura', 'Modifica i dati']) {
+          const apri = page.getByRole('button', { name: nome });
+          if (rotta === PAGINE[1] && (await apri.count())) await apri.click();
+        }
         const problemi = await page.evaluate(() => {
           const larga = document.documentElement.scrollWidth - innerWidth;
           // Titoli, pulsanti e voci non devono essere tagliati né uscire di lato.
@@ -242,8 +255,11 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
   test(`${aspetto}: ciò che si tocca è alto almeno 44 px`, async ({ page, sito }) => {
     await page.addInitScript((a) => localStorage.setItem('aspetto', a), aspetto);
     await apriLibreria(page, sito, LIBRI);
-    for (const rotta of ['#/libri', '#/aggiungi', '#/impostazioni']) {
+    for (const rotta of ['#/libri', '#/aggiungi', '#/impostazioni', PAGINE[1] ?? '']) {
       await vai(page, rotta);
+      if (rotta === PAGINE[1]) {
+        await page.getByRole('button', { name: 'Modifica la lettura' }).click();
+      }
       const piccoli = await page.evaluate(() =>
         [...document.querySelectorAll<HTMLElement>('button, .bottone, nav a, select, .indicatore')]
           .filter((n) => n.checkVisibility() && n.getBoundingClientRect().height < 43.9)

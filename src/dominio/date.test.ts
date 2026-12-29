@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { confrontaDate, dataParzialeValida, istante, oggi } from './date';
+import {
+  componiData,
+  confrontaDate,
+  dataInParole,
+  dataParzialeValida,
+  dividiData,
+  istante,
+  MESI,
+  oggi,
+} from './date';
 
 describe('dataParzialeValida', () => {
   it('accetta anno, mese e giorno', () => {
@@ -33,4 +42,33 @@ it('istante è in UTC e senza millisecondi', () => {
 it('oggi è il giorno del luogo, non quello in UTC', () => {
   expect(oggi(new Date(2026, 0, 5, 0, 30))).toBe('2026-01-05');
   expect(oggi(new Date(2026, 11, 31, 23, 59))).toBe('2026-12-31');
+});
+
+describe('date scritte a mano', () => {
+  it('si dicono in parole, fin dove sono note', () => {
+    expect(dataInParole('2026-12-28')).toBe('28 dicembre 2026');
+    expect(dataInParole('2026-01-01')).toBe('1º gennaio 2026');
+    expect(dataInParole('2026-12')).toBe('dicembre 2026');
+    expect(dataInParole('2026')).toBe('2026');
+    expect(MESI[0]).toBe('gennaio');
+    expect(MESI).toHaveLength(12);
+  });
+
+  it('dividere e ricomporre dà la stessa data', () => {
+    for (const data of ['2026-12-28', '2026-01-05', '2026-12', '2026', null]) {
+      expect(componiData(dividiData(data))).toEqual({ data, errore: null });
+    }
+    expect(dividiData('2026-01-05')).toEqual({ anno: '2026', mese: '01', giorno: '5' });
+  });
+
+  it('spiega che cosa manca o non esiste', () => {
+    const errore = (giorno: string, mese: string, anno: string) =>
+      componiData({ giorno, mese, anno }).errore;
+    expect(errore('', '03', '')).toMatch(/anno/);
+    expect(errore('', '', '26')).toMatch(/quattro cifre/);
+    expect(errore('', '', '1200')).toMatch(/anno/);
+    expect(errore('5', '', '2026')).toMatch(/mese/);
+    expect(errore('30', '02', '2026')).toMatch(/non esiste/);
+    expect(errore('x', '02', '2026')).toMatch(/non esiste/);
+  });
 });

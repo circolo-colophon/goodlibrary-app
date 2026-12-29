@@ -6,6 +6,7 @@ import { idDi, percorsoCopertina, percorsoDi } from '../dominio/percorsi';
 import type { Dati, Tipo } from '../dominio/schemi';
 import { shaDiGit } from '../dominio/sha';
 import type { z } from '../dominio/zod';
+import { ripristinaCopertina } from './copertine';
 import {
   type Bozza,
   type Deposito,
@@ -27,6 +28,14 @@ export interface Elenco<D> {
   dati: D[];
   /** Id delle righe che questa versione dell'app non sa leggere: vanno segnalate, non ignorate. */
   illeggibili: string[];
+}
+
+/** Ciò che serve per annullare la cancellazione di un libro. */
+export interface Cancellazione {
+  libro: Dati['libri'];
+  letture: Dati['letture'][];
+  /** Chi l'ha cancellato aveva una copia del libro. */
+  copia: boolean;
 }
 
 /** Un libro appena confermato, con ciò che lo accompagna. */
@@ -92,9 +101,11 @@ export class Archivio {
    * Cancella il libro con la sua copertina, le letture di `login` e la copia che possiede.
    * Se un'altra persona l'ha letto o lo possiede lancia `ErroreLibroInUso` e non tocca nulla.
    */
-  async cancellaLibro(id: string, login: string): Promise<void> {
-    const mio = normalizzaLogin(login);
-    await this.#deposito.transazione('scrittura', async (t) => {
+  async cancellaLibro(id: string, login: string | null): Promise<Cancellazione> {
+    const mio = login && normalizzaLogin(login);
+    return this.#deposito.transazione('scrittura', async (t) => {
+      const riga = await t.libri.leggi(id);
+      if (!riga || riga.cancellato) throw new Error('Questo libro è già stato cancellato.');
       const letture = (await t.letture.tutte()).filter(
         (voce) => !voce.cancellato && voce.dati.libroId === id,
       );
@@ -115,6 +126,36 @@ export class Archivio {
       }
       await segnaCancellata(t.copertine, id);
       await segnaCancellata(t.libri, id);
+      return {
+        libro: leggi('libri', riga.dati),
+        letture: letture.map((voce) => leggi('letture', voce.dati)),
+        copia: proprietari.length > 0,
+      };
+    });
+  }
+
+  /** Rimette ciò che `cancellaLibro` ha tolto, anche se la cancellazione è già su GitHub. */
+  async annullaCancellazione(
+    { libro, letture, copia }: Cancellazione,
+    login: string | null,
+  ): Promise<void> {
+    await this.#deposito.transazione('scrittura', async (t) => {
+      // Può essere già tornato da solo, perché un amico nel frattempo l'ha letto.
+      const attuale = await t.libri.leggi(libro.id);
+      if (!attuale || attuale.cancellato) await scriviVoce(t, 'libri', daScrivere('libri', libro));
+      await ripristinaCopertina(t, libro.id);
+      for (const lettura of letture) {
+        const sua = await t.letture.leggi(lettura.id);
+        if (!sua || sua.cancellato) {
+          await scriviVoce(t, 'letture', daScrivere('letture', lettura));
+        }
+      }
+      const mio = copia && login ? await t.utenti.leggi(normalizzaLogin(login)) : null;
+      if (mio && !mio.cancellato) {
+        const utente = leggi('utenti', mio.dati);
+        const copie = [...utente.copie, libro.id];
+        await scriviVoce(t, 'utenti', daScrivere('utenti', { ...utente, copie }));
+      }
     });
   }
 

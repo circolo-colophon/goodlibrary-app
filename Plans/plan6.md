@@ -65,6 +65,8 @@ Il lavoro è diviso in tre parti. **Alla fine di ogni parte fermarsi, chiedere l
 
 ### Parte B - Copertine belle
 
+Su richiesta dell'utente (29/12/2026) prima di questa parte si anticipano dalla Parte C la modifica dei dati del libro, la cancellazione e la modifica della propria lettura, con commit e push separati.
+
 - [ ] **Raddrizzamento**: dai quattro angoli della copertina si ricostruisce la vista frontale con un'omografia su canvas. Codice nostro, poche decine di righe, funzione pura con test.
 - [ ] Il programma propone gli angoli da solo; l'utente li trascina se sbagliano, con una lente d'ingrandimento sotto il dito. Se non li trova, parte da un rettangolo leggermente rientrato.
 - [ ] Correzione leggera di luce e dominante gialla, con un interruttore "Colori originali". Non deve cambiare il colore vero di una copertina tutta colorata.
@@ -77,12 +79,12 @@ Il lavoro è diviso in tre parti. **Alla fine di ogni parte fermarsi, chiedere l
 ### Parte C - Scheda, letture, amici, diario
 
 **Scheda del libro**
-- [ ] Copertina grande e tutti i dati dell'edizione; i campi vuoti non si mostrano.
-- [ ] La mia lettura: stato, date, voto, recensione, etichette. "Inizio" e "Finito" propongono la data di oggi.
+- [x] Copertina grande e tutti i dati dell'edizione; i campi vuoti non si mostrano.
+- [ ] La mia lettura: stato, date, voto _(fatti in anticipo)_, recensione, etichette. "Inizio" e "Finito" propongono la data di oggi.
 - [ ] Riletture: più letture dello stesso libro, dalla più recente.
 - [ ] Letture e recensioni degli amici, in sola lettura.
-- [ ] Modifica dei dati del libro: è condivisa, quindi mostra chi l'ha modificato per ultimo.
-- [ ] Cancellazione secondo le regole del piano 3, con conferma e possibilità di annullare.
+- [x] Modifica dei dati del libro: è condivisa, quindi mostra chi l'ha modificato per ultimo.
+- [x] Cancellazione secondo le regole del piano 3, con conferma e possibilità di annullare.
 - [ ] "Ne ho una copia": aggiorna `copie` nel proprio file utente. La scheda mostra chi possiede il libro.
 
 **Voti e recensioni**
@@ -135,7 +137,7 @@ Commenti alle recensioni, notifiche, Obiettivi, Atlante, ricerca automatica dell
 
 ### Parte A (29/12/2026)
 
-In attesa della prova sul telefono e del parere dell'utente.
+**Approvata dall'utente il 29/12/2026**, dopo la pubblicazione: lo Scaffale e i colori dei dorsi gli piacciono molto. Resta da sentire com'è andata la prova di fluidità con 2.000 libri sul telefono: finché non lo dice, quel criterio non è spuntato.
 
 **Scelte**
 - L'aspetto si legge da `public/aspetto.js`, caricato prima del resto: la CSP vieta gli script in linea.
@@ -158,3 +160,12 @@ In attesa della prova sul telefono e del parere dell'utente.
 **Problemi aperti**
 - Fluidità con 2.000 libri: misurata solo in Chromium con il processore rallentato 4 volte (95% dei fotogrammi entro 45 ms scorrendo veloce). Il giudizio vero spetta alla prova sul telefono.
 - La schermata di avvio dell'app installata è sempre chiara, anche con lo Scaffale: il manifest ammette un colore solo.
+
+### Anticipi dalla Parte C (29/12/2026)
+
+- Modificando un libro si salvano solo i campi cambiati, sopra la versione più recente: una modifica arrivata nel frattempo da un amico non si perde. Salvare senza cambiare nulla non segna una modifica.
+- La cancellazione si annulla dalla scheda del libro finché l'app resta aperta, anche se è già arrivata su GitHub.
+- Il libro non si cancella nemmeno se un altro lo ha solo tra le sue `copie`, come nel piano 3. Restano le regole della sincronizzazione: se un amico lo segna mentre lo si cancella, il libro torna.
+- La data di oggi si propone passando a "In lettura", e a "Letto" o "Abbandonato" solo da una lettura in corso: per un libro letto anni fa sarebbe quasi sempre sbagliata. C'è comunque il pulsante "Oggi".
+- Riportando una lettura a "Da leggere" le sue date si tolgono; recensione ed etichette restano.
+- Difetto corretto: su iPhone i menu a tendina erano alti 25 px invece di 44.

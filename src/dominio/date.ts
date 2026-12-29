@@ -37,3 +37,52 @@ export function oggi(quando: Date = new Date()): string {
   const due = (n: number) => String(n).padStart(2, '0');
   return `${quando.getFullYear()}-${due(quando.getMonth() + 1)}-${due(quando.getDate())}`;
 }
+
+const MESE_E_ANNO = new Intl.DateTimeFormat('it', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+export const MESI = Array.from({ length: 12 }, (_, mese) =>
+  new Intl.DateTimeFormat('it', { month: 'long', timeZone: 'UTC' }).format(Date.UTC(2000, mese)),
+);
+
+/** `2026-12-28` → `28 dicembre 2026`, `2026-12` → `dicembre 2026`, `2026` → `2026`. */
+export function dataInParole(data: string): string {
+  const [anno, mese, giorno] = data.split('-').map(Number);
+  if (!anno || !mese) return data;
+  const resto = MESE_E_ANNO.format(Date.UTC(anno, mese - 1));
+  return giorno ? `${giorno === 1 ? '1º' : giorno} ${resto}` : resto;
+}
+
+/** Una data mentre la si scrive: tre campi, di cui il giorno e il mese possono mancare. */
+export interface PartiData {
+  giorno: string;
+  mese: string;
+  anno: string;
+}
+
+export function dividiData(data: string | null): PartiData {
+  const [anno = '', mese = '', giorno = ''] = data?.split('-') ?? [];
+  return { anno, mese, giorno: giorno.replace(/^0/, '') };
+}
+
+/** La data scritta, `null` se i campi sono tutti vuoti, o che cosa non va. */
+export function componiData({ giorno, mese, anno }: PartiData): {
+  data: string | null;
+  errore: string | null;
+} {
+  const [g, m, a] = [giorno.trim(), mese.trim(), anno.trim()];
+  const sbagliata = (errore: string) => ({ data: null, errore });
+  if (!g && !m && !a) return { data: null, errore: null };
+  if (!/^\d{4}$/.test(a) || !dataParzialeValida(a)) {
+    return sbagliata('Scrivi l’anno con quattro cifre. Giorno e mese possono mancare.');
+  }
+  if (g && !m) return sbagliata('Se indichi il giorno serve anche il mese.');
+  const data = [a, m, g]
+    .filter(Boolean)
+    .map((parte) => parte.padStart(2, '0'))
+    .join('-');
+  return dataParzialeValida(data) ? { data, errore: null } : sbagliata('Questo giorno non esiste.');
+}

@@ -82,6 +82,7 @@ library/
     ui/                componenti e pagine
       aggiungi/        libro dalle foto: `sessione.ts` (bozza e letture), `scheda.ts` (campi, codice puro)
       libreria/        Vetrina, Scaffale, copertine e colori dei dorsi
+      libro/           moduli della scheda di un libro: dati, lettura, cancellazione
       stile/           caratteri, variabili CSS dei due aspetti, regole comuni
 ```
 
@@ -147,3 +148,4 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - `#/prova-libreria` mostra 2.000 libri inventati, solo in memoria: serve a provare la fluidità senza toccare l'archivio.
 - Griglia e mensole disegnano solo ciò che è vicino allo schermo: nei test e2e che contano i libri serve uno schermo alto.
 - `test.use({ serviceWorkers: 'block' })` fa scrivere all'app "Service worker non registrato": nei test non è un errore.
+- Safari ignora `min-height` sui `<select>` finché li disegna lui: serve `appearance: none`, già messo per `.modulo select`.

@@ -8,6 +8,8 @@ export type LibroFinto = Partial<Libro> & {
   id: string;
   titolo: string;
   lettura?: Partial<Lettura>;
+  /** La lettura di un altro, che si chiama `Bea`. */
+  diBea?: Partial<Lettura>;
   /** Colore della copertina; con due colori il secondo occupa la fascia in basso. */
   foto?: [string, string?];
 };
@@ -100,19 +102,27 @@ export async function apriLibreria(
         copertine.push([id, new Uint8Array(await jpeg.arrayBuffer())]);
       }
       const db = await attendi(indexedDB.open('goodlibrary'));
-      const t = db.transaction(['libri', 'letture', 'copertine', 'meta'], 'readwrite');
-      libri.forEach(({ lettura, foto, ...libro }, i) => {
+      const t = db.transaction(['libri', 'letture', 'utenti', 'copertine', 'meta'], 'readwrite');
+      libri.forEach(({ lettura, diBea, foto, ...libro }, i) => {
         // Il primo dell'elenco è l'ultimo aggiunto.
         const creatoIl = new Date(Date.UTC(2026, 0, 1) - i * 86_400_000)
           .toISOString()
           .replace('.000', '');
         const dati = { schema: 1, creatoIl, modificatoIl: creatoIl, copertina: !!foto, ...libro };
         t.objectStore('libri').put(voce(libro.id, dati));
-        if (!lettura) return;
-        const id = `01${String(i).padStart(24, '0')}`;
-        const sua = { schema: 1, id, libroId: libro.id, utente: login, stato: 'letto', ...lettura };
-        t.objectStore('letture').put(voce(sua.id, sua));
+        for (const [utente, campi] of Object.entries({ [login]: lettura, bea: diBea })) {
+          if (!campi) continue;
+          const id = `01${String(2 * i + (utente === 'bea' ? 1 : 0)).padStart(24, '0')}`;
+          const sua = { schema: 1, id, libroId: libro.id, utente, stato: 'letto', ...campi };
+          t.objectStore('letture').put(voce(sua.id, sua));
+        }
       });
+      for (const [login, nome] of [
+        ['anna', 'Anna'],
+        ['bea', 'Bea'],
+      ]) {
+        t.objectStore('utenti').put(voce(String(login), { schema: 1, login, nome, copie: [] }));
+      }
       for (const [id, dati] of copertine) t.objectStore('copertine').put(voce(id, dati));
       if (collegato) {
         const valore = { token: `github_pat_${'x'.repeat(40)}`, login, nome: 'Anna' };

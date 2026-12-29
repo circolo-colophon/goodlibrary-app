@@ -1,7 +1,7 @@
+import { shaCopertina } from '../archivio/copertine';
 import type { Voce, VoceCopertina } from '../archivio/deposito';
 import { ErroreDati, leggi, solaLettura, stessoValore } from '../dominio/formato';
 import type { Dati, Tipo } from '../dominio/schemi';
-import { shaDiGit } from '../dominio/sha';
 
 // Fusione a tre: `base` è l'ultima versione che questo dispositivo ha visto su GitHub, `locale`
 // quella di questo dispositivo, `remoto` quella che c'è ora su GitHub. Codice puro: niente rete,
@@ -237,9 +237,4 @@ export function allineaCopertina(
   if (qui === sha) return pulita(id, voce.dati, { sha });
   if (voce.base?.sha === sha) return { ...senza, base: { sha } };
   return voce.dati ? { ...voce, conflitto: { remoto: { sha } } } : pulita(id, null, { sha });
-}
-
-/** Senza byte l'immagine è quella di `base`, già nota a GitHub. */
-export function shaCopertina(voce: VoceCopertina): string | null {
-  return voce.dati ? shaDiGit(voce.dati) : (voce.base?.sha ?? null);
 }

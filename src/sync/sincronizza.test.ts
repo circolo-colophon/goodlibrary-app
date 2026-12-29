@@ -121,6 +121,30 @@ describe('due dispositivi', () => {
 });
 
 describe('cancellazioni', () => {
+  it('si annullano anche dopo l’invio, con la copertina mai scaricata', async () => {
+    const intero = modificaLibro(libro, { copertina: true }, 'anna');
+    const lettura = creaLettura({ libroId: libro.id, utente: 'anna', stato: 'letto', voto: 4 });
+    await telefono.archivio.salva('libri', intero);
+    await telefono.archivio.salva('letture', lettura);
+    await telefono.archivio.salvaCopertina(libro.id, jpeg(7));
+    for (const d of [telefono, amico, computer]) await d.sincronizza();
+    const prima = { ...finto.file };
+
+    // Il computer conosce solo lo SHA della copertina.
+    const tolto = await computer.archivio.cancellaLibro(libro.id, 'anna');
+    for (const d of [computer, amico]) await d.sincronizza();
+    expect(finto.file).not.toHaveProperty([`libri/${libro.id}.json`]);
+    expect(finto.file).not.toHaveProperty([`copertine/${libro.id}.jpg`]);
+    expect(await amico.titolo(libro.id)).toBeUndefined();
+
+    await computer.archivio.annullaCancellazione(tolto, 'anna');
+    for (const d of [computer, amico, telefono]) await d.sincronizza();
+    expect(finto.file).toEqual(prima);
+    expect(await amico.titolo(libro.id)).toBe(libro.titolo);
+    expect(await telefono.archivio.leggi('letture', lettura.id)).toEqual(lettura);
+    expect(await computer.conteggi()).toEqual({ daInviare: 0, conflitti: 0, soloQui: 0 });
+  });
+
   it('arrivano agli altri dispositivi, copertina compresa', async () => {
     await telefono.archivio.salvaCopertina(libro.id, jpeg(1));
     await condiviso();

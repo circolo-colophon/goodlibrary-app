@@ -1,3 +1,4 @@
+import { nelRamo, ripristinaCopertina, shaCopertina } from '../archivio/copertine';
 import {
   type Deposito,
   type Tabella,
@@ -23,7 +24,6 @@ import {
   fondi,
   lapide,
   pulita,
-  shaCopertina,
 } from './fondi';
 import type { VoceAlbero } from './github';
 import type { Azione, Modificato } from './messaggio';
@@ -533,17 +533,6 @@ async function tieniLibro(t: Tabelle, voce: Voce<Libro>): Promise<void> {
   const { conflitto: _, ...senza } = voce;
   await t.libri.scrivi({ ...senza, base: null, modificato: true, cancellato: false });
   await ripristinaCopertina(t, voce.id);
-}
-
-function nelRamo(voce: VoceCopertina): boolean {
-  return voce.base !== null && !voce.base.tolta;
-}
-
-async function ripristinaCopertina(t: Tabelle, id: string): Promise<void> {
-  const voce = await t.copertine.leggi(id);
-  if (!voce?.cancellato) return;
-  const modificato = !nelRamo(voce) || shaCopertina(voce) !== voce.base?.sha;
-  await t.copertine.scrivi({ ...voce, cancellato: false, modificato });
 }
 
 function prepara<T extends Tipo>(

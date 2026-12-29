@@ -84,6 +84,33 @@ describe('cancellazione di un libro', () => {
     expect((await archivio.leggi('utenti', 'anna'))?.copie).toEqual([]);
   });
 
+  it('si annulla per intero', async () => {
+    const prima = await archivio.leggiCopertina(libro.id);
+    const tolto = await archivio.cancellaLibro(libro.id, 'anna');
+    await expect(archivio.cancellaLibro(libro.id, 'anna')).rejects.toThrow('già stato cancellato');
+    await archivio.annullaCancellazione(tolto, 'anna');
+    expect(await archivio.leggi('libri', libro.id)).toEqual(libro);
+    expect(await archivio.leggi('letture', mia.id)).toEqual(mia);
+    expect((await archivio.leggi('utenti', 'anna'))?.copie).toEqual([libro.id]);
+    expect(await archivio.leggiCopertina(libro.id)).toEqual(prima);
+  });
+
+  it('annullandola prima dell’invio non resta nulla da inviare', async () => {
+    await sincronizza('libri', libro.id);
+    await sincronizza('letture', mia.id);
+    await archivio.annullaCancellazione(await archivio.cancellaLibro(libro.id, 'anna'), 'anna');
+    expect(await voceLibro()).toMatchObject({ modificato: false, cancellato: false });
+    expect((await archivio.voci('letture'))[0]).toMatchObject({ modificato: false });
+  });
+
+  it('senza un account si cancella solo ciò che nessuno ha letto', async () => {
+    await expect(archivio.cancellaLibro(libro.id, null)).rejects.toThrow(ErroreLibroInUso);
+    const altro = creaLibro({ titolo: 'Mare' }, null);
+    await archivio.salva('libri', altro);
+    await archivio.cancellaLibro(altro.id, null);
+    expect(await archivio.leggi('libri', altro.id)).toBeNull();
+  });
+
   it('è impedita se altri l’hanno letto o lo possiedono, e non tocca nulla', async () => {
     const prova = () => archivio.cancellaLibro(libro.id, 'anna');
     await archivio.salva('letture', sua);
