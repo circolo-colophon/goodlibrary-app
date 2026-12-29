@@ -30,6 +30,7 @@ const INSIEMI: Record<Tipo, string[]> = {
 
 /** Li scrive l'app a ogni modifica: seguono la versione più recente e non si chiedono mai. */
 const AUTOMATICI = ['schema', 'creatoDa', 'creatoIl', 'modificatoDa', 'modificatoIl'];
+const SULLA_COPERTINA = ['copertinaDa', 'copertinaDritta'];
 
 export function fondi<T extends Tipo>(
   tipo: T,
@@ -45,8 +46,8 @@ export function fondi<T extends Tipo>(
     if (INSIEMI[tipo].includes(campo)) dati[campo] = fondiInsieme(b[campo], l[campo], r[campo]);
     else if (stessoValore(l[campo], r[campo]) || invariato(b[campo], r[campo])) metti(campo, l);
     else if (invariato(b[campo], l[campo])) metti(campo, r);
-    // Chi ha messo la copertina non si chiede: si chiede quale delle due immagini tenere.
-    else if (tipo === 'libri' && campo === 'copertinaDa') metti(campo, piuRecente(l, r));
+    // Chi ha messo la copertina e se è dritta non si chiedono: si chiede quale delle due immagini tenere.
+    else if (tipo === 'libri' && SULLA_COPERTINA.includes(campo)) metti(campo, piuRecente(l, r));
     else conflitti.push({ campo, locale: l[campo], remoto: r[campo] });
   }
   fondiAutomatici(dati, l, r);

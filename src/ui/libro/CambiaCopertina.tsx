@@ -198,7 +198,8 @@ export function CambiaCopertina({
 
 /** Rimette la copertina di prima, con il nome di chi l'aveva messa. */
 async function rimetti(prima: Libro, immagine: Blob | null | 'precedente', login: string | null) {
-  const { copertina, copertinaDa } = prima;
-  const libro = modificaLibro(await attuale(prima.id), { copertina, copertinaDa }, login);
+  const { copertina, copertinaDa, copertinaDritta } = prima;
+  const campi = { copertina, copertinaDa, copertinaDritta };
+  const libro = modificaLibro(await attuale(prima.id), campi, login);
   await archivio.cambiaCopertina(libro, copertina ? immagine : null);
 }

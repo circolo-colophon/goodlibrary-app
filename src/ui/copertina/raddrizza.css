@@ -1,0 +1,71 @@
+/* Raddrizza le copertine: griglia con prima e dopo. */
+
+.confronti,
+.da-includere {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.confronti {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 1.5rem 1.25rem;
+}
+
+.confronti li {
+  min-width: 0;
+}
+
+.confronti p {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.confronto {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.75rem;
+  border-radius: var(--raggio-scheda);
+  background: var(--superficie);
+  color: var(--testo);
+}
+
+.confronto > span {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.confronto img,
+.confronto .vuota {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: contain;
+}
+
+.confronto .vuota {
+  border: 2px dashed var(--testo-tenue);
+  color: var(--testo-tenue);
+  font-size: 1.5rem;
+}
+
+.da-includere li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 0;
+}
+
+.da-includere span {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

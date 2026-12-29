@@ -12,6 +12,7 @@ import { PaginaLibro } from './pagine/PaginaLibro';
 import { ProvaLibreria } from './pagine/ProvaLibreria';
 import { ProvaOcr } from './pagine/ProvaOcr';
 import { ProvaSync } from './pagine/ProvaSync';
+import { Raddrizza } from './pagine/Raddrizza';
 import { Amici, Diario, NonTrovata, Statistiche } from './pagine/segnaposto';
 import { type Rotta, usePosizione } from './rotte';
 import { AggiungiUnLibro, Testata } from './Testata';
@@ -25,6 +26,7 @@ const PAGINE: Record<Exclude<Rotta, 'libro'>, { titolo: string; Pagina: Componen
   impostazioni: { titolo: 'Impostazioni', Pagina: Impostazioni },
   // Non compaiono nella navigazione: ci si arriva dall'indicatore e da Impostazioni.
   conflitti: { titolo: 'Da decidere', Pagina: Conflitti },
+  raddrizza: { titolo: 'Raddrizza le copertine', Pagina: Raddrizza },
   'prova-sync': { titolo: 'Prova sincronizzazione', Pagina: ProvaSync },
   'prova-ocr': { titolo: 'Prova OCR', Pagina: ProvaOcr },
   'prova-libreria': { titolo: 'Libreria', Pagina: ProvaLibreria },

@@ -136,7 +136,7 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - GitHub risponde `404`, non `403`, se il token non vede una repository privata.
 - Zod usa `new Function`, vietato dalla CSP: importa `z` da `dominio/zod.ts`, che lo disattiva, mai da `'zod'`.
 - Dexie tiene aperta una transazione tra un `await` e l'altro solo se la funzione passata è dichiarata `async`. Il deposito in memoria non mostra questo errore: ciò che tocca IndexedDB va provato anche in `e2e/`.
-- WebKit scrive un blocco EXIF nei JPEG prodotti dal canvas: passa sempre da `senzaMetadati`.
+- WebKit scrive un blocco EXIF nei JPEG prodotti dal canvas: passa sempre da `senzaMetadati`, anche per le foto finte dei test.
 - Playwright, in WebKit, non intercetta con `route` le richieste di una pagina con un service worker attivo: finirebbero al vero GitHub. Nei test di sincronizzazione i service worker sono bloccati.
 - Dentro una transazione dell'archivio non si può usare `crypto.subtle`, che è asincrono: gli SHA di git si calcolano con `dominio/sha.ts`.
 - La prima lettura OCR usa la foto originale, non il JPEG ridotto della bozza: leggere quello peggiora un po' i campi estratti.
@@ -146,6 +146,7 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - La CSP vieta gli script in linea e i font `data:`: per questo l'aspetto si legge in `public/aspetto.js` e Vite non incorpora i `.woff2`.
 - La soglia tra telefono e computer (900 px, `56.25em`) è scritta sia nel CSS sia in `useLargo()`: vanno cambiate insieme.
 - Per cambiare una copertina usa `archivio.cambiaCopertina` con `conCopertina`: scrive insieme immagine, `copertinaDa` e `modificatoIl`.
+- Per cambiarne molte insieme c'è `archivio.cambiaCopertine`. `giaDritta(libro)` dice se una copertina è già ritagliata sui bordi.
 - La ricerca dei bordi (`dominio/bordi.ts`) va usata sulle foto, non sulle copertine già ritagliate: lì scambia le cornici stampate per il bordo. Le soglie sono tarate sulle 20 foto di `samples/`.
 - Safari non dà il fuoco ai pulsanti con un clic: nei test e2e sul ritorno del fuoco apri con `press('Enter')`.
 - I colori dei dorsi stanno solo in locale (tabella `meta`) e si ricalcolano quando cambia `modificatoIl` del libro: chi cambia una copertina deve aggiornarlo.

@@ -68,6 +68,12 @@ export class GitHubFinto {
     return messaggi;
   }
 
+  /** I byte di un file del ramo, per i test sulle immagini. */
+  byte(percorso: string): Uint8Array | null {
+    const sha = this.#alberi.get(this.#commit.get(this.testa)?.albero ?? '')?.get(percorso);
+    return (sha && this.#blob.get(sha)) || null;
+  }
+
   /** Contenuto attuale del ramo: percorso e testo. */
   get file(): Record<string, string> {
     const albero = this.#alberi.get(this.#commit.get(this.testa)?.albero ?? '') ?? new Map();

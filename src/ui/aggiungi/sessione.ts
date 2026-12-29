@@ -466,7 +466,8 @@ export class Sessione {
       const copertina = immagini.copertina
         ? await preparaCopertina(immagini.copertina, bozza.ritocco ?? RITOCCO_INIZIALE)
         : null;
-      const libro = creaLibro({ ...valori, copertina: copertina !== null }, login);
+      const copertinaDritta = Boolean(copertina && bozza.ritocco?.angoli);
+      const libro = creaLibro({ ...valori, copertina: copertina !== null, copertinaDritta }, login);
       const secondi = bozza.iniziata && Math.round((Date.now() - bozza.iniziata) / 1000);
       const secondiFoto = bozza.tempoFoto === null ? null : Math.round(bozza.tempoFoto / 1000);
       const registro: VoceRegistro = {

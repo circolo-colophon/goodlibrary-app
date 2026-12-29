@@ -1,5 +1,5 @@
-import { comprimi } from '../../archivio/miniatura';
-import { LATO_RICERCA, trovaAngoli } from '../../dominio/bordi';
+import { comprimi, dimensioniMiniatura } from '../../archivio/miniatura';
+import { LATO_RICERCA, trovaBordi } from '../../dominio/bordi';
 import { correggi } from '../../dominio/luce';
 import { type Angoli, FOTO_INTERA, misure, raddrizza } from '../../dominio/prospettiva';
 import { apriFoto, contesto, inTela, libera } from '../../ocr/prepara';
@@ -19,23 +19,36 @@ export async function riduci(foto: Blob, lato: number): Promise<HTMLCanvasElemen
   return tela;
 }
 
-/** Dove sono gli angoli del libro, o `null` se non si capisce. */
-export async function cercaAngoli(foto: Blob): Promise<Angoli | null> {
+/** Dove sono gli angoli del libro e se ci si può fidare, o `null` se non si capisce. */
+export async function cercaBordi(
+  foto: Blob,
+): Promise<{ angoli: Angoli; affidabile: boolean } | null> {
   const tela = await riduci(foto, LATO_RICERCA);
   try {
-    return trovaAngoli(pixelDi(tela));
+    return trovaBordi(pixelDi(tela));
   } finally {
     libera(tela);
   }
 }
 
+export const cercaAngoli = async (foto: Blob): Promise<Angoli | null> =>
+  (await cercaBordi(foto))?.angoli ?? null;
+
+export const preparaCopertina = async (foto: Blob, ritocco: Ritocco): Promise<Blob> =>
+  (await ricavaCopertina(foto, ritocco)).jpeg;
+
 /** La copertina da conservare: dritta, corretta, al massimo 600 px e senza metadati. */
-export async function preparaCopertina(foto: Blob, ritocco: Ritocco): Promise<Blob> {
+export async function ricavaCopertina(
+  foto: Blob,
+  ritocco: Ritocco,
+): Promise<{ jpeg: Blob; larghezza: number }> {
   const sorgente = await riduci(foto, 2 * LATO);
   const tela = document.createElement('canvas');
   try {
     disegnaCopertina(sorgente, tela, ritocco, LATO);
-    return await comprimi(tela, tela.width, tela.height);
+    const { width, height } = tela;
+    const { larghezza } = dimensioniMiniatura(width, height);
+    return { jpeg: await comprimi(tela, width, height), larghezza };
   } finally {
     libera(sorgente);
     libera(tela);

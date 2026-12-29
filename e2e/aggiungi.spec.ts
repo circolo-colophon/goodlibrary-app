@@ -3,6 +3,7 @@ import type { TipoFoto } from '../src/estrazione/tipi';
 import { GitHubFinto } from '../src/sync/githubFinto';
 import type { CampoScheda } from '../src/ui/aggiungi/scheda';
 import { foto, motoreFinto, PAGINE } from './libroInventato';
+import { copertinaLocale, fotoStorta, guarda } from './libroStorto';
 import { collegaRete, entra, indicatore } from './rete';
 import { expect, type Sito, test } from './sito';
 
@@ -578,4 +579,51 @@ test('Impostazioni riassume ed esporta gli errori di lettura', async ({ page, si
       ],
     },
   ]);
+});
+
+test('di un libro nuovo si salva la copertina raddrizzata, non la foto intera', async ({
+  page,
+  context,
+  sito,
+}) => {
+  const finto = new GitHubFinto();
+  await collegaRete(context, finto);
+  await motoreFinto(page);
+  await entra(page, sito, finto.invita({ login: 'Anna' }));
+  await apri(page, sito);
+  const storta = await fotoStorta(page);
+  const intera = await guarda(page, storta);
+  expect(intera).toMatchObject({ dritta: false, exif: true });
+  const scelta = page.waitForEvent('filechooser');
+  await prossima(page, 'copertina').click();
+  const file = { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: storta };
+  await (await scelta).setFiles(file);
+  await expect(riquadro(page, 'copertina')).toContainText('Letta in');
+  await page.getByRole('button', { name: 'Continua' }).click();
+  await casella(page, /^Titolo( obbligatorio)?$/).fill('Il libro storto');
+  await page.getByRole('button', { name: 'Salva in libreria' }).click();
+  await expect(page.getByRole('heading', { name: /è in libreria$/ })).toBeVisible();
+
+  // Su GitHub.
+  const percorso = () =>
+    Object.keys(finto.file).find((nome) => nome.startsWith('copertine/')) ?? '';
+  await expect.poll(percorso, { timeout: 15_000 }).toContain('storto');
+  const remota = finto.byte(percorso()) ?? new Uint8Array();
+  const vista = await guarda(page, remota);
+  expect(vista).toMatchObject({ dritta: true, exif: false, altezza: 600 });
+  const libro = Object.entries(finto.file).find(([nome]) => nome.startsWith('libri/'))?.[1] ?? '';
+  expect(JSON.parse(libro)).toMatchObject({ copertinaDritta: true, copertinaDa: 'anna' });
+
+  // Su questo dispositivo, e nell'immagine che la Libreria mostra davvero.
+  const id = percorso().replace(/^copertine\/|\.jpg$/g, '');
+  const locale = (await copertinaLocale(page, id)) ?? new Uint8Array();
+  expect(Buffer.compare(locale, remota)).toBe(0);
+  await page.goto(`${sito.url}#/libri`);
+  const immagine = page.locator('.faccia img').first();
+  await expect(immagine).toBeVisible();
+  const mostrata = await immagine.evaluate((nodo) => {
+    const { naturalWidth: larghezza, naturalHeight: altezza } = nodo as HTMLImageElement;
+    return { larghezza, altezza };
+  });
+  expect(mostrata).toEqual({ larghezza: vista.larghezza, altezza: vista.altezza });
 });

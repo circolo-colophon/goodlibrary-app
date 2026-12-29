@@ -5,10 +5,14 @@ import type { Angoli, Immagine, Punto } from './prospettiva';
 /** Lato lungo consigliato per la foto da esaminare: di più non aiuta, e costa. */
 export const LATO_RICERCA = 320;
 
-interface Candidato {
+/** Quanto è credibile un quadrilatero, e se lo è abbastanza da usarlo senza guardarlo. */
+interface Giudizio {
+  voto: number;
+  affidabile: boolean;
+}
+interface Candidato extends Giudizio {
   /** In pixel, in senso orario dall'angolo in alto a sinistra. */
   punti: Punto[];
-  voto: number;
 }
 interface Contorni {
   x: Float32Array;
@@ -33,12 +37,18 @@ const RIENTRO = 0.992;
  * ritagliate, dove non c'è nulla da trovare, non si propone nulla.
  */
 const CERTEZZA = { netti: 0.8, minimo: 0.55, stacco: 0.08, area: 0.35 };
+/**
+ * Sopra questi, l'utente trova la copertina già scelta. Su 30 foto intere (le 20 di `samples/` e 10
+ * copertine salvate) passano 26 proposte, di cui una taglia un angolo; l'unica del tutto sbagliata
+ * resta fuori.
+ */
+const AFFIDABILE = { netti: 0.85, minimo: 0.7, voto: 1.7 };
 
 /**
  * Gli angoli del rettangolo in prospettiva che ha contorni netti su tutti i lati e che, appena
  * fuori, somiglia al tavolo. `null` se nessuno convince: allora li indica l'utente.
  */
-export function trovaAngoli(foto: Immagine): Angoli | null {
+export function trovaBordi(foto: Immagine): { angoli: Angoli; affidabile: boolean } | null {
   const { larghezza: w, altezza: h } = foto;
   if (w < 32 || h < 32) return null;
   const canali = sfoca(opponenti(foto), w, h);
@@ -57,8 +67,8 @@ export function trovaAngoli(foto: Immagine): Angoli | null {
         incrocio(sinistra, sotto, w, h),
       ];
       if (!plausibile(punti, w, h)) continue;
-      const voto = giudica(punti, bordi, estraneo, w, h);
-      if (voto !== null) candidati.push({ punti, voto });
+      const giudizio = giudica(punti, bordi, estraneo, w, h);
+      if (giudizio) candidati.push({ punti, ...giudizio });
     }
   }
   // Le rette trovate sono a passi di quasi un grado: le più promettenti si accostano ai contorni.
@@ -67,8 +77,8 @@ export function trovaAngoli(foto: Immagine): Angoli | null {
     let punti = candidato.punti;
     for (const raggio of [5, 3]) punti = accosta(punti, bordi, raggio, w, h);
     if (!plausibile(punti, w, h)) continue;
-    const voto = giudica(punti, bordi, estraneo, w, h);
-    if (voto !== null && voto > (migliore?.voto ?? 0)) migliore = { punti, voto };
+    const giudizio = giudica(punti, bordi, estraneo, w, h);
+    if (giudizio && giudizio.voto > (migliore?.voto ?? 0)) migliore = { punti, ...giudizio };
   }
   if (!migliore) return null;
   // Appena dentro il contorno: meglio perdere un filo di copertina che tenere un filo di tavolo.
@@ -79,8 +89,14 @@ export function trovaAngoli(foto: Immagine): Angoli | null {
     y: Math.min(1, Math.max(0, (cy + RIENTRO * (y - cy) + 0.5) / h)),
   }));
   if (!as || !ad || !bd || !bs) return null;
-  return { 'alto-sinistra': as, 'alto-destra': ad, 'basso-destra': bd, 'basso-sinistra': bs };
+  return {
+    angoli: { 'alto-sinistra': as, 'alto-destra': ad, 'basso-destra': bd, 'basso-sinistra': bs },
+    affidabile: migliore.affidabile,
+  };
 }
+
+/** Solo gli angoli, per quando il risultato lo guarda comunque l'utente. */
+export const trovaAngoli = (foto: Immagine): Angoli | null => trovaBordi(foto)?.angoli ?? null;
 
 /** Luminosità e due differenze di colore: un libro chiaro su legno chiaro si distingue dalla tinta. */
 function opponenti({ dati, larghezza: w, altezza: h }: Immagine): Float32Array[] {
@@ -345,14 +361,14 @@ function incontro([a, b]: readonly [Punto, Punto], [c, d]: readonly [Punto, Punt
   return { x: a.x + t * rx, y: a.y + t * ry };
 }
 
-/** Un voto al quadrilatero, o `null` se non è credibile che sia il contorno del libro. */
+/** Un giudizio sul quadrilatero, o `null` se non è credibile che sia il contorno del libro. */
 function giudica(
   punti: Punto[],
   bordi: Contorni,
   estraneo: Float32Array,
   w: number,
   h: number,
-): number | null {
+): Giudizio | null {
   const margine = Math.max(3, Math.round(Math.max(w, h) * 0.014));
   let netti = 0;
   let minimo = 1;
@@ -399,5 +415,7 @@ function giudica(
   const [a, b, c, d] = punti as [Punto, Punto, Punto, Punto];
   const area = Math.abs((c.x - a.x) * (d.y - b.y) - (d.x - b.x) * (c.y - a.y)) / 2 / (w * h);
   if (stacco < CERTEZZA.stacco || area < CERTEZZA.area) return null;
-  return netti + 0.5 * minimo + 0.7 * stacco + 0.5 * Math.sqrt(area);
+  const voto = netti + 0.5 * minimo + 0.7 * stacco + 0.5 * Math.sqrt(area);
+  const { netti: n, minimo: m, voto: v } = AFFIDABILE;
+  return { voto, affidabile: netti >= n && minimo >= m && voto >= v };
 }

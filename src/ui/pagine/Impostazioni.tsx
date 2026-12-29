@@ -26,6 +26,14 @@ export function Impostazioni() {
     <>
       <SceltaAspetto />
       <Collegamento />
+      <h2>Copertine</h2>
+      <p>
+        Ritaglia sui bordi del libro le copertine salvate quando l’app conservava ancora la foto
+        intera.
+      </p>
+      <a className="bottone secondario" href="#/raddrizza">
+        Raddrizza le copertine
+      </a>
       <ErroriLettura />
       <h2>Informazioni</h2>
       <dl className="dati">

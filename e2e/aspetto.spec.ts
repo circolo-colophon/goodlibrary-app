@@ -14,6 +14,7 @@ const PAGINE = [
   '#/statistiche',
   '#/impostazioni',
   '#/conflitti',
+  '#/raddrizza',
   '#/prova-sync',
 ];
 const MODI = [
@@ -42,6 +43,7 @@ async function vai(pagina: Page, rotta: string) {
   await expect(pagina.locator('h1')).toBeAttached();
   // Le letture dall'archivio e i colori arrivano poco dopo il titolo.
   await pagina.waitForTimeout(250);
+  await expect(pagina.getByText('Cerco i bordi…')).toHaveCount(0);
 }
 
 /** Testi con un contrasto minore di 4,5:1 sul primo sfondo pieno che hanno dietro. */
@@ -278,7 +280,13 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
   test(`${aspetto}: ciò che si tocca è alto almeno 44 px`, async ({ page, sito }) => {
     await page.addInitScript((a) => localStorage.setItem('aspetto', a), aspetto);
     await apriLibreria(page, sito, LIBRI);
-    for (const rotta of ['#/libri', '#/aggiungi', '#/impostazioni', PAGINE[1] ?? '']) {
+    for (const rotta of [
+      '#/libri',
+      '#/aggiungi',
+      '#/impostazioni',
+      '#/raddrizza',
+      PAGINE[1] ?? '',
+    ]) {
       await vai(page, rotta);
       if (rotta === PAGINE[1]) {
         await page.getByRole('button', { name: 'Modifica la lettura' }).click();

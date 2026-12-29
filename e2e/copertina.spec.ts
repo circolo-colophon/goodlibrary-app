@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { apriLibreria, LIBRI, type LibroFinto } from './libreriaInventata';
+import { copertinaLocale, fotoStorta, guarda } from './libroStorto';
 import { expect, test } from './sito';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
@@ -16,42 +17,6 @@ const proporzione = (pagina: Page) =>
     return tela.width / (tela.height || 1);
   });
 
-/** Un libro inventato, storto su un tavolo, con dentro la foto anche dei metadati EXIF. */
-async function foto(pagina: Page): Promise<Buffer> {
-  const base64 = await pagina.evaluate(() => {
-    const tela = document.createElement('canvas');
-    [tela.width, tela.height] = [900, 1200];
-    const disegno = tela.getContext('2d');
-    if (!disegno) throw new Error('canvas');
-    disegno.fillStyle = '#6b4226';
-    disegno.fillRect(0, 0, 900, 1200);
-    const forma = (colore: string, punti: [number, number][]) => {
-      disegno.fillStyle = colore;
-      disegno.beginPath();
-      for (const [x, y] of punti) disegno.lineTo(x, y);
-      disegno.fill();
-    };
-    // Visto di sbieco: in alto è più lontano.
-    forma('#e8e2d0', [
-      [230, 180],
-      [690, 180],
-      [750, 1020],
-      [170, 1020],
-    ]);
-    forma('#2457a6', [
-      [215, 400],
-      [705, 400],
-      [715, 540],
-      [205, 540],
-    ]);
-    return tela.toDataURL('image/jpeg', 0.92).split(',')[1] ?? '';
-  });
-  const jpeg = Buffer.from(base64, 'base64');
-  const exif = Buffer.from('Exif\0\0MM\0*\0\0\0\b\0\0\0\0\0\0SEGRETO', 'latin1');
-  const testata = Buffer.from([0xff, 0xe1, 0, exif.length + 2]);
-  return Buffer.concat([jpeg.subarray(0, 2), testata, exif, jpeg.subarray(2)]);
-}
-
 async function scegli(pagina: Page, buffer: Buffer) {
   const attesa = pagina.waitForEvent('filechooser');
   await pulsante(pagina, /^(Galleria|Scegli un’immagine): Copertina$/).click();
@@ -60,42 +25,21 @@ async function scegli(pagina: Page, buffer: Buffer) {
   await expect.poll(() => proporzione(pagina)).toBeGreaterThan(0);
 }
 
-/** Libro e immagine come stanno nell'archivio, con il colore al centro della fascia. */
-const salvata = (pagina: Page, id: string) =>
-  pagina.evaluate(async (id) => {
+/** Libro e immagine come stanno nell'archivio. */
+async function salvata(pagina: Page, id: string) {
+  const libro = await pagina.evaluate(async (id) => {
     const attendi = <T>(richiesta: IDBRequest<T>) =>
       new Promise<T>((f) => {
         richiesta.onsuccess = () => f(richiesta.result);
       });
     const db = await attendi(indexedDB.open('goodlibrary'));
-    const t = db.transaction(['libri', 'copertine']);
-    const libro = await attendi(t.objectStore('libri').get(id));
-    const voce = await attendi(t.objectStore('copertine').get(id));
+    const voce = await attendi(db.transaction('libri').objectStore('libri').get(id));
     db.close();
-    const byte: Uint8Array | null = voce && !voce.cancellato ? voce.dati : null;
-    if (!byte) return { libro: libro.dati, immagine: null };
-    const bitmap = await createImageBitmap(
-      new Blob([new Uint8Array(byte)], { type: 'image/jpeg' }),
-    );
-    const tela = document.createElement('canvas');
-    [tela.width, tela.height] = [bitmap.width, bitmap.height];
-    const disegno = tela.getContext('2d');
-    disegno?.drawImage(bitmap, 0, 0);
-    const colore = (x: number, y: number) => [
-      ...(disegno?.getImageData(x * tela.width, y * tela.height, 1, 1).data ?? []),
-    ];
-    const testo = new TextDecoder('latin1').decode(byte);
-    return {
-      libro: libro.dati,
-      immagine: {
-        larghezza: bitmap.width,
-        altezza: bitmap.height,
-        peso: byte.length,
-        exif: testo.includes('Exif') || testo.includes('SEGRETO'),
-        angoli: [colore(0.01, 0.01), colore(0.99, 0.01), colore(0.99, 0.99), colore(0.01, 0.99)],
-      },
-    };
+    return voce.dati;
   }, id);
+  const byte = await copertinaLocale(pagina, id);
+  return { libro, immagine: byte && (await guarda(pagina, byte)) };
+}
 
 test('da una foto storta si salva una copertina dritta, e si può annullare', async ({
   page,
@@ -105,20 +49,17 @@ test('da una foto storta si salva una copertina dritta, e si può annullare', as
   const prima = await salvata(page, FARO);
   await pulsante(page, 'Cambia immagine').click();
   await expect(page.getByText(/l’ha messa/)).toHaveCount(0);
-  await scegli(page, await foto(page));
+  await scegli(page, await fotoStorta(page));
   await expect(page.getByText('Non ho trovato i bordi')).toHaveCount(0);
   await pulsante(page, 'Salva la copertina').click();
   await expect(page.getByText('Copertina cambiata.')).toBeVisible();
 
   const dopo = await salvata(page, FARO);
-  expect(dopo.libro).toMatchObject({ copertina: true, copertinaDa: 'anna', modificatoDa: 'anna' });
+  expect(dopo.libro).toMatchObject({ copertina: true, copertinaDa: 'anna', copertinaDritta: true });
   expect(dopo.libro.modificatoIl).not.toBe(prima.libro.modificatoIl);
   expect(dopo.immagine).toMatchObject({ altezza: 600, exif: false });
   expect(dopo.immagine?.peso).toBeLessThan(100_000);
-  // Il tavolo è marrone scuro: negli angoli deve esserci la carta.
-  for (const [r = 0, , b = 0] of dopo.immagine?.angoli ?? []) {
-    expect(Math.min(r, b)).toBeGreaterThan(170);
-  }
+  expect(dopo.immagine?.dritta).toBe(true);
 
   await pulsante(page, /^Annulla: rimetti/).click();
   await expect(page.getByText('Copertina cambiata.')).toHaveCount(0);
@@ -134,7 +75,7 @@ test('gli angoli si spostano con il dito, sotto la lente, e con la tastiera', as
   await apriLibreria(page, sito, LIBRI, { rotta: `#/libri/${FARO}` });
   // Safari dà il fuoco ai pulsanti solo da tastiera: è lì che deve tornare alla chiusura.
   await pulsante(page, 'Cambia immagine').press('Enter');
-  await scegli(page, await foto(page));
+  await scegli(page, await fotoStorta(page));
   const angolo = pulsante(page, 'Angolo in basso a destra');
   const centro = async () => {
     const b = await angolo.boundingBox();
@@ -187,7 +128,7 @@ test('un’immagine incollata diventa la copertina, poi si toglie e torna il car
   const cartoncino = page.locator('.pagina-libro .cartoncino');
   await expect(cartoncino).toBeVisible();
   await pulsante(page, 'Aggiungi la copertina').click();
-  const base64 = (await foto(page)).toString('base64');
+  const base64 = (await fotoStorta(page)).toString('base64');
   await page.evaluate((contenuto) => {
     const byte = Uint8Array.from(atob(contenuto), (c) => c.charCodeAt(0));
     const dati = new DataTransfer();

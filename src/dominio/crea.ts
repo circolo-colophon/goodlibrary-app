@@ -19,6 +19,7 @@ export function creaLibro(
     schema: VERSIONE_SCHEMA,
     id: nuovoIdLibro(campi),
     copertinaDa: campi.copertina ? chi : null,
+    copertinaDritta: campi.copertina ? (campi.copertinaDritta ?? false) : null,
     creatoDa: chi,
     creatoIl: ora,
     modificatoDa: chi,
@@ -46,7 +47,7 @@ export function modificaLibro(
   });
 }
 
-/** Il libro dopo che `login` ha messo, sostituito o tolto l'immagine. */
+/** Il libro dopo che `login` ha messo, sostituito o tolto l'immagine, scegliendone i bordi. */
 export const conCopertina = (
   libro: Libro,
   presente: boolean,
@@ -55,7 +56,11 @@ export const conCopertina = (
 ): Libro =>
   modificaLibro(
     libro,
-    { copertina: presente, copertinaDa: presente && login ? normalizzaLogin(login) : null },
+    {
+      copertina: presente,
+      copertinaDa: presente && login ? normalizzaLogin(login) : null,
+      copertinaDritta: presente || null,
+    },
     login,
     quando,
   );
@@ -63,6 +68,10 @@ export const conCopertina = (
 /** Nei libri di prima non c'è scritto: allora di solito è di chi li ha aggiunti. */
 export const autoreCopertina = ({ copertina, copertinaDa, creatoDa }: Libro): string | null =>
   copertina ? (copertinaDa ?? creatoDa) : null;
+
+/** Nei libri salvati senza dirlo vale così: chi scriveva l'autore della copertina la ritagliava. */
+export const giaDritta = ({ copertinaDritta, copertinaDa }: Libro): boolean =>
+  copertinaDritta ?? copertinaDa !== null;
 
 /** Una rilettura è una nuova lettura, con un id proprio. */
 export function creaLettura(

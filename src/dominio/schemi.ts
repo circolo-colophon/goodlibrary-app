@@ -72,6 +72,8 @@ const libro = z.looseObject({
   copertina: z.boolean().default(false),
   /** Chi ha messo l'immagine: prima di sostituire quella di un altro si avvisa. */
   copertinaDa: login.nullable().default(null),
+  /** Ritagliata sui bordi del libro; `false` se è la foto intera, `null` se non si sa. */
+  copertinaDritta: z.boolean().nullable().default(null),
   creatoDa: login.nullable().default(null),
   creatoIl: momento,
   modificatoDa: login.nullable().default(null),

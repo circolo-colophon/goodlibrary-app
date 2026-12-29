@@ -28,6 +28,7 @@ export function EditorCopertina({
   conferma,
   girabile = false,
   usa,
+  escludi,
   chiudi,
 }: {
   foto: Blob;
@@ -36,6 +37,8 @@ export function EditorCopertina({
   /** Se nessun altro sa in che verso va la foto. */
   girabile?: boolean;
   usa: (ritocco: Ritocco) => void | Promise<void>;
+  /** Dove se ne sistemano molte insieme: lascia questa com'è. */
+  escludi?: () => void;
   chiudi: () => void;
 }) {
   const indirizzo = useBlob(foto);
@@ -190,6 +193,11 @@ export function EditorCopertina({
             <button type="button" className="secondario" onClick={() => void cerca()}>
               Cerca i bordi
             </button>
+            {escludi && (
+              <button type="button" className="secondario" onClick={escludi}>
+                Escludi
+              </button>
+            )}
             <button type="button" className="secondario" onClick={chiudi}>
               Annulla
             </button>

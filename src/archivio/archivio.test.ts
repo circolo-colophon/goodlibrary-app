@@ -5,10 +5,11 @@ import {
   creaLettura,
   creaLibro,
   creaUtente,
+  giaDritta,
   modificaLibro,
 } from '../dominio/crea';
 import { leggi } from '../dominio/formato';
-import type { Dati, Tipo } from '../dominio/schemi';
+import type { Dati, Libro, Tipo } from '../dominio/schemi';
 import { z } from '../dominio/zod';
 import { Archivio, ErroreLibroInUso, REGISTRO } from './archivio';
 import type { Voce } from './deposito';
@@ -108,6 +109,41 @@ describe('cambiare la copertina', () => {
     await expect(archivio.cambiaCopertina(con, new Blob([JPEG]))).rejects.toThrow('cancellato');
     expect(await leggi()).toBeNull();
     expect(await byte()).toBeNull();
+  });
+
+  it('più copertine si cambiano insieme, saltando quelle diverse da come si erano viste', async () => {
+    const altro = creaLibro({ titolo: 'Mare', copertina: true }, 'anna');
+    const terzo = creaLibro({ titolo: 'Vento', copertina: true }, 'anna');
+    const [vecchia, nuova] = [
+      new Blob([JPEG]),
+      new Blob([new Uint8Array(JPEG_PULITO.with(6, 6))], { type: 'image/jpeg' }),
+    ];
+    for (const l of [altro, terzo]) await archivio.salva('libri', l);
+    for (const l of [libro, altro]) await archivio.salvaCopertina(l.id, vecchia);
+    await archivio.salvaCopertina(terzo.id, nuova);
+    const cambi = [libro, altro, terzo].map(({ id }) => ({ id, da: vecchia, a: nuova }));
+    const dritta = (l: Libro) => conCopertina(l, true, 'anna');
+
+    const prima = await archivio.cambiaCopertine(cambi, dritta);
+    expect(prima.map(({ id }) => id)).toEqual([libro.id, altro.id]);
+    expect(prima[1]).toEqual(altro);
+    expect(await archivio.leggiCopertina(altro.id)).toEqual(nuova);
+    expect(await archivio.leggi('libri', altro.id)).toMatchObject({ copertinaDritta: true });
+    expect(await archivio.leggi('libri', terzo.id)).toEqual(terzo);
+
+    // Una sola immagine sbagliata e non cambia nulla, nemmeno le altre.
+    const indietro = { id: altro.id, da: nuova, a: vecchia };
+    const rotta = { id: libro.id, da: nuova, a: new Blob(['png']) };
+    await expect(archivio.cambiaCopertine([indietro, rotta], dritta)).rejects.toThrow('JPEG');
+    expect(await archivio.leggiCopertina(altro.id)).toEqual(nuova);
+  });
+
+  it('si sa quali copertine sono già dritte, anche nei libri di prima', () => {
+    expect(giaDritta(creaLibro({ titolo: 'A', copertina: true }, 'anna'))).toBe(false);
+    expect(giaDritta(conCopertina(libro, true, 'anna'))).toBe(true);
+    const vecchio = { ...libro, copertina: true, copertinaDritta: null, copertinaDa: null };
+    expect(giaDritta(vecchio)).toBe(false);
+    expect(giaDritta({ ...vecchio, copertinaDa: 'anna' })).toBe(true);
   });
 
   it('nei libri di prima l’autore della copertina è chi li ha aggiunti', () => {

@@ -46,6 +46,13 @@ export interface Nuovo {
   registro?: unknown;
 }
 
+/** Un'immagine da sostituire solo se è ancora quella che si è vista. */
+export interface CambioCopertina {
+  id: string;
+  da: Blob;
+  a: Blob;
+}
+
 /** Dove sta, tra le impostazioni, il registro degli errori di lettura. */
 export const REGISTRO = 'errori-lettura';
 
@@ -198,6 +205,34 @@ export class Archivio {
       if (jpeg === null) await segnaCancellata(t.copertine, valido.id);
       else if (jpeg === 'precedente') await ripristinaCopertina(t, valido.id);
       else await scriviCopertina(t, valido.id, jpeg);
+    });
+  }
+
+  /**
+   * Cambia più copertine tutte insieme, così partono con una sincronizzazione sola. Salta i libri
+   * cancellati e le copertine che nel frattempo sono cambiate. Restituisce i libri com'erano.
+   */
+  async cambiaCopertine(
+    cambi: CambioCopertina[],
+    aggiorna: (libro: Dati['libri']) => Dati['libri'],
+  ): Promise<Dati['libri'][]> {
+    const byte = async (immagine: Blob) =>
+      senzaMetadati(new Uint8Array(await immagine.arrayBuffer()));
+    const pronti: { id: string; da: Uint8Array; a: Uint8Array<ArrayBuffer> }[] = [];
+    for (const { id, da, a } of cambi) pronti.push({ id, da: await byte(da), a: await byte(a) });
+    return this.#deposito.transazione('scrittura', async (t) => {
+      const prima: Dati['libri'][] = [];
+      for (const { id, da, a } of pronti) {
+        const riga = await t.libri.leggi(id);
+        const immagine = await t.copertine.leggi(id);
+        if (!riga || riga.cancellato || !immagine?.dati || immagine.cancellato) continue;
+        if (!stessiByte(senzaMetadati(immagine.dati), da)) continue;
+        const libro = leggi('libri', riga.dati);
+        await scriviVoce(t, 'libri', daScrivere('libri', aggiorna(libro)));
+        await scriviCopertina(t, id, a);
+        prima.push(libro);
+      }
+      return prima;
     });
   }
 

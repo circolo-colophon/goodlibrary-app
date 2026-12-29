@@ -75,6 +75,7 @@ Su richiesta dell'utente (29/12/2026) prima di questa parte si anticipano dalla 
 - [x] La copertina è condivisa: se è stata messa da un amico, avvisare prima di sostituirla. La cronologia di git conserva la precedente.
 - [x] Togliere la copertina riporta al cartoncino.
 - [x] Ritoccare le copertine già salvate, partendo dall'immagine esistente.
+- [x] **Raddrizza le copertine**, da Impostazioni (chiesto dall'utente dopo la prova): cerca i bordi in tutte quelle salvate a foto intera, mostra prima e dopo, le salva insieme e si annulla.
 
 ### Parte C - Scheda, letture, amici, diario
 
@@ -115,7 +116,7 @@ Parte A
 - [x] Test e2e in Chromium e WebKit: cambio aspetto, filtri, scelta di un dorso con tocco e tastiera, scelta ricordata dopo la riapertura.
 - [x] Nessuna richiesta di rete verso terzi e nessuna violazione della CSP.
 - [x] Contrasto di almeno 4,5:1 verificato con uno strumento, in ogni aspetto e tema. Testo ingrandito al 200% senza perdite.
-- [ ] Con 2.000 libri finti lo scorrimento è fluido sul telefono dell'utente, in entrambi gli aspetti.
+- [x] Con 2.000 libri finti lo scorrimento è fluido sul telefono dell'utente, in entrambi gli aspetti.
 
 Parte B
 - [x] Test del raddrizzamento su un'immagine sintetica deformata: scarto massimo di 2 px sugli angoli.
@@ -137,7 +138,7 @@ Commenti alle recensioni, notifiche, Obiettivi, Atlante, ricerca automatica dell
 
 ### Parte A (29/12/2026)
 
-**Approvata dall'utente il 29/12/2026**, dopo la pubblicazione: lo Scaffale e i colori dei dorsi gli piacciono molto. Resta da sentire com'è andata la prova di fluidità con 2.000 libri sul telefono: finché non lo dice, quel criterio non è spuntato.
+**Approvata dall'utente il 29/12/2026**, dopo la pubblicazione: lo Scaffale e i colori dei dorsi gli piacciono molto. Lo scorrimento con 2.000 libri va bene sul suo telefono (confermato con la Parte B).
 
 **Scelte**
 - L'aspetto si legge da `public/aspetto.js`, caricato prima del resto: la CSP vieta gli script in linea.
@@ -158,7 +159,7 @@ Commenti alle recensioni, notifiche, Obiettivi, Atlante, ricerca automatica dell
 - La scheda del libro è essenziale e in sola lettura; Amici, Diario e Statistiche sono pagine segnaposto. Lo stato di un libro già inserito si cambia solo con "L'ho finito" o da `#/prova-sync`.
 
 **Problemi aperti**
-- Fluidità con 2.000 libri: misurata solo in Chromium con il processore rallentato 4 volte (95% dei fotogrammi entro 45 ms scorrendo veloce). Il giudizio vero spetta alla prova sul telefono.
+- Fluidità con 2.000 libri: misurata solo in Chromium con il processore rallentato 4 volte (95% dei fotogrammi entro 45 ms scorrendo veloce). Sul telefono dell'utente va bene.
 - La schermata di avvio dell'app installata è sempre chiara, anche con lo Scaffale: il manifest ammette un colore solo.
 
 ### Anticipi dalla Parte C (29/12/2026)
@@ -171,6 +172,8 @@ Commenti alle recensioni, notifiche, Obiettivi, Atlante, ricerca automatica dell
 - Difetto corretto: su iPhone i menu a tendina erano alti 25 px invece di 44.
 
 ### Parte B (29/12/2026)
+
+**Approvata dall'utente il 29/12/2026**, provata sul telefono. Mancavano solo le copertine salvate prima, ancora a foto intera: vedi "Raddrizza le copertine" qui sotto.
 
 **Misure**
 - **Angoli proposti giusti senza correzioni: 19 foto su 20** di `samples/`, giudicate a occhio sulle sovrapposizioni. In quella sbagliata il lato in basso taglia un angolo della copertina. Le soglie sono state scelte sulle stesse 20 foto, tutte sullo stesso tavolo: su altri sfondi il risultato può essere peggiore.
@@ -194,4 +197,12 @@ Commenti alle recensioni, notifiche, Obiettivi, Atlante, ricerca automatica dell
 - Ritoccare una copertina già corretta la corregge di nuovo, di poco. Con "Colori originali" si evita.
 - Una copertina salvata è al massimo 600 px: ritoccandola non si recupera nitidezza, conviene rifare la foto.
 
-**Da provare sul telefono**: fotocamera e "Incolla" in "Cambia immagine", trascinamento degli angoli con il dito, tempi.
+### Raddrizza le copertine (29/12/2026)
+
+- Pagina `#/raddrizza`, da Impostazioni. Provata in locale su una copia delle 10 copertine del ramo `prova`: 7 proposte già spuntate e tutte giuste, 1 dubbia (sbagliata, non spuntata), 2 senza bordi trovati, da indicare a mano. Sono libri chiari su un centrino o su un fondo confuso.
+- "Affidabile" è una soglia più severa di quella per proporre gli angoli. Sulle 30 foto intere disponibili passano 26 proposte, e una taglia un angolo.
+- Nuovo campo `copertinaDritta` nei libri: vero se si sono scelti i bordi, falso se si è salvata la foto intera. Dove manca vale `copertinaDa`: l'app che lo scriveva ritagliava già.
+- "Applica" scrive tutto in una transazione, quindi parte un commit solo. Oltre 30 copertine i commit diventano di più: è il limite di GitHub scelto nel piano 4.
+- Una copertina cambiata da un amico mentre si guarda la griglia non si tocca, e lo si dice. Lo stesso vale annullando.
+- "Annulla" resta finché l'app è aperta, anche se la modifica è già su GitHub.
+- Verificato il percorso di un libro nuovo: in Libreria e su GitHub arriva la copertina raddrizzata, con gli stessi byte. Il test e2e è stato provato anche rompendo apposta il salvataggio, e se ne accorge.
