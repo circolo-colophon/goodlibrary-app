@@ -1,8 +1,11 @@
-import { normalizza } from '../../src/ocr/foto';
+import { giraFoto, normalizza } from '../../src/ocr/foto';
 import { leggiFoto } from '../../src/ocr/leggi';
 import type { MotoreOcr } from '../../src/ocr/motore';
 import { creaPaddle, type ModelloPaddle } from '../../src/ocr/paddle';
-import { apriFoto } from '../../src/ocr/prepara';
+import { apriFoto, type Rotazione } from '../../src/ocr/prepara';
+import { cercaBordi, pixelDaFoto } from '../../src/ui/copertina/elabora';
+import { RITOCCO_INIZIALE } from '../../src/ui/copertina/ritocco';
+import { rifotografa, type Variante } from './rifotografa';
 
 /**
  * Una prova si descrive con una stringa, `paddle/v5-latin/1600/zone0.4`: modello, lato, ritocchi.
@@ -14,6 +17,13 @@ async function crea(prova: string): Promise<{ motore: MotoreOcr; resto: string[]
   const soglia = resto.find((parte) => parte.startsWith('zone'))?.slice(4);
   const motore = await creaPaddle(modello as ModelloPaddle, soglia ? Number(soglia) : undefined);
   return { motore, resto };
+}
+
+interface Preparata {
+  variante?: Variante;
+  /** È già solo il libro, senza tavolo intorno. */
+  ritagliata?: boolean;
+  rotazione?: Rotazione;
 }
 
 let attuale: { prova: string; motore: MotoreOcr; resto: string[]; avvio: number } | undefined;
@@ -28,10 +38,11 @@ const ocr = {
     attuale = { prova, ...creato, avvio: performance.now() - inizio };
     return attuale.avvio;
   },
-  async leggi(indirizzo: string) {
+  async leggi(indirizzo: string, variante?: Variante) {
     if (!attuale) throw new Error('Motore non avviato.');
     const [lato, ...ritocchi] = attuale.resto;
-    const originale = await (await fetch(indirizzo)).blob();
+    const scaricata = await (await fetch(indirizzo)).blob();
+    const originale = variante ? await rifotografa(scaricata, variante) : scaricata;
     const foto = await apriFoto(
       ritocchi.includes('bozza') ? (await normalizza(originale)).jpeg : originale,
     );
@@ -43,6 +54,16 @@ const ocr = {
       raddrizza: ritocchi.includes('raddrizza'),
     });
     return { ...letto, ms: Math.round(performance.now() - inizio) };
+  },
+  /** I pixel da cui si ricava l'impronta, e se si sono trovati i bordi del libro. */
+  async pixel(indirizzo: string, { variante, ritagliata = false, rotazione = 0 }: Preparata) {
+    const scaricata = await (await fetch(indirizzo)).blob();
+    const rifatta = variante ? await rifotografa(scaricata, variante) : scaricata;
+    // Come nell'app: prima si raddrizza il verso, che lo dice la lettura, poi si cercano i bordi.
+    const foto = rotazione ? (await giraFoto(rifatta, rotazione)).jpeg : rifatta;
+    const angoli = ritagliata ? null : ((await cercaBordi(foto))?.angoli ?? null);
+    const { dati } = await pixelDaFoto(foto, { ...RITOCCO_INIZIALE, angoli });
+    return { bordi: angoli !== null, rgba: btoa(String.fromCharCode(...dati)) };
   },
 };
 

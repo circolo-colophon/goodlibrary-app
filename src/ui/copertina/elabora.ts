@@ -1,7 +1,14 @@
 import { comprimi, dimensioniMiniatura } from '../../archivio/miniatura';
 import { LATO_RICERCA, trovaBordi } from '../../dominio/bordi';
+import { ALTA, improntaDi, impronteDi, LARGA } from '../../dominio/impronta';
 import { correggi } from '../../dominio/luce';
-import { type Angoli, FOTO_INTERA, misure, raddrizza } from '../../dominio/prospettiva';
+import {
+  type Angoli,
+  FOTO_INTERA,
+  type Immagine,
+  misure,
+  raddrizza,
+} from '../../dominio/prospettiva';
 import { apriFoto, contesto, inTela, libera } from '../../ocr/prepara';
 import type { Ritocco } from './ritocco';
 
@@ -53,6 +60,52 @@ export async function ricavaCopertina(
     libera(sorgente);
     libera(tela);
   }
+}
+
+/** Quanto basta per un'impronta: di più rallenta e non cambia nulla. */
+const LATO_IMPRONTA = 480;
+
+/** La copertina di una foto appena fatta, nelle misure delle impronte. */
+export async function pixelDaFoto(foto: Blob, ritocco: Ritocco): Promise<Immagine> {
+  const sorgente = await riduci(foto, 2 * LATO_IMPRONTA);
+  const tela = document.createElement('canvas');
+  try {
+    disegnaCopertina(sorgente, tela, ritocco, LATO_IMPRONTA);
+    return rimpicciolisci(tela);
+  } finally {
+    libera(sorgente);
+    libera(tela);
+  }
+}
+
+/** Le impronte di una foto appena fatta. Senza i bordi del libro si cerca dentro tutta la foto. */
+export async function impronteDaFoto(foto: Blob, ritocco: Ritocco): Promise<Int8Array[]> {
+  return impronteDi(await pixelDaFoto(foto, ritocco), ritocco.angoli !== null);
+}
+
+/** L'impronta di una copertina già salvata; `dritta` se è già ritagliata sui bordi del libro. */
+export async function improntaSalvata(copertina: Blob, dritta: boolean): Promise<Int8Array> {
+  const bordi = dritta ? null : await cercaBordi(copertina);
+  const angoli = bordi?.affidabile ? bordi.angoli : null;
+  // I colori sono già stati corretti quando si è salvata.
+  return improntaDi(await pixelDaFoto(copertina, { angoli, coloriOriginali: dritta }));
+}
+
+/** A metà per volta: in un colpo solo Safari salterebbe dei pixel. */
+function rimpicciolisci(tela: HTMLCanvasElement): Immagine {
+  let attuale = tela;
+  for (const volte of [4, 2, 1]) {
+    const piccola = document.createElement('canvas');
+    [piccola.width, piccola.height] = [LARGA * volte, ALTA * volte];
+    const disegno = contesto(piccola);
+    disegno.imageSmoothingQuality = 'high';
+    disegno.drawImage(attuale, 0, 0, piccola.width, piccola.height);
+    if (attuale !== tela) libera(attuale);
+    attuale = piccola;
+  }
+  const immagine = pixelDi(attuale);
+  libera(attuale);
+  return immagine;
 }
 
 /** Disegna su `tela`, che prende le proporzioni vere del libro. */
