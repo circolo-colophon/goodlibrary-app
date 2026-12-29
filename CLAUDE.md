@@ -81,8 +81,9 @@ library/
     sync/              client GitHub e fusione
     ui/                componenti e pagine
       aggiungi/        libro dalle foto: `sessione.ts` (bozza e letture), `scheda.ts` (campi, codice puro)
+      copertina/       editor degli angoli, anteprima; `elabora.ts` va dalla foto alla copertina da salvare
       libreria/        Vetrina, Scaffale, copertine e colori dei dorsi
-      libro/           moduli della scheda di un libro: dati, lettura, cancellazione
+      libro/           moduli della scheda di un libro: dati, lettura, copertina, cancellazione
       stile/           caratteri, variabili CSS dei due aspetti, regole comuni
 ```
 
@@ -144,6 +145,9 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - I test di sincronizzazione usano `sync/githubFinto.ts`. Per cercare più a fondo: `VITE_DAL=1000 VITE_SEMI=2000 npx vitest run casuale`.
 - La CSP vieta gli script in linea e i font `data:`: per questo l'aspetto si legge in `public/aspetto.js` e Vite non incorpora i `.woff2`.
 - La soglia tra telefono e computer (900 px, `56.25em`) è scritta sia nel CSS sia in `useLargo()`: vanno cambiate insieme.
+- Per cambiare una copertina usa `archivio.cambiaCopertina` con `conCopertina`: scrive insieme immagine, `copertinaDa` e `modificatoIl`.
+- La ricerca dei bordi (`dominio/bordi.ts`) va usata sulle foto, non sulle copertine già ritagliate: lì scambia le cornici stampate per il bordo. Le soglie sono tarate sulle 20 foto di `samples/`.
+- Safari non dà il fuoco ai pulsanti con un clic: nei test e2e sul ritorno del fuoco apri con `press('Enter')`.
 - I colori dei dorsi stanno solo in locale (tabella `meta`) e si ricalcolano quando cambia `modificatoIl` del libro: chi cambia una copertina deve aggiornarlo.
 - `#/prova-libreria` mostra 2.000 libri inventati, solo in memoria: serve a provare la fluidità senza toccare l'archivio.
 - Griglia e mensole disegnano solo ciò che è vicino allo schermo: nei test e2e che contano i libri serve uno schermo alto.

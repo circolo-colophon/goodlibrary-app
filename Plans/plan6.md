@@ -67,14 +67,14 @@ Il lavoro è diviso in tre parti. **Alla fine di ogni parte fermarsi, chiedere l
 
 Su richiesta dell'utente (29/12/2026) prima di questa parte si anticipano dalla Parte C la modifica dei dati del libro, la cancellazione e la modifica della propria lettura, con commit e push separati.
 
-- [ ] **Raddrizzamento**: dai quattro angoli della copertina si ricostruisce la vista frontale con un'omografia su canvas. Codice nostro, poche decine di righe, funzione pura con test.
-- [ ] Il programma propone gli angoli da solo; l'utente li trascina se sbagliano, con una lente d'ingrandimento sotto il dito. Se non li trova, parte da un rettangolo leggermente rientrato.
-- [ ] Correzione leggera di luce e dominante gialla, con un interruttore "Colori originali". Non deve cambiare il colore vero di una copertina tutta colorata.
-- [ ] Risultato in proporzione reale del libro, non forzato a 2:3: è la griglia a gestire le differenze.
-- [ ] **Cambia immagine**, dalla scheda di ogni libro: rifai la foto, carica un file dalla galleria o incollalo dagli appunti. Stesso ritaglio e stessi limiti del piano 3 (600 px, circa 100 kB, niente EXIF).
-- [ ] La copertina è condivisa: se è stata messa da un amico, avvisare prima di sostituirla. La cronologia di git conserva la precedente.
-- [ ] Togliere la copertina riporta al cartoncino.
-- [ ] Ritoccare le copertine già salvate, partendo dall'immagine esistente.
+- [x] **Raddrizzamento**: dai quattro angoli della copertina si ricostruisce la vista frontale con un'omografia su canvas. Codice nostro, poche decine di righe, funzione pura con test.
+- [x] Il programma propone gli angoli da solo; l'utente li trascina se sbagliano, con una lente d'ingrandimento sotto il dito. Se non li trova, parte da un rettangolo leggermente rientrato.
+- [x] Correzione leggera di luce e dominante gialla, con un interruttore "Colori originali". Non deve cambiare il colore vero di una copertina tutta colorata.
+- [x] Risultato in proporzione reale del libro, non forzato a 2:3: è la griglia a gestire le differenze.
+- [x] **Cambia immagine**, dalla scheda di ogni libro: rifai la foto, carica un file dalla galleria o incollalo dagli appunti. Stesso ritaglio e stessi limiti del piano 3 (600 px, circa 100 kB, niente EXIF).
+- [x] La copertina è condivisa: se è stata messa da un amico, avvisare prima di sostituirla. La cronologia di git conserva la precedente.
+- [x] Togliere la copertina riporta al cartoncino.
+- [x] Ritoccare le copertine già salvate, partendo dall'immagine esistente.
 
 ### Parte C - Scheda, letture, amici, diario
 
@@ -118,10 +118,10 @@ Parte A
 - [ ] Con 2.000 libri finti lo scorrimento è fluido sul telefono dell'utente, in entrambi gli aspetti.
 
 Parte B
-- [ ] Test del raddrizzamento su un'immagine sintetica deformata: scarto massimo di 2 px sugli angoli.
-- [ ] Sulle foto di copertina di `samples/`: in quante gli angoli proposti vanno bene senza correzioni. Riportare il numero, senza soglia.
-- [ ] Una copertina uniforme molto colorata non perde il suo colore.
-- [ ] Nessun EXIF nelle immagini salvate.
+- [x] Test del raddrizzamento su un'immagine sintetica deformata: scarto massimo di 2 px sugli angoli.
+- [x] Sulle foto di copertina di `samples/`: in quante gli angoli proposti vanno bene senza correzioni. Riportare il numero, senza soglia. _(19 su 20)_
+- [x] Una copertina uniforme molto colorata non perde il suo colore.
+- [x] Nessun EXIF nelle immagini salvate.
 
 Parte C
 - [ ] Test e2e: aggiungo, inizio, finisco, voto, recensisco; il risultato è corretto su un secondo dispositivo simulato.
@@ -169,3 +169,29 @@ Commenti alle recensioni, notifiche, Obiettivi, Atlante, ricerca automatica dell
 - La data di oggi si propone passando a "In lettura", e a "Letto" o "Abbandonato" solo da una lettura in corso: per un libro letto anni fa sarebbe quasi sempre sbagliata. C'è comunque il pulsante "Oggi".
 - Riportando una lettura a "Da leggere" le sue date si tolgono; recensione ed etichette restano.
 - Difetto corretto: su iPhone i menu a tendina erano alti 25 px invece di 44.
+
+### Parte B (29/12/2026)
+
+**Misure**
+- **Angoli proposti giusti senza correzioni: 19 foto su 20** di `samples/`, giudicate a occhio sulle sovrapposizioni. In quella sbagliata il lato in basso taglia un angolo della copertina. Le soglie sono state scelte sulle stesse 20 foto, tutte sullo stesso tavolo: su altri sfondi il risultato può essere peggiore.
+- Raddrizzamento: scarto sotto i 2 px sull'immagine sintetica.
+- Proporzioni ricavate, confrontate con quelle delle copertine ufficiali di 14 libri: 13 entro il 3% circa, una al 6%.
+- Tempi sul computer: circa 0,1 s per cercare i bordi e 0,15 s per preparare la copertina. Sul telefono non misurati.
+
+**Scelte**
+- La proporzione vera si ricava dalla prospettiva supponendo la focale tipica di un telefono: un errore sulla focale pesa poco, stimarla dalla foto sarebbe instabile.
+- La correzione dei colori usa come riferimento i punti chiari quasi senza colore. Se non ce ne sono, la tinta non si tocca. È parziale: la carta color crema resta crema.
+- In Aggiungi i bordi si cercano appena si sceglie la foto, e la copertina mostrata è già quella che si salverà. Se non si trovano si salva la foto intera, e lo si dice.
+- L'editor è uno solo, per Aggiungi, "Cambia immagine" e ritocco. Il ritaglio rettangolare resta per le altre pagine, dove serve a togliere quella accanto.
+- Ritoccando si parte dall'immagine intera, con il pulsante "Cerca i bordi": su una copertina già pulita la ricerca può scambiare una cornice stampata per il bordo (succede in 6 casi su 20). Vale anche per le immagini già pulite prese dalla galleria: c'è "Foto intera".
+- Nuovo campo `copertinaDa` nei libri: chi ha messo l'immagine. Nei libri di prima manca, e vale chi li ha aggiunti. Nella fusione segue la modifica più recente e non chiede mai nulla.
+- "Annulla" dopo aver cambiato, aggiunto o tolto la copertina, finché si resta sulla scheda. Se quella di prima sta solo su GitHub e non c'è rete, dopo una sostituzione non si può annullare: resta nella cronologia di git.
+- In griglia i libri vicini a 2:3 riempiono la casella; gli altri si vedono interi, sul proprio colore. Nella scheda la copertina ha la sua forma vera.
+- Difetto corretto: chiudendo una finestra con la tastiera il fuoco andava perso.
+
+**Limiti**
+- Le ombre del telefono e i riflessi restano: toglierli cambierebbe anche i disegni.
+- Ritoccare una copertina già corretta la corregge di nuovo, di poco. Con "Colori originali" si evita.
+- Una copertina salvata è al massimo 600 px: ritoccandola non si recupera nitidezza, conviene rifare la foto.
+
+**Da provare sul telefono**: fotocamera e "Incolla" in "Cambia immagine", trascinamento degli angoli con il dito, tempi.

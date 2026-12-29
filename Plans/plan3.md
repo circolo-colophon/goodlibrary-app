@@ -39,6 +39,7 @@ Definire una volta per tutte come sono fatti libri e letture, e conservarli nel 
   "generi": ["Romanzo"], // facoltativo, compilato a mano
   "operaId": null, // collega edizioni diverse della stessa opera
   "copertina": true, // esiste copertine/<id>.jpg
+  "copertinaDa": "anna", // chi ha messo l'immagine; null nei libri di prima (piano 6)
   "creatoDa": "login",
   "creatoIl": "2026-12-28T19:10:00Z",
   "modificatoDa": "login",
