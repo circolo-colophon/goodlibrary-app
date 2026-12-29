@@ -1,3 +1,4 @@
+import { giorniA } from '../dominio/date';
 import type { StatoServizio } from '../sync/servizio';
 import { useSync } from './dati';
 
@@ -11,9 +12,12 @@ export function IndicatoreSync() {
   );
 }
 
+/** Quanti giorni prima della scadenza si avvisa chi amministra. */
+export const PREAVVISO = 30;
+
 type Tono = 'neutro' | 'attesa' | 'attenzione';
 
-export function descrivi({ fase, conteggi, errore, avanzamento }: StatoServizio): {
+export function descrivi({ fase, conteggi, errore, avanzamento, chiave }: StatoServizio): {
   testo: string;
   tono: Tono;
   meta: string;
@@ -29,16 +33,19 @@ export function descrivi({ fase, conteggi, errore, avanzamento }: StatoServizio)
   }
   if (fase === 'in-corso') {
     const quanto = avanzamento ? ` ${avanzamento.fatti} di ${avanzamento.totali}` : '';
-    return { testo: `Sincronizzo…${quanto}`, tono: 'neutro', meta };
+    return { testo: `Aggiorno…${quanto}`, tono: 'neutro', meta };
   }
   if (errore?.motivo === 'rete') {
     return { testo: daInviare ? `Senza rete, ${attesa}` : 'Senza rete', tono: 'attesa', meta };
   }
-  if (errore) return { testo: 'Errore di sincronizzazione', tono: 'attenzione', meta };
+  if (errore) return { testo: 'Non riesco ad aggiornare', tono: 'attenzione', meta };
   if (conflitti) {
     const testo = conflitti === 1 ? '1 scelta da fare' : `${conflitti} scelte da fare`;
     return { testo, tono: 'attenzione', meta: '#/conflitti' };
   }
   if (daInviare) return { testo: attesa, tono: 'attesa', meta };
+  if (chiave && giorniA(chiave.scadenza) <= PREAVVISO) {
+    return { testo: 'Chiave da rinnovare', tono: 'attesa', meta: '#/inviti' };
+  }
   return { testo: 'Aggiornato', tono: 'neutro', meta };
 }

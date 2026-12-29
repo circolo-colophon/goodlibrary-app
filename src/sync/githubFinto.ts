@@ -32,6 +32,8 @@ export class GitHubFinto {
   readonly richieste: string[] = [];
   /** Tutto ciò che è passato fuori dall'intestazione del token: indirizzi e corpi. */
   readonly traffico: string[] = [];
+  /** L'autore indicato in ogni commit creato, `null` se lo ha scelto GitHub. */
+  readonly firme: ({ name: string; email: string } | null)[] = [];
   privata = true;
   troncato = false;
   /** Se restituisce una risposta, GitHub dà quella senza eseguire la richiesta. */
@@ -45,9 +47,9 @@ export class GitHubFinto {
     this.rami.set(CONFIG.ramoDati, primo);
   }
 
-  /** Aggiunge una persona e restituisce il suo token. */
-  invita(persona: Persona): string {
-    const token = `github_pat_${persona.login}_${'x'.repeat(24)}`;
+  /** Aggiunge una persona e restituisce il suo token. `segno` serve ad averne più di uno. */
+  invita(persona: Persona, segno = 'x'): string {
+    const token = `github_pat_${persona.login.replaceAll('-', '_')}_${segno.repeat(24)}`;
     this.persone.set(token, persona);
     return token;
   }
@@ -216,7 +218,11 @@ export class GitHubFinto {
           return errore(422, 'Tree SHA does not exist');
         }
         const messaggio = String(corpo.message);
-        const sha = this.#nuovoCommit({ albero, genitori, messaggio, autore });
+        // Chi entra con un invito usa il token dell'account di servizio, ma firma con il suo nome.
+        const firma = corpo.author as { name: string; email: string } | undefined;
+        const chi = firma ? firma.email.replace(/@.*/, '') : autore;
+        const sha = this.#nuovoCommit({ albero, genitori, messaggio, autore: chi });
+        this.firme.push(firma ?? null);
         return risposta(201, { sha, tree: { sha: albero } });
       }
       case 'PATCH /git/refs': {

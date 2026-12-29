@@ -4,7 +4,8 @@ import { FILE_SCHEMA, leggiFile } from '../dominio/percorsi';
 import { VERSIONE_SCHEMA } from '../dominio/schemi';
 import { shaDiGit } from '../dominio/sha';
 import { z } from '../dominio/zod';
-import { type Cambio, ErroreSync, type GitHub, RamoSuperato } from './github';
+import { FILE_CIRCOLO, leggiCircolo } from './circolo';
+import { type Autore, type Cambio, ErroreSync, type GitHub, RamoSuperato } from './github';
 import { type FileRemoto, type Locale, type Modifica, riconosci, type StatoSync } from './locale';
 import { messaggio } from './messaggio';
 
@@ -32,6 +33,8 @@ export interface Lavoro {
   locale: Locale;
   /** Nome con cui creare il proprio profilo, se manca. */
   nome: string;
+  /** Chi firma i commit, se il token non è suo. */
+  autore?: Autore | null;
   avanzamento?: (stato: Avanzamento) => void;
   attendi?: (ms: number) => Promise<void>;
 }
@@ -46,7 +49,8 @@ export async function sincronizza(lavoro: Lavoro): Promise<void> {
     let stato = await locale.stato();
     if (stato && stato.ramo !== CONFIG.ramoDati) throw new ErroreSync('altro-ramo');
 
-    const nuovo = stato?.commit !== testa || stato.schema !== VERSIONE_SCHEMA;
+    const nuovo =
+      stato?.commit !== testa || stato.schema !== VERSIONE_SCHEMA || stato.circolo === undefined;
     if (nuovo) {
       await github.controllaRepository();
       stato = await ricevi(lavoro, testa);
@@ -59,7 +63,7 @@ export async function sincronizza(lavoro: Lavoro): Promise<void> {
     // Mai inviare dati personali senza aver appena visto che la repository è privata.
     if (!nuovo) await github.controllaRepository();
     try {
-      await invia(github, locale, stato, modifiche);
+      await invia(lavoro, stato, modifiche);
       return;
     } catch (errore) {
       if (!(errore instanceof RamoSuperato)) throw errore;
@@ -91,7 +95,20 @@ async function ricevi(lavoro: Lavoro, testa: string): Promise<StatoSync> {
     await controllaVersione(github, schema.sha);
   }
 
+  const suo = albero.find(({ path }) => path === FILE_CIRCOLO);
+  const noto = (await locale.stato())?.circolo;
   const { file, scarti } = riconosci(albero);
+  let circolo: StatoSync['circolo'] = null;
+  if (suo && noto?.sha === suo.sha) circolo = noto;
+  else if (suo) {
+    const testo = new TextDecoder().decode(await github.blob(suo.sha));
+    try {
+      circolo = { sha: suo.sha, dati: leggiCircolo(testo) };
+    } catch {
+      // Riguarda la chiave comune, non i libri: quelli si sincronizzano lo stesso.
+      scarti.push({ percorso: FILE_CIRCOLO, motivo: 'Questa versione dell’app non sa leggerlo.' });
+    }
+  }
   const daScaricare = await locale.daScaricare(file);
   let fatti = 0;
   const totali = daScaricare.length;
@@ -110,6 +127,7 @@ async function ricevi(lavoro: Lavoro, testa: string): Promise<StatoSync> {
     schema: VERSIONE_SCHEMA,
     conSchema: schema !== undefined,
     scarti,
+    circolo,
   };
   await locale.concludiRicezione(file, stato);
   return stato;
@@ -160,8 +178,7 @@ function limita(modifiche: Modifica[]): Modifica[] {
 }
 
 async function invia(
-  github: GitHub,
-  locale: Locale,
+  { github, locale, autore = null }: Lavoro,
   stato: StatoSync,
   modifiche: Modifica[],
 ): Promise<void> {
@@ -188,7 +205,7 @@ async function invia(
     return;
   }
   const testo = messaggio(modifiche.map(({ descrizione }) => descrizione));
-  const commit = await github.creaCommit(testo, albero, stato.commit);
+  const commit = await github.creaCommit(testo, albero, stato.commit, autore);
   await locale.annotaInvio({ commit, voci });
   await github.spostaRamo(commit);
   await locale.segnaInviate(voci, { ...stato, commit, albero, conSchema: true });

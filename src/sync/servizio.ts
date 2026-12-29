@@ -4,7 +4,25 @@ import { ACCESSO, ULTIMO_LOGIN } from '../archivio/identita';
 import { istante } from '../dominio/date';
 import { normalizzaLogin } from '../dominio/id';
 import { z } from '../dominio/zod';
-import { ErroreSync, GitHub, type MotivoSync, type Opzioni } from './github';
+import { type Chiave, chiaveDelCircolo, cifra, impronta, segui } from './chiave';
+import {
+  type Circolo,
+  type Decisione,
+  guardaCircolo,
+  nuovaPersona,
+  type Situazione,
+  scriviCircolo,
+} from './circolo';
+import {
+  type Autore,
+  ErroreSync,
+  GitHub,
+  type MotivoSync,
+  type Opzioni,
+  type Tramite,
+  testoErrore,
+} from './github';
+import { type Invito, NOME_MASSIMO, scriviInvito } from './invito';
 import {
   type ConflittoAperto,
   type Conteggi,
@@ -15,8 +33,28 @@ import {
 } from './locale';
 import { type Avanzamento, sincronizza } from './sincronizza';
 
-const accesso = z.object({ token: z.string(), login: z.string(), nome: z.string() });
+const accesso = z.object({
+  token: z.string(),
+  login: z.string(),
+  nome: z.string(),
+  /** Con un invito il token è la chiave del circolo, e chi si è lo dice l'invito. */
+  tramite: z.enum(['token', 'invito']).default('token'),
+});
 type Accesso = z.infer<typeof accesso>;
+
+/** Riga di `meta` con la chiave del circolo: solo sui dispositivi di chi amministra. */
+const CHIAVE = 'chiave-circolo';
+/** Riga di `meta` con il nome casuale di questo dispositivo. */
+const DISPOSITIVO = 'dispositivo';
+
+/** Il nome visibile può essere più lungo di quanto un invito ammette. */
+const invito = (token: string, id: string, nome: string): string =>
+  scriviInvito({ token, id, nome: nome.trim().slice(0, NOME_MASSIMO).trim() || id });
+
+const conservata = chiaveDelCircolo.extend({
+  /** Dopo un cambio la chiave di prima va eliminata a mano, dall'account di servizio. */
+  daEliminare: z.boolean().default(false),
+});
 
 const DOPO_UNA_MODIFICA = 3_000;
 /** Mentre si scrive una recensione ogni pausa farebbe un commit: si aspetta una pausa lunga. */
@@ -33,6 +71,11 @@ export interface StatoServizio {
   login: string | null;
   /** Di chi è la libreria di questo dispositivo: resta anche scollegandosi. */
   io: string | null;
+  tramite: Tramite | null;
+  /** La chiave comune e chi è uscito; `null` se nessuno ha mai preparato gli inviti. */
+  circolo: Circolo | null;
+  /** Di chi amministra, mai con la chiave stessa; `null` se su questo dispositivo non c'è. */
+  chiave: { scadenza: string; daEliminare: boolean } | null;
   conteggi: Conteggi;
   errore: { motivo: MotivoSync | 'interno'; testo: string } | null;
   avanzamento: Avanzamento | null;
@@ -45,6 +88,9 @@ const INIZIALE: StatoServizio = {
   fase: 'avvio',
   login: null,
   io: null,
+  tramite: null,
+  circolo: null,
+  chiave: null,
   conteggi: { daInviare: 0, conflitti: 0, soloQui: 0 },
   errore: null,
   avanzamento: null,
@@ -91,8 +137,9 @@ export class Servizio {
   async #aggiorna(): Promise<void> {
     this.#accesso = await this.#archivio.leggiMeta(ACCESSO, accesso);
     const locale = this.#locale();
-    const [io, conteggi, sync, ultima] = await Promise.all([
+    const [io, chiave, conteggi, sync, ultima] = await Promise.all([
       this.#archivio.chiUsa(),
+      this.#archivio.leggiMeta(CHIAVE, conservata),
       locale?.conteggi() ?? INIZIALE.conteggi,
       locale?.stato() ?? null,
       this.#archivio.leggiMeta('ultima-sync', z.string()),
@@ -100,7 +147,18 @@ export class Servizio {
     const fase = this.#inCorso ? 'in-corso' : this.#accesso ? 'fermo' : 'scollegato';
     const login = this.#accesso?.login ?? null;
     const errore = login ? this.#stato.errore : null;
-    this.#cambia({ fase, login, io, conteggi, scarti: sync?.scarti ?? [], ultima, errore });
+    this.#cambia({
+      fase,
+      login,
+      io,
+      tramite: this.#accesso?.tramite ?? null,
+      circolo: sync?.circolo?.dati ?? null,
+      chiave: chiave && { scadenza: chiave.scadenza, daEliminare: chiave.daEliminare },
+      conteggi,
+      scarti: sync?.scarti ?? [],
+      ultima,
+      errore,
+    });
   }
 
   #locale(): Locale | null {
@@ -181,16 +239,11 @@ export class Servizio {
     try {
       if (navigator.onLine === false) throw new ErroreSync('rete');
       await conBlocco(async () => {
-        // L'attesa può essere stata lunga: un'altra scheda può aver scollegato l'app.
-        const attuale = await this.#archivio.leggiMeta(ACCESSO, accesso);
-        if (!attuale) return;
-        await sincronizza({
-          github: new GitHub(attuale.token, this.#opzioni),
-          locale: new Locale(this.#deposito, attuale.login),
-          nome: attuale.nome,
-          avanzamento: (avanzamento) => this.#cambia({ avanzamento }),
-          ...(this.#opzioni.attendi && { attendi: this.#opzioni.attendi }),
-        });
+        // Se la chiave nuova era già arrivata, la vecchia può non valere più.
+        await this.#passaAllaNuova();
+        if (!(await this.#unGiro())) return;
+        const passato = await this.#passaAllaNuova();
+        if ((await this.#segnaDispositivo()) || passato) await this.#unGiro();
         await this.#archivio.scriviMeta('ultima-sync', istante());
       });
       this.#cambia({ errore: null, avanzamento: null });
@@ -199,11 +252,42 @@ export class Servizio {
       this.#cambia({
         errore:
           errore instanceof ErroreSync
-            ? { motivo: errore.motivo, testo: errore.message }
+            ? { motivo: errore.motivo, testo: this.#testo(errore) }
             : ERRORE_INTERNO,
         avanzamento: null,
       });
     }
+  }
+
+  #testo({ motivo }: ErroreSync): string {
+    return testoErrore(motivo, this.#accesso?.tramite ?? 'token');
+  }
+
+  /** `false` se nel frattempo un'altra scheda ha scollegato l'app. */
+  async #unGiro(): Promise<boolean> {
+    const attuale = await this.#archivio.leggiMeta(ACCESSO, accesso);
+    if (!attuale) return false;
+    await sincronizza({
+      github: new GitHub(attuale.token, this.#opzioni),
+      locale: new Locale(this.#deposito, attuale.login),
+      nome: attuale.nome,
+      autore: await this.#firma(attuale),
+      avanzamento: (avanzamento) => this.#cambia({ avanzamento }),
+      attendi: this.#attendi,
+    });
+    return true;
+  }
+
+  readonly #attendi = (ms: number): Promise<void> =>
+    this.#opzioni.attendi?.(ms) ?? new Promise((fatto) => setTimeout(fatto, ms));
+
+  /** Con un invito il token è di tutti: il commit porta il nome della persona. */
+  async #firma({ login, nome, tramite }: Accesso): Promise<Autore | null> {
+    if (tramite !== 'invito') return null;
+    const suo = await this.#archivio.leggi('utenti', login).catch(() => null);
+    // Git non ammette questi segni nel nome di chi firma.
+    const name = (suo?.nome ?? nome).replace(/[<>\p{Cc}]/gu, '').trim();
+    return { name: name || login, email: `${login}@goodlibrary.invalid` };
   }
 
   #riprogramma(): void {
@@ -219,18 +303,57 @@ export class Servizio {
 
   // Collegamento
 
-  /** Controlla il token e solo se va bene lo conserva. Lancia `ErroreSync`. */
-  async collega(token: string): Promise<void> {
-    const github = new GitHub(token, this.#opzioni);
-    const { login, name } = await github.utente();
-    await github.controllaRepository();
-    await github.testa();
-    await github.controllaScrittura();
-    const valore = { token, login: normalizzaLogin(login), nome: name?.trim() || login };
+  /**
+   * Con il proprio token, che dice chi si è, oppure con un invito, che lo dice al suo posto.
+   * Controlla che funzioni e solo allora lo conserva. Lancia `ErroreSync`.
+   */
+  async collega(chi: string | Invito): Promise<void> {
+    const valore = typeof chi === 'string' ? await this.#conToken(chi) : await this.#conInvito(chi);
     await this.#archivio.scriviMeta(ACCESSO, valore);
     this.#cambia({ errore: null });
     await this.#aggiorna();
     void this.sincronizza();
+  }
+
+  async #conToken(token: string): Promise<Accesso> {
+    const github = new GitHub(token, this.#opzioni);
+    const { login, name } = await github.utente();
+    const testa = await this.#controllaAccesso(github);
+    const { circolo } = (await guardaCircolo(github, testa)).situazione;
+    // Con la sola chiave si entrerebbe tutti come la stessa persona, che non esiste.
+    if (circolo?.servizio === normalizzaLogin(login)) throw new ErroreSync('serve-invito');
+    const nome = name?.trim() || login;
+    return { token, login: normalizzaLogin(login), nome, tramite: 'token' };
+  }
+
+  async #conInvito({ token, id, nome }: Invito): Promise<Accesso> {
+    await this.#controllaAccesso(new GitHub(token, this.#opzioni));
+    return { token, login: id, nome, tramite: 'invito' };
+  }
+
+  /** La repository si vede, è privata e ci si può scrivere. Restituisce la testa del ramo. */
+  async #controllaAccesso(github: GitHub): Promise<string> {
+    await github.controllaRepository();
+    const testa = await github.testa();
+    await github.controllaScrittura();
+    return testa;
+  }
+
+  /** Modifiche di chi usa questo dispositivo che gli altri non hanno ancora, anche se è uscito. */
+  async inSospeso(): Promise<number> {
+    const io = await this.#archivio.chiUsa();
+    if (!io) return 0;
+    const { daInviare, conflitti } = await new Locale(this.#deposito, io).conteggi();
+    return daInviare + conflitti;
+  }
+
+  /** Il codice per entrare come me da un altro dispositivo; `null` se qui non c'è la chiave. */
+  async mioInvito(): Promise<string | null> {
+    const mio = this.#accesso;
+    if (!mio) return null;
+    if (mio.tramite === 'token') return this.invitoPer(mio.login, mio.nome);
+    const nome = (await this.#firma(mio))?.name ?? mio.nome;
+    return invito(mio.token, mio.login, nome);
   }
 
   /** Cancella il token. Libri, letture e modifiche da inviare restano su questo dispositivo. */
@@ -240,6 +363,207 @@ export class Servizio {
     if (io) await this.#archivio.scriviMeta(ULTIMO_LOGIN, io);
     await this.#archivio.eliminaMeta(ACCESSO);
     await this.#aggiorna();
+  }
+
+  // La chiave del circolo, dalla parte di chi la usa
+
+  /**
+   * Se chi amministra ha cambiato la chiave, la nuova è nella repository cifrata con la vecchia.
+   * Si sostituisce solo dopo averla provata: se qualcosa va storto si ritenta al prossimo giro.
+   */
+  async #passaAllaNuova(): Promise<boolean> {
+    const attuale = await this.#archivio.leggiMeta(ACCESSO, accesso);
+    const mia = await this.#archivio.leggiMeta(CHIAVE, chiaveDelCircolo);
+    const rinnovi = (await this.#locale()?.stato())?.circolo?.dati.rinnovi ?? [];
+    if (!attuale || !rinnovi.length) return false;
+    if (mia) {
+      const nuova = await segui(rinnovi, mia.chiave);
+      if (nuova && (await this.#vale(nuova))) await this.#sostituisci(CHIAVE, mia.chiave, nuova);
+    }
+    if (attuale.tramite !== 'invito') return false;
+    const nuova = await segui(rinnovi, attuale.token);
+    if (!nuova || !(await this.#vale(nuova))) return false;
+    return this.#sostituisci(ACCESSO, attuale.token, { ...attuale, token: nuova.chiave });
+  }
+
+  async #vale({ chiave }: Chiave): Promise<boolean> {
+    try {
+      await this.#controllaAccesso(new GitHub(chiave, this.#opzioni));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Scrive solo se c'è ancora ciò che si è visto: un'altra scheda può essere già uscita. */
+  #sostituisci(riga: string, vecchia: string, valore: Accesso | Chiave): Promise<boolean> {
+    const segreto = z.union([
+      accesso.transform(({ token }) => token),
+      chiaveDelCircolo.transform(({ chiave }) => chiave),
+    ]);
+    return this.#deposito.transazione('scrittura', async (t) => {
+      const ora = segreto.safeParse((await t.meta.leggi(riga))?.valore).data;
+      if (ora !== vecchia) return false;
+      await t.meta.scrivi({ id: riga, valore });
+      return true;
+    });
+  }
+
+  /** Scrive nel proprio profilo quale chiave usa questo dispositivo. Dice se è cambiato qualcosa. */
+  async #segnaDispositivo(): Promise<boolean> {
+    const attuale = await this.#archivio.leggiMeta(ACCESSO, accesso);
+    if (attuale?.tramite !== 'invito') return false;
+    let nome = await this.#archivio.leggiMeta(DISPOSITIVO, z.string().regex(/^[0-9a-f]{8}$/));
+    if (!nome) {
+      nome = crypto.randomUUID().slice(0, 8);
+      await this.#archivio.scriviMeta(DISPOSITIVO, nome);
+    }
+    return this.#archivio.segnaDispositivo(nome, await impronta(attuale.token));
+  }
+
+  // La chiave del circolo, dalla parte di chi amministra
+
+  /** Un invito da mandare; `null` se su questo dispositivo non c'è la chiave. */
+  async invitoPer(id: string, nome: string): Promise<string | null> {
+    const mia = await this.#archivio.leggiMeta(CHIAVE, chiaveDelCircolo);
+    return mia && invito(mia.chiave, id, nome);
+  }
+
+  /**
+   * Conserva qui la chiave del circolo, la prima volta o su un altro dispositivo di chi amministra.
+   * Se non è quella in uso la rifiuta, a meno che `nuova` dica che è voluto.
+   */
+  async impostaChiave(chiave: string, scadenza: string, { nuova = false } = {}): Promise<void> {
+    await this.#cambiaChiave(chiave, scadenza, async ({ circolo }, servizio, segno) => {
+      if (circolo && circolo.impronta !== segno && !nuova) throw new ErroreSync('chiave-diversa');
+      if (circolo?.impronta === segno) return null;
+      return {
+        messaggio: 'imposta la chiave del circolo',
+        circolo: {
+          versione: 1,
+          servizio,
+          impronta: segno,
+          rinnovi: [],
+          usciti: circolo?.usciti ?? [],
+        },
+      };
+    });
+  }
+
+  /** Sostituisce la chiave: chi ha la vecchia riceve la nuova da solo, cifrata. */
+  async rinnovaChiave(chiave: string, scadenza: string): Promise<void> {
+    const mia = await this.#archivio.leggiMeta(CHIAVE, chiaveDelCircolo);
+    if (!mia) throw new Error('Su questo dispositivo non c’è la chiave da rinnovare.');
+    if (mia.chiave === chiave) throw new ErroreSync('chiave-uguale');
+    const passaggio = await cifra(mia.chiave, { chiave, scadenza });
+    await this.#cambiaChiave(chiave, scadenza, async ({ circolo }, servizio, segno) => {
+      if (circolo?.impronta === segno) return null;
+      // Da un altro dispositivo può essere già cambiata: chi ha quella attuale resterebbe fuori.
+      if (circolo && circolo.impronta !== passaggio.da) throw new ErroreSync('chiave-diversa');
+      return {
+        messaggio: 'rinnova la chiave del circolo',
+        circolo: {
+          versione: 1,
+          servizio,
+          impronta: segno,
+          rinnovi: [...(circolo?.rinnovi ?? []), passaggio],
+          usciti: circolo?.usciti ?? [],
+        },
+      };
+    });
+  }
+
+  /**
+   * Toglie l'accesso a una persona. La chiave nuova non si lascia nella repository, nemmeno
+   * cifrata: chi esce ha la vecchia e potrebbe aprirla. Agli altri serve un link nuovo.
+   */
+  async rimuovi(id: string, chiave: string, scadenza: string): Promise<void> {
+    if (id === this.#accesso?.login) throw new Error('Non puoi togliere te stesso dal circolo.');
+    await this.#cambiaChiave(chiave, scadenza, async ({ circolo }, servizio, segno) => {
+      const usciti = [...new Set([...(circolo?.usciti ?? []), id])].sort();
+      if (circolo?.impronta === segno) {
+        // Riprendendo dopo un'interruzione la persona è già fuori: altrimenti è la chiave di prima.
+        if (circolo.usciti.includes(id)) return null;
+        throw new ErroreSync('chiave-uguale');
+      }
+      return {
+        messaggio: `toglie ${id} dal circolo`,
+        circolo: { versione: 1, servizio, impronta: segno, rinnovi: [], usciti },
+      };
+    });
+  }
+
+  /** Prova la chiave, scrive il file comune e solo alla fine la conserva qui. */
+  async #cambiaChiave(
+    chiave: string,
+    scadenza: string,
+    decidi: (s: Situazione, servizio: string, segno: string) => Promise<Decisione | null>,
+  ): Promise<void> {
+    const mio = this.#accesso;
+    if (!mio) throw new Error('Prima collegati.');
+    const github = new GitHub(chiave, this.#opzioni);
+    const servizio = normalizzaLogin((await github.utente()).login);
+    const { dati: utenti } = await this.#archivio.elenca('utenti');
+    const diQualcuno = utenti.some(({ login }) => login === servizio);
+    if (diQualcuno || (mio.tramite === 'token' && mio.login === servizio)) {
+      throw new ErroreSync('chiave-personale');
+    }
+    await this.#controllaAccesso(github);
+    const valore = chiaveDelCircolo.parse({ chiave, scadenza: github.scadenza ?? scadenza });
+    const segno = await impronta(chiave);
+    await this.#amministra((situazione) => decidi(situazione, servizio, segno));
+    const vecchia = await this.#archivio.leggiMeta(CHIAVE, chiaveDelCircolo);
+    const cambiata = vecchia !== null && vecchia.chiave !== chiave;
+    const daEliminare = cambiata || (await this.#daEliminare());
+    await this.#archivio.scriviMeta(CHIAVE, { ...valore, daEliminare });
+    // Chi amministra può essere a sua volta entrato con un invito.
+    if (vecchia && mio.tramite === 'invito' && mio.token === vecchia.chiave) {
+      await this.#sostituisci(ACCESSO, vecchia.chiave, { ...mio, token: chiave });
+    }
+    await this.#aggiorna();
+    await this.sincronizza();
+  }
+
+  async #daEliminare(): Promise<boolean> {
+    return (await this.#archivio.leggiMeta(CHIAVE, conservata))?.daEliminare ?? false;
+  }
+
+  /** Chi amministra ha eliminato la chiave di prima dall'account di servizio. */
+  async vecchiaEliminata(): Promise<void> {
+    const mia = await this.#archivio.leggiMeta(CHIAVE, chiaveDelCircolo);
+    if (mia) await this.#archivio.scriviMeta(CHIAVE, mia);
+    await this.#aggiorna();
+  }
+
+  async #amministra(decidi: (s: Situazione) => Promise<Decisione | null>): Promise<void> {
+    const mio = this.#accesso;
+    if (!mio) throw new Error('Prima collegati.');
+    const github = new GitHub(mio.token, this.#opzioni);
+    await scriviCircolo(github, await this.#firma(mio), decidi, this.#attendi);
+  }
+
+  /** Crea il profilo di una persona nuova. Il nome può essere già usato: l'id sarà diverso. */
+  async invita(nome: string): Promise<{ id: string; nome: string }> {
+    const { dati: libri } = await this.#archivio.elenca('libri');
+    const proprietari = libri.flatMap(({ creatoDa }) => creatoDa ?? []);
+    let creato = { id: '', nome: '' };
+    await this.#amministra(async ({ occupati }) => {
+      const nuovo = nuovaPersona(nome, new Set([...occupati, ...proprietari]));
+      creato = { id: nuovo.login, nome: nuovo.nome };
+      return { messaggio: `invita ${nuovo.login}`, nuovo };
+    });
+    await this.sincronizza();
+    return creato;
+  }
+
+  /** Chi era uscito torna nel circolo, con i libri che aveva. Gli serve un invito. */
+  async riammetti(id: string): Promise<void> {
+    await this.#amministra(async ({ circolo }) => {
+      if (!circolo?.usciti.includes(id)) return null;
+      const usciti = circolo.usciti.filter((altro) => altro !== id);
+      return { messaggio: `riammette ${id} nel circolo`, circolo: { ...circolo, usciti } };
+    });
+    await this.sincronizza();
   }
 
   // Conflitti e copertine

@@ -16,6 +16,7 @@ import { type Dati, type Lettura, type Libro, TIPI, type Tipo } from '../dominio
 import { shaDiGit } from '../dominio/sha';
 import { eMio } from '../dominio/stesso';
 import { z } from '../dominio/zod';
+import { circolo } from './circolo';
 import {
   allinea,
   allineaCopertina,
@@ -51,6 +52,8 @@ const statoSync = z.object({
   /** Se schema.json esiste già. */
   conSchema: z.boolean(),
   scarti: z.array(scarto),
+  /** `null` se il file manca; assente se lo ha scritto una versione che non lo conosceva. */
+  circolo: z.object({ sha: z.string(), dati: circolo }).nullable().optional(),
 });
 export type StatoSync = z.infer<typeof statoSync>;
 

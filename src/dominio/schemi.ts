@@ -120,6 +120,14 @@ const utente = z.looseObject({
     .array(idLibro)
     .default([])
     .transform((id) => [...new Set(id)].sort()),
+  /**
+   * Dispositivi entrati con un invito, ognuno con l'impronta della chiave che usa: così chi
+   * amministra sa chi non è ancora passato a quella nuova.
+   */
+  dispositivi: z
+    .array(z.string())
+    .default([])
+    .transform((voci) => [...new Set(voci)].sort()),
 });
 
 /** Toglie la firma `[campo: string]: unknown` di looseObject: nasconderebbe i refusi nei nomi. */

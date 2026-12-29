@@ -128,7 +128,7 @@ it('un errore finisce nello stato, con le modifiche ancora da inviare', async ()
     errore: { motivo: 'token-errato' },
     conteggi: { daInviare: 1 },
   });
-  expect(indicatore()).toBe('Errore di sincronizzazione');
+  expect(indicatore()).toBe('Non riesco ad aggiornare');
 });
 
 it('l’indicatore conta al singolare e al plurale', () => {
@@ -140,5 +140,5 @@ it('l’indicatore conta al singolare e al plurale', () => {
   expect(con(3, 2)).toMatchObject({ testo: '2 scelte da fare', meta: '#/conflitti' });
   expect(
     descrivi({ ...stato, fase: 'in-corso', avanzamento: { fatti: 3, totali: 20 } }).testo,
-  ).toBe('Sincronizzo… 3 di 20');
+  ).toBe('Aggiorno… 3 di 20');
 });

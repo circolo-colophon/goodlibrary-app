@@ -21,7 +21,11 @@ export type MotivoSync =
   | 'rete'
   | 'temporaneo'
   | 'occupato'
-  | 'risposta';
+  | 'risposta'
+  | 'serve-invito'
+  | 'chiave-personale'
+  | 'chiave-uguale'
+  | 'chiave-diversa';
 
 const NOME = `${CONFIG.organizzazione}/${CONFIG.repositoryDati}`;
 
@@ -44,7 +48,37 @@ export const TESTI: Record<MotivoSync, string> = {
   occupato:
     'Altri dispositivi stanno inviando modifiche nello stesso momento. L’app riproverà da sola.',
   risposta: 'GitHub ha risposto in un modo inatteso. Se succede ancora, aggiorna l’app.',
+  'serve-invito':
+    'Questa è la chiave del circolo, non un token personale: da sola non dice chi sei. Per entrare serve un invito, da chiedere a chi amministra.',
+  'chiave-personale':
+    'Questo token appartiene a una persona del circolo. La chiave va creata con l’account di servizio.',
+  'chiave-uguale': 'Questa è la chiave già in uso. Creane una nuova e incolla quella.',
+  'chiave-diversa':
+    'Questa non è la chiave in uso ora. Se l’hai appena creata puoi usarla, ma a chi è già entrato servirà un link nuovo.',
 };
+
+const AVVISA = 'Le tue modifiche restano qui. Avvisa chi ti ha invitato.';
+const NON_VALE_PIU =
+  'Il tuo invito non vale più. Chiedine uno nuovo a chi ti ha invitato: i tuoi libri restano qui.';
+/** Per chi è entrato con un invito, e non sa che dietro c'è GitHub. */
+const TESTI_INVITO: Partial<Record<MotivoSync, string>> = {
+  'token-errato': NON_VALE_PIU,
+  'non-visibile': NON_VALE_PIU,
+  permesso: NON_VALE_PIU,
+  limite: 'Troppe richieste in poco tempo. L’app riproverà da sola più tardi.',
+  'non-privata': `I libri del circolo non sono più protetti, quindi per sicurezza è tutto fermo. ${AVVISA}`,
+  'ramo-mancante': `I libri del circolo non si trovano. ${AVVISA}`,
+  'altro-ramo': `I libri su questo dispositivo vengono da un altro archivio, e per non mescolarli è tutto fermo. ${AVVISA}`,
+  troncato: 'L’elenco dei libri è arrivato incompleto. Per sicurezza non è stato cambiato nulla.',
+  'versione-futura': 'Gli altri usano una versione più recente: aggiorna l’app.',
+  rete: 'Non c’è rete. Le modifiche restano qui e partiranno appena torna.',
+  temporaneo: 'C’è un problema momentaneo. L’app riproverà da sola.',
+  risposta: 'È arrivata una risposta inattesa. Se succede ancora, aggiorna l’app.',
+};
+
+export type Tramite = 'token' | 'invito';
+export const testoErrore = (motivo: MotivoSync, tramite: Tramite): string =>
+  (tramite === 'invito' && TESTI_INVITO[motivo]) || TESTI[motivo];
 
 /** Il messaggio viene sempre da `TESTI`: niente dettagli della richiesta, che contiene il token. */
 export class ErroreSync extends Error {
@@ -86,6 +120,12 @@ export interface VoceAlbero {
 /** `sha: null` cancella il file; `content` lo crea senza una richiesta a parte. */
 export type Cambio = { path: string } & ({ content: string } | { sha: string | null });
 
+/** Chi firma un commit, quando il token non è suo. */
+export interface Autore {
+  name: string;
+  email: string;
+}
+
 export interface Opzioni {
   fetch?: (richiesta: Request) => Promise<Response>;
   attendi?: (ms: number) => Promise<void>;
@@ -101,6 +141,7 @@ export class GitHub {
   readonly #fetch: (richiesta: Request) => Promise<Response>;
   readonly #attendi: (ms: number) => Promise<void>;
   readonly #repo = `/repos/${NOME}`;
+  #scadenza: string | null = null;
 
   constructor(token: string, opzioni: Opzioni = {}) {
     // Un'intestazione non valida farebbe fallire fetch con un errore che riporta il token.
@@ -108,6 +149,14 @@ export class GitHub {
     this.#token = token;
     this.#fetch = opzioni.fetch ?? ((richiesta) => fetch(richiesta));
     this.#attendi = opzioni.attendi ?? ((ms) => new Promise((fatto) => setTimeout(fatto, ms)));
+  }
+
+  /**
+   * Quando scade il token, es. `2027-12-29`. Oggi GitHub lo scrive nelle risposte ma non lascia che
+   * un browser lo legga: resta `null`, e la data va chiesta.
+   */
+  get scadenza(): string | null {
+    return this.#scadenza;
   }
 
   utente() {
@@ -176,8 +225,13 @@ export class GitHub {
     return (await this.#chiedi('POST', `${this.#repo}/git/trees`, conSha, [], corpo)).sha;
   }
 
-  async creaCommit(message: string, tree: string, genitore: string): Promise<string> {
-    const corpo = { message, tree, parents: [genitore] };
+  async creaCommit(
+    message: string,
+    tree: string,
+    genitore: string,
+    author: Autore | null = null,
+  ): Promise<string> {
+    const corpo = { message, tree, parents: [genitore], ...(author && { author }) };
     return (await this.#chiedi('POST', `${this.#repo}/git/commits`, conSha, [], corpo)).sha;
   }
 
@@ -259,6 +313,8 @@ export class GitHub {
           signal: AbortSignal.timeout(TEMPO_MASSIMO),
         }),
       );
+      const scade = risposta.headers.get('github-authentication-token-expiration');
+      this.#scadenza ??= /^\d{4}-\d{2}-\d{2}/.exec(scade ?? '')?.[0] ?? null;
       const testo = await risposta.text();
       return { risposta, dati: inJson(testo) };
     } catch {

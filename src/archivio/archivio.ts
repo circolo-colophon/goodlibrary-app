@@ -182,6 +182,25 @@ export class Archivio {
     });
   }
 
+  /**
+   * Annota nel mio profilo quale chiave usa un dispositivo. Dice se è cambiato qualcosa; senza un
+   * profilo, che nasce con la prima sincronizzazione, non fa nulla.
+   */
+  async segnaDispositivo(dispositivo: string, impronta: string): Promise<boolean> {
+    return this.#deposito.transazione('scrittura', async (t) => {
+      const io = await chiUsa(t);
+      const riga = io ? await t.utenti.leggi(io) : null;
+      if (!riga || riga.cancellato) return false;
+      const utente = leggi('utenti', riga.dati);
+      const altri = utente.dispositivi.filter((voce) => !voce.startsWith(`${dispositivo}-`));
+      const dispositivi = [...altri, `${dispositivo}-${impronta}`];
+      const nuovo = daScrivere('utenti', { ...utente, dispositivi });
+      if (uguali('utenti', utente, nuovo)) return false;
+      await scriviVoce(t, 'utenti', nuovo);
+      return true;
+    });
+  }
+
   /** Rimette ciò che `cancellaLibro` ha tolto, anche se la cancellazione è già su GitHub. */
   async annullaCancellazione({ libro, letture, copia }: Cancellazione): Promise<void> {
     await this.#deposito.transazione('scrittura', async (t) => {

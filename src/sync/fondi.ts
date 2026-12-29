@@ -25,7 +25,7 @@ export interface Fusione<D> {
 const INSIEMI: Record<Tipo, string[]> = {
   libri: ['generi'],
   letture: ['etichette'],
-  utenti: ['copie'],
+  utenti: ['copie', 'dispositivi'],
 };
 
 /** Li scrive l'app a ogni modifica: seguono la versione più recente e non si chiedono mai. */

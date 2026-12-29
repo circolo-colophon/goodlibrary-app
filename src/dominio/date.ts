@@ -38,6 +38,11 @@ export function oggi(quando: Date = new Date()): string {
   return `${quando.getFullYear()}-${due(quando.getMonth() + 1)}-${due(quando.getDate())}`;
 }
 
+/** Quanti giorni mancano a una data intera, negativo se è passata. */
+export function giorniA(data: string, da: string = oggi()): number {
+  return Math.round((Date.parse(data) - Date.parse(da)) / 86_400_000);
+}
+
 const MESE_E_ANNO = new Intl.DateTimeFormat('it', {
   month: 'long',
   year: 'numeric',
