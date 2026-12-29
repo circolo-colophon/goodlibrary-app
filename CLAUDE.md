@@ -35,7 +35,7 @@ Se un piano è già `in corso`, riprendi dalla prima casella vuota. Se il piano 
 - **Nessun server nostro.** Solo file statici su GitHub Pages e chiamate dal browser ad `api.github.com`.
 - **OCR sul dispositivo.** Le foto non vanno mai inviate a terzi.
 - **L'ISBN non identifica un libro.** È un campo facoltativo: mai chiave, mai obbligatorio.
-- **Ognuno ha la sua libreria.** Un libro è di chi sta in `creatoDa`, che non cambia mai. L'app scrive solo libri, copertine, letture e profilo di chi la usa; quelli degli altri si guardano soltanto.
+- **Ognuno ha la sua libreria.** Un libro è di chi sta in `creatoDa`, che non cambia mai. L'app scrive solo libri, copertine, letture e profilo di chi la usa; quelli degli altri si guardano soltanto. Unica eccezione: chi invita crea il profilo `utenti/<id>.json` di una persona nuova, e non ne modifica mai uno esistente.
 - **L'utente conferma sempre** i dati estratti prima del salvataggio.
 - **L'app funziona offline**; la sincronizzazione avviene quando c'è rete.
 
@@ -80,12 +80,13 @@ library/
     ocr/               adattatori OCR e preparazione delle immagini
     estrazione/        da righe OCR a campi candidati. Codice puro
     archivio/          Dexie; `identita.ts` dice chi usa il dispositivo
-    sync/              client GitHub e fusione
+    sync/              client GitHub e fusione; `invito.ts` (codice dei link), `chiave.ts` (rinnovo cifrato), `circolo.ts` (`circolo.json`)
     ui/                componenti e pagine
-      amici/           «Anch'io», inviti; amici e attività si ricavano in `dominio/amici.ts`
+      amici/           «Anch'io»; amici e attività si ricavano in `dominio/amici.ts`
       aggiungi/        libro dalle foto: `sessione.ts` (bozza e letture), `scheda.ts` (campi, codice puro)
       copertina/       editor degli angoli, anteprima; `elabora.ts` va dalla foto alla copertina da salvare
       diario/          ciò che Diario e Statistiche hanno in comune; i conti stanno in `dominio/diario.ts`
+      inviti/          link, codice QR, chiave del circolo; `codice.ts` toglie l'invito dall'indirizzo
       libreria/        Vetrina, Scaffale, copertine e colori dei dorsi
       libro/           scheda di un libro: `LibroAmico.tsx` se è di un altro (sola lettura), per i miei i moduli di dati, lettura, copertina, cancellazione
       stile/           caratteri, variabili CSS dei due aspetti, regole comuni
@@ -157,6 +158,12 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - `VistaLibreria` mostra anche i libri di un amico (`diAltri`): lì non c'è `azioni`, e nulla si può modificare.
 - Nell'interfaccia «mio» è `eMio(libro, io)`, con `io` da `useSync()`. `login` dice solo se si è collegati: chi si scollega resta padrone dei suoi libri. Un libro senza `creatoDa` è stato aggiunto qui prima di collegarsi: prende il nome alla prima sincronizzazione.
 - La proprietà la controllano `Archivio` (`ErroreNonTuo`) e, all'invio, `sync/locale.ts`: chi aggiunge un modo di scrivere deve passare di lì. Ciò che è di altri e non può partire si conserva e si conta in `soloQui`.
+- Si entra in due modi (`tramite` in `StatoServizio`): con il proprio token, e chi si è lo dice GitHub, o con un invito, e lo dice l'invito. L'account di servizio non è mai una persona.
+- Con un invito il token è la **chiave del circolo**, uguale per tutti. Sta solo in `meta` (righe `accesso` e `chiave-circolo`): mai in stato, errori, log, esportazioni, indirizzi. Nella repository va solo cifrata, dentro `circolo.json`, e solo per i rinnovi: dopo una rimozione mai.
+- Il codice di un invito vive in memoria (`ui/inviti/codice.ts`): `ascoltaInviti()` va chiamato in `main.tsx` prima di disegnare la pagina.
+- Gli errori di `sync/` per chi è entrato con un invito passano da `testoErrore(motivo, 'invito')`, senza parole tecniche. Nei test e2e l'espressione `TECNICHE` di `inviti.spec.ts` le cerca.
+- Il browser non può leggere la scadenza del token dalle risposte di GitHub: si chiede a chi incolla la chiave.
+- Nei test `GitHubFinto.invita({ login }, segno)` dà token diversi alla stessa persona: serve per provare i rinnovi.
 - «Anch'io» è `archivio.copiaLibro`: la copia tiene in `copiaDi` l'id del primo libro, anche se non esiste più. La copertina non si scarica né si rispedisce: si riusa lo SHA che GitHub ha già.
 - Una lettura sta solo su un libro della stessa persona, e i conflitti nascono solo tra dispositivi della stessa persona.
 - `apriLibreria` nei test e2e mette sempre un'amica, Bea: per provare chi è solo passa `amici: {}`. Con `diBea` su un libro mio, Bea ne ha una copia sua: il suo id è `idCopia(id, 'bea')`.

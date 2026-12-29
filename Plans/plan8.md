@@ -9,22 +9,23 @@ Passare dal ramo `prova` ai dati veri e mettere gli amici in condizione di fare 
 
 ## Prima di iniziare (utente)
 
-- [ ] Invitare gli amici nell'organizzazione come membri e dare loro accesso in scrittura **solo** a `goodlibrary`.
+- [ ] Decidere chi invitare. Gli amici entrano con un link (piano 6b): non serve un account GitHub né aggiungerli all'organizzazione.
 - [ ] Elencare i dispositivi di tutti (iPhone, Android, Mac, Linux) e i browser usati.
 
 ## Attività
 
 ### Primo avvio
 
-- [ ] Percorso guidato diverso per dispositivo. Su iPhone: **prima** aggiungere alla schermata Home, **poi** inserire il token, perché l'app installata non condivide i dati con Safari.
+Il percorso guidato per iPhone, Android e browser interni c'è già: è l'ingresso con l'invito del piano 6b. Resta da rivedere alla luce delle prove con persone vere.
+
 - [ ] Se l'app gira in Safari su iPhone senza essere installata, avviso che i dati locali potrebbero essere cancellati dopo un periodo di inattività.
-- [ ] Istruzioni per il token passo per passo, verificate sulle pagine attuali di GitHub.
-- [ ] Messaggio "in attesa di approvazione": per impostazione predefinita il proprietario dell'organizzazione deve approvare i token dei membri.
+- [ ] Rileggere le istruzioni per la chiave del circolo (Amici → Invita una persona) sulle pagine attuali di GitHub.
 
-### Scadenza del token
+### Scadenza delle chiavi
 
-- [ ] Mostrare la data di scadenza, se GitHub la comunica nelle risposte; altrimenti chiederla al collegamento.
-- [ ] Avviso 14 giorni prima. A token scaduto si continua a lavorare in locale e nulla va perso.
+La chiave del circolo ha già scadenza, avviso e rinnovo (piano 6b). Resta il token personale di chi ne usa uno, cioè chi amministra.
+
+- [ ] Chiedere la scadenza al collegamento, perché il browser non può leggerla da GitHub, e avvisare 14 giorni prima. A token scaduto si continua a lavorare in locale e nulla va perso.
 
 ### Sicurezza
 

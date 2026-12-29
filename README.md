@@ -6,7 +6,7 @@ In costruzione. L'app è su <https://circolo-colophon.github.io/goodlibrary-app/
 
 ## Dove stanno i dati
 
-Questa repository contiene solo il codice. Libri, letture e copertine stanno in una repository privata separata, a cui l'app accede con il token di ciascun utente. Qui non devono mai entrare token, foto o dati reali.
+Questa repository contiene solo il codice. Libri, letture e copertine stanno in una repository privata separata, a cui l'app accede con un link d'invito o con il token di chi la usa. Qui non devono mai entrare token, inviti, foto o dati reali.
 
 ## Avvio in locale
 

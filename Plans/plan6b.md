@@ -62,59 +62,59 @@ La chiave è la stessa per tutti. Per un gruppo di 3-5 amici fidati è un compro
 
 ### Prima di iniziare la Parte B (utente)
 
-- [ ] Creare a mano l'account di servizio (GitHub ne ammette uno gratuito oltre a quello personale), con un'email diversa. Non automatizzarne la creazione: è vietato.
-- [ ] Invitarlo nell'organizzazione come **Member**, con accesso **Write** al solo `goodlibrary`.
+- [x] Creare a mano l'account di servizio (GitHub ne ammette uno gratuito oltre a quello personale), con un'email diversa. Non automatizzarne la creazione: è vietato.
+- [x] Invitarlo nell'organizzazione come **Member**, con accesso **Write** al solo `goodlibrary`.
 
 La chiave si crea **dopo**, quando la schermata per incollarla è online.
 
 ### Identità separata dal token
-- [ ] Oggi l'identità viene da `GET /user`. `servizio.collega` accetta anche `{ token, id, nome }`: con un invito vale l'identità dell'invito, non quella dell'account di servizio.
-- [ ] L'account di servizio non può essere usato come identità: se qualcuno incolla la chiave da sola, spiegare che serve un invito.
-- [ ] Il collegamento con il proprio token resta disponibile, sotto "Ho un account GitHub". Chi lo usa già non deve rifare nulla e conserva le sue letture.
-- [ ] I commit fatti con un invito portano come `author` il nome della persona e un'email fittizia `<id>@goodlibrary.invalid`.
+- [x] Oggi l'identità viene da `GET /user`. `servizio.collega` accetta anche `{ token, id, nome }`: con un invito vale l'identità dell'invito, non quella dell'account di servizio.
+- [x] L'account di servizio non può essere usato come identità: se qualcuno incolla la chiave da sola, spiegare che serve un invito.
+- [x] Il collegamento con il proprio token resta disponibile, sotto "Ho un account GitHub". Chi lo usa già non deve rifare nulla e conserva le sue letture.
+- [x] I commit fatti con un invito portano come `author` il nome della persona e un'email fittizia `<id>@goodlibrary.invalid`.
 
 ### Invitare
-- [ ] In Amici, **Invita una persona**: solo il nome. L'app ricava un `id` valido e libero (`marco`, `marco-2`), crea subito `utenti/<id>.json` e prepara il link. È l'unica eccezione alla regola di scrivere solo i propri file: si può creare un utente nuovo, mai modificarne uno esistente.
-- [ ] La prima volta chiede la chiave del circolo, con le istruzioni per crearla. La verifica (repository privata, lettura, scrittura) e la conserva **solo su quel dispositivo**, fuori da esportazioni, log ed errori, come il token attuale.
-- [ ] Pulsanti **Condividi** (menu del telefono) e **Copia**, con un messaggio già scritto in parole semplici.
-- [ ] Elenco degli invitati, con **Manda di nuovo il link**.
+- [x] In Amici, **Invita una persona**: solo il nome. L'app ricava un `id` valido e libero (`marco`, `marco-2`), crea subito `utenti/<id>.json` e prepara il link. È l'unica eccezione alla regola di scrivere solo i propri file: si può creare un utente nuovo, mai modificarne uno esistente.
+- [x] La prima volta chiede la chiave del circolo, con le istruzioni per crearla. La verifica (repository privata, lettura, scrittura) e la conserva **solo su quel dispositivo**, fuori da esportazioni, log ed errori, come il token attuale.
+- [x] Pulsanti **Condividi** (menu del telefono) e **Copia**, con un messaggio già scritto in parole semplici.
+- [x] Elenco degli invitati, con **Manda di nuovo il link**.
 
 ### Entrare
-- [ ] Formato: `#/invito/<codice>`, dove il codice è un testo base64url con versione, chiave, id e nome. Validato con Zod. La parte dopo `#` non arriva a nessun server.
-- [ ] Appena letto, il codice sparisce dalla barra degli indirizzi e dalla cronologia (`history.replaceState`).
-- [ ] Pagina di benvenuto: "Ciao Marco", in tre righe cosa fa l'app e un solo pulsante per entrare. **Nessuna parola tecnica**: niente GitHub, token, repository, sincronizzazione.
-- [ ] **iPhone**: l'app installata ha un archivio separato da Safari. Se il link si apre in Safari, la pagina guida in ordine: copia il codice → aggiungi alla schermata Home → apri l'app → incolla. L'app installata, se non è collegata, si apre su "Incolla il tuo invito" e accetta sia il codice sia il link intero.
-- [ ] **Android**: installazione proposta dopo l'ingresso. Se il link si apre dentro WhatsApp o un altro browser interno, spiegare come passare a Chrome.
-- [ ] Link non valido, incompleto o con chiave scaduta: una frase che dice di chiederne uno nuovo a chi ha invitato.
-- [ ] Se il dispositivo è già collegato con un'altra identità: chiedere prima di cambiare, e mai perdere modifiche non inviate.
-- [ ] **Aggiungi un altro dispositivo**, in Impostazioni: mostra il proprio invito, anche come codice QR generato in locale.
+- [x] Formato: `#/invito/<codice>`, dove il codice è un testo base64url con versione, chiave, id e nome. Validato con Zod. La parte dopo `#` non arriva a nessun server.
+- [x] Appena letto, il codice sparisce dalla barra degli indirizzi e dalla cronologia (`history.replaceState`).
+- [x] Pagina di benvenuto: "Ciao Marco", in tre righe cosa fa l'app e un solo pulsante per entrare. **Nessuna parola tecnica**: niente GitHub, token, repository, sincronizzazione.
+- [x] **iPhone**: l'app installata ha un archivio separato da Safari. Se il link si apre in Safari, la pagina guida in ordine: copia il codice → aggiungi alla schermata Home → apri l'app → incolla. L'app installata, se non è collegata, si apre su "Incolla il tuo invito" e accetta sia il codice sia il link intero.
+- [x] **Android**: installazione proposta dopo l'ingresso. Se il link si apre dentro WhatsApp o un altro browser interno, spiegare come passare a Chrome.
+- [x] Link non valido, incompleto o con chiave scaduta: una frase che dice di chiederne uno nuovo a chi ha invitato.
+- [x] Se il dispositivo è già collegato con un'altra identità: chiedere prima di cambiare, e mai perdere modifiche non inviate.
+- [x] **Aggiungi un altro dispositivo**, in Impostazioni: mostra il proprio invito, anche come codice QR generato in locale.
 
 ### Rinnovo automatico della chiave
 Le chiavi scadono (per le organizzazioni il limite predefinito è 366 giorni).
 
-- [ ] Leggere la scadenza dalla risposta di GitHub (`github-authentication-token-expiration`), se il browser la rende leggibile; altrimenti chiederla quando si incolla la chiave.
-- [ ] Avviso solo a chi amministra, 30 giorni prima.
-- [ ] Chi amministra incolla la chiave nuova. L'app la scrive in `goodlibrary` **cifrata** con una chiave derivata da quella vecchia (HKDF e AES-GCM di WebCrypto), mai in chiaro.
-- [ ] Le app degli amici la trovano alla prima sincronizzazione, la decifrano, la provano e la sostituiscono. Nessun nuovo link.
-- [ ] La vecchia chiave si elimina solo dopo che tutti sono passati alla nuova: mostrare chi manca. Chi non apre l'app in tempo riceve un nuovo link.
+- [x] Leggere la scadenza dalla risposta di GitHub (`github-authentication-token-expiration`), se il browser la rende leggibile; altrimenti chiederla quando si incolla la chiave.
+- [x] Avviso solo a chi amministra, 30 giorni prima.
+- [x] Chi amministra incolla la chiave nuova. L'app la scrive in `goodlibrary` **cifrata** con una chiave derivata da quella vecchia (HKDF e AES-GCM di WebCrypto), mai in chiaro.
+- [x] Le app degli amici la trovano alla prima sincronizzazione, la decifrano, la provano e la sostituiscono. Nessun nuovo link.
+- [x] La vecchia chiave si elimina solo dopo che tutti sono passati alla nuova: mostrare chi manca. Chi non apre l'app in tempo riceve un nuovo link.
 
 ### Togliere l'accesso
-- [ ] **Rimuovi dal circolo**: spiega che serve una chiave nuova, guida nei passi e genera i link per tutti gli altri. In questo caso **non** usare il rinnovo automatico: chi viene rimosso potrebbe leggerlo.
-- [ ] Le letture della persona restano, come "non più nel circolo".
+- [x] **Rimuovi dal circolo**: spiega che serve una chiave nuova, guida nei passi e genera i link per tutti gli altri. In questo caso **non** usare il rinnovo automatico: chi viene rimosso potrebbe leggerlo.
+- [x] Le letture della persona restano, come "non più nel circolo".
 
 ### Pulizia
-- [ ] Rimuovere dalla pagina Amici le istruzioni per invitare tramite GitHub.
-- [ ] Aggiornare `CLAUDE.md` (identità, chiave, eccezione su `utenti/`) e il piano 8, dove le istruzioni per gli amici sul token non servono più.
+- [x] Rimuovere dalla pagina Amici le istruzioni per invitare tramite GitHub.
+- [x] Aggiornare `CLAUDE.md` (identità, chiave, eccezione su `utenti/`) e il piano 8, dove le istruzioni per gli amici sul token non servono più.
 
 ### Criteri di accettazione della Parte B
 
-- [ ] Test e2e: chi amministra invita, un secondo dispositivo apre il link, parte da una **libreria vuota**, aggiunge un libro e scrive una recensione; tutto risulta nella sua libreria e sotto il suo nome.
-- [ ] Test e2e dell'ingresso con codice incollato, come su iPhone, in WebKit.
-- [ ] Test: la chiave non compare in URL dopo l'ingresso, cronologia, log, errori, esportazioni.
-- [ ] Test: codici manomessi, troncati o con `id` malevoli rifiutati.
-- [ ] Test del rinnovo: due dispositivi passano alla chiave nuova da soli; un terzo, offline troppo a lungo, riceve il messaggio giusto.
-- [ ] Il file del rinnovo, letto a mano nella repository, non contiene la chiave in chiaro.
-- [ ] Chi è collegato con il proprio token continua a funzionare senza fare nulla.
+- [x] Test e2e: chi amministra invita, un secondo dispositivo apre il link, parte da una **libreria vuota**, aggiunge un libro e scrive una recensione; tutto risulta nella sua libreria e sotto il suo nome.
+- [x] Test e2e dell'ingresso con codice incollato, come su iPhone, in WebKit.
+- [x] Test: la chiave non compare in URL dopo l'ingresso, cronologia, log, errori, esportazioni.
+- [x] Test: codici manomessi, troncati o con `id` malevoli rifiutati.
+- [x] Test del rinnovo: due dispositivi passano alla chiave nuova da soli; un terzo, offline troppo a lungo, riceve il messaggio giusto.
+- [x] Il file del rinnovo, letto a mano nella repository, non contiene la chiave in chiaro.
+- [x] Chi è collegato con il proprio token continua a funzionare senza fare nulla.
 - [ ] Utente: **una persona che non conosce GitHub** entra da sola con il solo link e aggiunge un libro. Annotare dove si è fermata.
 - [ ] Se possibile la persona ha un iPhone: vale anche come prova rimasta aperta nel piano 5.
 
@@ -125,6 +125,8 @@ Password, email, chiavi diverse per persona, ruoli, libri o recensioni nascosti 
 ## Note di chiusura
 
 ### Parte A - Librerie separate (29 dicembre 2026)
+
+Approvata dall'utente il 29 dicembre 2026, dopo la pubblicazione.
 
 La versione precedente di questo piano non era mai stata iniziata: nulla da recuperare o da togliere.
 
@@ -154,4 +156,29 @@ La versione precedente di questo piano non era mai stata iniziata: nulla da recu
 
 ### Parte B
 
-_(da compilare al termine)_
+Realizzata il 29 dicembre 2026 con il solo GitHub simulato: nessuna chiave vera è mai stata usata, e il ramo `prova` non è stato toccato. Restano le due prove dell'utente con una persona reale.
+
+**Verifiche**
+
+- Test unitari: codici troncati in ogni punto, con ogni carattere cambiato, con id e nomi malevoli; rinnovo, rimozione e riammissione tra più dispositivi; due inviti contemporanei con lo stesso nome.
+- Test nel browser, Chromium e WebKit (`e2e/inviti.spec.ts`): invito completo, ingresso da iPhone con il codice incollato, Android e browser interni, cambio di persona, codice QR (riletto con `jsqr`), rinnovo e rimozione dalle schermate.
+- La chiave è stata cercata in indirizzo, cronologia, pagina, console, `localStorage`, stato dell'app, errori, esportazioni, file e richieste: sta solo nell'archivio del dispositivo e nell'intestazione delle richieste.
+
+**Scelte**
+
+- La scadenza non si può leggere: GitHub non espone `github-authentication-token-expiration` al browser. L'app la chiede, proponendo un anno; se un giorno fosse leggibile, vale quella.
+- `circolo.json`, alla radice di `goodlibrary`, contiene il login dell'account di servizio, un'impronta della chiave, i rinnovi cifrati e chi è uscito. Le versioni vecchie dell'app lo ignorano.
+- Per sapere chi manca dopo un rinnovo, ogni dispositivo entrato con un invito scrive nel proprio profilo (`dispositivi`) l'impronta della chiave che usa. Dall'impronta non si ricava la chiave.
+- Rimuovendo una persona i rinnovi precedenti si cancellano dal file. Restano nella cronologia, ma portano solo a chiavi ormai eliminate.
+- La gestione degli inviti sta in Amici → Invita una persona, non in Impostazioni. La vede chi è collegato con un proprio token o ha la chiave sul dispositivo.
+- Su un secondo dispositivo di chi amministra si può incollare un link d'invito al posto della chiave.
+- Il campo della chiave rifiuta il token di una persona del circolo: finirebbe in tutti i link.
+- Cambiando persona su un dispositivo con modifiche non inviate, "Entra" resta spento finché non si inviano o se ne salva una copia.
+- Dove il testo diceva "sincronizzazione" ora dice "aggiornamento", per tutti.
+- Dipendenze nuove: `uqr` (MIT) per disegnare il QR, `jsqr` (Apache-2.0) solo nei test.
+
+**Problemi aperti**
+
+- Il file scaricato con "Salva una copia" non si può ancora reimportare da una schermata. Le modifiche restano comunque anche nell'archivio del dispositivo, e ripartono se quella persona rientra.
+- I browser interni delle app si riconoscono da come si presentano: uno sconosciuto può sfuggire, e allora si vede la pagina di benvenuto normale.
+- Condividi, installazione e guida per iPhone sono provati solo in simulazione: vanno guardati sul telefono.
