@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { creaLettura, creaLibro } from './crea';
-import { componiLibreria, conta, filtra, inCorso, type Ordine, ordina } from './libreria';
+import {
+  componiLibreria,
+  conta,
+  dallaPiuRecente,
+  filtra,
+  inCorso,
+  type Ordine,
+  ordina,
+} from './libreria';
 import type { Lettura, Libro } from './schemi';
 
 const giorno = (n: number) => new Date(Date.UTC(2026, 0, n, 12));
@@ -30,6 +38,34 @@ describe('componiLibreria', () => {
     ]);
     expect(componiLibreria([faro], [prima, ultima], 'anna')).toMatchObject([
       { lettura: { id: ultima.id }, letto: true },
+    ]);
+  });
+});
+
+describe('dallaPiuRecente', () => {
+  it('conta quando si è letto, non quando lo si è scritto', () => {
+    const faro = libro('Il faro di carta');
+    const finite = (['2019', '2019-05', null, '2008-01-02'] as const).map((fine, i) =>
+      lettura(faro, { fine }, i + 1),
+    );
+    const progetto = lettura(faro, { stato: 'da-leggere' }, 5);
+    const inCorsoOra = lettura(faro, { stato: 'in-lettura' }, 6);
+    const [soloAnno, conMese, senzaData, vecchia] = finite;
+    expect(dallaPiuRecente([...finite, progetto, inCorsoOra])).toEqual([
+      inCorsoOra,
+      progetto,
+      conMese,
+      soloAnno,
+      vecchia,
+      senzaData,
+    ]);
+    // Aggiungere dopo una lettura vecchia non cambia quella che conta in libreria.
+    const [recente, aggiuntaDopo] = [
+      lettura(faro, { fine: '2025', voto: 5 }, 1),
+      lettura(faro, { fine: '2001', voto: 2 }, 9),
+    ];
+    expect(componiLibreria([faro], [recente, aggiuntaDopo], 'anna')).toMatchObject([
+      { lettura: { id: recente.id }, voto: 5 },
     ]);
   });
 });

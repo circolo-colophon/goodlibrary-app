@@ -5,6 +5,19 @@ import { expect, test } from './sito';
 // Leggibilità di ogni pagina in ogni aspetto e tema, senza strumenti esterni.
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
 
+/** La scheda del primo libro con tutto ciò che può contenere. */
+const COMPLETI: LibroFinto[] = LIBRI.map((libro, i) => {
+  if (i) return libro;
+  const etichette = ['da rileggere', 'Precipitevolissimevolmente in vacanza'];
+  const recensione = 'Čechov avrebbe riso.\n\nPrecipitevolissimevolmente.';
+  const comune = { voto: 4.5, etichette, recensione, spoiler: true };
+  return {
+    ...libro,
+    lettura: { ...comune, stato: 'letto', fine: '2026' },
+    diBea: { ...comune, stato: 'abbandonato', inizio: '2025-02-01' },
+  };
+});
+
 const PAGINE = [
   '#/libri',
   `#/libri/${LIBRI[0]?.id}`,
@@ -27,7 +40,7 @@ const SCHERMI = { telefono: { width: 390, height: 844 }, computer: { width: 1280
 
 /** Un cartoncino per ognuno dei sette colori, più i libri con la foto. */
 const TUTTI_I_COLORI: LibroFinto[] = [
-  ...LIBRI,
+  ...COMPLETI,
   ...Array.from({ length: 30 }, (_, i) => ({
     id: `colore-${i}-abc${String(i).padStart(3, '0')}`,
     titolo: `Čechov e l’isola ${i}`,
@@ -114,6 +127,9 @@ for (const { aspetto, tema } of MODI) {
     expect((await pocoLeggibili(page)).esiti).toEqual([]);
 
     await vai(page, `#/libri/${LIBRI[0]?.id}`);
+    await page.getByRole('button', { name: 'Modifica la recensione' }).click();
+    await page.getByRole('button', { name: 'Contiene spoiler' }).click();
+    expect((await pocoLeggibili(page)).esiti).toEqual([]);
     await page.getByRole('button', { name: 'Modifica la lettura' }).click();
     await page.getByRole('button', { name: 'Modifica i dati' }).click();
     await page.getByLabel(/^Titolo obbligatorio/).fill('');
@@ -141,12 +157,20 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
         document.documentElement.style.fontSize = '200%';
       });
     }, aspetto);
-    await apriLibreria(page, sito, LIBRI);
+    await apriLibreria(page, sito, COMPLETI);
     for (const misure of Object.values(SCHERMI)) {
       await page.setViewportSize(misure);
       for (const rotta of PAGINE) {
         await vai(page, rotta);
         // Nella scheda contano anche i moduli aperti.
+        const recensione = page.getByRole('button', { name: 'Modifica la recensione' });
+        if (rotta === PAGINE[1]) {
+          await recensione.click();
+          await page.getByRole('button', { name: 'Contiene spoiler' }).click();
+          await expect(page.getByLabel('La tua recensione')).toBeVisible();
+          const largo = () => document.documentElement.scrollWidth <= innerWidth;
+          expect(await page.evaluate(largo), `recensione a ${misure.width} px`).toBe(true);
+        }
         for (const nome of ['Modifica la lettura', 'Modifica i dati']) {
           const apri = page.getByRole('button', { name: nome });
           if (rotta === PAGINE[1] && (await apri.count())) await apri.click();

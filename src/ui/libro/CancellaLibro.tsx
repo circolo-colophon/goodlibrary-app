@@ -24,7 +24,7 @@ export function CancellaLibro({
 }) {
   const [spiega, setSpiega] = useState(false);
   if (!altri.length) {
-    const compreso = mie.length ? ' Sparisce anche la tua lettura.' : '';
+    const compreso = mie.length ? ' Sparisce anche la tua lettura, con la recensione.' : '';
     return (
       <BottoneConferma
         domanda={`Cancellare «${titolo}» dalla libreria di tutti?${compreso}`}
@@ -52,7 +52,7 @@ export function CancellaLibro({
       </p>
       <p>
         {mie.length
-          ? 'Puoi togliere solo la tua lettura, con stato, date e voto: il libro resta in libreria.'
+          ? 'Puoi togliere solo la tua lettura, con date, voto e recensione: il libro resta in libreria.'
           : 'Tu non hai una lettura da togliere.'}
       </p>
       <div className="azioni">

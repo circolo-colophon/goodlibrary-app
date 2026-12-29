@@ -1,34 +1,46 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useId, useState } from 'react';
 import type { CampiLettura } from '../../dominio/crea';
 import { componiData, confrontaDate, dividiData, oggi } from '../../dominio/date';
 import { type Lettura, STATI, type Stato } from '../../dominio/schemi';
+import { completa, separa } from '../aggiungi/scheda';
 import { NOMI_STATI } from '../libreria/testi';
 import { CampoData } from './CampoData';
+import { votoInTesto } from './riassunto';
 
 const VOTI = Array.from({ length: 10 }, (_, i) => (i + 1) / 2);
-export const votoInTesto = (voto: number) => `${String(voto).replace('.', ',')} su 5`;
 
-export type SceltaLettura = Pick<CampiLettura, 'stato' | 'inizio' | 'fine' | 'voto'>;
+export type SceltaLettura = Pick<CampiLettura, 'stato' | 'inizio' | 'fine' | 'voto' | 'etichette'>;
 
 const conInizio = (stato: Stato) => stato !== 'da-leggere';
 const conFine = (stato: Stato) => stato === 'letto' || stato === 'abbandonato';
 
-/** Stato, date e voto. `lettura` è `null` se il libro non è ancora tra i propri. */
+/** Stato, date, voto ed etichette. `lettura` è `null` se è nuova, `rilettura` se non è la prima. */
 export function ModuloLettura({
   lettura,
+  rilettura = false,
+  etichetteNote,
   salva,
   annulla,
   togli,
 }: {
   lettura: Lettura | null;
+  rilettura?: boolean;
+  /** Quelle già usate altrove, da riproporre. */
+  etichetteNote: string[];
   salva: (scelta: SceltaLettura) => void;
   annulla: () => void;
   togli: () => void;
 }) {
-  const [stato, setStato] = useState<Stato>(lettura?.stato ?? 'da-leggere');
-  const [inizio, setInizio] = useState(() => dividiData(lettura?.inizio ?? null));
+  const [stato, setStato] = useState<Stato>(
+    lettura?.stato ?? (rilettura ? 'in-lettura' : 'da-leggere'),
+  );
+  const [inizio, setInizio] = useState(() =>
+    dividiData(lettura ? lettura.inizio : rilettura ? oggi() : null),
+  );
   const [fine, setFine] = useState(() => dividiData(lettura?.fine ?? null));
   const [voto, setVoto] = useState(lettura?.voto ?? null);
+  const [etichette, setEtichette] = useState(lettura?.etichette.join(', ') ?? '');
+  const idEtichette = useId();
   const [errori, setErrori] = useState<{ inizio?: string | null; fine?: string | null }>({});
 
   function cambiaStato(nuovo: Stato) {
@@ -53,7 +65,7 @@ export function ModuloLettura({
     };
     setErrori(nuovi);
     if (nuovi.inizio || nuovi.fine) return;
-    salva({ stato, inizio: dal.data, fine: al.data, voto });
+    salva({ stato, inizio: dal.data, fine: al.data, voto, etichette: separa(etichette) });
   }
 
   return (
@@ -104,6 +116,22 @@ export function ModuloLettura({
           ))}
         </select>
       </label>
+      <div className="campo-etichette">
+        <label htmlFor={idEtichette}>
+          <span>
+            Etichette <small>separate da virgole</small>
+          </span>
+        </label>
+        <input
+          id={idEtichette}
+          autoComplete="off"
+          autoCapitalize="none"
+          placeholder="da rileggere, in vacanza"
+          value={etichette}
+          onChange={(evento) => setEtichette(evento.target.value)}
+        />
+        <Suggerite testo={etichette} note={etichetteNote} scegli={setEtichette} />
+      </div>
       {conInizio(stato) && (
         <p className="nota">Le date sono facoltative: va bene anche solo l’anno.</p>
       )}
@@ -119,5 +147,34 @@ export function ModuloLettura({
         )}
       </div>
     </form>
+  );
+}
+
+/** Completa l'etichetta che si sta scrivendo con una già usata, così la grafia resta la stessa. */
+function Suggerite({
+  testo,
+  note,
+  scegli,
+}: {
+  testo: string;
+  note: string[];
+  scegli: (testo: string) => void;
+}) {
+  const proposte = completa('generi', testo, note);
+  if (!proposte.length) return null;
+  return (
+    <fieldset className="azioni etichette-note">
+      <legend className="nascosto">Etichette già usate</legend>
+      {proposte.map((proposta) => (
+        <button
+          key={proposta}
+          type="button"
+          className="secondario"
+          onClick={() => scegli(proposta)}
+        >
+          {separa(proposta).at(-1)}
+        </button>
+      ))}
+    </fieldset>
   );
 }

@@ -157,7 +157,7 @@ test('finire o riportare indietro una lettura; recensione ed etichette restano',
   await pulsante(page, 'Modifica la lettura').click();
   await page.getByLabel('A che punto sei').selectOption('Da leggere');
   await pulsante(page, 'Salva la lettura').click();
-  await expect(lettura(page).getByRole('paragraph')).toHaveText('Da leggere');
+  await expect(lettura(page).getByRole('paragraph').first()).toHaveText('Da leggere');
   const vuote = { stato: 'da-leggere', inizio: null, fine: null };
   expect(await mia(page, FARO)).toMatchObject({ ...vuote, ...resto });
 });

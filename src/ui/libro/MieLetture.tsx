@@ -1,15 +1,16 @@
 import { useRef, useState } from 'react';
 import { creaLettura, modificaLettura } from '../../dominio/crea';
-import { dataInParole } from '../../dominio/date';
 import type { Lettura } from '../../dominio/schemi';
 import { archivio } from '../dati';
-import { NOMI_STATI } from '../libreria/testi';
-import { ModuloLettura, type SceltaLettura, votoInTesto } from './ModuloLettura';
+import { ModuloLettura, type SceltaLettura } from './ModuloLettura';
+import { MiaRecensione } from './Recensione';
+import { Etichette, riassunto } from './riassunto';
 
-/** Stato, date e voto di chi usa l'app. Di solito una lettura sola; dopo una rilettura di più. */
+/** Le letture di chi usa l'app. Di solito è una sola; dopo una rilettura di più. */
 export function MieLetture({
   libroId,
   letture,
+  etichetteNote,
   login,
   prova,
   togli,
@@ -17,6 +18,7 @@ export function MieLetture({
   libroId: string;
   /** Dalla più recente. */
   letture: Lettura[];
+  etichetteNote: string[];
   login: string | null;
   prova: (lavoro: () => Promise<void>) => Promise<boolean>;
   togli: (letture: Lettura[]) => void;
@@ -37,7 +39,7 @@ export function MieLetture({
         await archivio.salva('letture', creaLettura({ ...scelta, libroId, utente: login }));
         return;
       }
-      // Recensione ed etichette restano: si parte da com'è adesso nell'archivio.
+      // La recensione resta: si parte da com'è adesso nell'archivio.
       const attuale = await archivio.leggi('letture', lettura.id);
       if (!attuale) throw new Error('Nel frattempo questa lettura è stata tolta.');
       await archivio.salva('letture', modificaLettura(attuale, scelta));
@@ -58,6 +60,8 @@ export function MieLetture({
       ) : aperta === 'nuova' ? (
         <ModuloLettura
           lettura={null}
+          rilettura={letture.length > 0}
+          etichetteNote={etichetteNote}
           salva={salva(null)}
           annulla={() => passaA(null)}
           togli={() => {}}
@@ -73,11 +77,12 @@ export function MieLetture({
         )
       )}
       {login &&
-        letture.map((lettura) =>
+        letture.map((lettura, i) =>
           aperta === lettura.id ? (
             <ModuloLettura
               key={lettura.id}
               lettura={lettura}
+              etichetteNote={etichetteNote}
               salva={salva(lettura)}
               annulla={() => passaA(null)}
               togli={() => {
@@ -87,25 +92,32 @@ export function MieLetture({
             />
           ) : (
             <div key={lettura.id} className="riga-lettura">
+              {letture.length > 1 && <h3>{ordinale(letture.length - i)}</h3>}
               <p>{riassunto(lettura)}</p>
-              <button type="button" className="secondario" onClick={() => passaA(lettura.id)}>
-                Modifica la lettura
-              </button>
+              <Etichette etichette={lettura.etichette} />
+              <div className="azioni">
+                <button type="button" className="secondario" onClick={() => passaA(lettura.id)}>
+                  Modifica la lettura
+                </button>
+              </div>
+              {(lettura.stato !== 'da-leggere' || lettura.recensione) && (
+                <MiaRecensione lettura={lettura} />
+              )}
             </div>
           ),
         )}
+      {login && aperta !== 'nuova' && letture.some(finita) && (
+        <div className="azioni">
+          <button type="button" className="secondario" onClick={() => passaA('nuova')}>
+            Aggiungi una rilettura
+          </button>
+        </div>
+      )}
     </section>
   );
 }
 
-/** `Letto, dal 3 marzo 2026 al 12 aprile 2026, voto 4,5 su 5`. */
-function riassunto({ stato, inizio, fine, voto }: Lettura): string {
-  return [
-    NOMI_STATI[stato],
-    inizio && `iniziato: ${dataInParole(inizio)}`,
-    fine && `${stato === 'abbandonato' ? 'lasciato' : 'finito'}: ${dataInParole(fine)}`,
-    voto && `voto ${votoInTesto(voto)}`,
-  ]
-    .filter(Boolean)
-    .join(', ');
-}
+const finita = ({ stato }: Lettura) => stato === 'letto' || stato === 'abbandonato';
+
+const ORDINALI = ['Prima', 'Seconda', 'Terza', 'Quarta', 'Quinta', 'Sesta', 'Settima', 'Ottava'];
+const ordinale = (n: number) => `${ORDINALI[n - 1] ?? `${n}ª`} lettura`;

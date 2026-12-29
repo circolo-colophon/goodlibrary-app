@@ -61,6 +61,7 @@ Definire una volta per tutte come sono fatti libri e letture, e conservarli nel 
   "fine": "2026-12-20",
   "voto": 4.5, // da 0,5 a 5 a passi di 0,5, oppure null
   "recensione": "",
+  "spoiler": false, // la recensione svela la trama (piano 6)
   "etichette": ["da rileggere"], // facoltative, compilate a mano; di chi legge, non del libro
   "creatoIl": "...",
   "modificatoIl": "..."

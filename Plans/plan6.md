@@ -81,18 +81,18 @@ Su richiesta dell'utente (29/12/2026) prima di questa parte si anticipano dalla 
 
 **Scheda del libro**
 - [x] Copertina grande e tutti i dati dell'edizione; i campi vuoti non si mostrano.
-- [ ] La mia lettura: stato, date, voto _(fatti in anticipo)_, recensione, etichette. "Inizio" e "Finito" propongono la data di oggi.
-- [ ] Riletture: più letture dello stesso libro, dalla più recente.
-- [ ] Letture e recensioni degli amici, in sola lettura.
+- [x] La mia lettura: stato, date, voto _(fatti in anticipo)_, recensione, etichette. "Inizio" e "Finito" propongono la data di oggi.
+- [x] Riletture: più letture dello stesso libro, dalla più recente.
+- [x] Letture e recensioni degli amici, in sola lettura.
 - [x] Modifica dei dati del libro: è condivisa, quindi mostra chi l'ha modificato per ultimo.
 - [x] Cancellazione secondo le regole del piano 3, con conferma e possibilità di annullare.
-- [ ] "Ne ho una copia": aggiorna `copie` nel proprio file utente. La scheda mostra chi possiede il libro.
+- [x] "Ne ho una copia": aggiorna `copie` nel proprio file utente. La scheda mostra chi possiede il libro.
 
 **Voti e recensioni**
 - [ ] Mezze stelle, usabili con tocco e tastiera, con il valore scritto accanto (`4,5`).
-- [ ] Recensione in testo semplice con gli a capo rispettati. **Mai interpretata come HTML.**
-- [ ] "Contiene spoiler": testo coperto finché non si tocca. Aggiungere `spoiler` allo schema della lettura; se manca vale falso.
-- [ ] Salvataggio automatico mentre si scrive, ma sincronizzazione solo quando ci si ferma: niente un commit per ogni parola.
+- [x] Recensione in testo semplice con gli a capo rispettati. **Mai interpretata come HTML.**
+- [x] "Contiene spoiler": testo coperto finché non si tocca. Aggiungere `spoiler` allo schema della lettura; se manca vale falso.
+- [x] Salvataggio automatico mentre si scrive, ma sincronizzazione solo quando ci si ferma: niente un commit per ogni parola.
 
 **Amici**
 - [ ] Ultime attività ricavate dalle letture: iniziato, finito, recensito.
@@ -125,8 +125,8 @@ Parte B
 - [x] Nessun EXIF nelle immagini salvate.
 
 Parte C
-- [ ] Test e2e: aggiungo, inizio, finisco, voto, recensisco; il risultato è corretto su un secondo dispositivo simulato.
-- [ ] Test: una recensione con `<script>` o tag HTML appare come testo.
+- [x] Test e2e: aggiungo, inizio, finisco, voto, recensisco; il risultato è corretto su un secondo dispositivo simulato.
+- [x] Test: una recensione con `<script>` o tag HTML appare come testo.
 - [ ] Test: Diario e Statistiche corretti con riletture, date parziali e libri abbandonati.
 - [ ] L'utente, e se possibile un amico, usano l'app per qualche giorno sul ramo `prova`. Problemi raccolti nelle note di chiusura.
 
@@ -212,3 +212,12 @@ Commenti alle recensioni, notifiche, Obiettivi, Atlante, ricerca automatica dell
 - Un libro era stato salvato senza le prime parole del titolo. Rileggendo la sua copertina in locale: l'OCR le aveva lette, ma `SE`, da solo su una riga, è anche il nome di un editore e veniva scartato. Ora un editore che si chiama come una parola comune, scritto grande e non in fondo alla pagina, resta nel titolo.
 - Controllo aggiunto per gli altri casi (`titoloIntero` in `estrazione/pagina.ts`): se attaccato al titolo c'è altro testo grande che non è autore, sottotitolo, collana, credito, editore o slogan, il titolo diventa "Da controllare" e la versione completa è il primo suggerimento. Guarda anche le righe lette con poca sicurezza.
 - Gruppo sviluppo: tutti i campi identici a prima, in Chromium e WebKit, e nessun titolo giusto segnalato a torto.
+
+### Parte C, punto 1: recensioni, riletture, etichette, copie (29/12/2026)
+
+- L'utente ha chiesto di saltare ciò che era già anticipato, voto compreso: resta il menu da 0,5 a 5. Le **mezze stelle** del piano non sono fatte; da decidere con l'utente.
+- Recensione: si salva sul dispositivo poco dopo l'ultima lettera, e subito quando si cambia pagina o app. Verso GitHub parte con "Fatto" o dopo 30 secondi di pausa (`servizio.staScrivendo`), in un commit solo.
+- Se la stessa recensione cambia intanto su un altro dispositivo, resta quella che si sta scrivendo, e lo si dice.
+- Le letture degli amici sono già nella scheda, prima della pagina Amici: senza, gli spoiler coperti non si potrebbero provare.
+- Più letture dello stesso libro si ordinano per data di lettura, non di inserimento (`dallaPiuRecente`). Vale anche in Libreria: aggiungere dopo una lettura del 2008 non cambia lo stato di oggi.
+- `spoiler` aggiunto allo schema della lettura; dove manca vale falso.

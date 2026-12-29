@@ -10,6 +10,8 @@ import { Servizio } from './servizio';
 
 vi.mock('../ui/dati', () => ({ useSync: () => {} }));
 
+const LIBRO = creaLibro({ titolo: 'Alba' }, 'anna');
+
 let finto: GitHubFinto;
 let archivio: Archivio;
 let servizio: Servizio;
@@ -63,6 +65,40 @@ it('chiamate ravvicinate fanno una sincronizzazione sola', async () => {
   finto.richieste.length = 0;
   await Promise.all([servizio.sincronizza(), servizio.sincronizza(), servizio.sincronizza()]);
   expect(finto.richieste).toEqual(['GET /git/ref/heads/prova']);
+});
+
+it('mentre si scrive un testo le modifiche aspettano, poi partono in un commit solo', async () => {
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }));
+  vi.stubGlobal('window', new EventTarget());
+  await servizio.collega(finto.invita({ login: 'anna' }));
+  await servizio.sincronizza();
+  const smetti = servizio.avvia();
+  await vi.waitFor(() => expect(servizio.leggiStato().fase).toBe('fermo'));
+  await servizio.sincronizza();
+  vi.useFakeTimers();
+  try {
+    const commit = finto.cronologia.length;
+    const riprendi = servizio.staScrivendo();
+    for (const titolo of ['A', 'Al', 'Alb', 'Alba']) {
+      await archivio.salva('libri', { ...LIBRO, titolo });
+      await vi.advanceTimersByTimeAsync(10_000);
+    }
+    expect(finto.cronologia).toHaveLength(commit);
+    riprendi();
+    riprendi();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(finto.cronologia).toHaveLength(commit + 1);
+    // Chi lascia il testo aperto e si ferma a lungo non resta indietro per sempre.
+    const altra = servizio.staScrivendo();
+    await archivio.salva('libri', { ...LIBRO, titolo: 'Albe' });
+    await vi.advanceTimersByTimeAsync(35_000);
+    expect(finto.cronologia).toHaveLength(commit + 2);
+    altra();
+  } finally {
+    smetti();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
 });
 
 it('un errore finisce nello stato, con le modifiche ancora da inviare', async () => {

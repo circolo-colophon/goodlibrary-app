@@ -141,6 +141,22 @@ export class Archivio {
     });
   }
 
+  /** Segna se `login` ha in casa una copia del libro. Tocca solo il suo file. */
+  async segnaCopia(login: string, libroId: string, possiede: boolean): Promise<void> {
+    await this.#deposito.transazione('scrittura', async (t) => {
+      const riga = await t.utenti.leggi(normalizzaLogin(login));
+      if (!riga || riga.cancellato) throw new Error('Prima serve una sincronizzazione.');
+      const libro = await t.libri.leggi(libroId);
+      if (possiede && (!libro || libro.cancellato)) {
+        throw new Error('Nel frattempo questo libro è stato cancellato.');
+      }
+      const utente = leggi('utenti', riga.dati);
+      const altre = utente.copie.filter((copia) => copia !== libroId);
+      const copie = possiede ? [...altre, libroId] : altre;
+      await scriviVoce(t, 'utenti', daScrivere('utenti', { ...utente, copie }));
+    });
+  }
+
   /** Rimette ciò che `cancellaLibro` ha tolto, anche se la cancellazione è già su GitHub. */
   async annullaCancellazione(
     { libro, letture, copia }: Cancellazione,

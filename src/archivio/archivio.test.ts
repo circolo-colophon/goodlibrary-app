@@ -162,6 +162,18 @@ describe('cancellazione di un libro', () => {
     await archivio.salvaCopertina(libro.id, new Blob([JPEG]));
   });
 
+  it('segnaCopia tocca solo la copia di chi la segna, e non su un libro cancellato', async () => {
+    const copie = async () => (await archivio.leggi('utenti', 'anna'))?.copie;
+    await archivio.segnaCopia('anna', libro.id, false);
+    expect(await copie()).toEqual([]);
+    await archivio.segnaCopia('Anna', libro.id, true);
+    await archivio.segnaCopia('anna', libro.id, true);
+    expect(await copie()).toEqual([libro.id]);
+    await expect(archivio.segnaCopia('bea', libro.id, true)).rejects.toThrow('sincronizzazione');
+    await archivio.cancellaLibro(libro.id, 'anna');
+    await expect(archivio.segnaCopia('anna', libro.id, true)).rejects.toThrow('cancellato');
+  });
+
   it('porta con sé le proprie letture, la propria copia e la copertina', async () => {
     await archivio.cancellaLibro(libro.id, 'Anna');
     expect(await archivio.leggi('libri', libro.id)).toBeNull();

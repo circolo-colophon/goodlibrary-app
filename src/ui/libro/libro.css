@@ -77,10 +77,80 @@
   font-weight: 400;
 }
 
-.pagina-libro h2:focus {
+.pagina-libro :is(h2, .recensione):focus {
   outline: none;
 }
 
 .modulo [aria-invalid="true"] {
   border: 2px solid var(--accento);
+}
+
+.riga-lettura h3,
+.letture-amici h3 {
+  margin: 0 0 0.25rem;
+}
+
+.riga-lettura .azioni {
+  margin: 0 0 0.75rem;
+}
+
+.letture-amici > section + section {
+  margin-top: 1.25rem;
+}
+
+/* Testo scritto da una persona: gli a capo sono i suoi. */
+.recensione {
+  max-width: 40rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.scrivi-recensione {
+  resize: vertical;
+}
+
+.spoiler {
+  display: grid;
+  gap: 0.125rem;
+  width: 100%;
+  max-width: 40rem;
+  padding: 0.875rem 1rem;
+  border: 2px dashed var(--testo-tenue);
+  background: var(--superficie);
+  color: var(--testo);
+  text-align: left;
+}
+
+.etichette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.etichette li {
+  max-width: 100%;
+  padding: 0.125rem 0.625rem;
+  border-radius: 1rem;
+  background: var(--superficie);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.campo-etichette {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.etichette-note {
+  min-width: 0;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.copie p {
+  margin: 0;
 }

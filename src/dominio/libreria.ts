@@ -14,6 +14,26 @@ export interface VoceLibreria {
   testo: string;
 }
 
+/**
+ * Le letture di uno stesso libro, dalla più recente: prima quella in corso, poi una rilettura in
+ * programma, poi le finite. Tra queste conta la data e non quando si sono scritte, perché di un
+ * libro letto anni fa ci si ricorda spesso dopo. Chi non ha date va in fondo.
+ */
+export function dallaPiuRecente(letture: Lettura[]): Lettura[] {
+  const chiave = ({ stato, inizio, fine }: Lettura) => {
+    const posto = stato === 'in-lettura' ? 2 : stato === 'da-leggere' ? 1 : 0;
+    return `${posto} ${fine ?? inizio ?? ''}`;
+  };
+  // Gli id delle letture sono in ordine di creazione.
+  return letture
+    .map((lettura) => ({ lettura, chiave: chiave(lettura) }))
+    .sort((a, b) => {
+      if (a.chiave !== b.chiave) return a.chiave < b.chiave ? 1 : -1;
+      return a.lettura.id < b.lettura.id ? 1 : -1;
+    })
+    .map(({ lettura }) => lettura);
+}
+
 export function componiLibreria(
   libri: Libro[],
   letture: Lettura[],
@@ -27,11 +47,10 @@ export function componiLibreria(
     else mie.set(lettura.libroId, [lettura]);
   }
   return libri.map((libro) => {
-    // Gli id delle letture sono in ordine di creazione.
-    const sue = (mie.get(libro.id) ?? []).sort((a, b) => (a.id < b.id ? 1 : -1));
+    const sue = dallaPiuRecente(mie.get(libro.id) ?? []);
     return {
       libro,
-      lettura: sue.find(({ stato }) => stato === 'in-lettura') ?? sue[0] ?? null,
+      lettura: sue[0] ?? null,
       letto: sue.some(({ stato }) => stato === 'letto'),
       voto: sue.find(({ voto }) => voto !== null)?.voto ?? null,
       testo: perConfronto([libro.titolo, ...libro.autori, libro.editore ?? ''].join(' ')),

@@ -18,6 +18,8 @@ const accesso = z.object({ token: z.string(), login: z.string(), nome: z.string(
 type Accesso = z.infer<typeof accesso>;
 
 const DOPO_UNA_MODIFICA = 3_000;
+/** Mentre si scrive una recensione ogni pausa farebbe un commit: si aspetta una pausa lunga. */
+const MENTRE_SI_SCRIVE = 30_000;
 /** Se dopo un invio riuscito resta qualcosa, di solito sono copertine: GitHub vuole una pausa. */
 const DOPO_UN_INVIO = 15_000;
 const DOPO_UN_ERRORE = 60_000;
@@ -57,6 +59,8 @@ export class Servizio {
   /** Istante prima del quale GitHub ha chiesto di non riprovare. */
   #attesa: number | null = null;
   #sveglia: ReturnType<typeof setTimeout> | undefined;
+  /** Quanti testi si stanno scrivendo ora. */
+  #scritture = 0;
 
   constructor(deposito: DepositoOsservato, opzioni: Opzioni = {}) {
     this.#deposito = deposito;
@@ -127,7 +131,26 @@ export class Servizio {
       return;
     }
     // Durante una sincronizzazione è lei stessa a scrivere: alla fine si ricontrolla comunque.
-    if (!this.#inCorso && this.#stato.conteggi.daInviare) this.#programma(DOPO_UNA_MODIFICA);
+    if (!this.#inCorso && this.#stato.conteggi.daInviare) this.#programma(this.#pausa);
+  }
+
+  get #pausa(): number {
+    return this.#scritture ? MENTRE_SI_SCRIVE : DOPO_UNA_MODIFICA;
+  }
+
+  /**
+   * Da chiamare quando si apre un testo che si salva da solo. Restituisce la funzione da chiamare
+   * quando si è finito: da lì le modifiche partono come sempre.
+   */
+  staScrivendo(): () => void {
+    this.#scritture++;
+    let finito = false;
+    return () => {
+      if (finito) return;
+      finito = true;
+      this.#scritture--;
+      if (!this.#inCorso && this.#stato.conteggi.daInviare) this.#programma(this.#pausa);
+    };
   }
 
   #programma(ms: number): void {
@@ -180,7 +203,9 @@ export class Servizio {
   #riprogramma(): void {
     const { errore, conteggi, login } = this.#stato;
     if (!login) return;
-    if (!errore && conteggi.daInviare) this.#programma(DOPO_UN_INVIO);
+    if (!errore && conteggi.daInviare) {
+      this.#programma(this.#scritture ? MENTRE_SI_SCRIVE : DOPO_UN_INVIO);
+    }
     if (errore && PASSEGGERI.includes(errore.motivo)) {
       this.#programma(Math.max(DOPO_UN_ERRORE, (this.#attesa ?? 0) - Date.now()));
     }

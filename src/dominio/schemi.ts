@@ -91,6 +91,8 @@ const lettura = z
     fine: data,
     voto: z.number().min(0.5).max(5).multipleOf(0.5).nullable().default(null),
     recensione: z.string().default(''),
+    /** La recensione svela la trama: agli altri si mostra coperta. */
+    spoiler: z.boolean().default(false),
     /** Di chi legge, non del libro. Come il resto della lettura, gli amici le possono vedere. */
     etichette: elenco,
     creatoIl: momento,

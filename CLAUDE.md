@@ -147,6 +147,8 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - La soglia tra telefono e computer (900 px, `56.25em`) è scritta sia nel CSS sia in `useLargo()`: vanno cambiate insieme.
 - Per cambiare una copertina usa `archivio.cambiaCopertina` con `conCopertina`: scrive insieme immagine, `copertinaDa` e `modificatoIl`.
 - Per cambiarne molte insieme c'è `archivio.cambiaCopertine`. `giaDritta(libro)` dice se una copertina è già ritagliata sui bordi.
+- Un testo che si salva da solo deve chiamare `servizio.staScrivendo()` quando si apre e la funzione che restituisce quando si chiude: altrimenti ogni pausa fa un commit.
+- L'ordine delle letture di un libro lo decide `dallaPiuRecente` in `dominio/libreria.ts`, non l'id.
 - La ricerca dei bordi (`dominio/bordi.ts`) va usata sulle foto, non sulle copertine già ritagliate: lì scambia le cornici stampate per il bordo. Le soglie sono tarate sulle 20 foto di `samples/`.
 - Safari non dà il fuoco ai pulsanti con un clic: nei test e2e sul ritorno del fuoco apri con `press('Enter')`.
 - I colori dei dorsi stanno solo in locale (tabella `meta`) e si ricalcolano quando cambia `modificatoIl` del libro: chi cambia una copertina deve aggiornarlo.

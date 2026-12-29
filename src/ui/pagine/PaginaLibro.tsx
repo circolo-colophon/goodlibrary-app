@@ -4,6 +4,7 @@ import { type Cancellazione, ErroreLibroInUso } from '../../archivio/archivio';
 import type { NomeTabella } from '../../archivio/deposito';
 import { modificaLibro } from '../../dominio/crea';
 import { dataInParole, oggi } from '../../dominio/date';
+import { dallaPiuRecente } from '../../dominio/libreria';
 import type { Lettura, Libro } from '../../dominio/schemi';
 import type { Valori } from '../aggiungi/scheda';
 import { archivio, colori, servizio, useDati, useSync } from '../dati';
@@ -12,6 +13,8 @@ import type { Fonte } from '../libreria/colori';
 import { autoriDi } from '../libreria/testi';
 import { CambiaCopertina, type CopertinaCambiata } from '../libro/CambiaCopertina';
 import { CancellaLibro } from '../libro/CancellaLibro';
+import { Copie } from '../libro/Copie';
+import { LettureAmici } from '../libro/LettureAmici';
 import { MieLetture } from '../libro/MieLetture';
 import { ModuloLibro } from '../libro/ModuloLibro';
 import { Testata } from '../Testata';
@@ -42,7 +45,6 @@ const CAMPI: [string, (libro: Libro) => string | number | null][] = [
 /** I libri cancellati da quando l'app è aperta: tornando sulla scheda si può ancora annullare. */
 const cancellati = new Map<string, Cancellazione>();
 
-/** Recensioni, amici e riletture arrivano con la parte C del piano 6. */
 export function PaginaLibro({ id }: { id: string }) {
   const { login, fase } = useSync();
   const carica = useCallback(async () => {
@@ -52,9 +54,8 @@ export function PaginaLibro({ id }: { id: string }) {
       archivio.elenca('utenti'),
       colori.carica(),
     ]);
-    // Dalla più recente: gli id delle letture sono in ordine di creazione.
-    const sue = letture.dati.filter(({ libroId }) => libroId === id);
-    return { libro, letture: sue.sort((a, b) => (a.id < b.id ? 1 : -1)), utenti: utenti.dati };
+    const sue = dallaPiuRecente(letture.dati.filter(({ libroId }) => libroId === id));
+    return { libro, letture: sue, tutte: letture.dati, utenti: utenti.dati };
   }, [id]);
   const dati = useDati(carica, TABELLE);
   const [modifica, setModifica] = useState(false);
@@ -69,7 +70,7 @@ export function PaginaLibro({ id }: { id: string }) {
 
   // Prima di sapere chi usa l'app, le sue letture sembrerebbero di altri.
   if (!dati || fase === 'avvio') return null;
-  const { libro, letture, utenti } = dati;
+  const { libro, letture, tutte, utenti } = dati;
 
   const nomeDi = (utente: string) => utenti.find((u) => u.login === utente)?.nome ?? utente;
   const prova = async (lavoro: () => Promise<void>): Promise<boolean> => {
@@ -130,6 +131,9 @@ export function PaginaLibro({ id }: { id: string }) {
   }
 
   const mie = letture.filter(({ utente }) => utente === login);
+  const etichetteNote = [
+    ...new Set(tutte.filter((l) => l.utente === login).flatMap((l) => l.etichette)),
+  ].sort((a, b) => a.localeCompare(b, 'it'));
   const altri = [
     ...letture.map(({ utente }) => utente),
     ...utenti.filter(({ copie }) => copie.includes(id)).map((u) => u.login),
@@ -213,7 +217,19 @@ export function PaginaLibro({ id }: { id: string }) {
               </p>
             )}
           </div>
-          <MieLetture libroId={id} letture={mie} login={login} prova={prova} togli={togli} />
+          <MieLetture
+            libroId={id}
+            letture={mie}
+            etichetteNote={etichetteNote}
+            login={login}
+            prova={prova}
+            togli={togli}
+          />
+          <LettureAmici
+            letture={letture.filter(({ utente }) => utente !== login)}
+            nomeDi={nomeDi}
+          />
+          <Copie libroId={id} utenti={utenti} login={login} prova={prova} />
           {modifica ? (
             <ModuloLibro libro={libro} salva={salva} annulla={chiudiModifica} />
           ) : (

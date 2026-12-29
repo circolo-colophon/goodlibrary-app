@@ -35,6 +35,7 @@ const CAMPI: Record<string, string> = {
   fine: 'Fine',
   voto: 'Voto',
   recensione: 'Recensione',
+  spoiler: 'Contiene spoiler',
   nome: 'Nome',
 };
 
