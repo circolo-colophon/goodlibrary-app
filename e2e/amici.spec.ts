@@ -169,6 +169,29 @@ test('la scheda del libro di un amico si guarda soltanto', async ({ page, sito }
   await expect(page.getByRole('main').getByRole('checkbox')).toHaveCount(0);
 });
 
+test('nella barra è accesa Amici sul libro di un amico, Libreria sul mio', async ({
+  page,
+  sito,
+}) => {
+  const MIO = 'moro-mio-dddddd';
+  const libri = [...LIBRI, { id: MIO, titolo: 'Mio', autori: ['Ada Moro'], lettura: {} }];
+  const accesa = page.getByRole('navigation', { name: 'Pagine' }).locator('[aria-current]');
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    // Aperta direttamente, poi passando da un libro all'altro e tornando indietro.
+    await apriLibreria(page, sito, libri, { rotta: `#/libri/${FARO}` });
+    await expect(accesa).toHaveText(['Amici']);
+    await page.goto(`${sito.url}#/libri/${MIO}`);
+    await expect(accesa).toHaveText(['Libreria']);
+    await page.goBack();
+    await expect(accesa).toHaveText(['Amici']);
+    await page.goto(`${sito.url}#/diario`);
+    await expect(accesa).toHaveText(['Diario']);
+    await page.goto(`${sito.url}#/libri/libro-che-non-esiste-ffffff`);
+    await expect(accesa).toHaveText(['Libreria']);
+  }
+});
+
 for (const aspetto of ['vetrina', 'scaffale'] as const) {
   test(`la pagina di un amico, in ${aspetto}`, async ({ page, sito }) => {
     await page.addInitScript((a) => localStorage.setItem('aspetto', a), aspetto);

@@ -77,7 +77,7 @@ export function App() {
             )}
           </a>
         )}
-        <Navigazione attuale={rotta} />
+        <Navigazione attuale={rotta} libroId={libroId} />
         <IndicatoreSync />
         {largo && aspetto === 'scaffale' && <AggiungiUnLibro />}
         {!largo && (

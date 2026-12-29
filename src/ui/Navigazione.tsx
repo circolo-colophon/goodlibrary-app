@@ -1,5 +1,8 @@
-import type { ComponentProps } from 'react';
+import { type ComponentProps, useCallback, useState } from 'react';
+import type { NomeTabella } from '../archivio/deposito';
+import { eMio } from '../dominio/stesso';
 import { useLargo } from './aspetto';
+import { archivio, useDati, useSync } from './dati';
 import { Icona } from './Icona';
 import type { Rotta } from './rotte';
 
@@ -29,16 +32,40 @@ const SU_COMPUTER: Voce[] = [
   { rotta: 'impostazioni', nome: 'Impostazioni', icona: 'impostazioni' },
 ];
 
-export function Navigazione({ attuale }: { attuale: Rotta | null }) {
+const TABELLE: NomeTabella[] = ['libri'];
+
+/** Dove sta la scheda di un libro: `amici` se è di un altro, `undefined` finché non si sa. */
+function useMadreDelLibro(libroId: string | null): Rotta | undefined {
+  const { io, fase } = useSync();
+  const carica = useCallback(
+    async () => ({ libroId, libro: libroId ? await archivio.leggi('libri', libroId) : null }),
+    [libroId],
+  );
+  const letto = useDati(carica, TABELLE);
+  // Subito dopo aver cambiato pagina qui c'è ancora il libro di prima.
+  if (!letto || letto.libroId !== libroId || fase === 'avvio') return undefined;
+  return letto.libro && !eMio(letto.libro, io) ? 'amici' : 'libri';
+}
+
+export function Navigazione({
+  attuale,
+  libroId,
+}: {
+  attuale: Rotta | null;
+  libroId: string | null;
+}) {
   const largo = useLargo();
   const voci = largo ? SU_COMPUTER : SU_TELEFONO;
-  // La scheda di un libro fa parte della Libreria e, su telefono, le Statistiche del Diario.
+  const madreDelLibro = useMadreDelLibro(libroId);
+  // La scheda di un libro sta con la libreria di chi lo ha; su telefono le Statistiche nel Diario.
   const madri: Partial<Record<Rotta, Rotta>> = {
-    libro: 'libri',
     amico: 'amici',
     ...(!largo && { statistiche: 'diario' }),
   };
-  const accesa = attuale && (madri[attuale] ?? attuale);
+  const trovata = attuale === 'libro' ? madreDelLibro : attuale && (madri[attuale] ?? attuale);
+  // Finché non si sa di chi è il libro resta accesa quella di prima, senza lampeggiare.
+  const [accesa, setAccesa] = useState<Rotta | null>(null);
+  if (trovata !== undefined && trovata !== accesa) setAccesa(trovata);
   return (
     <nav className="navigazione" aria-label="Pagine">
       {voci.map(({ rotta, nome, icona }) => (
