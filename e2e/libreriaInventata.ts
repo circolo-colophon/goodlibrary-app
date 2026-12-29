@@ -1,0 +1,130 @@
+import type { Page } from '@playwright/test';
+import type { Lettura, Libro } from '../src/dominio/schemi';
+import type { Sito } from './sito';
+
+// Libri inventati scritti direttamente nell'archivio, come se ci fossero già da tempo.
+
+export type LibroFinto = Partial<Libro> & {
+  id: string;
+  titolo: string;
+  lettura?: Partial<Lettura>;
+  /** Colore della copertina; con due colori il secondo occupa la fascia in basso. */
+  foto?: [string, string?];
+};
+
+export const LOGIN = 'anna';
+
+/** Un libro per stato, con e senza foto, e titoli difficili da far stare nei disegni. */
+export const LIBRI: LibroFinto[] = [
+  {
+    id: 'verdi-il-faro-di-carta-aaaaaa',
+    titolo: 'Il faro di carta',
+    autori: ['Anna Verdi'],
+    editore: 'Edizioni del Molo',
+    annoEdizione: 1994,
+    pagine: 320,
+    foto: ['#b3281e', '#f1e0b0'],
+    lettura: { stato: 'in-lettura', inizio: '2026-01-02' },
+  },
+  {
+    id: 'cadorin-quello-che-resta-bbbbbb',
+    titolo: 'Quello che resta della neve',
+    autori: ['Nives Cadorin'],
+    editore: 'Carta Bianca',
+    foto: ['#fbfaf5', '#22405e'],
+    lettura: { stato: 'letto', voto: 4.5, fine: '2025-06-01' },
+  },
+  {
+    id: 'dvorak-parola-cccccc',
+    titolo: 'Precipitevolissimevolmente',
+    autori: ['Šárka Dvořák', 'Łucja Nowak'],
+    lettura: { stato: 'letto', voto: 3 },
+  },
+  {
+    id: 'moro-lunga-storia-dddddd',
+    titolo: 'Storia vera e verosimile di un faro costruito interamente con la carta',
+    autori: ['Ada Moro'],
+    lettura: { stato: 'da-leggere' },
+  },
+  { id: 'senza-autore-eeeeee', titolo: 'Mare', foto: ['#1d5c63', '#e6b422'] },
+];
+
+/**
+ * Riempie l'archivio e apre l'app su `rotta`. L'utente risulta collegato ma senza rete: così le
+ * letture sono le sue e nulla può partire verso GitHub.
+ */
+export async function apriLibreria(
+  pagina: Page,
+  sito: Sito,
+  libri: LibroFinto[],
+  { rotta = '#/libri', collegato = true } = {},
+) {
+  await pagina.context().route('https://api.github.com/**', (r) => r.abort('internetdisconnected'));
+  // La prima apertura crea le tabelle.
+  await pagina.goto(`${sito.url}#/impostazioni`);
+  await pagina.getByRole('heading', { name: 'Informazioni' }).waitFor();
+  await pagina
+    .locator('.indicatore')
+    .getByText('Non collegato')
+    .or(pagina.getByText('Senza rete'))
+    .first()
+    .waitFor();
+  await pagina.evaluate(
+    async ({ libri, collegato, login }) => {
+      const attendi = <T>(richiesta: IDBRequest<T>) =>
+        new Promise<T>((risolvi, rifiuta) => {
+          richiesta.onsuccess = () => risolvi(richiesta.result);
+          richiesta.onerror = () => rifiuta(richiesta.error);
+        });
+      const voce = (id: string, dati: unknown) => ({
+        id,
+        dati,
+        base: null,
+        modificato: false,
+        cancellato: false,
+      });
+      const copertine: [string, Uint8Array][] = [];
+      for (const { id, foto } of libri) {
+        if (!foto) continue;
+        const tela = document.createElement('canvas');
+        tela.width = 400;
+        tela.height = 600;
+        const disegno = tela.getContext('2d');
+        if (!disegno) throw new Error('canvas');
+        disegno.fillStyle = foto[0];
+        disegno.fillRect(0, 0, 400, 600);
+        disegno.fillStyle = foto[1] ?? foto[0];
+        disegno.fillRect(0, 450, 400, 150);
+        const jpeg = await new Promise<Blob | null>((f) => tela.toBlob(f, 'image/jpeg', 0.9));
+        if (!jpeg) throw new Error('jpeg');
+        copertine.push([id, new Uint8Array(await jpeg.arrayBuffer())]);
+      }
+      const db = await attendi(indexedDB.open('goodlibrary'));
+      const t = db.transaction(['libri', 'letture', 'copertine', 'meta'], 'readwrite');
+      libri.forEach(({ lettura, foto, ...libro }, i) => {
+        // Il primo dell'elenco è l'ultimo aggiunto.
+        const creatoIl = new Date(Date.UTC(2026, 0, 1) - i * 86_400_000)
+          .toISOString()
+          .replace('.000', '');
+        const dati = { schema: 1, creatoIl, modificatoIl: creatoIl, copertina: !!foto, ...libro };
+        t.objectStore('libri').put(voce(libro.id, dati));
+        if (!lettura) return;
+        const id = `01${String(i).padStart(24, '0')}`;
+        const sua = { schema: 1, id, libroId: libro.id, utente: login, stato: 'letto', ...lettura };
+        t.objectStore('letture').put(voce(sua.id, sua));
+      });
+      for (const [id, dati] of copertine) t.objectStore('copertine').put(voce(id, dati));
+      if (collegato) {
+        const valore = { token: `github_pat_${'x'.repeat(40)}`, login, nome: 'Anna' };
+        t.objectStore('meta').put({ id: 'accesso', valore });
+      }
+      await new Promise((fatto) => {
+        t.oncomplete = fatto;
+      });
+      db.close();
+    },
+    { libri, collegato, login: LOGIN },
+  );
+  await pagina.goto(`${sito.url}${rotta}`);
+  await pagina.reload();
+}

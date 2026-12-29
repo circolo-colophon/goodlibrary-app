@@ -1,0 +1,297 @@
+import type { Page } from '@playwright/test';
+import { apriLibreria, LIBRI, type LibroFinto } from './libreriaInventata';
+import { expect, test } from './sito';
+
+// Le richieste a GitHub si bloccano con `route`: in WebKit un service worker attivo lo scavalcherebbe.
+// Senza movimento il cambio d'aspetto è immediato: durante la dissolvenza la pagina non si tocca.
+test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
+
+const tessere = (pagina: Page) => pagina.locator('.tessera .didascalia strong');
+const dorsi = (pagina: Page) => pagina.locator('.dorso');
+const filtro = (pagina: Page, nome: RegExp | string) =>
+  pagina.getByRole('group', { name: 'Filtra per stato' }).getByRole('button', { name: nome });
+const evidenza = (pagina: Page) => pagina.getByRole('region', { name: 'Libro scelto' });
+const aspetto = (pagina: Page) => pagina.locator('html').getAttribute('data-aspetto');
+
+async function passaA(pagina: Page, nome: 'Vetrina' | 'Scaffale') {
+  await pagina.getByRole('button', { name: `Passa a ${nome}` }).click();
+  await expect(pagina.locator(nome === 'Vetrina' ? '.griglia' : '.scaffale')).toBeVisible();
+}
+
+test('l’aspetto cambia subito, resta dopo la riapertura e vale già al primo disegno', async ({
+  page,
+  context,
+  sito,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await apriLibreria(page, sito, LIBRI);
+  await expect(tessere(page)).toHaveCount(5);
+  await page.evaluate(() => {
+    document.body.dataset.segno = 'mai ricaricata';
+  });
+  await passaA(page, 'Scaffale');
+  await expect(dorsi(page)).toHaveCount(5);
+  await expect(page.locator('body')).toHaveAttribute('data-segno', 'mai ricaricata');
+  await page.close();
+
+  // L'app non arriva mai: resta solo ciò che si vede prima che parta.
+  const riaperta = await context.newPage();
+  await riaperta.route('**/assets/index-*.js', (rotta) => rotta.abort());
+  await riaperta.goto(sito.url);
+  expect(await aspetto(riaperta)).toBe('scaffale');
+  const fondo = () =>
+    riaperta.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+  expect(await fondo()).toBe('rgb(23, 57, 47)');
+  const barra = riaperta.locator('meta[name="theme-color"]').first();
+  await expect(barra).toHaveAttribute('content', '#17392f');
+
+  await riaperta.unroute('**/assets/index-*.js');
+  await riaperta.goto(`${sito.url}#/impostazioni`);
+  await riaperta.reload();
+  await expect(riaperta.getByRole('radio', { name: /Scaffale/ })).toBeChecked();
+  await riaperta.getByRole('radio', { name: /Vetrina/ }).check();
+  await expect.poll(() => aspetto(riaperta)).toBe('vetrina');
+  await riaperta.reload();
+  await expect(riaperta.getByRole('radio', { name: /Vetrina/ })).toBeChecked();
+});
+
+for (const [vista, voci] of [
+  ['Vetrina', tessere],
+  ['Scaffale', dorsi],
+] as const) {
+  test(`${vista}: filtri, ordine e ricerca`, async ({ page, sito }) => {
+    // Alto quanto basta per vedere tutti i libri: quelli lontani non si disegnano.
+    await page.setViewportSize({ width: 390, height: 1800 });
+    await apriLibreria(page, sito, LIBRI);
+    if (vista === 'Scaffale') await passaA(page, 'Scaffale');
+    await expect(voci(page)).toHaveCount(5);
+    // Nessun libro è abbandonato: quel filtro non c'è.
+    await expect(filtro(page, /./)).toHaveText(['Tutti', 'In lettura', 'Da leggere', 'Letti']);
+    await filtro(page, 'Letti').click();
+    await expect(filtro(page, 'Letti')).toHaveAttribute('aria-pressed', 'true');
+    await expect(voci(page)).toHaveCount(2);
+    await page.getByLabel('Ordina per').selectOption('Titolo');
+    await expect(voci(page).first()).toContainText('Precipitevolissimevolmente');
+    await page.getByLabel('Ordina per').selectOption('Voto');
+    await expect(voci(page).first()).toContainText('Quello che');
+
+    await filtro(page, 'Tutti').click();
+    await page.getByRole('button', { name: 'Cerca nella libreria' }).click();
+    const campo = page.getByRole('searchbox', { name: 'Cerca nella libreria' });
+    await expect(campo).toBeFocused();
+    await campo.fill('dvorak');
+    await expect(voci(page)).toHaveCount(1);
+    await campo.fill('MOLO faro');
+    await expect(voci(page)).toHaveCount(1);
+    await campo.fill('xyz');
+    await expect(page.getByText('Nessun libro corrisponde a «xyz».')).toBeVisible();
+    await page.getByRole('button', { name: 'Mostra tutti i libri' }).click();
+    await expect(voci(page)).toHaveCount(5);
+  });
+}
+
+test('Vetrina: il libro in lettura si finisce con un tocco, e si può annullare', async ({
+  page,
+  sito,
+}) => {
+  await apriLibreria(page, sito, LIBRI);
+  const riquadro = page.getByRole('region', { name: 'In lettura' });
+  await expect(riquadro.getByRole('heading', { name: 'Il faro di carta' })).toBeVisible();
+  const lettura = () =>
+    page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((fatto) => {
+        const apertura = indexedDB.open('goodlibrary');
+        apertura.onsuccess = () => fatto(apertura.result);
+      });
+      const righe = await new Promise<{ dati: { libroId: string; stato: string; fine: string } }[]>(
+        (fatto) => {
+          const lettura = db.transaction('letture').objectStore('letture').getAll();
+          lettura.onsuccess = () => fatto(lettura.result);
+        },
+      );
+      db.close();
+      const { stato, fine } = righe.find((r) => r.dati.libroId.startsWith('verdi'))?.dati ?? {};
+      return { stato, fine };
+    });
+
+  await riquadro.getByRole('button', { name: 'L’ho finito' }).click();
+  await expect(page.getByText('«Il faro di carta» è tra i libri letti.')).toBeVisible();
+  await expect(riquadro).toBeHidden();
+  const tessera = page.getByRole('link', { name: /Il faro di carta/ });
+  await expect(tessera).toContainText('Letto');
+  const oggi = await page.evaluate(() => new Date().toLocaleDateString('sv'));
+  expect(await lettura()).toEqual({ stato: 'letto', fine: oggi });
+
+  await page.getByRole('button', { name: 'Annulla' }).click();
+  await expect(riquadro).toBeVisible();
+  await expect(tessera.filter({ hasText: 'Letto' })).toHaveCount(0);
+  expect(await lettura()).toEqual({ stato: 'in-lettura', fine: null });
+
+  await riquadro.getByRole('link', { name: 'Apri la scheda' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Il faro di carta' })).toBeVisible();
+  await expect(page.getByText('Edizioni del Molo')).toBeVisible();
+});
+
+test('Scaffale: un dorso si sceglie con il tocco e con la tastiera', async ({ page, sito }) => {
+  await page.setViewportSize({ width: 390, height: 1800 });
+  await apriLibreria(page, sito, LIBRI);
+  await passaA(page, 'Scaffale');
+  await expect(page.locator('.scaffale h2')).toHaveText([
+    'In lettura',
+    'Da leggere',
+    'Letti',
+    'Senza stato',
+  ]);
+  const dorso = (nome: RegExp) => page.locator('.scaffale').getByRole('button', { name: nome });
+  const neve = dorso(/^Quello che resta della neve, Nives Cadorin$/);
+  await expect(neve).toHaveAttribute('aria-pressed', 'false');
+  const fermo = await neve.evaluate((n) => (n as HTMLElement).offsetTop);
+  await neve.tap();
+  await expect(neve).toHaveAttribute('aria-pressed', 'true');
+  await expect(evidenza(page).getByRole('heading')).toHaveText('Quello che resta della neve');
+  await expect(neve).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, -18)');
+  expect(await neve.evaluate((n) => (n as HTMLElement).offsetTop)).toBe(fermo);
+
+  // Un solo dorso per volta si raggiunge con Tab; dentro ci si muove con le frecce.
+  await expect(page.locator('.dorso[tabindex="0"]')).toHaveCount(1);
+  await neve.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(dorso(/^Precipite/)).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(dorso(/^Il faro/)).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(dorso(/^Storia vera/)).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowLeft');
+  await expect(dorso(/^Il faro/)).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(dorso(/^Mare/)).toBeFocused();
+  await expect(evidenza(page).getByRole('heading')).toHaveText('Quello che resta della neve');
+  await page.keyboard.press('Enter');
+  await expect(evidenza(page).getByRole('heading')).toHaveText('Mare');
+  await evidenza(page).getByRole('link', { name: 'Apri la scheda' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mare' })).toBeVisible();
+});
+
+test('i colori dei dorsi vengono dalle copertine, restano qui e non si ricalcolano', async ({
+  page,
+  sito,
+}) => {
+  await page.setViewportSize({ width: 390, height: 1800 });
+  await apriLibreria(page, sito, LIBRI);
+  await passaA(page, 'Scaffale');
+  const faro = page.locator('.dorso[id*="faro-di-carta"]');
+  const rosso = () =>
+    faro.evaluate((n) => {
+      const [r = 0, g = 0, b = 0] = (getComputedStyle(n).backgroundColor.match(/\d+/g) ?? []).map(
+        Number,
+      );
+      return r > 120 && r > 2 * g && r > 2 * b;
+    });
+  await expect.poll(rosso).toBe(true);
+  const righe = () =>
+    page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((fatto) => {
+        const apertura = indexedDB.open('goodlibrary');
+        apertura.onsuccess = () => fatto(apertura.result);
+      });
+      const leggi = (tabella: string) =>
+        new Promise<{ id: string; modificato?: boolean }[]>((fatto) => {
+          const lettura = db.transaction(tabella).objectStore(tabella).getAll();
+          lettura.onsuccess = () => fatto(lettura.result);
+        });
+      const [meta, libri] = [await leggi('meta'), await leggi('libri')];
+      db.close();
+      return {
+        colori: JSON.stringify(meta.find(({ id }) => id === 'colori-copertine') ?? null),
+        libri: JSON.stringify(libri),
+        modificati: libri.filter(({ modificato }) => modificato).length,
+      };
+    });
+  await expect.poll(async () => (await righe()).colori.match(/fondo/g)?.length).toBe(3);
+  const { libri, modificati } = await righe();
+  expect(libri).not.toContain('fondo');
+  expect(modificati).toBe(0);
+
+  // Senza più le immagini il colore c'è lo stesso, fin dal primo disegno del dorso.
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((fatto) => {
+      const apertura = indexedDB.open('goodlibrary');
+      apertura.onsuccess = () => fatto(apertura.result);
+    });
+    db.transaction('copertine', 'readwrite').objectStore('copertine').clear();
+    db.close();
+  });
+  await page.reload();
+  await faro.waitFor();
+  expect(await rosso()).toBe(true);
+});
+
+test('una libreria vuota porta ad aggiungere il primo libro', async ({ page, sito }) => {
+  await page.goto(sito.url);
+  await expect(page.getByText('Non c’è ancora nessun libro.')).toBeVisible();
+  await page.getByRole('link', { name: 'Aggiungi il primo libro' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Aggiungi' })).toBeVisible();
+});
+
+test('tornando dalla scheda si ritrovano posizione, filtro e ordine', async ({ page, sito }) => {
+  await apriLibreria(page, sito, molti(120));
+  await filtro(page, 'Letti').click();
+  await page.getByLabel('Ordina per').selectOption('Titolo');
+  await page.evaluate(() => window.scrollTo(0, 3000));
+  const tessera = page.locator('.tessera').filter({ visible: true }).nth(6);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(3000);
+  await tessera.click();
+  await expect(page.getByRole('link', { name: 'Torna alla libreria' })).toBeVisible();
+  const dove = await page.evaluate(() => window.scrollY);
+  expect(dove).toBeLessThan(200);
+  await page.getByRole('link', { name: 'Torna alla libreria' }).click();
+  await expect(filtro(page, 'Letti')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('Ordina per')).toHaveValue('titolo');
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(2500);
+});
+
+function molti(quanti: number): LibroFinto[] {
+  return Array.from({ length: quanti }, (_, i) => ({
+    id: `inventato-${String(i).padStart(4, '0')}-ffffff`,
+    titolo: `Libro inventato numero ${i}`,
+    autori: ['Anna Verdi'],
+    lettura: { stato: i % 3 ? 'letto' : 'da-leggere' },
+  }));
+}
+
+for (const vista of ['Vetrina', 'Scaffale'] as const) {
+  test(`${vista}: con 2.000 libri se ne disegnano pochi, e scorrendo compaiono tutti`, async ({
+    page,
+    sito,
+  }) => {
+    await page.goto(`${sito.url}#/prova-libreria`);
+    await expect(page.locator('.griglia')).toBeVisible({ timeout: 15_000 });
+    if (vista === 'Scaffale') await passaA(page, 'Scaffale');
+    const pezzi = page.locator(vista === 'Vetrina' ? '.tessera' : '.dorso');
+    expect(await pezzi.count()).toBeLessThan(150);
+    // Salti fino in fondo: in ogni punto lo schermo dev'essere pieno.
+    const vuoti = await page.evaluate(
+      async (selettore) => {
+        const attesa = () =>
+          new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(() => f(null))));
+        const alto = document.documentElement.scrollHeight - innerHeight;
+        let vuoti = 0;
+        for (let i = 1; i <= 20; i++) {
+          scrollTo(0, (alto * i) / 20);
+          await attesa();
+          await attesa();
+          const x = 60;
+          const colpiti = [0.45, 0.6, 0.8].some((y) =>
+            document.elementsFromPoint(x, innerHeight * y).some((n) => n.closest(selettore)),
+          );
+          if (!colpiti) vuoti++;
+        }
+        return vuoti;
+      },
+      vista === 'Vetrina' ? '.tessera' : '.mensola',
+    );
+    expect(vuoti).toBe(0);
+    expect(await pezzi.count()).toBeLessThan(150);
+  });
+}

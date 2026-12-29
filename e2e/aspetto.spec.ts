@@ -1,0 +1,255 @@
+import type { Page } from '@playwright/test';
+import { apriLibreria, LIBRI, type LibroFinto } from './libreriaInventata';
+import { expect, test } from './sito';
+
+// Leggibilità di ogni pagina in ogni aspetto e tema, senza strumenti esterni.
+test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
+
+const PAGINE = [
+  '#/libri',
+  `#/libri/${LIBRI[0]?.id}`,
+  '#/aggiungi',
+  '#/amici',
+  '#/diario',
+  '#/statistiche',
+  '#/impostazioni',
+  '#/conflitti',
+  '#/prova-sync',
+];
+const MODI = [
+  { aspetto: 'vetrina', tema: 'light' },
+  { aspetto: 'vetrina', tema: 'dark' },
+  { aspetto: 'scaffale', tema: 'light' },
+  { aspetto: 'scaffale', tema: 'dark' },
+] as const;
+const SCHERMI = { telefono: { width: 390, height: 844 }, computer: { width: 1280, height: 900 } };
+
+/** Un cartoncino per ognuno dei sette colori, più i libri con la foto. */
+const TUTTI_I_COLORI: LibroFinto[] = [
+  ...LIBRI,
+  ...Array.from({ length: 30 }, (_, i) => ({
+    id: `colore-${i}-abc${String(i).padStart(3, '0')}`,
+    titolo: `Čechov e l’isola ${i}`,
+    autori: ['Łucja Nowak'],
+    lettura: { stato: i % 2 ? ('letto' as const) : ('da-leggere' as const) },
+  })),
+];
+
+async function vai(pagina: Page, rotta: string) {
+  await pagina.evaluate((r) => {
+    location.hash = r;
+  }, rotta);
+  await expect(pagina.locator('h1')).toBeAttached();
+  // Le letture dall'archivio e i colori arrivano poco dopo il titolo.
+  await pagina.waitForTimeout(250);
+}
+
+/** Testi con un contrasto minore di 4,5:1 sul primo sfondo pieno che hanno dietro. */
+const pocoLeggibili = (pagina: Page) =>
+  pagina.evaluate(() => {
+    type Colore = [number, number, number, number];
+    const tela = document.createElement('canvas');
+    tela.width = 1;
+    tela.height = 1;
+    const disegno = tela.getContext('2d', { willReadFrequently: true });
+    if (!disegno) throw new Error('canvas');
+    const leggi = (css: string): Colore => {
+      disegno.clearRect(0, 0, 1, 1);
+      disegno.fillStyle = css;
+      disegno.fillRect(0, 0, 1, 1);
+      const [r = 0, g = 0, b = 0, a = 0] = disegno.getImageData(0, 0, 1, 1).data;
+      return [r, g, b, a / 255];
+    };
+    const luce = ([r, g, b]: Colore) => {
+      const l = [r, g, b].map((v) => {
+        const x = v / 255;
+        return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * (l[0] ?? 0) + 0.7152 * (l[1] ?? 0) + 0.0722 * (l[2] ?? 0);
+    };
+    const sfondo = (nodo: Element): Colore => {
+      for (let n: Element | null = nodo; n; n = n.parentElement) {
+        const colore = leggi(getComputedStyle(n).backgroundColor);
+        if (colore[3] > 0.99) return colore;
+      }
+      throw new Error('nessuno sfondo');
+    };
+    const esiti: string[] = [];
+    let provati = 0;
+    const passeggiata = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (passeggiata.nextNode()) {
+      const testo = passeggiata.currentNode.textContent?.trim();
+      const nodo = passeggiata.currentNode.parentElement;
+      if (!testo || !nodo?.checkVisibility()) continue;
+      if (nodo.closest(':disabled, script, .nascosto')) continue;
+      const [x, y] = [luce(leggi(getComputedStyle(nodo).color)), luce(sfondo(nodo))];
+      const rapporto = (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+      provati++;
+      if (rapporto < 4.5) esiti.push(`${testo.slice(0, 40)}: ${rapporto.toFixed(2)}`);
+    }
+    return { provati, esiti };
+  });
+
+for (const { aspetto, tema } of MODI) {
+  test(`contrasto di almeno 4,5:1: ${aspetto}, tema ${tema}`, async ({ page, sito }) => {
+    await page.emulateMedia({ colorScheme: tema });
+    await page.addInitScript((a) => localStorage.setItem('aspetto', a), aspetto);
+    await page.setViewportSize({ width: 390, height: 2400 });
+    await apriLibreria(page, sito, TUTTI_I_COLORI);
+    for (const [schermo, misure] of Object.entries(SCHERMI)) {
+      await page.setViewportSize({ ...misure, height: 2400 });
+      for (const rotta of PAGINE) {
+        await vai(page, rotta);
+        const { provati, esiti } = await pocoLeggibili(page);
+        expect(provati, rotta).toBeGreaterThan(5);
+        expect(esiti, `${rotta}, ${schermo}`).toEqual([]);
+      }
+    }
+    await vai(page, '#/aggiungi');
+    await page.getByRole('button', { name: 'Scrivi i dati a mano' }).click();
+    await page.getByRole('button', { name: 'Salva in libreria' }).click();
+    await expect(page.getByText('Prima di salvare correggi')).toBeVisible();
+    expect((await pocoLeggibili(page)).esiti).toEqual([]);
+  });
+}
+
+for (const aspetto of ['vetrina', 'scaffale'] as const) {
+  test(`testo al 200%, ${aspetto}: niente esce dallo schermo o si sovrappone`, async ({
+    page,
+    sito,
+  }) => {
+    await page.addInitScript((a) => {
+      localStorage.setItem('aspetto', a);
+      document.addEventListener('DOMContentLoaded', () => {
+        document.documentElement.style.fontSize = '200%';
+      });
+    }, aspetto);
+    await apriLibreria(page, sito, LIBRI);
+    for (const misure of Object.values(SCHERMI)) {
+      await page.setViewportSize(misure);
+      for (const rotta of PAGINE) {
+        await vai(page, rotta);
+        const problemi = await page.evaluate(() => {
+          const larga = document.documentElement.scrollWidth - innerWidth;
+          // Titoli, pulsanti e voci non devono essere tagliati né uscire di lato.
+          const tagliati = [
+            ...document.querySelectorAll<HTMLElement>(
+              'h1, h2, .bottone, button, nav a span, dd, p',
+            ),
+          ]
+            .filter((n) => n.checkVisibility() && !n.closest('.nascosto, .dorso, .filtri'))
+            .filter((n) => {
+              const { left, right } = n.getBoundingClientRect();
+              return n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== 'inline'
+                ? true
+                : left < -1 || right > innerWidth + 1;
+            })
+            .map((n) => `${n.tagName} ${n.textContent?.slice(0, 40)}`);
+          return { larga: Math.max(0, larga), tagliati };
+        });
+        expect(problemi, `${rotta} a ${misure.width} px`).toEqual({ larga: 0, tagliati: [] });
+      }
+    }
+  });
+
+  test(`${aspetto}: nessuna richiesta a terzi, nessuna violazione della CSP, caratteri giusti`, async ({
+    page,
+    sito,
+  }) => {
+    const fuori: string[] = [];
+    const errori: string[] = [];
+    page.on('request', (r) => {
+      if (/^https?:/.test(r.url()) && !r.url().startsWith(sito.url)) fuori.push(r.url());
+    });
+    page.on('console', (m) => {
+      // Il service worker lo blocca questo file di test: la sua assenza non è un difetto.
+      if (m.type() !== 'error' || m.text().startsWith('Service worker non registrato')) return;
+      errori.push(m.text());
+    });
+    page.on('pageerror', (e) => errori.push(e.message));
+    await page.addInitScript((a) => {
+      localStorage.setItem('aspetto', a);
+      document.addEventListener('securitypolicyviolation', (e) => {
+        console.error(`CSP: ${e.violatedDirective} ${e.blockedURI}`);
+      });
+    }, aspetto);
+    // Senza un account collegato non si parla nemmeno con GitHub.
+    await apriLibreria(page, sito, LIBRI, { collegato: false });
+    for (const rotta of PAGINE) await vai(page, rotta);
+    await vai(page, '#/libri');
+    const usati = await page.evaluate(async () => {
+      await document.fonts.ready;
+      return [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family);
+    });
+    const attesi =
+      aspetto === 'vetrina'
+        ? ['Bricolage Grotesque', 'Instrument Sans']
+        : ['Barlow', 'Barlow Condensed'];
+    expect([...new Set(usati.map((f) => f.replaceAll('"', '')))].sort()).toEqual(attesi);
+    expect(fuori).toEqual([]);
+    expect(errori).toEqual([]);
+  });
+
+  test(`${aspetto}: i titoli stanno nei cartoncini e sui dorsi`, async ({ page, sito }) => {
+    const parole = ['Precipitevolissimevolmente', 'Mammamia', 'WWW', 'il', 'faro', 'OMBROMANZIA'];
+    const libri = Array.from({ length: 60 }, (_, i) => ({
+      id: `titolo-${i}-abcdef`,
+      titolo: Array.from({ length: 1 + (i % 11) }, (_, k) => parole[(i * 7 + k * 5) % 6]).join(' '),
+      autori: ['Anna Verdi'],
+      ...(i % 2 && { pagine: 90 + i * 12 }),
+      lettura: { stato: 'in-lettura' as const },
+    }));
+    await page.addInitScript((a) => localStorage.setItem('aspetto', a), aspetto);
+    await page.setViewportSize({ width: 390, height: 4000 });
+    await apriLibreria(page, sito, libri);
+    for (const { width } of Object.values(SCHERMI)) {
+      await page.setViewportSize({ width, height: 4000 });
+      await page.waitForTimeout(200);
+      const { provati, fuori } = await page.evaluate(async () => {
+        await document.fonts.ready;
+        const fuori: string[] = [];
+        let provati = 0;
+        for (const titolo of document.querySelectorAll<HTMLElement>('.cartoncino-titolo')) {
+          if (!titolo.checkVisibility()) continue;
+          provati++;
+          const autore = titolo.nextElementSibling;
+          const { bottom } = titolo.getBoundingClientRect();
+          const limite = autore?.checkVisibility()
+            ? autore.getBoundingClientRect().top
+            : titolo.parentElement?.getBoundingClientRect().bottom;
+          if (titolo.scrollWidth > titolo.clientWidth || bottom > (limite ?? 0) + 1) {
+            fuori.push(`cartoncino: ${titolo.textContent}`);
+          }
+        }
+        for (const riga of document.querySelectorAll<HTMLElement>('.dorso-riga')) {
+          provati++;
+          const dorso = riga.closest('.dorso')?.getBoundingClientRect();
+          const testo = document.createRange();
+          testo.selectNodeContents(riga);
+          const r = testo.getBoundingClientRect();
+          // In basso c'è la fascetta: 12 px di margine, 5 di fascetta e un po' d'aria.
+          if (!dorso || r.bottom > dorso.bottom - 18 || r.left < dorso.left - 2) {
+            fuori.push(`dorso: ${riga.textContent}`);
+          }
+        }
+        return { provati, fuori };
+      });
+      expect(provati).toBeGreaterThan(20);
+      expect(fuori).toEqual([]);
+    }
+  });
+
+  test(`${aspetto}: ciò che si tocca è alto almeno 44 px`, async ({ page, sito }) => {
+    await page.addInitScript((a) => localStorage.setItem('aspetto', a), aspetto);
+    await apriLibreria(page, sito, LIBRI);
+    for (const rotta of ['#/libri', '#/aggiungi', '#/impostazioni']) {
+      await vai(page, rotta);
+      const piccoli = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('button, .bottone, nav a, select, .indicatore')]
+          .filter((n) => n.checkVisibility() && n.getBoundingClientRect().height < 43.9)
+          .map((n) => `${n.textContent} ${n.getBoundingClientRect().height}`),
+      );
+      expect(piccoli, rotta).toEqual([]);
+    }
+  });
+}
