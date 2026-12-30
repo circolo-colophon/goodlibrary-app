@@ -1,6 +1,6 @@
 # Piano 8 - Messa in sicurezza e versione 1.0
 
-Stato: in corso (Parti A e B completate, Parte C in corso)
+Stato: in corso (Parti A, B e C completate)
 Dipende da: 7 (Parti A, B e C pubblicate). I piani 5, 6, 6b, 6c e 7 restano `in corso` solo per prove con telefoni e persone vere: **non aspettarle**, sono raccolte tutte nella Parte E di questo piano.
 
 Sostituisce la prima versione, scritta prima di inviti, amicizie e copie di sicurezza.
@@ -104,8 +104,8 @@ Lo .zip di Impostazioni contiene solo la propria libreria. La cronologia di GitH
 - [x] Comando `npm run copia`, che rende ripetibile la copia fatta a mano nella Parte A: salva sul computer l'intera repository dei dati, con tutti i rami e la cronologia, in un solo file con la data (`git bundle`), e ne verifica l'integrità. Usa l'accesso a GitHub già presente sul computer; nessuna chiave nel comando, nel file o nei messaggi.
 - [x] Le copie stanno in `~/GoodLibrary-copie`, **fuori** da questa cartella. Se ne tengono 8 settimanali e una al mese. Una copia non riuscita, o con meno libri della precedente di oltre un quinto, non ne elimina nessuna e lo segnala.
 - [x] Comando `npm run copia:prova`: apre l'ultima copia in una cartella temporanea e dice quanti libri, copertine, letture e persone contiene e di quando è, senza elencare titoli né nomi.
-- [ ] Precisazioni dell'utente: se quel giorno il Mac era spento, si recupera appena possibile; una notifica se una copia non riesce o se l'ultima ha più di 15 giorni; la cartella la legge solo il suo utente e non sta in iCloud; le copie già presenti non si cancellano mai da sole.
-- [ ] Copia automatica ogni settimana sul Mac dell'utente (`launchd`). **Chiedere l'ok prima di installarla.** Attenzione: un'attività automatica può non avere accesso alla Scrivania e non trova `node` e `gh` nei percorsi abituali. Va provata facendola partire davvero da `launchd`, non dal terminale. Dire anche come si toglie.
+- [x] Precisazioni dell'utente: se quel giorno il Mac era spento, si recupera appena possibile; una notifica se una copia non riesce o se l'ultima ha più di 15 giorni; la cartella la legge solo il suo utente e non sta in iCloud; le copie già presenti non si cancellano mai da sole.
+- [x] Copia automatica ogni settimana sul Mac dell'utente (`launchd`). **Chiedere l'ok prima di installarla.** Attenzione: un'attività automatica può non avere accesso alla Scrivania e non trova `node` e `gh` nei percorsi abituali. Va provata facendola partire davvero da `launchd`, non dal terminale. Dire anche come si toglie.
 - [x] Prova di ripristino completa, in locale: da una copia a una repository vuota, con gli stessi file byte per byte. Poi l'app, con il GitHub finto, legge quei dati senza errori.
 - [x] `RIPRISTINO.md`, solo nella cartella dell'utente e in `.gitignore` come `RINNOVO.md`: recuperare un libro cancellato; tornare a com'era tutto un certo giorno; ricostruire tutto da una copia se la repository è rovinata o sparita. Comandi pronti, ognuno con una riga che dice che cosa fa.
 - [x] In `RINNOVO.md`, sostituire il comando per la copia con `npm run copia`.
@@ -258,3 +258,9 @@ Come si rimedia: chi gestisce elimina subito la chiave su GitHub, così nessuno 
 - Cartella `700`, file `600`, rimessi a ogni copia. Lo script si rifiuta di scrivere in iCloud, Scrivania o Documenti, anche attraverso un collegamento.
 
 **Ripristino.** Da una copia vera a una repository vuota, in locale: 36 file identici byte per byte, stessi rami, e l'app con il GitHub finto li legge senza scarti. I comandi di `RIPRISTINO.md` sono stati eseguiti così come sono scritti, su una repository locale, per tutti i casi. Nessuno usa `--force`: se `main` è rovinato si unisce la cronologia buona a quella di adesso, e le app ripartono senza credere a una cronologia riscritta.
+
+**Copia automatica, installata il 30/12/2026 con l'ok dell'utente.** `npm run copia:installa` mette il programma in `~/Library/Application Support/GoodLibrary` e l'attività in `~/Library/LaunchAgents`; `npm run copia:togli` toglie tutto e lascia le copie.
+
+- Il Mac la avvia all'accesso e ogni ora. Fa una copia solo se l'ultima automatica ha 7 giorni o più: così recupera da sola dopo uno spegnimento o uno stop.
+- Avviata da `launchd`: copia riuscita, codice d'uscita 0. Il secondo avvio non ha fatto nulla, come deve. L'accesso a GitHub funziona anche da lì, e macOS non ha bloccato nulla.
+- Avvisi provati da `launchd` con un'attività temporanea, un indirizzo inesistente e una cartella finta: copia non riuscita, copie ferme da più di 15 giorni, programma che non parte. macOS li ha accettati senza errori; che si vedano sullo schermo lo conferma l'utente.
