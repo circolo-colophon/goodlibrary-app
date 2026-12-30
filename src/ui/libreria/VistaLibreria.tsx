@@ -1,5 +1,14 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ancoraValidi,
+  conFiltri,
+  daFiltrare,
+  type Filtri,
+  NESSUN_FILTRO,
+  opzioni,
+  quantiAttivi,
+} from '../../dominio/filtri';
+import {
   cercaVoci,
   conta,
   FILTRI,
@@ -15,6 +24,7 @@ import { Icona } from '../Icona';
 import { Testata } from '../Testata';
 import { CampoCerca } from './CampoCerca';
 import type { Fonte } from './colori';
+import { PannelloFiltri } from './PannelloFiltri';
 import { InEvidenza, Mensole } from './Scaffale';
 import { NOMI_FILTRI, NOMI_ORDINI, quantiLibri } from './testi';
 import { Griglia, InLettura } from './Vetrina';
@@ -23,6 +33,7 @@ import './libreria.css';
 /** Come si era lasciata la libreria: aprire una scheda e tornare indietro non fa perdere il segno. */
 export interface Memoria {
   filtro: Filtro;
+  filtri: Filtri;
   ordine: Ordine;
   cercato: string;
   /** Cerca anche nelle proprie recensioni. */
@@ -32,6 +43,7 @@ export interface Memoria {
 }
 export const nuovaMemoria = (): Memoria => ({
   filtro: 'tutti',
+  filtri: NESSUN_FILTRO,
   ordine: 'aggiunta',
   cercato: '',
   recensioni: false,
@@ -61,6 +73,9 @@ export function VistaLibreria({
   const aspetto = useAspetto();
   const largo = useLargo();
   const [filtroScelto, setFiltro] = useState(memoria.filtro);
+  const [filtriScelti, setFiltri] = useState(memoria.filtri);
+  const apriFiltri = useRef<HTMLButtonElement>(null);
+  const [pannello, setPannello] = useState(false);
   const [ordine, setOrdine] = useState(memoria.ordine);
   const [cercato, setCercato] = useState(memoria.cercato);
   const [recensioni, setRecensioni] = useState(memoria.recensioni);
@@ -69,13 +84,17 @@ export function VistaLibreria({
   const [finito, setFinito] = useState<{ voce: VoceLibreria; annulla: () => Promise<void> }>();
   const [errore, setErrore] = useState<string | null>(null);
   useEffect(() => {
-    Object.assign(memoria, { filtro: filtroScelto, ordine, cercato, recensioni, scelto });
-  }, [memoria, filtroScelto, ordine, cercato, recensioni, scelto]);
+    const filtri = filtriScelti;
+    Object.assign(memoria, { filtro: filtroScelto, filtri, ordine, cercato, recensioni, scelto });
+  }, [memoria, filtroScelto, filtriScelti, ordine, cercato, recensioni, scelto]);
   useScorrimento(memoria);
 
   const conti = useMemo(() => conta(voci), [voci]);
   // Il gruppo che si guardava può svuotarsi, per esempio finendo l'unico libro in lettura.
   const filtro = conti[filtroScelto] ? filtroScelto : 'tutti';
+  const scelte = useMemo(() => opzioni(voci), [voci]);
+  const filtri = useMemo(() => ancoraValidi(filtriScelti, scelte), [filtriScelti, scelte]);
+  const attivi = quantiAttivi(filtri);
   const ordinate = useMemo(() => ordina(voci, ordine), [voci, ordine]);
   // Di un amico si cercano i libri, non le recensioni.
   const haRecensioni = useMemo(
@@ -84,8 +103,8 @@ export function VistaLibreria({
   );
   const nelleRecensioni = recensioni && haRecensioni;
   const { voci: visibili, simili } = useMemo(
-    () => cercaVoci(filtra(ordinate, filtro), cercato, nelleRecensioni),
-    [ordinate, filtro, cercato, nelleRecensioni],
+    () => cercaVoci(conFiltri(filtra(ordinate, filtro), filtri), cercato, nelleRecensioni),
+    [ordinate, filtro, filtri, cercato, nelleRecensioni],
   );
 
   if (!voci.length) {
@@ -168,18 +187,56 @@ export function VistaLibreria({
       subito={!largo}
     />
   );
-  const filtri = conti.tutti > 0 && (
-    <Filtri conti={conti} filtro={filtro} scegli={setFiltro} conNumeri={largo} />
+  const stati = conti.tutti > 0 && (
+    <Stati conti={conti} filtro={filtro} scegli={setFiltro} conNumeri={largo} />
   );
   const scegliOrdine = <ScegliOrdine ordine={ordine} scegli={setOrdine} />;
+  const altriFiltri = daFiltrare(scelte) && (
+    <>
+      <button
+        ref={apriFiltri}
+        type="button"
+        className="apri-filtri"
+        aria-haspopup="dialog"
+        data-attivi={attivi > 0 || undefined}
+        onClick={() => setPannello(true)}
+      >
+        Filtri
+        {attivi > 0 && (
+          <>
+            {' '}
+            <span aria-hidden="true">{attivi}</span>
+            <span className="nascosto">{attivi === 1 ? '(1 attivo)' : `(${attivi} attivi)`}</span>
+          </>
+        )}
+      </button>
+      {pannello && (
+        <PannelloFiltri
+          filtri={filtri}
+          opzioni={scelte}
+          trovati={visibili.length}
+          cambia={setFiltri}
+          chiudi={() => setPannello(false)}
+        />
+      )}
+    </>
+  );
+  const cerco = cercato.trim() !== '';
   const nessuno = !visibili.length && (
     <div className="nessuno">
-      <p>Nessun libro corrisponde a «{cercato.trim()}».</p>
+      <p>
+        {!cerco
+          ? 'Nessun libro con questi filtri.'
+          : attivi || filtro !== 'tutti'
+            ? `Con questi filtri nessun libro corrisponde a «${cercato.trim()}».`
+            : `Nessun libro corrisponde a «${cercato.trim()}».`}
+      </p>
       <button
         type="button"
         className="secondario"
         onClick={() => {
           setFiltro('tutti');
+          setFiltri(NESSUN_FILTRO);
           setCercato('');
         }}
       >
@@ -187,12 +244,11 @@ export function VistaLibreria({
       </button>
     </div>
   );
-  const cerco = cercato.trim() !== '';
   const esito = (
     <div className="esito-ricerca">
       {/* Se non c'è nulla lo spiega già `nessuno`, più sotto. */}
       <p role="status" className={visibili.length ? '' : 'nascosto'}>
-        {cerco &&
+        {(cerco || attivi > 0) &&
           (simili
             ? `Non c’è «${cercato.trim()}». Con un errore di battitura: ${quantiLibri(visibili.length)}.`
             : visibili.length
@@ -209,6 +265,19 @@ export function VistaLibreria({
           <span>Cerca anche nelle mie recensioni</span>
         </label>
       )}
+      {attivi > 0 && visibili.length > 0 && (
+        <button
+          type="button"
+          className="come-link"
+          onClick={() => {
+            setFiltri(NESSUN_FILTRO);
+            // Il pulsante toccato sparisce: la tastiera riparte da qui.
+            apriFiltri.current?.focus();
+          }}
+        >
+          Togli i filtri
+        </button>
+      )}
     </div>
   );
 
@@ -223,8 +292,8 @@ export function VistaLibreria({
         {diAltri?.sotto}
         {!largo && campo}
         {esito}
-        {/* Chi cerca vuole vedere subito i risultati. */}
-        {!cerco && (
+        {/* Chi cerca o filtra vuole vedere subito i risultati. */}
+        {!cerco && !attivi && (
           <InLettura
             voci={voci}
             fonte={fonte}
@@ -234,8 +303,9 @@ export function VistaLibreria({
         )}
         {avvisi}
         <div className="scelte">
-          {filtri}
+          {stati}
           {scegliOrdine}
+          {altriFiltri}
         </div>
         {nessuno || (
           <Griglia voci={visibili} fonte={fonte} appenaFinito={finito?.voce.libro.id ?? null} />
@@ -252,8 +322,9 @@ export function VistaLibreria({
       <div className="lato-mensole">
         {avvisi}
         <div className="scelte">
-          {filtri}
+          {stati}
           {scegliOrdine}
+          {altriFiltri}
           {largo && campo}
           {pulsanteCerca}
           <CambiaAspetto />
@@ -316,7 +387,7 @@ function CambiaAspetto() {
   );
 }
 
-function Filtri({
+function Stati({
   conti,
   filtro,
   scegli,

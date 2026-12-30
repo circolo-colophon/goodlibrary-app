@@ -137,6 +137,18 @@
   color: var(--su-pulsante);
 }
 
+.apri-filtri {
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  background: var(--superficie);
+  color: var(--testo);
+}
+
+.apri-filtri[data-attivi] {
+  background: var(--pulsante);
+  color: var(--su-pulsante);
+}
+
 .ordine select {
   min-height: 2.75rem;
   padding: 0.5rem 2.25rem 0.5rem 1rem;
@@ -239,6 +251,26 @@
 
   .filtri button {
     flex: none;
+  }
+
+  /* Nello Scaffale ordine, filtri, lente e aspetto stanno su una riga sola. */
+  .vista-scaffale .ordine {
+    flex: 1 1 7.5rem;
+  }
+
+  .vista-scaffale .ordine select {
+    width: 100%;
+    padding: 0.5rem 1.75rem 0.5rem 0.75rem;
+    text-overflow: ellipsis;
+  }
+
+  .vista-scaffale .ordine::after {
+    right: 0.75rem;
+  }
+
+  .vista-scaffale .tondo {
+    width: 2.75rem;
+    height: 2.75rem;
   }
 }
 

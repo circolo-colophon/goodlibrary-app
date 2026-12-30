@@ -58,14 +58,7 @@ export function componiLibreria(
   });
 }
 
-export const FILTRI = [
-  'tutti',
-  'in-lettura',
-  'da-leggere',
-  'letto',
-  'abbandonato',
-  'da-completare',
-] as const;
+export const FILTRI = ['tutti', 'in-lettura', 'da-leggere', 'letto', 'abbandonato'] as const;
 export type Filtro = (typeof FILTRI)[number];
 
 export const statoDi = ({ lettura }: VoceLibreria): Stato | null => lettura?.stato ?? null;
@@ -77,22 +70,16 @@ export function conta(voci: VoceLibreria[]): Record<Filtro, number> {
     'da-leggere': 0,
     letto: 0,
     abbandonato: 0,
-    'da-completare': 0,
   };
   for (const voce of voci) {
     const stato = statoDi(voce);
     if (stato) conti[stato]++;
-    if (voce.libro.daCompletare) conti['da-completare']++;
   }
   return conti;
 }
 
-const passa = (voce: VoceLibreria, filtro: Filtro): boolean =>
-  filtro === 'tutti' ||
-  (filtro === 'da-completare' ? voce.libro.daCompletare : statoDi(voce) === filtro);
-
 export const filtra = (voci: VoceLibreria[], filtro: Filtro): VoceLibreria[] =>
-  voci.filter((voce) => passa(voce, filtro));
+  filtro === 'tutti' ? voci : voci.filter((voce) => statoDi(voce) === filtro);
 
 /** Prepara il testo di una voce la prima volta che serve: finché non si cerca, non costa nulla. */
 const unaVolta = (prepara: (voce: VoceLibreria) => (string | null)[]) => {

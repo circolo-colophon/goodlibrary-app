@@ -90,7 +90,6 @@ describe('filtra e conta', () => {
       'da-leggere': 1,
       letto: 1,
       abbandonato: 0,
-      'da-completare': 0,
     });
     expect(titoli(filtra(voci, 'letto'))).toEqual(['L’età del sale']);
     expect(filtra(voci, 'tutti')).toHaveLength(3);

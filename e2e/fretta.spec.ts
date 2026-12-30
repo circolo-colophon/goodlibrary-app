@@ -237,7 +237,9 @@ test('in fretta dalla copertina, e il resto dopo con le altre foto', async ({ pa
   await expect(page.getByText('È tra i libri da completare')).toBeVisible();
 
   await page.getByRole('link', { name: 'Vai alla libreria' }).click();
-  await pulsante(page, 'Da completare').click();
+  await pulsante(page, 'Filtri').click();
+  await page.getByRole('checkbox', { name: 'Solo i libri da completare' }).check();
+  await pulsante(page, 'Mostra i libri').click();
   await page.getByRole('main').getByRole('listitem').getByRole('link').click();
   await pulsante(page, 'Va bene così').click();
   await expect(page.getByText('Non è più tra i libri da completare.')).toBeVisible();

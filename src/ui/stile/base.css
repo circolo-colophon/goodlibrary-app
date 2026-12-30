@@ -433,9 +433,22 @@ button,
   color: var(--testo);
 }
 
-button:disabled {
+button:is(:disabled, [aria-disabled="true"]) {
   opacity: 0.55;
   cursor: default;
+}
+
+/* Un comando dentro una frase. */
+.come-link {
+  min-height: 0;
+  /* Si tocca bene, ma non allarga la riga. */
+  margin: -0.75rem 0;
+  padding: 0.75rem 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
 }
 
 .tondo {
@@ -574,6 +587,7 @@ legend {
   flex: none;
   width: 1.25rem;
   height: 1.25rem;
+  min-height: 0;
   margin: 0.125rem 0 0;
   accent-color: var(--pulsante);
 }

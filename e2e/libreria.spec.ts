@@ -259,6 +259,81 @@ test('nelle proprie recensioni si cerca solo chiedendolo, e resta scelto', async
   await expect(tessere(page)).toHaveCount(1);
 });
 
+for (const [vista, voci] of [
+  ['Vetrina', tessere],
+  ['Scaffale', dorsi],
+] as const) {
+  test(`${vista}: i filtri stanno in un pannello e si combinano`, async ({ page, sito }) => {
+    await page.setViewportSize({ width: 390, height: 1800 });
+    const [faro, neve, parola, ...altri] = LIBRI as [LibroFinto, LibroFinto, LibroFinto];
+    await apriLibreria(page, sito, [
+      { ...faro, generi: ['Giallo'] },
+      {
+        ...neve,
+        generi: ['giallo', 'Saggio'],
+        daCompletare: true,
+        lettura: { ...neve.lettura, etichette: ['Vacanze'] },
+      },
+      { ...parola, generi: ['Saggio'] },
+      ...altri,
+    ]);
+    if (vista === 'Scaffale') await passaA(page, 'Scaffale');
+    await expect(voci(page)).toHaveCount(5);
+    // Da tastiera: Safari non dà il fuoco ai pulsanti toccati.
+    const apri = page.getByRole('button', { name: /^Filtri/ });
+    await apri.press('Enter');
+    const pannello = page.getByRole('dialog', { name: 'Filtri' });
+    await expect(pannello.getByRole('combobox')).toHaveCount(4);
+    await expect(pannello.getByLabel('Anno di lettura').getByRole('option')).toHaveText([
+      'Qualsiasi anno',
+      '2025',
+    ]);
+    await pannello.getByLabel('Genere').selectOption('Giallo');
+    await expect(pannello.getByRole('status')).toHaveText('2 libri');
+    await pannello.getByLabel('Voto').selectOption('4,5 o più');
+    await expect(pannello.getByRole('status')).toHaveText('1 libro');
+    await pannello.getByRole('button', { name: 'Mostra i libri' }).press('Enter');
+    await expect(pannello).toHaveCount(0);
+    await expect(apri).toBeFocused();
+    await expect(apri).toHaveAccessibleName(/2 attivi/);
+    await expect(voci(page)).toHaveText([/Quello che/]);
+    // Il libro in lettura non c'entra: in evidenza non deve restare.
+    await expect(page.getByRole('region', { name: 'In lettura', exact: true })).toHaveCount(0);
+
+    // Si combinano con lo stato e con la ricerca.
+    await filtro(page, 'In lettura').click();
+    await expect(page.getByText('Nessun libro con questi filtri.')).toBeVisible();
+    await filtro(page, 'Letti').click();
+    await expect(voci(page)).toHaveCount(1);
+    await page.getByRole('button', { name: 'Cerca nella libreria' }).click();
+    await page.getByRole('searchbox').fill('faro');
+    await expect(page.getByText('Con questi filtri nessun libro')).toBeVisible();
+    await page.getByRole('searchbox').fill('neve');
+    await expect(voci(page)).toHaveCount(1);
+    await page.getByRole('searchbox').fill('');
+    await page.getByRole('button', { name: 'Togli i filtri' }).press('Enter');
+    await expect(apri).toBeFocused();
+    await expect(apri).toHaveAccessibleName('Filtri');
+    await expect(voci(page)).toHaveCount(2);
+    await filtro(page, 'Tutti').click();
+
+    await apri.click();
+    await pannello.getByLabel('Etichetta').selectOption('Vacanze');
+    await pannello.getByRole('checkbox', { name: 'Solo i libri da completare' }).check();
+    await expect(pannello.getByRole('status')).toHaveText('1 libro');
+    await pannello.getByRole('button', { name: 'Togli i filtri' }).click();
+    await expect(pannello.getByRole('status')).toHaveText('5 libri');
+    await page.keyboard.press('Escape');
+    await expect(voci(page)).toHaveCount(5);
+  });
+}
+
+test('senza nulla da filtrare il pulsante non c’è', async ({ page, sito }) => {
+  await apriLibreria(page, sito, [{ id: 'mare-aaaaaa', titolo: 'Mare' }]);
+  await expect(tessere(page)).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /^Filtri/ })).toHaveCount(0);
+});
+
 test('una libreria vuota porta ad aggiungere il primo libro', async ({ page, sito }) => {
   await page.goto(sito.url);
   await expect(page.getByText('Non c’è ancora nessun libro.')).toBeVisible();
