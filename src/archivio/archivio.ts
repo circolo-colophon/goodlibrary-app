@@ -1,8 +1,20 @@
 import { amicoDi, decidi, maiEntrato } from '../dominio/amicizie';
 import { confronta } from '../dominio/confronta';
-import { copiaLibro, creaLettura, spostaLettura } from '../dominio/crea';
+import {
+  copiaLibro,
+  creaLettura,
+  modificaLettura,
+  modificaLibro,
+  spostaLettura,
+} from '../dominio/crea';
 import { istante } from '../dominio/date';
-import { assicuraModificabile, leggi, scriviJson, stessoValore } from '../dominio/formato';
+import {
+  assicuraModificabile,
+  campiDiversi,
+  leggi,
+  scriviJson,
+  stessoValore,
+} from '../dominio/formato';
 import { senzaMetadati } from '../dominio/jpeg';
 import { idDi, percorsoCopertina, percorsoDi } from '../dominio/percorsi';
 import type { Dati, Lettura, Libro, Stato, Tipo, Utente } from '../dominio/schemi';
@@ -21,12 +33,15 @@ import {
   type VoceCopertina,
 } from './deposito';
 import { chiUsa } from './identita';
+import { leggiSvuotamento, scriviSvuotamento } from './svuotamento';
 import { attivi, dimenticaCopertine, vede } from './visibili';
 
 const DI_ALTRI = 'Questo è di un’altra persona: puoi solo guardarlo.';
 const CANCELLATO = 'Nel frattempo questo libro è stato cancellato.';
 const GIA_MIO = 'Questo libro è già tra i tuoi.';
 const CAMBIATI = 'Intanto uno dei due libri è cambiato: ricontrolla i dati.';
+const CAMBIATA_INTANTO = 'Intanto qualcosa è cambiato: ripeti il ripristino.';
+const DA_DECIDERE = 'Prima decidi le scelte rimaste in sospeso.';
 const SENZA_IMMAGINE =
   'Le copertine non sono ancora su questo dispositivo. Riprova quando c’è rete.';
 
@@ -50,6 +65,20 @@ export interface Cancellazione {
   letture: Dati['letture'][];
   /** Era segnato tra quelli che si hanno di carta. */
   copia: boolean;
+}
+
+/** Ciò che serve per annullare la cancellazione di tutta la propria libreria. */
+export interface Svuotata {
+  io: string | null;
+  /** Il segno lasciato nel profilo; `null` se un profilo non c'era ancora. */
+  segno: string | null;
+  libri: Libro[];
+  letture: Lettura[];
+  /** Le immagini mai arrivate su GitHub: dopo una sincronizzazione qui non ne resta traccia. */
+  copertine: Map<string, Uint8Array<ArrayBuffer>>;
+  /** Com'erano nel profilo. */
+  copie: string[];
+  svuotata: string[];
 }
 
 /** Ciò che serve per annullare l'unione di due doppioni. */
@@ -88,11 +117,29 @@ export const REGISTRO = 'errori-lettura';
 
 export type Oggetto = { [T in Tipo]: { tipo: T; dati: Dati[T] } }[Tipo];
 
+/** Qualcosa che c'è già, ma diverso da com'è nella copia. Il libro va insieme alla sua copertina. */
+export type Diverso = {
+  /** I campi che non coincidono; `copertina` anche quando è cambiata solo l'immagine. */
+  campi: string[];
+} & (
+  | {
+      tipo: 'libri';
+      mio: Libro;
+      copia: Libro;
+      /** L'immagine della copia, se non è quella che c'è già. */
+      copertina: Uint8Array<ArrayBuffer> | null;
+    }
+  | { tipo: 'letture'; mio: Lettura; copia: Lettura; titolo: string }
+);
+
 export interface EsitoAggiunta {
   aggiunti: number;
+  /** Quanti libri e quante letture, tra gli aggiunti. */
+  libri: number;
+  letture: number;
   uguali: number;
-  /** Percorsi già presenti con un contenuto diverso: restano come sono nell'archivio. */
-  diversi: string[];
+  /** Restano come sono nell'archivio, finché non si decide con `prendiDallaCopia`. */
+  diversi: Diverso[];
   /** Ciò che non è di chi usa l'app: arriva dagli altri con la sincronizzazione, non da qui. */
   rifiutati: { percorso: string; motivo: string }[];
 }
@@ -147,23 +194,123 @@ export class Archivio {
    * gli altri sono libri loro, e restano come sono.
    */
   async cancellaLibro(id: string): Promise<Cancellazione> {
+    return this.#deposito.transazione('scrittura', (t) => cancellaLibro(t, id));
+  }
+
+  /**
+   * Cancella tutti i miei libri, con copertine, letture e recensioni. Restano il profilo, le
+   * amicizie e l'accesso. Il segno nel profilo dice ai miei altri dispositivi che è stato voluto.
+   */
+  async cancellaLibreria(): Promise<Svuotata> {
     return this.#deposito.transazione('scrittura', async (t) => {
       const io = await chiUsa(t);
-      const riga = await t.libri.leggi(id);
-      if (!riga || riga.cancellato) throw new Error('Questo libro è già stato cancellato.');
-      if (!eMio(riga.dati, io)) throw new ErroreNonTuo();
-      const letture = (await t.letture.tutte()).filter(
-        (voce) => !voce.cancellato && voce.dati.libroId === id && voce.dati.utente === io,
-      );
+      const miei = (await t.libri.tutte()).filter((voce) => eMio(voce.dati, io));
+      const id = new Set(miei.map((voce) => voce.id));
+      const mie = (await t.letture.tutte()).filter((voce) => voce.dati.utente === io);
+      const immagini = (await t.copertine.tutte()).filter((voce) => id.has(voce.id));
+      if ([...miei, ...mie, ...immagini].some((voce) => voce.conflitto)) {
+        throw new Error(DA_DECIDERE);
+      }
+      const vivi = <V extends { cancellato: boolean }>(voci: V[]) =>
+        voci.filter((voce) => !voce.cancellato);
+      const [libri, letture, copertine] = [vivi(miei), vivi(mie), vivi(immagini)];
       for (const voce of letture) await segnaCancellata(t.letture, voce.id);
-      const copia = await cambiaCopie(t, io, (copie) => copie.filter((altra) => altra !== id));
-      await segnaCancellata(t.copertine, id);
-      await segnaCancellata(t.libri, id);
+      for (const voce of copertine) await segnaCancellata(t.copertine, voce.id);
+      for (const voce of libri) await segnaCancellata(t.libri, voce.id);
+
+      const riga = io ? await t.utenti.leggi(io) : null;
+      const profilo = riga && !riga.cancellato ? leggi('utenti', riga.dati) : null;
+      const segno = profilo && crypto.randomUUID().slice(0, 8);
+      if (profilo && segno) {
+        // I segni di prima non servono più: chi non li ha visti vedrà questo.
+        const nuovo = { ...profilo, copie: [], svuotata: [segno] };
+        await scriviVoce(t, 'utenti', daScrivere('utenti', nuovo));
+      }
+      if (io) {
+        const { viste, tolti } = await leggiSvuotamento(t, io);
+        await scriviSvuotamento(t, {
+          io,
+          viste: segno ? [...viste, segno] : viste,
+          // Anche quelli di una volta prima, che può non essere ancora partita.
+          tolti: [...new Set([...tolti, ...libri.map((voce) => voce.id)])],
+          sospesi: [],
+        });
+      }
       return {
-        libro: leggi('libri', riga.dati),
-        letture: letture.map((voce) => leggi('letture', voce.dati)),
-        copia,
+        io,
+        segno,
+        libri: libri.map((voce) => voce.dati),
+        letture: letture.map((voce) => voce.dati),
+        copertine: new Map(
+          copertine.flatMap((voce) => (voce.dati && !voce.base ? [[voce.id, voce.dati]] : [])),
+        ),
+        copie: profilo?.copie ?? [],
+        svuotata: profilo?.svuotata ?? [],
       };
+    });
+  }
+
+  /** Rimette tutto com'era, anche se la cancellazione è già su GitHub. Ciò che si è aggiunto dopo resta. */
+  async annullaCancellaLibreria(prima: Svuotata): Promise<void> {
+    await this.#deposito.transazione('scrittura', async (t) => {
+      const io = await chiUsa(t);
+      if (io !== prima.io) throw new ErroreNonTuo();
+      for (const dati of prima.libri) {
+        const attuale = await t.libri.leggi(dati.id);
+        if (!attuale || attuale.cancellato) await scriviVoce(t, 'libri', dati);
+        const immagine = prima.copertine.get(dati.id);
+        if (immagine && !(await t.copertine.leggi(dati.id))) {
+          await scriviCopertina(t, dati.id, immagine);
+        } else await ripristinaCopertina(t, dati.id);
+      }
+      for (const dati of prima.letture) {
+        const attuale = await t.letture.leggi(dati.id);
+        if (!attuale || attuale.cancellato) await scriviVoce(t, 'letture', dati);
+      }
+      const riga = io ? await t.utenti.leggi(io) : null;
+      if (riga && !riga.cancellato) {
+        const profilo = leggi('utenti', riga.dati);
+        const svuotata = [
+          ...prima.svuotata,
+          ...profilo.svuotata.filter((segno) => segno !== prima.segno),
+        ];
+        const nuovo = { ...profilo, copie: [...profilo.copie, ...prima.copie], svuotata };
+        await scriviVoce(t, 'utenti', daScrivere('utenti', nuovo));
+      }
+      if (io) {
+        const stato = await leggiSvuotamento(t, io);
+        const tornati = new Set(prima.libri.map(({ id }) => id));
+        await scriviSvuotamento(t, {
+          ...stato,
+          tolti: stato.tolti.filter((id) => !tornati.has(id)),
+          sospesi: stato.sospesi.filter(({ id }) => !tornati.has(id)),
+        });
+      }
+    });
+  }
+
+  /**
+   * Libri rimasti in sospeso dopo aver cancellato tutto da un altro dispositivo: si tengono, con le
+   * loro letture, oppure si cancellano anche qui.
+   */
+  async decidiSospesi(id: string[], tieni: boolean): Promise<void> {
+    await this.#deposito.transazione('scrittura', async (t) => {
+      const io = await chiUsa(t);
+      if (!io) return;
+      const stato = await leggiSvuotamento(t, io);
+      const decisi = stato.sospesi.flatMap((voce) => (id.includes(voce.id) ? [voce.id] : []));
+      if (!tieni) {
+        for (const uno of decisi) {
+          const riga = await t.libri.leggi(uno);
+          if (riga && !riga.cancellato) await cancellaLibro(t, uno);
+        }
+      }
+      await scriviSvuotamento(t, {
+        ...stato,
+        // Finché la cancellazione non è partita può ancora arrivare qualcosa da un altro dispositivo.
+        tolti: tieni ? stato.tolti : [...stato.tolti, ...decisi],
+        sospesi: stato.sospesi.filter((voce) => !decisi.includes(voce.id)),
+      });
     });
   }
 
@@ -450,47 +597,128 @@ export class Archivio {
     oggetti: Oggetto[],
     copertine: Map<string, Uint8Array> = new Map(),
   ): Promise<EsitoAggiunta> {
-    // Prima i libri: una lettura si accetta solo se c'è il suo.
-    const validi = oggetti
-      .map(({ tipo, dati }) => ({ tipo, dati: daScrivere(tipo, dati) }))
-      .sort((a, b) => Number(b.tipo === 'libri') - Number(a.tipo === 'libri'));
-    const pulite = [...copertine].map(([id, jpeg]) => {
-      const percorso = percorsoCopertina(id);
-      return { id, percorso, dati: senzaMetadati(jpeg) };
-    });
+    const validi = oggetti.map(({ tipo, dati }) => ({ tipo, dati: daScrivere(tipo, dati) }));
+    const immagini = new Map<string, Uint8Array<ArrayBuffer>>();
+    for (const [id, jpeg] of copertine) {
+      percorsoCopertina(id); // rifiuta gli id non validi
+      immagini.set(id, senzaMetadati(jpeg));
+    }
     return this.#deposito.transazione('scrittura', async (t) => {
       const io = await chiUsa(t);
-      const esito: EsitoAggiunta = { aggiunti: 0, uguali: 0, diversi: [], rifiutati: [] };
-      for (const { tipo, dati } of validi) {
-        const motivo = await perche(t, tipo, dati, io);
-        if (motivo) {
-          esito.rifiutati.push({ percorso: percorsoDi(tipo, dati), motivo });
-          continue;
-        }
+      const esito: EsitoAggiunta = {
+        aggiunti: 0,
+        libri: 0,
+        letture: 0,
+        uguali: 0,
+        diversi: [],
+        rifiutati: [],
+      };
+      const rifiutato = (percorso: string, motivo: string | null) => {
+        if (motivo) esito.rifiutati.push({ percorso, motivo });
+        return motivo !== null;
+      };
+      /** `false` se c'è già qualcosa con lo stesso id. */
+      const aggiunto = async <T extends Tipo>(tipo: T, dati: Dati[T]) => {
         const presente = await tabellaDi(t, tipo).leggi(idDi(tipo, dati));
-        if (!presente || presente.cancellato) {
-          await scriviVoce(t, tipo, dati);
-          esito.aggiunti++;
-        } else if (uguali(tipo, presente.dati, dati)) esito.uguali++;
-        else esito.diversi.push(percorsoDi(tipo, dati));
+        if (presente && !presente.cancellato) return false;
+        await scriviVoce(t, tipo, dati);
+        esito.aggiunti++;
+        return true;
+      };
+
+      // Prima i libri: una lettura si accetta solo se c'è il suo.
+      const libri = new Map<string, Libro>();
+      const nuovi = new Set<string>();
+      for (const { tipo, dati } of validi) {
+        if (tipo !== 'libri') continue;
+        const libro = dati as Libro;
+        if (rifiutato(percorsoDi(tipo, libro), await perche(t, tipo, libro, io))) continue;
+        if (await aggiunto(tipo, libro)) {
+          esito.libri++;
+          nuovi.add(libro.id);
+        } else libri.set(libro.id, libro);
       }
-      for (const { id, percorso, dati } of pulite) {
-        const motivo = await percheLibro(t, id, io);
-        if (motivo) {
-          esito.rifiutati.push({ percorso, motivo });
+      for (const id of new Set([...libri.keys(), ...immagini.keys()])) {
+        const jpeg = immagini.get(id);
+        if (rifiutato(percorsoCopertina(id), await percheLibro(t, id, io))) continue;
+        const riga = await t.libri.leggi(id);
+        if (!riga) continue;
+        const mio = leggi('libri', riga.dati);
+        const copia = libri.get(id) ?? mio;
+        const immagine = await t.copertine.leggi(id);
+        const cera = immagine && !immagine.cancellato ? immagine : null;
+        let copertina: Uint8Array<ArrayBuffer> | null = null;
+        if (jpeg && cera && stessaImmagine(cera, jpeg)) esito.uguali++;
+        // Un libro appena aggiunto, o uno a cui l'immagine manca.
+        else if (jpeg && !cera && (mio.copertina || nuovi.has(id))) {
+          await scriviCopertina(t, id, jpeg);
+          esito.aggiunti++;
+        } else if (jpeg) copertina = jpeg;
+        const campi = campiDiversi(mio, copia).filter((campo) => !MAI_CHIESTI.includes(campo));
+        if (copertina && !campi.includes('copertina')) campi.push('copertina');
+        if (campi.length) esito.diversi.push({ tipo: 'libri', mio, copia, copertina, campi });
+        else if (libri.has(id)) esito.uguali++;
+      }
+      for (const { tipo, dati } of validi) {
+        if (tipo !== 'utenti') continue;
+        const profilo = dati as Utente;
+        if (rifiutato(percorsoDi(tipo, profilo), await perche(t, tipo, profilo, io))) continue;
+        // Del profilo non si chiede nulla: tornare a quello di prima cambierebbe le amicizie.
+        if (!(await aggiunto(tipo, profilo))) esito.uguali++;
+      }
+      for (const { tipo, dati } of validi) {
+        if (tipo !== 'letture') continue;
+        const copia = dati as Lettura;
+        if (rifiutato(percorsoDi(tipo, copia), await perche(t, tipo, copia, io))) continue;
+        if (await aggiunto(tipo, copia)) {
+          esito.letture++;
           continue;
         }
-        const presente = await t.copertine.leggi(id);
-        if (!presente || presente.cancellato) {
-          await scriviCopertina(t, id, dati);
-          esito.aggiunti++;
-        } else if (
-          presente.dati ? stessiByte(presente.dati, dati) : presente.base?.sha === shaDiGit(dati)
-        ) {
-          esito.uguali++;
-        } else esito.diversi.push(percorso);
+        const riga = await t.letture.leggi(copia.id);
+        if (!riga) continue;
+        const mio = leggi('letture', riga.dati);
+        const campi = campiDiversi(mio, copia).filter((campo) => !MAI_CHIESTI.includes(campo));
+        const titolo = (await t.libri.leggi(mio.libroId))?.dati.titolo ?? '';
+        if (campi.length) esito.diversi.push({ tipo, mio, copia, titolo, campi });
+        else esito.uguali++;
       }
       return esito;
+    });
+  }
+
+  /** Sostituisce ciò che c'è con la versione della copia, per ciò che l'utente ha scelto. */
+  async prendiDallaCopia(scelti: Diverso[], quando = new Date()): Promise<void> {
+    await this.#deposito.transazione('scrittura', async (t) => {
+      const io = await chiUsa(t);
+      for (const scelto of scelti) {
+        const { tipo, mio, copia } = scelto;
+        const riga = await tabellaDi(t, tipo).leggi(mio.id);
+        if (!riga || riga.cancellato || !stessoValore(leggi(tipo, riga.dati), mio)) {
+          throw new Error(CAMBIATA_INTANTO);
+        }
+        rifiuta(await perche(t, tipo, copia, io));
+        if (tipo === 'letture') {
+          const nuova = modificaLettura(mio, copia, quando);
+          await scriviVoce(t, 'letture', daScrivere('letture', nuova));
+          continue;
+        }
+        const { copertina } = scelto;
+        const togli = mio.copertina && !copia.copertina && !copertina;
+        const { copertinaDa, copertinaDritta } = copertina ? copia : mio;
+        const campi = {
+          ...copia,
+          // Servono a riconoscere le copie e i doppioni: si aggiungono, non si perdono.
+          uniti: [...mio.uniti, ...copia.uniti],
+          distintoDa: [...mio.distintoDa, ...copia.distintoDa],
+          copertina: copertina !== null || (mio.copertina && !togli),
+          copertinaDa: togli ? null : copertinaDa,
+          copertinaDritta: togli ? null : copertinaDritta,
+        };
+        const nuovo = modificaLibro(mio, campi, io, quando);
+        await scriviVoce(t, 'libri', daScrivere('libri', nuovo));
+        if (copertina) await scriviCopertina(t, mio.id, copertina);
+        else if (togli) await segnaCancellata(t.copertine, mio.id);
+      }
     });
   }
 
@@ -606,6 +834,40 @@ function leggibili<T extends Tipo>(tipo: T, voci: Voce<Dati[T]>[]): Elenco<Dati[
     }
   }
   return elenco;
+}
+
+/** Diversi tra una copia e ciò che c'è, ma che a chi legge non dicono nulla. */
+const MAI_CHIESTI = [
+  'uniti',
+  'distintoDa',
+  'copiaDi',
+  'operaId',
+  'copertinaDa',
+  'copertinaDritta',
+  'libroId',
+];
+
+/** `jpeg` è già senza metadati. */
+const stessaImmagine = (voce: VoceCopertina, jpeg: Uint8Array): boolean =>
+  voce.dati ? stessiByte(senzaMetadati(voce.dati), jpeg) : voce.base?.sha === shaDiGit(jpeg);
+
+async function cancellaLibro(t: Tabelle, id: string): Promise<Cancellazione> {
+  const io = await chiUsa(t);
+  const riga = await t.libri.leggi(id);
+  if (!riga || riga.cancellato) throw new Error('Questo libro è già stato cancellato.');
+  if (!eMio(riga.dati, io)) throw new ErroreNonTuo();
+  const letture = (await t.letture.tutte()).filter(
+    (voce) => !voce.cancellato && voce.dati.libroId === id && voce.dati.utente === io,
+  );
+  for (const voce of letture) await segnaCancellata(t.letture, voce.id);
+  const copia = await cambiaCopie(t, io, (copie) => copie.filter((altra) => altra !== id));
+  await segnaCancellata(t.copertine, id);
+  await segnaCancellata(t.libri, id);
+  return {
+    libro: leggi('libri', riga.dati),
+    letture: letture.map((voce) => leggi('letture', voce.dati)),
+    copia,
+  };
 }
 
 /** Il libro di un altro che si vuole copiare, se si può vedere, e i miei. */

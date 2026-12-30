@@ -1,7 +1,14 @@
 import { shaCopertina } from '../archivio/copertine';
 import type { Voce, VoceCopertina } from '../archivio/deposito';
 import { fondiAmicizie } from '../dominio/amicizie';
-import { ErroreDati, leggi, solaLettura, stessoValore } from '../dominio/formato';
+import {
+  AUTOMATICI,
+  campiDiversi,
+  ErroreDati,
+  leggi,
+  solaLettura,
+  stessoValore,
+} from '../dominio/formato';
 import type { Dati, Tipo, Utente } from '../dominio/schemi';
 
 // Fusione a tre: `base` è l'ultima versione che questo dispositivo ha visto su GitHub, `locale`
@@ -26,18 +33,9 @@ export interface Fusione<D> {
 const INSIEMI: Record<Tipo, string[]> = {
   libri: ['generi', 'uniti', 'distintoDa'],
   letture: ['etichette'],
-  utenti: ['copie', 'dispositivi'],
+  utenti: ['copie', 'dispositivi', 'svuotata'],
 };
 
-/** Li scrive l'app a ogni modifica: seguono la versione più recente e non si chiedono mai. */
-const AUTOMATICI = [
-  'schema',
-  'creatoDa',
-  'creatoIl',
-  'modificatoDa',
-  'modificatoIl',
-  'recensitoIl',
-];
 /** Non si chiedono: vale la modifica più recente. */
 const PIU_RECENTI: Record<Tipo, string[]> = {
   libri: ['copertinaDa', 'copertinaDritta', 'daCompletare'],
@@ -118,14 +116,6 @@ export function applicaScelte<T extends Tipo>(
     else decisi[conflitto.campo] = valore;
   }
   return leggi(tipo, decisi);
-}
-
-/** Campi con valori diversi, senza contare quelli che scrive l'app. */
-export function campiDiversi(l: object, r: object): string[] {
-  const [a, b] = [l as Oggetto, r as Oggetto];
-  return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(
-    (campo) => !AUTOMATICI.includes(campo) && !stessoValore(a[campo], b[campo]),
-  );
 }
 
 /** Senza base (due copie nate separatamente) un campo vuoto conta come mai compilato. */

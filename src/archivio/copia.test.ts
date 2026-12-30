@@ -1,6 +1,12 @@
 import { strToU8, unzipSync, type Zippable, zipSync } from 'fflate';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { creaLettura, creaLibro, creaUtente, modificaLibro } from '../dominio/crea';
+import {
+  creaLettura,
+  creaLibro,
+  creaUtente,
+  modificaLettura,
+  modificaLibro,
+} from '../dominio/crea';
 import { scriviJson } from '../dominio/formato';
 import { TIPI } from '../dominio/schemi';
 import { Archivio } from './archivio';
@@ -79,7 +85,14 @@ describe('esportazione', () => {
     const nuovo = vuoto();
     const prima = await esporta(archivio);
     const esito = await importa(nuovo, prima.zip);
-    expect(esito).toEqual({ aggiunti: 4, uguali: 0, diversi: [], scartati: [] });
+    expect(esito).toEqual({
+      aggiunti: 4,
+      libri: 1,
+      letture: 1,
+      uguali: 0,
+      diversi: [],
+      scartati: [],
+    });
     expect(await contenuto(nuovo)).toEqual(await contenuto(archivio));
     expect(await apri((await esporta(nuovo)).zip)).toEqual(await apri(prima.zip));
   });
@@ -106,11 +119,66 @@ describe('importazione', () => {
     await archivio.salva('libri', corretto);
     expect(await importa(archivio, zip)).toEqual({
       aggiunti: 0,
+      libri: 0,
+      letture: 0,
       uguali: 3,
-      diversi: [`libri/${libro.id}.json`],
+      diversi: [{ tipo: 'libri', mio: corretto, copia: libro, copertina: null, campi: ['titolo'] }],
       scartati: [],
     });
     expect(await archivio.leggi('libri', libro.id)).toEqual(corretto);
+  });
+
+  it('ciò che è diverso si sostituisce solo se lo si sceglie', async () => {
+    const { zip } = await esporta(archivio);
+    const altra = new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 2, 9, 0xff, 0xd9]);
+    const cambiato = modificaLibro(libro, { titolo: 'Altro', uniti: [cancellato.id] }, 'anna');
+    await archivio.salva('libri', cambiato);
+    await archivio.salvaCopertina(libro.id, new Blob([altra]));
+    await archivio.salva('letture', modificaLettura(lettura, { voto: 2, recensione: 'Mah.' }));
+    const { diversi } = await importa(archivio, zip);
+    expect(diversi.map(({ tipo, campi }) => [tipo, campi.sort()])).toEqual([
+      ['libri', ['copertina', 'titolo']],
+      ['letture', ['recensione', 'voto']],
+    ]);
+    expect((await archivio.leggi('libri', libro.id))?.titolo).toBe('Altro');
+
+    const ora = new Date('2027-01-01T10:00:00Z');
+    await archivio.prendiDallaCopia(diversi, ora);
+    expect(await archivio.leggi('libri', libro.id)).toMatchObject({
+      titolo: libro.titolo,
+      copertina: true,
+      uniti: [cancellato.id],
+      modificatoIl: '2027-01-01T10:00:00Z',
+    });
+    const immagine = await archivio.leggiCopertina(libro.id);
+    expect(new Uint8Array((await immagine?.arrayBuffer()) ?? new ArrayBuffer())).toEqual(JPEG);
+    const letta = await archivio.leggi('letture', lettura.id);
+    expect(letta).toMatchObject({ voto: null, recensione: lettura.recensione });
+    // Le due versioni che si avevano davanti non sono più quelle.
+    await expect(archivio.prendiDallaCopia(diversi)).rejects.toThrow('ripeti il ripristino');
+  });
+
+  it('non chiede nulla se cambiano solo date, profilo o campi interni', async () => {
+    const { zip } = await esporta(archivio);
+    const ora = new Date('2027-01-01T10:00:00Z');
+    await archivio.salva(
+      'libri',
+      modificaLibro(libro, { distintoDa: [cancellato.id] }, 'anna', ora),
+    );
+    await archivio.salva('letture', modificaLettura(lettura, {}, ora));
+    await archivio.salva('utenti', creaUtente('anna', 'Annina'));
+    expect(await importa(archivio, zip)).toMatchObject({ aggiunti: 0, uguali: 4, diversi: [] });
+    expect((await archivio.leggi('utenti', 'anna'))?.nome).toBe('Annina');
+  });
+
+  it('ripristina tutta la libreria dopo averla cancellata', async () => {
+    const { zip } = await esporta(archivio);
+    const prima = await contenuto(archivio);
+    await archivio.cancellaLibreria();
+    expect(await importa(archivio, zip)).toMatchObject({ libri: 1, letture: 1, diversi: [] });
+    const dopo = await contenuto(archivio);
+    expect(dopo.oggetti.slice(0, 2)).toEqual(prima.oggetti.slice(0, 2));
+    expect(dopo.copertine).toEqual(prima.copertine);
   });
 
   it('ripristina ciò che era stato cancellato', async () => {
@@ -130,7 +198,7 @@ describe('importazione', () => {
         [`goodlibrary-prova/libri/${libro.id}.json`]: strToU8(scriviJson('libri', libro)),
       }),
     );
-    expect(esito).toEqual({ aggiunti: 1, uguali: 0, diversi: [], scartati: [] });
+    expect(esito).toMatchObject({ aggiunti: 1, uguali: 0, diversi: [], scartati: [] });
   });
 
   it('un file non valido non blocca gli altri', async () => {

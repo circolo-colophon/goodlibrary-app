@@ -50,7 +50,7 @@ describe('scrittura e lettura', () => {
 
   it('il formato è quello del piano', () => {
     expect(scriviJson('utenti', utente)).toBe(
-      `{\n  "schema": 1,\n  "login": "anna-v",\n  "nome": "Anna",\n  "copie": [\n    "${ID}"\n  ],\n  "dispositivi": []\n}\n`,
+      `{\n  "schema": 1,\n  "login": "anna-v",\n  "nome": "Anna",\n  "copie": [\n    "${ID}"\n  ],\n  "dispositivi": [],\n  "svuotata": []\n}\n`,
     );
   });
 

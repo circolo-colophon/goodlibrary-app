@@ -1,8 +1,10 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import type { Conflitto } from '../../sync/fondi';
-import type { ConflittoAperto, Scelta } from '../../sync/locale';
+import type { ConflittoAperto, Scelta, Sospeso } from '../../sync/locale';
 import { Immagine } from '../Copertina';
-import { servizio, useDati, useSync } from '../dati';
+import { nomeCampo, valoreCampo } from '../campi';
+import { archivio, servizio, useDati, useSync } from '../dati';
+import { indirizzoLibro } from '../rotte';
 
 const TIPI = {
   libri: 'Libro',
@@ -11,45 +13,15 @@ const TIPI = {
   copertine: 'Copertina di',
 } as const;
 
-const CAMPI: Record<string, string> = {
-  titolo: 'Titolo',
-  sottotitolo: 'Sottotitolo',
-  autori: 'Autori',
-  curatori: 'Curatori',
-  traduttori: 'Traduttori',
-  editore: 'Editore',
-  collana: 'Collana',
-  numeroCollana: 'Numero nella collana',
-  annoEdizione: 'Anno dell’edizione',
-  annoPrimaEdizione: 'Anno della prima edizione',
-  edizione: 'Edizione',
-  ristampa: 'Ristampa',
-  annoStampa: 'Anno di stampa',
-  titoloOriginale: 'Titolo originale',
-  pagine: 'Pagine',
-  isbn: 'ISBN',
-  altro: 'Altro',
-  copertina: 'Ha la copertina',
-  daCompletare: 'Da completare',
-  uniti: 'Doppioni uniti',
-  distintoDa: 'Libri diversi da questo',
-  libroId: 'Libro',
-  stato: 'Stato',
-  inizio: 'Inizio',
-  fine: 'Fine',
-  voto: 'Voto',
-  recensione: 'Recensione',
-  spoiler: 'Contiene spoiler',
-  nome: 'Nome',
-};
-
 const dataOra = new Intl.DateTimeFormat('it-IT', { dateStyle: 'medium', timeStyle: 'short' });
 const carica = () => servizio.conflitti();
+const caricaSospesi = () => servizio.sospesi();
 
 export function Conflitti() {
   const conflitti = useDati(carica);
-  if (!conflitti) return null;
-  if (!conflitti.length) {
+  const sospesi = useDati(caricaSospesi);
+  if (!conflitti || !sospesi) return null;
+  if (!conflitti.length && !sospesi.length) {
     return (
       <p>
         Non c’è nulla da decidere. <a href="#/libri">Torna alla libreria</a>
@@ -58,10 +30,13 @@ export function Conflitti() {
   }
   return (
     <>
-      <p>
-        Qui trovi ciò che è cambiato in modo diverso su due dispositivi. Nulla è andato perso:
-        scegli quale versione tenere. Il resto si aggiorna comunque.
-      </p>
+      {sospesi.length > 0 && <Sospesi sospesi={sospesi} />}
+      {conflitti.length > 0 && (
+        <p>
+          Qui trovi ciò che è cambiato in modo diverso su due dispositivi. Nulla è andato perso:
+          scegli quale versione tenere. Il resto si aggiorna comunque.
+        </p>
+      )}
       {conflitti.map((conflitto) => (
         // Una versione diversa su GitHub azzera le scelte già fatte: riguardavano altri valori.
         <Scheda
@@ -70,6 +45,71 @@ export function Conflitti() {
         />
       ))}
     </>
+  );
+}
+
+/** Ho cancellato tutta la libreria, ma questi libri avevano modifiche che lì non si vedevano. */
+function Sospesi({ sospesi }: { sospesi: Sospeso[] }) {
+  const [errore, setErrore] = useState<string | null>(null);
+  const decidi = (quali: Sospeso[], tieni: boolean) => {
+    setErrore(null);
+    const id = quali.map((voce) => voce.id);
+    archivio.decidiSospesi(id, tieni).catch((problema: unknown) => {
+      setErrore(problema instanceof Error ? problema.message : 'Non riuscito.');
+    });
+  };
+  const uno = sospesi.length === 1;
+  return (
+    <section className="scheda" aria-labelledby="libri-sospesi">
+      <h2 id="libri-sospesi">Hai cancellato la tua libreria</h2>
+      <p>
+        {sospesi.every(({ altrove }) => altrove)
+          ? 'Nel frattempo, da un altro tuo dispositivo, avevi aggiunto o cambiato '
+          : 'L’hai fatto da un altro dispositivo. Qui però c’erano modifiche non ancora inviate a '}
+        {uno ? 'questo libro: vuoi tenerlo?' : `questi ${sospesi.length} libri: vuoi tenerli?`}
+      </p>
+      {sospesi.map((voce) => (
+        <div key={voce.id} className="conferma">
+          <p>
+            «<a href={indirizzoLibro(voce.id)}>{voce.titolo}</a>»
+            {voce.letture > 0 &&
+              (voce.letture === 1 ? ', con una lettura' : `, con ${voce.letture} letture`)}
+          </p>
+          <div className="azioni">
+            <button
+              type="button"
+              aria-label={`Tieni «${voce.titolo}»`}
+              onClick={() => decidi([voce], true)}
+            >
+              Tieni
+            </button>
+            <button
+              type="button"
+              className="secondario"
+              aria-label={`Cancella «${voce.titolo}»`}
+              onClick={() => decidi([voce], false)}
+            >
+              Cancella
+            </button>
+          </div>
+        </div>
+      ))}
+      {!uno && (
+        <div className="azioni">
+          <button type="button" className="secondario" onClick={() => decidi(sospesi, true)}>
+            Tieni tutti
+          </button>
+          <button type="button" className="secondario" onClick={() => decidi(sospesi, false)}>
+            Cancella tutti
+          </button>
+        </div>
+      )}
+      {errore && (
+        <p role="alert" className="errore">
+          {errore}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -121,7 +161,7 @@ function SceltaCampi({ conflitto, decidi }: Proprieta<Dati>) {
     >
       {campi.map(({ campo, locale, remoto }) => (
         <fieldset key={campo}>
-          <legend>{CAMPI[campo] ?? campo}</legend>
+          <legend>{nomeCampo(campo)}</legend>
           {(['locale', 'remoto'] as const).map((lato) => (
             <label key={lato} className="opzione">
               <input
@@ -131,7 +171,7 @@ function SceltaCampi({ conflitto, decidi }: Proprieta<Dati>) {
                 onChange={() => setScelte({ ...scelte, [campo]: lato })}
               />
               <span>
-                <strong>{mostra(lato === 'locale' ? locale : remoto)}</strong>
+                <strong>{valoreCampo(lato === 'locale' ? locale : remoto)}</strong>
                 <small>{provenienza(lato, conflitto[lato])}</small>
               </span>
             </label>
@@ -215,17 +255,6 @@ function useImmagineRemota(sha: string | null): {
     };
   }, [sha]);
   return { stato, sha };
-}
-
-function mostra(valore: unknown): string {
-  if (Array.isArray(valore)) return valore.length ? valore.join(', ') : '(vuoto)';
-  if (valore === null || valore === undefined || valore === '') return '(vuoto)';
-  if (typeof valore === 'boolean') return valore ? 'Sì' : 'No';
-  return typeof valore === 'object'
-    ? JSON.stringify(valore)
-    : typeof valore === 'number'
-      ? String(valore).replace('.', ',')
-      : String(valore);
 }
 
 /** Chi ha scritto questa versione e quando, per quanto se ne sa. */

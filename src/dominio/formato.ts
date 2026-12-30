@@ -86,6 +86,24 @@ export function stessoValore(a: unknown, b: unknown): boolean {
   return JSON.stringify(ordinaChiavi(a)) === JSON.stringify(ordinaChiavi(b));
 }
 
+/** Li scrive l'app a ogni modifica: non si chiedono mai. */
+export const AUTOMATICI = [
+  'schema',
+  'creatoDa',
+  'creatoIl',
+  'modificatoDa',
+  'modificatoIl',
+  'recensitoIl',
+];
+
+/** Campi con valori diversi, senza contare quelli che scrive l'app. */
+export function campiDiversi(l: object, r: object): string[] {
+  const [a, b] = [l as Oggetto, r as Oggetto];
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(
+    (campo) => !AUTOMATICI.includes(campo) && !stessoValore(a[campo], b[campo]),
+  );
+}
+
 /** Lo stesso dato produce sempre gli stessi byte: prima i campi noti, poi gli altri in ordine alfabetico. */
 export function scriviJson<T extends Tipo>(tipo: T, dati: Dati[T]): string {
   return `${JSON.stringify(ordinaChiavi(dati, CAMPI[tipo]), null, 2)}\n`;

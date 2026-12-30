@@ -1,0 +1,38 @@
+.esito-copia {
+  flex-basis: 100%;
+}
+
+.esito-copia:empty {
+  display: none;
+}
+
+.esito-copia p {
+  margin: 0;
+}
+
+.scelta-copia {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border-radius: var(--raggio-scheda);
+  background: var(--superficie);
+}
+
+.scelta-copia legend {
+  /* Dentro il riquadro, non a cavallo del bordo. */
+  float: left;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.scelta-copia legend + * {
+  clear: both;
+}
+
+.scelta-copia small {
+  white-space: pre-line;
+}
+
+.scelta-copia .copertina {
+  max-width: 6rem;
+  margin-top: 0.5rem;
+}

@@ -95,7 +95,7 @@ test('le regole dell’archivio valgono anche su IndexedDB', async ({ page, banc
   expect(esito).toEqual({
     rifiuto: 'ErroreNonTuo',
     // Due libri, due letture, una copertina e il profilo: nulla di Bruno.
-    importati: { aggiunti: 6, uguali: 0, diversi: [], scartati: [] },
+    importati: { aggiunti: 6, libri: 2, letture: 2, uguali: 0, diversi: [], scartati: [] },
     copiata: 9,
     rimasti: ['Mare anna', 'Mare bruno'],
     letture: 2,

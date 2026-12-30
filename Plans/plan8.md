@@ -42,6 +42,8 @@ La chiave del circolo ha già scadenza, avviso e rinnovo (piano 6b). Resta il to
 
 ### Copie di sicurezza
 
+Salvare una copia, ripristinarla e cancellare tutta la propria libreria si fa già in Impostazioni, «La tua libreria».
+
 - [ ] Istruzioni per una copia periodica: esportazione `.zip` dall'app oppure `git clone` di `goodlibrary`.
 - [ ] Prova di ripristino completa da una copia su un ramo nuovo.
 - [ ] Istruzioni per recuperare una scheda cancellata o rovinata dalla cronologia di git.

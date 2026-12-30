@@ -1,10 +1,11 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Archivio } from '../archivio/archivio';
-import { esporta } from '../archivio/copia';
+import { type Esportazione, esporta, importa } from '../archivio/copia';
 import type { NomeTabella } from '../archivio/deposito';
 import { DepositoDexie } from '../archivio/depositoDexie';
 import { COLORI, DepositoOsservato, IMPRONTE } from '../archivio/depositoOsservato';
 import { Visibili } from '../archivio/visibili';
+import { eMio } from '../dominio/stesso';
 import { giraFoto, normalizza, ritagliaFoto } from '../ocr/foto';
 import { nuovoLettore } from '../ocr/lettore';
 import { Servizio, type StatoServizio } from '../sync/servizio';
@@ -25,6 +26,34 @@ export const archivio: Omit<Archivio, Letture> = interno;
 export const visibili = new Visibili(deposito);
 export const esportaLibreria = () => esporta(interno);
 export const servizio = new Servizio(deposito);
+
+/**
+ * Come `esportaLibreria`, ma prima scarica le copertine che non si sono ancora mai viste qui. Se la
+ * rete non c'è lascia perdere subito: una copia senza qualche copertina vale più di nessuna copia.
+ */
+export async function salvaCopia(
+  avanzamento: (fatte: number, tutte: number) => void,
+): Promise<Esportazione> {
+  const { io, libri } = await visibili.tutto();
+  const mancano: string[] = [];
+  for (const libro of libri) {
+    if (!eMio(libro, io) || !libro.copertina) continue;
+    if (!(await visibili.immagine(libro.id))) mancano.push(libro.id);
+  }
+  let [prossima, fatte, fallite] = [0, 0, 0];
+  const scarica = async () => {
+    while (prossima < mancano.length && fallite < 3 && navigator.onLine !== false) {
+      const id = mancano[prossima++] as string;
+      if (!(await servizio.copertina(id))) fallite++;
+      avanzamento(++fatte, mancano.length);
+    }
+  };
+  if (servizio.leggiStato().login) await Promise.all([scarica(), scarica(), scarica(), scarica()]);
+  return esportaLibreria();
+}
+
+/** Aggiunge ciò che manca. Ciò che è diverso lo restituisce, senza toccarlo. */
+export const ripristinaCopia = (zip: Blob) => importa(interno, zip);
 const strumenti: Strumenti = {
   archivio: interno,
   lettore: nuovoLettore(),

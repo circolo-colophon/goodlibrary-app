@@ -81,7 +81,7 @@ library/
     dominio/           tipi, schemi Zod, normalizzazione. Codice puro. `stesso.ts`: di chi è un libro e da dove viene. `confronta.ts`: se due libri salvati sono la stessa edizione, un'altra o libri diversi. `unisci.ts`: due doppioni in uno. `parole.ts`: parole simili. `ritrova.ts`: se un libro appena fotografato c'è già, dal testo o dall'`impronta.ts` della copertina. `amicizie.ts`: chi è amico di chi
     ocr/               adattatori OCR e preparazione delle immagini
     estrazione/        da righe OCR a campi candidati. Codice puro
-    archivio/          Dexie; `identita.ts` dice chi usa il dispositivo, `visibili.ts` è l'unico filtro su ciò che è di altri
+    archivio/          Dexie; `identita.ts` dice chi usa il dispositivo, `visibili.ts` è l'unico filtro su ciò che è di altri, `copia.ts` esporta e ripristina, `svuotamento.ts` ricorda chi ha cancellato tutto
     sync/              client GitHub e fusione; `invito.ts` (codice dei link), `chiave.ts` (rinnovo cifrato), `circolo.ts` (`circolo.json`)
     ui/                componenti e pagine
       amici/           «Anch'io», richieste di amicizia, frase su chi gestisce; attività in `dominio/amici.ts`
@@ -90,6 +90,7 @@ library/
       diario/          ciò che Diario e Statistiche hanno in comune; i conti stanno in `dominio/diario.ts`
       doppioni/        unione di due doppioni; `unioni.ts` tiene in memoria quelle ancora annullabili
       inviti/          link, codice QR, chiave del circolo; `codice.ts` toglie l'invito dall'indirizzo
+      latua/           «La tua libreria» in Impostazioni: copia, ripristino, cancellazione di tutto
       libreria/        Vetrina, Scaffale, copertine e colori dei dorsi
       libro/           scheda di un libro: `LibroAmico.tsx` se è di un altro (sola lettura), per i miei i moduli di dati, lettura, copertina, cancellazione
       stile/           caratteri, variabili CSS dei due aspetti, regole comuni
@@ -155,6 +156,8 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - L'immagine da sola non fa scattare l'avviso se titolo e autore si leggono bene e sono di un altro libro: le collane hanno la stessa grafica.
 - Per sapere se due libri salvati sono lo stesso si usa solo `cercaUguali` o `confronta` di `dominio/confronta.ts`. `ritrova.ts` è per le foto. `ristampa`, `annoStampa` ed `edizione` non contano mai.
 - Unendo due doppioni resta il più vecchio (`inOrdine`), che tiene in `uniti` gli id assorbiti: non toglierli, servono alle copie degli amici e a `#segueUnioni` in `sync/locale.ts`, che sposta le letture aggiunte altrove. `libroId` di una lettura cambia solo così.
+- Cancellare tutta la propria libreria è `archivio.cancellaLibreria`, non tante `cancellaLibro`: lascia un segno in `svuotata`, nel profilo, che annullando si toglie. Un altro dispositivo che lo riceve tiene sospesi (riga `svuotamento` di `meta`) i libri con modifiche non inviate: si vedono, ma non partono finché non si decide in `#/conflitti`. Cancellando un libro solo, invece, una lettura aggiunta altrove lo fa ancora tornare.
+- Dalla copia `.zip` non si riprende mai il profilo, se c'è già: riporterebbe le amicizie di allora.
 - «Non sono doppioni» è `distintoDa` nel libro, e basta che lo dica uno dei due.
 - Due edizioni diverse sono due libri: `archivio.copiaLibro` rifiuta solo la stessa edizione.
 - `daCompletare` di un amico esce da `visibili` sempre falso. `ristampa` e `annoStampa` non si copiano mai da un altro libro.

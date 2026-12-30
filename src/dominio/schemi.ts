@@ -155,6 +155,14 @@ const utente = z.looseObject({
     .array(z.string())
     .default([])
     .transform((voci) => [...new Set(voci)].sort()),
+  /**
+   * Un segno per ogni volta che si è cancellata tutta la propria libreria, tranne quelle annullate.
+   * Serve agli altri dispositivi della stessa persona: vedi `archivio/svuotamento.ts`.
+   */
+  svuotata: z
+    .array(z.string())
+    .default([])
+    .transform((voci) => [...new Set(voci)].sort()),
   /** Se manca, il profilo è di prima delle amicizie: l'assenza ha un significato, niente default. */
   amicizie: amicizie.optional(),
 });

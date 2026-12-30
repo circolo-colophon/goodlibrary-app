@@ -10,7 +10,8 @@ import type { Amicizie, Parola, Utente } from './schemi';
  */
 export type Relazione = 'nessuna' | 'inviata' | 'ricevuta' | 'amici';
 
-type Profilo = Pick<Utente, 'login'> & Partial<Pick<Utente, 'amicizie' | 'copie' | 'dispositivi'>>;
+type Profilo = Pick<Utente, 'login'> &
+  Partial<Pick<Utente, 'amicizie' | 'copie' | 'dispositivi' | 'svuotata'>>;
 
 const NULLA: Parola = { detto: 'tolta', volta: 0, chiuse: 0 };
 const DA_SEMPRE: Parola = { detto: 'si', volta: 1, chiuse: 0 };
@@ -23,12 +24,12 @@ export const amicoDi = (altri: string[]): Amicizie => ({
 
 /**
  * Un invito mai usato. `attivi` è chi ha almeno un libro o una lettura: può essere entrato con un
- * proprio token, che non lascia traccia nei `dispositivi`.
+ * proprio token, che non lascia traccia nei `dispositivi`. Chi ha cancellato la sua libreria c'era.
  */
 export const maiEntrato = (
-  { login, dispositivi = [], copie = [] }: Profilo,
+  { login, dispositivi = [], copie = [], svuotata = [] }: Profilo,
   attivi: ReadonlySet<string | null>,
-): boolean => !dispositivi.length && !copie.length && !attivi.has(login);
+): boolean => !dispositivi.length && !copie.length && !svuotata.length && !attivi.has(login);
 
 /** Solo di chi non lo dice il profilo serve sapere se ha dei libri. */
 export const incerto = (profilo: Profilo): boolean =>

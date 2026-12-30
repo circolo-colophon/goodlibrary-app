@@ -8,11 +8,12 @@ import {
   type VoceCopertina,
 } from '../archivio/deposito';
 import { STATO_SYNC } from '../archivio/identita';
+import { leggiSvuotamento, scriviSvuotamento, sospesi } from '../archivio/svuotamento';
 import { dimenticaCopertine, vedeCopertina } from '../archivio/visibili';
 import { amicoDi } from '../dominio/amicizie';
 import { creaUtente, spostaLettura } from '../dominio/crea';
 import { istante } from '../dominio/date';
-import { leggi, scriviJson, solaLettura, stessoValore } from '../dominio/formato';
+import { campiDiversi, leggi, scriviJson, solaLettura, stessoValore } from '../dominio/formato';
 import { senzaMetadati } from '../dominio/jpeg';
 import { analizzaPercorso, idDi, percorsoCopertina, percorsoDi } from '../dominio/percorsi';
 import { type Dati, type Lettura, type Libro, TIPI, type Tipo } from '../dominio/schemi';
@@ -25,7 +26,6 @@ import {
   allineaCopertina,
   applicaScelte,
   type Conflitto,
-  campiDiversi,
   fondi,
   lapide,
   pulita,
@@ -96,6 +96,15 @@ interface Lati<D> {
 }
 
 export type Scelta = 'locale' | 'remoto' | Record<string, 'locale' | 'remoto'>;
+
+/** Un libro che aspetta una decisione dopo aver cancellato tutta la libreria. */
+export interface Sospeso {
+  id: string;
+  titolo: string;
+  letture: number;
+  /** Le modifiche vengono da un altro dispositivo; altrimenti sono di questo, mai inviate. */
+  altrove: boolean;
+}
 
 export interface Conteggi {
   daInviare: number;
@@ -212,6 +221,7 @@ export class Locale {
   /** Ultimo passo della ricezione, tutto insieme: cancellazioni, copertine e nuovo stato. */
   async concludiRicezione(file: Map<string, FileRemoto>, stato: StatoSync): Promise<void> {
     await this.#deposito.transazione('scrittura', async (t) => {
+      await this.#guardaSvuotamento(t, file);
       for (const tipo of TIPI) await this.#cancellaMancanti(t, tipo, file);
 
       const tornate = new Set<string>();
@@ -228,10 +238,101 @@ export class Locale {
         if (!stessaCopertina(voce, nuova)) await metti(t.copertine, id, nuova);
       }
       await this.#ripristinaLibri(t, tornate);
+      await this.#riordinaSvuotamento(t, file);
       await t.meta.scrivi({ id: STATO_SYNC, valore: stato });
       // Ora si sa anche chi ha tolto l'amicizia.
       await dimenticaCopertine(t);
     });
+  }
+
+  /**
+   * Da un altro mio dispositivo ho cancellato tutta la libreria. Ciò che qui non ha modifiche da
+   * inviare sparisce come sempre; un libro che ne ha resta intero, con tutte le sue letture, ma
+   * sospeso: decide l'utente.
+   */
+  async #guardaSvuotamento(t: Tabelle, file: Map<string, FileRemoto>): Promise<void> {
+    const riga = await t.utenti.leggi(this.#login);
+    const remoto = riga?.conflitto ? riga.conflitto.remoto : riga?.base;
+    const segni = remoto?.dati.svuotata ?? [];
+    const stato = await leggiSvuotamento(t, this.#login);
+    const nuovi = segni.filter((segno) => !stato.viste.includes(segno));
+    if (!nuovi.length) return;
+    const viste = [...stato.viste, ...nuovi];
+    // Al primo collegamento non c'è nulla che possa tornare: i libri aggiunti prima sono nuovi.
+    if (!(await t.meta.leggi(STATO_SYNC))) {
+      await scriviSvuotamento(t, { ...stato, viste });
+      return;
+    }
+    const tolti = (await t.libri.tutte()).filter(
+      (voce) =>
+        !voce.cancellato && this.#miaVoce('libri', voce) && !file.has(chiave('libri', voce.id)),
+    );
+    const letture = (await t.letture.tutte()).filter(
+      (voce) => !voce.cancellato && this.#miaVoce('letture', voce),
+    );
+    const cambiati = new Set(
+      letture.flatMap((voce) => (voce.modificato ? [voce.dati.libroId] : [])),
+    );
+    const trattenuti: string[] = [];
+    for (const voce of tolti) {
+      const immagine = await t.copertine.leggi(voce.id);
+      const cambiata = immagine?.modificato && !immagine.cancellato;
+      if (!voce.modificato && !cambiata && !cambiati.has(voce.id)) continue;
+      trattenuti.push(voce.id);
+      await t.libri.scrivi(comeNuova(voce));
+      for (const lettura of letture) {
+        if (lettura.dati.libroId !== voce.id || file.has(chiave('letture', lettura.id))) continue;
+        await t.letture.scrivi(comeNuova(lettura));
+      }
+      if (immagine && !immagine.cancellato && !file.has(chiave('copertine', voce.id))) {
+        const { conflitto: _, ...senza } = immagine;
+        const base = immagine.base && { ...immagine.base, tolta: true };
+        await t.copertine.scrivi({ ...senza, base, modificato: true });
+      }
+    }
+    await scriviSvuotamento(t, {
+      ...stato,
+      viste,
+      tolti: [...stato.tolti, ...tolti.map(({ id }) => id)],
+      sospesi: [
+        ...stato.sospesi.filter(({ id }) => !trattenuti.includes(id)),
+        ...trattenuti.map((id) => ({ id, altrove: false })),
+      ],
+    });
+  }
+
+  /** Dimentica ciò che non serve più: libri tornati per decisione dell'utente, o già cancellati. */
+  async #riordinaSvuotamento(t: Tabelle, file: Map<string, FileRemoto>): Promise<void> {
+    const stato = await leggiSvuotamento(t, this.#login);
+    if (!stato.tolti.length && !stato.sospesi.length) return;
+    const vivi = new Set(
+      (await t.libri.tutte()).flatMap((voce) => (voce.cancellato ? [] : [voce.id])),
+    );
+    const tolti = stato.tolti.filter((id) => !vivi.has(id));
+    const restano = stato.sospesi.filter(
+      // Se il libro è di nuovo su GitHub, la cancellazione è stata annullata da dove era partita.
+      ({ id, altrove }) => vivi.has(id) && (altrove || !file.has(chiave('libri', id))),
+    );
+    await scriviSvuotamento(t, { ...stato, tolti, sospesi: restano });
+  }
+
+  /**
+   * Un libro cancellato con tutta la libreria, prima che la cancellazione arrivasse agli altri miei
+   * dispositivi: da uno di loro è arrivato qualcosa. Torna intero, ma sospeso.
+   */
+  async #sospendi(t: Tabelle, voce: Voce<Libro>): Promise<void> {
+    await ripristinaLibro(t, voce);
+    for (const lettura of await t.letture.tutte()) {
+      if (!lettura.cancellato || lettura.dati.libroId !== voce.id) continue;
+      if (!this.#mio('letture', lettura.dati)) continue;
+      const { conflitto, ...senza } = lettura;
+      const modificato = !lettura.base || !stessoValore(lettura.dati, lettura.base.dati);
+      const viva = { ...senza, cancellato: false, modificato };
+      const nuova = conflitto?.remoto
+        ? allinea('letture', lettura.id, viva, conflitto.remoto, true)
+        : viva;
+      await metti(t.letture, lettura.id, nuova);
+    }
   }
 
   async #cancellaMancanti<T extends Tipo>(
@@ -352,11 +453,35 @@ export class Locale {
     for (const voce of await t.copertine.tutte()) {
       if (!voce.cancellato && voce.modificato) usati.add(voce.id);
     }
+    const stato = await leggiSvuotamento(t, this.#login);
+    const tolti = new Set(stato.tolti);
+    if (tolti.size) {
+      // Cancellati qui con tutto il resto, ma intanto cambiati altrove.
+      for (const { id, cancellato, conflitto } of await t.libri.tutte()) {
+        if (tolti.has(id) && cancellato && conflitto?.remoto) usati.add(id);
+      }
+      for (const { dati, cancellato, conflitto } of await t.letture.tutte()) {
+        if (tolti.has(dati.libroId) && cancellato && conflitto?.remoto) usati.add(dati.libroId);
+      }
+    }
+    const daChiedere: string[] = [];
     for (const voce of await t.libri.tutte()) {
       if (!usati.has(voce.id) || !this.#miaVoce('libri', voce)) continue;
-      if (voce.cancellato) await ripristinaLibro(t, voce);
+      if (voce.cancellato && tolti.has(voce.id)) {
+        await this.#sospendi(t, voce);
+        daChiedere.push(voce.id);
+      } else if (voce.cancellato) await ripristinaLibro(t, voce);
       else if (voce.conflitto?.remoto === null) await tieniLibro(t, voce);
     }
+    if (!daChiedere.length) return;
+    await scriviSvuotamento(t, {
+      ...stato,
+      tolti: stato.tolti.filter((id) => !daChiedere.includes(id)),
+      sospesi: [
+        ...stato.sospesi.filter(({ id }) => !daChiedere.includes(id)),
+        ...daChiedere.map((id) => ({ id, altrove: true })),
+      ],
+    });
   }
 
   /**
@@ -396,6 +521,10 @@ export class Locale {
       let conflitti = 0;
       let soloQui = 0;
 
+      // Dopo aver cancellato tutta la libreria: di questi libri non parte nulla finché non si decide.
+      const fermati = await sospesi(t, this.#login);
+      conflitti += fermati.size;
+
       const libri = new Map((await t.libri.tutte()).map((voce) => [voce.id, voce]));
       const titolo = (id: string) => libri.get(id)?.dati.titolo ?? null;
       // Finché non si decide su una lettura, il libro che usa non si può cancellare.
@@ -416,6 +545,8 @@ export class Locale {
             continue;
           }
           if (tipo === 'libri' && voce.cancellato && trattenuti.has(voce.id)) continue;
+          if (tipo === 'libri' && fermati.has(voce.id)) continue;
+          if (tipo === 'letture' && fermati.has((voce.dati as Lettura).libroId)) continue;
           const modifica = prepara(tipo, voce, titolo);
           if (modifica && !fermi.has(modifica.percorso)) modifiche.push(modifica);
         }
@@ -429,6 +560,7 @@ export class Locale {
           if (!libri.get(voce.id)?.modificato) soloQui++;
           continue;
         }
+        if (fermati.has(voce.id)) continue;
         if (voce.cancellato && (trattenuti.has(voce.id) || libri.get(voce.id)?.conflitto)) continue;
         modifiche.push(preparaCopertina(voce, titolo(voce.id)));
       }
@@ -452,6 +584,19 @@ export class Locale {
   }
 
   // Conflitti
+
+  sospesi(): Promise<Sospeso[]> {
+    return this.#deposito.transazione('lettura', async (t) => {
+      const letture = (await t.letture.tutte()).filter(({ cancellato }) => !cancellato);
+      const trovati: Sospeso[] = [];
+      for (const [id, { altrove }] of await sospesi(t, this.#login)) {
+        const titolo = (await t.libri.leggi(id))?.dati.titolo ?? 'Libro senza titolo';
+        const sue = letture.filter(({ dati }) => dati.libroId === id).length;
+        trovati.push({ id, titolo, letture: sue, altrove });
+      }
+      return trovati;
+    });
+  }
 
   conflitti(): Promise<ConflittoAperto[]> {
     return this.#deposito.transazione('lettura', async (t) => {
@@ -615,6 +760,11 @@ async function ripristinaLibro(t: Tabelle, voce: Voce<Libro>): Promise<void> {
   const nuova = conflitto?.remoto ? allinea('libri', voce.id, viva, conflitto.remoto, true) : viva;
   await metti(t.libri, voce.id, nuova);
   await ripristinaCopertina(t, voce.id);
+}
+
+/** Una riga che su GitHub non c'è più, da rimandare intera se si decide di tenerla. */
+function comeNuova<D>({ conflitto: _, ...voce }: Voce<D>): Voce<D> {
+  return { ...voce, base: null, modificato: true };
 }
 
 /** Il libro non è più su GitHub ma qui serve ancora: ci torna come se fosse nuovo. */

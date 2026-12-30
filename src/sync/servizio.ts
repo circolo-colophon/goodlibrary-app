@@ -33,6 +33,7 @@ import {
   Locale,
   type Scarto,
   type Scelta,
+  type Sospeso,
   type TipoFile,
 } from './locale';
 import { type Avanzamento, sincronizza } from './sincronizza';
@@ -690,6 +691,11 @@ export class Servizio {
 
   async conflitti(): Promise<ConflittoAperto[]> {
     return (await this.#locale()?.conflitti()) ?? [];
+  }
+
+  /** Libri da tenere o da cancellare, dopo aver cancellato tutto da un altro dispositivo. */
+  async sospesi(): Promise<Sospeso[]> {
+    return (await this.#locale()?.sospesi()) ?? [];
   }
 
   async risolvi(

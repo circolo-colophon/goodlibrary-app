@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { chiediPersistenza, type EsitoPersistenza } from '../../archivio/persistenza';
 import { ASPETTI, type Aspetto, scegliAspetto, useAspetto } from '../aspetto';
+import { LaTuaLibreria } from '../latua/LaTuaLibreria';
 import { Collegamento } from './Collegamento';
 import { PossibiliDoppioni } from './Doppioni';
 import { ErroriLettura } from './ErroriLettura';
@@ -29,6 +30,7 @@ export function Impostazioni() {
       <SceltaAspetto />
       <Collegamento />
       <Visibilita />
+      <LaTuaLibreria />
       <PossibiliDoppioni />
       <h2>Copertine</h2>
       <p>
