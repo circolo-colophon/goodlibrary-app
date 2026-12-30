@@ -242,5 +242,6 @@ it('con 2.000 libri impiega meno di 300 ms', () => {
   console.info(
     `Ricerca tra 2.000 libri: ${prima.toFixed(0)} ms, poi ${dopo.toFixed(0)} (solo testo ${testo.toFixed(0)})`,
   );
-  expect(prima).toBeLessThan(300);
+  // Le macchine di GitHub vanno anche tre volte più piano di un computer: il limite si allarga solo lì.
+  expect(prima).toBeLessThan(300 * Number(import.meta.env.VITE_LENTEZZA ?? 1));
 });

@@ -331,6 +331,7 @@ describe('cercare tra molti', () => {
     console.info(
       `2.000 libri: ${doppi} doppioni in ${doppioni.toFixed(0)} ms, ${comuni} in comune in ${comune.toFixed(0)} ms`,
     );
-    expect(comune).toBeLessThan(1000);
+    // Le macchine di GitHub vanno anche tre volte più piano di un computer: il limite si allarga solo lì.
+    expect(comune).toBeLessThan(1000 * Number(import.meta.env.VITE_LENTEZZA ?? 1));
   });
 });
