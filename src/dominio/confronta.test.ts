@@ -333,5 +333,5 @@ describe('cercare tra molti', () => {
     );
     // Le macchine di GitHub vanno anche tre volte più piano di un computer: il limite si allarga solo lì.
     expect(comune).toBeLessThan(1000 * Number(import.meta.env.VITE_LENTEZZA ?? 1));
-  });
+  }, 30_000);
 });

@@ -244,4 +244,4 @@ it('con 2.000 libri impiega meno di 300 ms', () => {
   );
   // Le macchine di GitHub vanno anche tre volte più piano di un computer: il limite si allarga solo lì.
   expect(prima).toBeLessThan(300 * Number(import.meta.env.VITE_LENTEZZA ?? 1));
-});
+}, 30_000);
