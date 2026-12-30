@@ -88,7 +88,7 @@ library/
       amici/           «Anch'io», richieste di amicizia, frase su chi gestisce; attività in `dominio/amici.ts`
       aiuto/           l'Aiuto; `pulsanti.ts` elenca le scritte dell'app che cita
       aggiungi/        libro dalle foto: `sessione.ts` (bozza e letture), `scheda.ts` (campi, codice puro), `modulo.tsx` (campi e barra comuni ai passi), `GiaPresente.tsx` (avviso «ce l'hai già»), `impronte.ts` (impronte conservate)
-      copertina/       editor degli angoli, anteprima; `gesto.ts` (dito lento, movimento fine); `elabora.ts` va dalla foto alla copertina da salvare
+      copertina/       editor degli angoli, anteprima; `gesto.ts` (dito lento, movimento fine); `elabora.ts` va dalla foto alla copertina da salvare; `proponi.ts` cerca i bordi e il verso
       diario/          ciò che Diario e Statistiche hanno in comune; i conti stanno in `dominio/diario.ts`
       doppioni/        unione di due doppioni; `unioni.ts` tiene in memoria quelle ancora annullabili
       inviti/          link, codice QR, chiave del circolo; `codice.ts` toglie l'invito dall'indirizzo
@@ -129,6 +129,7 @@ npm run ocr:motori   mette motore e modelli OCR in public/ocr/ (esclusa da git)
 npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-latin/1600/zone0.4`
                      precisione dei campi estratti: `npm run ocr:bench -- --campi sviluppo`
                      solo un gruppo di libri: `--gruppo sviluppo`
+                     bordi trovati nelle foto con gli angoli segnati a mano: `npm run ocr:bench -- --bordi`, anche con `--browser webkit`
                      doppioni trovati e falsi allarmi: `npm run ocr:bench -- --doppioni`; `--rifai` se cambia la ricerca dei bordi
 ```
 
@@ -213,9 +214,11 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - `apriLibreria` nei test e2e mette sempre un'amica, Bea: per provare chi è solo passa `amici: {}`. Con `diBea` su un libro mio, Bea ne ha una copia sua: il suo id è `idCopia(id, 'bea')`.
 - Un `Archivio` nuovo nei test non sa chi lo usa, e rifiuta i libri che hanno un nome: scrivi prima `accesso` in `meta`.
 - L'ordine delle letture di un libro lo decide `dallaPiuRecente` in `dominio/libreria.ts`, non l'id.
-- La ricerca dei bordi (`dominio/bordi.ts`) va usata sulle foto, non sulle copertine già ritagliate: lì scambia le cornici stampate per il bordo. Le soglie sono tarate sulle 20 foto di `samples/`.
+- La ricerca dei bordi (`dominio/bordi.ts`) va usata sulle foto, non sulle copertine già ritagliate: lì può scambiare le cornici stampate per il bordo. Soglie e pesi sono misurati sulle 32 foto di `samples/angoli-veri.json` e sulle loro varianti (specchiate, girate, scure, sfocate, con grana): chi li cambia rifà `--bordi` nei due browser e `--doppioni`. Nessuna proposta sbagliata deve risultare `affidabile`.
+- Se `affidabile` è falso l'app deve dirlo: `Ritocco.dubbi`, con la scritta `BORDI_DUBBI`, dovunque si propone una copertina. Sistemando gli angoli a mano il dubbio sparisce.
+- In «Cambia immagine» e «Raddrizza» i bordi si propongono con `proponi` di `ui/copertina/proponi.ts`, che mette in piedi i libri coricati leggendo il testo. In Aggiungi al verso pensa già la lettura della foto. Il motore OCR è uno solo per tutta l'app, `lettore` di `ui/dati.ts`.
 - Mentre si trascina un angolo in `EditorCopertina` non si aggiorna lo stato: `useMostra` sposta a mano maniglia, contorno e lente, una volta per fotogramma. Misure solo all'inizio, anteprima solo al rilascio: con il processore rallentato 4 volte si passa da 34 a 17 ms per fotogramma.
-- L'aggancio al bordo (`aggancia` in `dominio/bordi.ts`) vale solo al rilascio del dito, mai con le frecce. Dopo un annullamento quell'angolo resta libero.
+- Un angolo spostato a mano resta dove lo si lascia: niente aggancio automatico al bordo, per scelta dell'utente.
 - Safari non dà il fuoco ai pulsanti con un clic: nei test e2e sul ritorno del fuoco apri con `press('Enter')`.
 - I colori dei dorsi stanno solo in locale (tabella `meta`) e si ricalcolano quando cambia `modificatoIl` del libro: chi cambia una copertina deve aggiornarlo.
 - Anche le impronte delle copertine stanno solo in `meta` e seguono `modificatoIl`. Le righe elencate in `SILENZIOSE` (`depositoOsservato.ts`) non fanno ridisegnare la pagina.

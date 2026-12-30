@@ -1,9 +1,10 @@
+import { trovaBordi } from '../../src/dominio/bordi';
 import { giraFoto, normalizza } from '../../src/ocr/foto';
 import { leggiFoto } from '../../src/ocr/leggi';
 import type { MotoreOcr } from '../../src/ocr/motore';
 import { creaPaddle, type ModelloPaddle } from '../../src/ocr/paddle';
 import { apriFoto, type Rotazione } from '../../src/ocr/prepara';
-import { cercaBordi, pixelDaFoto } from '../../src/ui/copertina/elabora';
+import { cercaBordi, pixelDaFoto, pixelPerBordi } from '../../src/ui/copertina/elabora';
 import { RITOCCO_INIZIALE } from '../../src/ui/copertina/ritocco';
 import { rifotografa, type Variante } from './rifotografa';
 
@@ -54,6 +55,15 @@ const ocr = {
       raddrizza: ritocchi.includes('raddrizza'),
     });
     return { ...letto, ms: Math.round(performance.now() - inizio) };
+  },
+  /** I bordi del libro, e quanto tempo serve solo per cercarli. */
+  async bordi(indirizzo: string) {
+    const scaricata = await (await fetch(indirizzo)).blob();
+    const { jpeg, larghezza, altezza } = await normalizza(scaricata);
+    const pixel = await pixelPerBordi(jpeg);
+    const inizio = performance.now();
+    const bordi = trovaBordi(pixel);
+    return { bordi, larghezza, altezza, ms: performance.now() - inizio };
   },
   /** I pixel da cui si ricava l'impronta, e se si sono trovati i bordi del libro. */
   async pixel(indirizzo: string, { variante, ritagliata = false, rotazione = 0 }: Preparata) {

@@ -1,12 +1,14 @@
 // npm run ocr:bench -- [--browser chromium|webkit] [--pagine 3] [--foto colophon] prova prova ...
 //        npm run ocr:bench -- --campi sviluppo [prova]
 //        npm run ocr:bench -- --doppioni
+//        npm run ocr:bench -- --bordi [--browser webkit]
 // Esegue le prove nel browser vero, con la CSP vera, e conserva le righe lette in samples/.ocr/.
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium, webkit } from '@playwright/test';
 import { build, preview } from 'vite';
+import { misuraBordi } from './bordi.mjs';
 import { misuraCampi } from './campi.mjs';
 import { misuraDoppioni } from './doppioni.mjs';
 import { scriviRapporto } from './rapporto.mjs';
@@ -26,10 +28,17 @@ const { values, positionals: prove } = parseArgs({
     campi: { type: 'string' },
     // Quanti doppioni si ritrovano rifotografando per finta le copertine, e quanti falsi allarmi.
     doppioni: { type: 'boolean', default: false },
+    // Quanto bene si trovano i bordi del libro, dove gli angoli sono segnati a mano.
+    bordi: { type: 'boolean', default: false },
   },
 });
 if (values.campi) {
   await misuraCampi(values.campi, prove[0]?.replaceAll('/', '+'));
+  process.exit();
+}
+
+if (values.bordi) {
+  await misuraBordi(values);
   process.exit();
 }
 
