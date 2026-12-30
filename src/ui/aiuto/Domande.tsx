@@ -57,8 +57,9 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
           In <Impostazioni /> tocca <S di="mioInvito" />, poi <S di="copiaLink" />.
         </li>
         <li>
-          In Safari tocca <S di="condividi" />, il quadrato con la freccia in su, poi{' '}
-          <S di="schermataHome" />.
+          In Safari tocca <S di="condividi" />, il quadrato con la freccia in su. Se non lo vedi, è
+          dentro il pulsante con i tre puntini. Poi scegli <S di="schermataHome" />. Se compare un
+          interruttore per aprirla come app web, lascialo acceso.
         </li>
         <li>Apri GoodLibrary dalla schermata Home e incolla il link.</li>
       </ol>
@@ -159,11 +160,11 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
             </li>
           )}
         </ul>
-        <p>I tuoi libri li modifichi solo tu.</p>
+        <p>Nell’app i tuoi libri li modifichi solo tu.</p>
         <p>
           Attenzione: l’app nasconde i libri, non li chiude in una cassaforte. Una persona esperta
-          che fa parte del circolo potrebbe riuscire a leggerli. Non scrivere nulla che non diresti
-          a tutti.
+          che fa parte del circolo potrebbe riuscire a leggerli, o anche a cambiarli o cancellarli:
+          ogni tanto salva una copia. Non scrivere nulla che non diresti a tutti.
         </p>
       </Domanda>
       <Domanda titolo="Ho aperto il mio link d’invito: devo cancellarlo?">
@@ -195,6 +196,12 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
           partito dal telefono vecchio.
         </p>
         <ul>
+          {!gestisce && (
+            <li>
+              Il telefono è perso o rubato? Dillo subito a {chiGestisce}, anche se usi l’app
+              altrove. Chi lo trova potrebbe entrare al posto tuo.
+            </li>
+          )}
           <li>
             Hai l’app anche altrove? Usa <S di="mioInvito" />, come spiegato qui sopra.
           </li>
@@ -203,13 +210,7 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
               Non ce l’hai altrove? Collegati di nuovo da <Impostazioni />, come la prima volta.
             </li>
           ) : (
-            <>
-              <li>Non ce l’hai altrove? Chiedi un link nuovo a {chiGestisce}.</li>
-              <li>
-                Il telefono è perso o rubato? Dillo subito a {chiGestisce}: chi lo trova potrebbe
-                entrare al posto tuo.
-              </li>
-            </>
+            <li>Non ce l’hai altrove? Chiedi un link nuovo a {chiGestisce}.</li>
           )}
           <li>
             Vuoi darlo a qualcuno? Aspetta che in alto ci sia scritto <S di="aggiornato" />, poi
@@ -333,7 +334,10 @@ function PerChiGestisce() {
       </Domanda>
       <Domanda titolo="Sono spariti i libri di più persone">
         <ol>
-          <li>Elimina la chiave del circolo: così non entra più nessuno.</li>
+          <li>
+            Elimina la chiave del circolo: così non entra più nessuno. Si fa sul sito di GitHub,
+            entrando con l’account di servizio.
+          </li>
           <li>
             Di’ a tutti di scegliere <S di="nonSonoStatoIo" />.
           </li>

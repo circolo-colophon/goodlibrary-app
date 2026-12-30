@@ -194,7 +194,8 @@ function SuIPhone({
         <li>
           Tocca <strong>Condividi</strong>, il quadrato con la freccia in su (se non lo vedi, è
           dentro il pulsante con i tre puntini). Poi scegli{' '}
-          <strong>Aggiungi alla schermata Home</strong>.
+          <strong>Aggiungi alla schermata Home</strong>. Se compare un interruttore per aprirla come
+          app web, lascialo acceso.
         </li>
         <li>
           Vai alla schermata Home e apri <strong>GoodLibrary</strong> da lì.

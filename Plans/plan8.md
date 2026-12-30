@@ -270,7 +270,7 @@ Come si rimedia: chi gestisce elimina subito la chiave su GitHub, così nessuno 
 **Aiuto** (`#/aiuto`, `src/ui/aiuto/`). Domande che si aprono con un tocco, dentro l'app: funziona senza rete. Ci si arriva da Impostazioni e dalla Libreria vuota.
 
 - Le scritte dell'app citate stanno tutte in `pulsanti.ts`, con il file da cui vengono. `aiuto.test.tsx` le cerca lì, intere, e pretende che ogni parola in grassetto sia una di quelle.
-- Lo stesso test rifiuta parole tecniche, promesse di segretezza e frasi oltre le 24 parole. Unica eccezione le due scritte con «token», che compaiono solo a chi entra con un accesso proprio e le legge davvero sullo schermo.
+- Lo stesso test rifiuta parole tecniche, promesse di segretezza e frasi oltre le 24 parole. Unica eccezione le due scritte con «token», che compaiono solo a chi entra con un accesso proprio e le legge davvero sullo schermo, e la frase che dice a chi gestisce dove si elimina la chiave.
 - Le domande per chi gestisce compaiono solo a chi è `gestisce` in `circolo.json`. Una dice ciò che non è ovvio: se un link finisce in mani sbagliate, rinnovare la chiave non basta, perché il rinnovo raggiunge anche chi ha il link vecchio. Bisogna rimuovere e poi riammettere.
 
 **Avviso su iPhone.** La documentazione di WebKit (`webkit.org/tracking-prevention`, riletta il 30/12/2026) conferma: dopo 7 giorni senza usare un sito Safari cancella tutto ciò che conserva, IndexedDB compreso; le app sulla schermata Home ne sono escluse. L'avviso compare in Libreria finché non si tocca «Ho capito», e resta in Impostazioni. Non compare a chi non ha ancora nulla da perdere. Su iPad vale lo stesso; su Mac lo dice solo l'Aiuto.

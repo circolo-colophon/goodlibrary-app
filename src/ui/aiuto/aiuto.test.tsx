@@ -75,10 +75,12 @@ describe('le parole dell’Aiuto', () => {
 
   it('niente parole tecniche', () => {
     expect(testo(INVITATO)).not.toMatch(TECNICHE);
-    // Restano solo i due nomi che chi ha un accesso proprio legge davvero sullo schermo.
+    // Restano solo i due nomi che chi ha un accesso proprio legge davvero sullo schermo, e per chi
+    // gestisce il posto in cui si elimina la chiave.
     const senzaNomi = testo(GESTORE)
       .replaceAll('Token da cambiare', '')
-      .replaceAll('Cambia token', '');
+      .replaceAll('Cambia token', '')
+      .replace('Si fa sul sito di GitHub, entrando con l’account di servizio.', '');
     expect(senzaNomi).not.toMatch(TECNICHE);
   });
 
