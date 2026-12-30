@@ -77,7 +77,7 @@ library/
   public/ocr/          motore e modelli OCR serviti dal nostro sito
   public/licenze/      licenze di ciò che il sito ridistribuisce
   public/aspetto.js    sceglie l'aspetto prima del primo disegno; blocca la pagina, tenerlo minimo
-  scripts/             banco di prova e strumenti da riga di comando
+  scripts/             banco di prova e strumenti da riga di comando; `copia/` fa le copie di sicurezza dei dati
   src/
     dominio/           tipi, schemi Zod, normalizzazione. Codice puro. `stesso.ts`: di chi è un libro e da dove viene. `confronta.ts`: se due libri salvati sono la stessa edizione, un'altra o libri diversi. `unisci.ts`: due doppioni in uno. `parole.ts`: parole simili. `cerca.ts`: ricerca scritta, con un errore di battitura. `filtri.ts`: filtri oltre allo stato. `traAmici.ts`: «Chi ce l'ha?». `ritrova.ts`: se un libro appena fotografato c'è già, dal testo o dall'`impronta.ts` della copertina. `amicizie.ts`: chi è amico di chi
     ocr/               adattatori OCR e preparazione delle immagini
@@ -121,6 +121,9 @@ npm run test:e2e     test nel browser
 npm run check        tipi, lint e test: deve passare prima di ogni commit
 npm run format       corregge formattazione e lint
 npm run icone        rigenera le icone in public/icone/
+npm run copia        copia completa dei dati in ~/GoodLibrary-copie; `-- --va-bene` se una «da controllare» è giusta
+npm run copia:prova  apre l'ultima copia e dice che cosa contiene, solo in numeri
+npm run copia:installa / copia:togli   copia automatica settimanale sul Mac: solo con l'ok dell'utente
 npm run ocr:motori   mette motore e modelli OCR in public/ocr/ (esclusa da git)
 npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-latin/1600/zone0.4`
                      precisione dei campi estratti: `npm run ocr:bench -- --campi sviluppo`
@@ -147,6 +150,8 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - `api.github.com` può rispondere dalla cache del browser: usa `cache: 'no-store'`.
 - I modelli OCR si scaricano prima dalla Release `modelli-ocr-1`, poi dall'origine, e si controlla sempre l'impronta in `scripts/ocr/modelli.json`. Cambiando un modello serve una Release nuova con un altro nome, mai modificare quella. La licenza sta in `public/licenze/modelli-ocr.txt`, che va anche tra i file della Release.
 - In `pubblica.yml` ogni azione è fissata a un commit, con la versione nel commento: aggiornandola si cambiano insieme. `datiVeri.test.ts` controlla anche i permessi.
+- `scripts/copia/copia.mjs` gira anche da launchd, in una copia fuori dalla Scrivania: resta un file solo, senza dipendenze, e se cambia va rifatto `npm run copia:installa`. Non stampa mai titoli o nomi. Cancella solo dentro `automatiche/`.
+- Le copie contengono i dati di tutti: mai in questa cartella, mai nei test. `RIPRISTINO.md`, come `RINNOVO.md`, non entra in git.
 - Non pubblicare altri siti Pages nell'organizzazione: avrebbero lo stesso indirizzo di base, e potrebbero leggere l'archivio dell'app, token compreso.
 - Il ramo dei dati veri lo usa solo la compilazione di `pubblica.yml`, che imposta `DATI_VERI`: ogni altra usa `test`. Non impostarla mai altrove. Prima di pubblicare `scripts/controllaRamo.mjs` si ferma se il ramo compilato non è `main`. Nei test e2e un altro ramo si prova con `sito.usaRamo(...)`, che cambia i file mentre li serve.
 - Il ramo di un dispositivo si controlla solo con `verificaRamo` (`sync/ramo.ts`), prima di toccare l'archivio e prima di ogni commit. Il passaggio automatico da `prova` a `main` resta almeno fino alla 1.0: qualcuno può riaprire l'app dopo settimane. Chi aggiunge un modo di scrivere nella repository deve passare di lì.

@@ -126,5 +126,5 @@ export default defineConfig(({ command, mode }) => ({
     }),
   ],
   // Con i 5 secondi predefiniti un test pesante fallirebbe solo perché la macchina di GitHub è lenta.
-  test: { include: ['src/**/*.test.{ts,tsx}'], testTimeout: 30_000 },
+  test: { include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs'], testTimeout: 30_000 },
 }));

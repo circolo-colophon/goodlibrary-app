@@ -18,7 +18,11 @@
     "check": "npm run tipi && npm run lint && npm test",
     "ocr:motori": "node scripts/ocr/motori.mjs",
     "ocr:bench": "node scripts/ocr/banco.mjs",
-    "icone": "node scripts/icone.mjs"
+    "icone": "node scripts/icone.mjs",
+    "copia": "node scripts/copia/copia.mjs",
+    "copia:prova": "node scripts/copia/copia.mjs --prova",
+    "copia:installa": "node scripts/copia/installa.mjs",
+    "copia:togli": "node scripts/copia/installa.mjs --togli"
   },
   "dependencies": {
     "@paddleocr/paddleocr-js": "^0.4.2",
