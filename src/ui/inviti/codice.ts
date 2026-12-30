@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
 
 // Un invito contiene la chiave del circolo. Dall'indirizzo passa subito qui, in memoria: non resta
-// nella barra né nella cronologia, e chiudendo la pagina sparisce.
+// nella barra, e chiudendo la pagina sparisce. La cronologia generale del browser invece può tenere il
+// link così com'è stato aperto (Chrome lo fa), e una pagina non può impedirlo.
 
 let ricevuto: string | null = null;
 const ascoltatori = new Set<() => void>();

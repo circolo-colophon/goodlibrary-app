@@ -75,6 +75,7 @@ library/
   Plans/               piani, da plan0.md a plan8.md
   samples/             foto di prova (esclusa da git)
   public/ocr/          motore e modelli OCR serviti dal nostro sito
+  public/licenze/      licenze di ciò che il sito ridistribuisce
   public/aspetto.js    sceglie l'aspetto prima del primo disegno; blocca la pagina, tenerlo minimo
   scripts/             banco di prova e strumenti da riga di comando
   src/
@@ -144,6 +145,9 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - Safari può cancellare i dati dei siti non usati per 7 giorni; le app aggiunte alla schermata Home hanno un conteggio proprio e un archivio separato da Safari. Su iPhone: prima si installa, poi si inserisce il token.
 - Le foto dell'iPhone possono essere HEIC, ruotate via EXIF e molto grandi: normalizzale sempre prima dell'OCR.
 - `api.github.com` può rispondere dalla cache del browser: usa `cache: 'no-store'`.
+- I modelli OCR si scaricano prima dalla Release `modelli-ocr-1`, poi dall'origine, e si controlla sempre l'impronta in `scripts/ocr/modelli.json`. Cambiando un modello serve una Release nuova con un altro nome, mai modificare quella. La licenza sta in `public/licenze/modelli-ocr.txt`, che va anche tra i file della Release.
+- In `pubblica.yml` ogni azione è fissata a un commit, con la versione nel commento: aggiornandola si cambiano insieme. `datiVeri.test.ts` controlla anche i permessi.
+- Non pubblicare altri siti Pages nell'organizzazione: avrebbero lo stesso indirizzo di base, e potrebbero leggere l'archivio dell'app, token compreso.
 - Il ramo dei dati veri lo usa solo la compilazione di `pubblica.yml`, che imposta `DATI_VERI`: ogni altra usa `test`. Non impostarla mai altrove. Prima di pubblicare `scripts/controllaRamo.mjs` si ferma se il ramo compilato non è `main`. Nei test e2e un altro ramo si prova con `sito.usaRamo(...)`, che cambia i file mentre li serve.
 - Il ramo di un dispositivo si controlla solo con `verificaRamo` (`sync/ramo.ts`), prima di toccare l'archivio e prima di ogni commit. Il passaggio automatico da `prova` a `main` resta almeno fino alla 1.0: qualcuno può riaprire l'app dopo settimane. Chi aggiunge un modo di scrivere nella repository deve passare di lì.
 - GitHub risponde `404`, non `403`, se il token non vede una repository privata.
@@ -158,7 +162,7 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - Le soglie di `dominio/ritrova.ts` e i pesi di `dominio/impronta.ts` sono misurati: chi li cambia rifà `--doppioni`. Cambiando la forma dell'impronta deve cambiare la sua lunghezza, così quelle conservate si scartano.
 - L'immagine da sola non fa scattare l'avviso se titolo e autore si leggono bene e sono di un altro libro: le collane hanno la stessa grafica.
 - Ciò che una persona scrive si cerca solo con `cerca` di `dominio/cerca.ts` (`cercaVoci` in Libreria). Tollera un errore solo se non trova nulla di esatto, e lo dice con `simili`: la pagina deve dirlo. I testi si preparano entrando nella casella, non alla prima lettera.
-- I test di velocità hanno il limite moltiplicato per `VITE_LENTEZZA`, che vale 5 in `pubblica.yml` e 1 altrove, e un timeout di 30 secondi.
+- I test di velocità hanno il limite moltiplicato per `VITE_LENTEZZA`, che vale 5 in `pubblica.yml` e 1 altrove, e un timeout di 30 secondi, che `vite.config.ts` dà a tutti i test unitari.
 - Per sapere se due libri salvati sono lo stesso si usa solo `cercaUguali` o `confronta` di `dominio/confronta.ts`. `ritrova.ts` è per le foto. `ristampa`, `annoStampa` ed `edizione` non contano mai.
 - Unendo due doppioni resta il più vecchio (`inOrdine`), che tiene in `uniti` gli id assorbiti: non toglierli, servono alle copie degli amici e a `#segueUnioni` in `sync/locale.ts`, che sposta le letture aggiunte altrove. `libroId` di una lettura cambia solo così.
 - Cancellare tutta la propria libreria è `archivio.cancellaLibreria`, non tante `cancellaLibro`: lascia un segno in `svuotata`, nel profilo, che annullando si toglie. Un altro dispositivo che lo riceve tiene sospesi (riga `svuotamento` di `meta`) i libri con modifiche non inviate: si vedono, ma non partono finché non si decide in `#/conflitti`. Cancellando un libro solo, invece, una lettura aggiunta altrove lo fa ancora tornare.

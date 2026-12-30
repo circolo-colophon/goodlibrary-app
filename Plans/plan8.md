@@ -1,6 +1,6 @@
 # Piano 8 - Messa in sicurezza e versione 1.0
 
-Stato: in corso (Parte A completata)
+Stato: in corso (Parte A completata, Parte B in corso)
 Dipende da: 7 (Parti A, B e C pubblicate). I piani 5, 6, 6b, 6c e 7 restano `in corso` solo per prove con telefoni e persone vere: **non aspettarle**, sono raccolte tutte nella Parte E di questo piano.
 
 Sostituisce la prima versione, scritta prima di inviti, amicizie e copie di sicurezza.
@@ -76,22 +76,22 @@ Dura pochi minuti. Intanto chi usa l'app continua in locale: vede un avviso e no
 ### Pubblicare senza dipendere da altri
 Oggi ogni pubblicazione scarica i modelli di lettura dal server di chi li produce (`scripts/ocr/motori.mjs`). L'impronta è controllata, quindi non possono essere sostituiti di nascosto, ma se quel server sparisce **il sito non si può più aggiornare**.
 
-- [ ] Verificare che la licenza dei modelli permetta di ridistribuirli, e riportarla nella repository.
+- [x] Verificare che la licenza dei modelli permetta di ridistribuirli, e riportarla nella repository.
 - [ ] Conservarne una copia tra i file di una Release di `goodlibrary-app`. Lo script prova prima quella, poi l'origine. L'impronta si controlla sempre.
 - [ ] Provare la compilazione da zero con l'origine irraggiungibile.
-- [ ] Azioni di GitHub fissate a un commit preciso e con permessi minimi.
+- [x] Azioni di GitHub fissate a un commit preciso e con permessi minimi.
 
 ### Controllo di sicurezza
-- [ ] Rileggere il codice cercando: chiavi che finiscono in log, errori, indirizzi, esportazioni o stato visibile; HTML non sicuro; percorsi costruiti da dati non controllati; file ricevuti dalla repository o da uno .zip che non rispettano gli schemi, enormi o malformati.
-- [ ] `npm audit`: nessuna vulnerabilità alta o critica nelle dipendenze di produzione.
-- [ ] Sul **sito pubblicato**: CSP attiva, e nessuna richiesta verso domini diversi da `api.github.com` e dal nostro durante aggiunta, lettura delle foto e sincronizzazione.
-- [ ] Controllare **tutta la cronologia** di `goodlibrary-app`: nessuna foto, chiave o dato personale. Se si trova qualcosa, fermarsi e dirlo, senza riscrivere la cronologia.
-- [ ] Scrivere nelle note, in parole semplici, che cosa può fare chi mette le mani su un link d'invito, compreso cancellare il ramo o riscriverne la cronologia, e come si rimedia. È il motivo della Parte C.
+- [x] Rileggere il codice cercando: chiavi che finiscono in log, errori, indirizzi, esportazioni o stato visibile; HTML non sicuro; percorsi costruiti da dati non controllati; file ricevuti dalla repository o da uno .zip che non rispettano gli schemi, enormi o malformati.
+- [x] `npm audit`: nessuna vulnerabilità alta o critica nelle dipendenze di produzione.
+- [x] Sul **sito pubblicato**: CSP attiva, e nessuna richiesta verso domini diversi da `api.github.com` e dal nostro durante aggiunta, lettura delle foto e sincronizzazione.
+- [x] Controllare **tutta la cronologia** di `goodlibrary-app`: nessuna foto, chiave o dato personale. Se si trova qualcosa, fermarsi e dirlo, senza riscrivere la cronologia.
+- [x] Scrivere nelle note, in parole semplici, che cosa può fare chi mette le mani su un link d'invito, compreso cancellare il ramo o riscriverne la cronologia, e come si rimedia. È il motivo della Parte C.
 
 ### Misure
 - [ ] Prima apertura, motore di lettura escluso: sotto i 300 kB compressi. Se è di più, dire di quanto e perché prima di intervenire.
-- [ ] Il motore di lettura si scarica solo entrando in "Aggiungi", poi funziona senza rete.
-- [ ] Un test di velocità non deve bloccare la pubblicazione solo perché la macchina di GitHub è lenta: verificare che i limiti larghi valgano per tutti i test di quel tipo.
+- [x] Il motore di lettura si scarica solo entrando in "Aggiungi", poi funziona senza rete.
+- [x] Un test di velocità non deve bloccare la pubblicazione solo perché la macchina di GitHub è lenta: verificare che i limiti larghi valgano per tutti i test di quel tipo.
 
 ## Parte C - Copie di sicurezza
 
@@ -137,6 +137,8 @@ Sono le prove rimaste aperte nei piani 5, 6, 6b, 6c e 7, unite e ridotte. Mentre
 - [ ] Tempi in secondi per 3 libri con la sola copertina e 3 completi. Obiettivi: 40 e 90. Una prima misura del 30/12/2026: un libro completo in 94 secondi, di cui 37 di foto e 57 di controllo. **Riportare i numeri veri.**
 - [ ] Angoli della copertina, ricerca e filtri usati per qualche giorno.
 - [ ] `npm run copia:prova` dopo la prima copia automatica.
+
+_Primi esiti, dal telefono dell'utente, 30/12/2026:_ gli angoli della copertina sono fluidi; la ricerca con un errore di battitura funziona anche su una parola incompleta; nel libro da 94 secondi i 57 di controllo sono serviti a rileggere tutti i campi. Restano da provare i filtri, l'uso per qualche giorno e gli altri tempi.
 
 ### Una persona con iPhone
 - [ ] Entra con il solo link, installa l'app e aggiunge un libro. Annotare dove si ferma.
@@ -196,3 +198,33 @@ Il passaggio (30/12/2026): `main` portato sull'ultimo commit di `prova` senza `f
 Ramo `test`: un commit solo, senza genitori, con 2 persone, 5 libri e 5 letture inventati e nessuna copertina. Creato con le funzioni dell'app e riletto senza scarti. Non ha `circolo.json`: per provare gli inviti serve una chiave.
 
 Ancora aperto: il criterio «Nessuno ha dovuto ricollegarsi» si potrà spuntare quando anche gli amici avranno aggiornato l'app.
+
+### Parte B
+
+**Licenza dei modelli.** Apache 2.0: si possono copiare, ridistribuire e usare gratis, anche modificati. Bisogna allegare il testo della licenza, lasciare le indicazioni di chi li ha fatti, dire se si modificano e non usare il marchio come se ci sostenessero. I nostri file sono identici a quelli pubblicati dagli autori con quella licenza (stessa impronta); quelli di `v5` la dichiarano anche al loro interno. Testo e indicazioni sono in `public/licenze/modelli-ocr.txt`, servito anche dal sito.
+
+**Cronologia di `goodlibrary-app`.** Controllati tutti i 92 commit, messaggi compresi: nessuna chiave, invito o foto; nessun nome di amici, titolo o autore dei libri veri o dei campioni. Di personale c'è solo il nome di chi firma i commit, con l'indirizzo anonimo di GitHub.
+
+**Sito pubblicato**, con il GitHub finto, in Chromium e WebKit: la CSP blocca richieste a terzi, immagini esterne, script in linea ed `eval`. Durante accesso, foto, lettura, salvataggio e invio le richieste vanno solo ad `api.github.com` e al nostro sito. Il motore si scarica solo leggendo la prima foto in Aggiungi; poi, senza rete, legge ancora.
+
+**Dipendenze.** Nessuna vulnerabilità in ciò che arriva a chi usa l'app. Quattro moderate negli strumenti di compilazione, che leggono solo file nostri: il rimedio proposto è tornare a una versione vecchia, non conviene.
+
+**Che cosa può fare chi mette le mani su un link d'invito.** Il link contiene la chiave del circolo, uguale per tutti. Chi ce l'ha, anche senza usare l'app, può:
+
+- leggere tutto: libri, voti, recensioni e nomi di tutti, compreso ciò che l'app nasconde a chi non è amico;
+- modificare o cancellare i libri di chiunque, e farlo sembrare opera di un altro;
+- cancellare il ramo o riscriverne la cronologia. Se cancella il ramo, le app si fermano e i libri restano sui dispositivi. Se invece cancella i file, o riporta il ramo indietro, le app lo prendono per una cancellazione voluta e **tolgono i libri anche dai dispositivi**: provato con il GitHub finto. Le modifiche non ancora inviate restano.
+
+Non può entrare nell'account di nessuno né toccare il sito o altre repository, se la chiave ha i soli permessi indicati nell'app.
+
+Come si rimedia: chi gestisce elimina subito la chiave su GitHub, così nessuno entra più; rimette il ramo da una copia; crea una chiave nuova e manda link nuovi. È il motivo della Parte C.
+
+**Altri punti trovati, non corretti: decide l'utente.**
+
+- Dopo aver aperto un invito il link resta nella cronologia di Chrome, oltre che nella chat. L'app lo toglie dalla barra, ma una pagina non può togliere altro.
+- Chi ha la chiave può caricare una copertina di molti MB o un nome lunghissimo: l'app li accetta, e può rallentare o bloccarsi.
+- Una copia .zip costruita apposta può occupare tutta la memoria: mezzo MB se ne apre 490. Riguarda solo chi la sceglie dal proprio dispositivo.
+
+**Prima apertura: 404 kB compressi, 104 oltre l'obiettivo.** Codice 271, caratteri 121 (di cui 88 quello dei titoli), stile e pagina 12. Nel codice pesano React (circa 66), Dexie (31), Zod (30) e, già alla prima apertura, tutte le pagine e l'estrazione dei campi. Nulla è stato cambiato.
+
+**Test di velocità.** Uno, quello sull'estrazione, non aveva il limite largo e su una macchina lenta avrebbe superato anche i 5 secondi predefiniti: corretto. Ora tutti i test unitari hanno 30 secondi. Quelli nel browser non girano durante la pubblicazione.

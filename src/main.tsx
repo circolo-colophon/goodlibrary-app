@@ -12,7 +12,7 @@ import './ui/stile/base.css';
 const radice = document.getElementById('radice');
 if (!radice) throw new Error('Manca l’elemento #radice in index.html');
 
-// Prima di tutto il resto: un invito non deve restare nell'indirizzo né nella cronologia.
+// Prima di tutto il resto: un invito non deve restare nell'indirizzo.
 ascoltaInviti();
 ascoltaInstallazione();
 
