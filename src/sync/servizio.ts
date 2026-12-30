@@ -44,6 +44,11 @@ const accesso = z.object({
   nome: z.string(),
   /** Con un invito il token è la chiave del circolo, e chi si è lo dice l'invito. */
   tramite: z.enum(['token', 'invito']).default('token'),
+  /**
+   * Quando scade il proprio token, detto da chi lo ha creato. `null` se non scade o non si sa; manca
+   * se non lo si è ancora mai chiesto.
+   */
+  scadenza: z.iso.date().nullable().optional().catch(undefined),
 });
 type Accesso = z.infer<typeof accesso>;
 
@@ -81,6 +86,11 @@ export interface StatoServizio {
   /** Di chi è la libreria di questo dispositivo: resta anche scollegandosi. */
   io: string | null;
   tramite: Tramite | null;
+  /**
+   * Di chi è entrato con un token suo, mai il token stesso. `scadenza` manca se non la si è ancora
+   * chiesta, ed è `null` se non scade o non si sa.
+   */
+  token: { scadenza?: string | null | undefined } | null;
   /** La chiave comune e chi è uscito; `null` se nessuno ha mai preparato gli inviti. */
   circolo: Circolo | null;
   /** Di chi amministra, mai con la chiave stessa; `null` se su questo dispositivo non c'è. */
@@ -98,6 +108,7 @@ const INIZIALE: StatoServizio = {
   login: null,
   io: null,
   tramite: null,
+  token: null,
   circolo: null,
   chiave: null,
   conteggi: { daInviare: 0, conflitti: 0, soloQui: 0 },
@@ -163,6 +174,7 @@ export class Servizio {
       login,
       io,
       tramite: this.#accesso?.tramite ?? null,
+      token: this.#accesso?.tramite === 'token' ? { scadenza: this.#accesso.scadenza } : null,
       circolo: sync?.circolo?.dati ?? null,
       chiave: chiave && { scadenza: chiave.scadenza, daEliminare: chiave.daEliminare },
       conteggi,
@@ -317,10 +329,12 @@ export class Servizio {
 
   /**
    * Con il proprio token, che dice chi si è, oppure con un invito, che lo dice al suo posto.
-   * Controlla che funzioni e solo allora lo conserva. Lancia `ErroreSync`.
+   * Controlla che funzioni e solo allora lo conserva. Lancia `ErroreSync`. `scadenza` è quella del
+   * token, `null` se non scade.
    */
-  async collega(chi: string | Invito): Promise<void> {
-    const valore = typeof chi === 'string' ? await this.#conToken(chi) : await this.#conInvito(chi);
+  async collega(chi: string | Invito, scadenza?: string | null): Promise<void> {
+    const valore =
+      typeof chi === 'string' ? await this.#conToken(chi, scadenza) : await this.#conInvito(chi);
     await this.#archivio.scriviMeta(ACCESSO, valore);
     if (typeof chi !== 'string' && chi.gestore) {
       await this.#archivio.scriviMeta(DETTO_GESTORE, { io: chi.id, gestisce: null });
@@ -330,7 +344,34 @@ export class Servizio {
     void this.sincronizza();
   }
 
-  async #conToken(token: string): Promise<Accesso> {
+  /**
+   * Sostituisce il proprio token senza scollegarsi: libri, modifiche da inviare e stato restano dove
+   * sono. Il nuovo deve essere della stessa persona. Funziona anche se quello di prima è scaduto.
+   */
+  async cambiaToken(token: string, scadenza: string | null): Promise<void> {
+    const attuale = await this.#archivio.leggiMeta(ACCESSO, accesso);
+    if (attuale?.tramite !== 'token') throw new Error('Prima collegati.');
+    if (attuale.token === token) throw new ErroreSync('token-uguale');
+    const nuovo = await this.#conToken(token, scadenza);
+    if (nuovo.login !== attuale.login) throw new ErroreSync('token-altrui');
+    if (!(await this.#sostituisci(ACCESSO, attuale.token, nuovo))) {
+      throw new Error('Intanto il collegamento è cambiato.');
+    }
+    this.#cambia({ errore: null });
+    await this.#aggiorna();
+    // Quella in corso usa ancora il token di prima, e può non riuscire.
+    void Promise.resolve(this.#inCorso).then(() => this.sincronizza());
+  }
+
+  /** Quando scade il token in uso; `null` se non scade o non si sa. Dopo non lo si chiede più. */
+  async segnaScadenza(scadenza: string | null): Promise<void> {
+    const attuale = await this.#archivio.leggiMeta(ACCESSO, accesso);
+    if (attuale?.tramite !== 'token') return;
+    await this.#sostituisci(ACCESSO, attuale.token, { ...attuale, scadenza });
+    await this.#aggiorna();
+  }
+
+  async #conToken(token: string, scadenza: string | null | undefined): Promise<Accesso> {
     const github = new GitHub(token, this.#opzioni);
     const { login, name } = await github.utente();
     const testa = await this.#controllaAccesso(github);
@@ -338,7 +379,13 @@ export class Servizio {
     // Con la sola chiave si entrerebbe tutti come la stessa persona, che non esiste.
     if (circolo?.servizio === normalizzaLogin(login)) throw new ErroreSync('serve-invito');
     const nome = name?.trim() || login;
-    return { token, login: normalizzaLogin(login), nome, tramite: 'token' };
+    return {
+      token,
+      login: normalizzaLogin(login),
+      nome,
+      tramite: 'token',
+      scadenza: github.scadenza ?? scadenza,
+    };
   }
 
   async #conInvito({ token, id, nome }: Invito): Promise<Accesso> {

@@ -1,19 +1,9 @@
-import { type FormEvent, useState } from 'react';
-import { CONFIG } from '../../config';
-import { ErroreSync, tokenPlausibile } from '../../sync/github';
 import { BottoneConferma } from '../BottoneConferma';
 import { servizio, useSync } from '../dati';
 import { AltroDispositivo } from '../inviti/AltroDispositivo';
+import { ModuloToken } from './ModuloToken';
 import { NomeVisibile } from './NomeVisibile';
-
-/** GitHub apre il modulo già compilato: resta da scegliere la repository, che il link non può dire. */
-const NUOVO_TOKEN = `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({
-  name: 'GoodLibrary',
-  description: 'Accesso dell’app GoodLibrary alle librerie del circolo',
-  target_name: CONFIG.organizzazione,
-  expires_in: '365',
-  contents: 'write',
-})}`;
+import { TuoToken } from './TuoToken';
 
 const dataOra = new Intl.DateTimeFormat('it-IT', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -30,28 +20,6 @@ export function Collegamento() {
 
 function DaCollegare() {
   const { errore: interno } = useSync();
-  const [token, setToken] = useState('');
-  const [errore, setErrore] = useState<string | null>(null);
-  const [attesa, setAttesa] = useState(false);
-
-  async function collega(evento: FormEvent) {
-    evento.preventDefault();
-    const pulito = token.trim();
-    if (!tokenPlausibile(pulito)) {
-      setErrore(
-        'Questo non sembra un token adatto. Deve iniziare con «github_pat_» ed essere copiato per intero.',
-      );
-      return;
-    }
-    setErrore(null);
-    setAttesa(true);
-    try {
-      await servizio.collega(pulito);
-    } catch (problema) {
-      setErrore(problema instanceof ErroreSync ? problema.message : 'Collegamento non riuscito.');
-      setAttesa(false);
-    }
-  }
 
   return (
     <>
@@ -68,64 +36,11 @@ function DaCollegare() {
           Chi fa parte dell’organizzazione può entrare con un proprio token, una specie di password
           che vale solo per la repository privata dei libri.
         </p>
-        <ol className="passi">
-          <li>
-            Su iPhone, prima aggiungi l’app alla schermata Home e continua da lì: Safari e l’app
-            installata non condividono i dati.
-          </li>
-          <li>
-            Apri{' '}
-            <a href={NUOVO_TOKEN} target="_blank" rel="noreferrer">
-              la pagina di GitHub per creare il token
-            </a>
-            . Nome, scadenza e permessi sono già compilati.
-          </li>
-          <li>
-            Controlla che <strong>Resource owner</strong> sia{' '}
-            <strong>{CONFIG.organizzazione}</strong>, non il tuo account.
-          </li>
-          <li>
-            In <strong>Repository access</strong> scegli <strong>Only select repositories</strong> e
-            poi solo <strong>{CONFIG.repositoryDati}</strong>.
-          </li>
-          <li>
-            In <strong>Permissions</strong> deve esserci <strong>Contents: Read and write</strong>.
-            Metadata si aggiunge da sola; non serve altro.
-          </li>
-          <li>
-            Premi <strong>Generate token</strong>, copialo e incollalo qui. GitHub lo mostra una
-            volta sola.
-          </li>
-        </ol>
-        <form className="modulo" onSubmit={collega}>
-          {/* Senza `name`: un invio del modulo fatto dal browser non lo metterebbe nell'indirizzo. */}
-          <label>
-            Token
-            <input
-              type="password"
-              value={token}
-              onChange={(evento) => setToken(evento.target.value)}
-              autoComplete="off"
-              autoCapitalize="off"
-              autoCorrect="off"
-              spellCheck={false}
-              placeholder="github_pat_…"
-              aria-describedby="nota-token"
-              required
-            />
-          </label>
-          <p id="nota-token" className="nota">
-            Resta su questo dispositivo e va solo a GitHub. Non mandarlo a nessuno.
-          </p>
-          {errore && (
-            <p role="alert" className="errore">
-              {errore}
-            </p>
-          )}
-          <button type="submit" disabled={attesa}>
-            {attesa ? 'Controllo il token…' : 'Collega'}
-          </button>
-        </form>
+        <ModuloToken
+          prima="Su iPhone, prima aggiungi l’app alla schermata Home e continua da lì: Safari e l’app installata non condividono i dati."
+          azione="Collega"
+          salva={(token, scadenza) => servizio.collega(token, scadenza)}
+        />
       </details>
     </>
   );
@@ -202,6 +117,7 @@ function Collegato({ login, conInvito }: { login: string; conInvito: boolean }) 
           {conInvito ? 'Esci' : 'Scollega'}
         </BottoneConferma>
       </div>
+      {!conInvito && <TuoToken />}
       <AltroDispositivo />
       {scarti.length > 0 && (
         <details>

@@ -25,6 +25,7 @@ import { ProvaOcr } from './pagine/ProvaOcr';
 import { ProvaSync } from './pagine/ProvaSync';
 import { Raddrizza } from './pagine/Raddrizza';
 import { Statistiche } from './pagine/Statistiche';
+import { ChiediScadenza } from './pagine/TuoToken';
 import { type Rotta, usePosizione } from './rotte';
 import { AggiungiUnLibro, Testata } from './Testata';
 
@@ -112,6 +113,7 @@ export function App() {
       </div>
       <main>
         <AvvisoGestore />
+        <ChiediScadenza />
         {rotta === 'libro' && libroId ? (
           <PaginaLibro key={libroId} id={libroId} />
         ) : rotta === 'completa' && libroId ? (

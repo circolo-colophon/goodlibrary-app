@@ -180,6 +180,7 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - Il codice di un invito vive in memoria (`ui/inviti/codice.ts`): `ascoltaInviti()` va chiamato in `main.tsx` prima di disegnare la pagina.
 - Gli errori di `sync/` per chi è entrato con un invito passano da `testoErrore(motivo, 'invito')`, senza parole tecniche. Nei test e2e l'espressione `TECNICHE` di `inviti.spec.ts` le cerca.
 - Il browser non può leggere la scadenza del token dalle risposte di GitHub: si chiede a chi incolla la chiave.
+- La scadenza del proprio token sta nella riga `accesso` di `meta`: se il campo manca non la si è mai chiesta, e l'app la chiede in ogni pagina finché non si risponde; `null` vuol dire che non scade o non si sa. Il token si cambia con `servizio.cambiaToken`, che accetta solo la stessa persona.
 - Nei test `GitHubFinto.invita({ login }, segno)` dà token diversi alla stessa persona: serve per provare i rinnovi.
 - L'interfaccia legge libri, letture, profili e copertine solo da `visibili` (`useVisibili()` in `ui/visibili.ts`), mai da `archivio`: lo impediscono i tipi in `ui/dati.ts` e `ui/soloVisibili.test.ts`.
 - `amicizie` nel profilo non ha un valore predefinito: se manca, il profilo è di prima del piano 6c, e tra due profili di prima si è amici. Metterci un default cambierebbe chi vede chi.

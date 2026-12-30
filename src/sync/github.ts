@@ -23,6 +23,8 @@ export type MotivoSync =
   | 'occupato'
   | 'risposta'
   | 'serve-invito'
+  | 'token-altrui'
+  | 'token-uguale'
   | 'chiave-personale'
   | 'chiave-uguale'
   | 'chiave-diversa';
@@ -31,7 +33,7 @@ const NOME = `${CONFIG.organizzazione}/${CONFIG.repositoryDati}`;
 
 export const TESTI: Record<MotivoSync, string> = {
   'token-errato':
-    'GitHub non riconosce il token: è sbagliato, scaduto o revocato. Creane uno nuovo e collega di nuovo l’app.',
+    'GitHub non riconosce il token: è sbagliato, scaduto o revocato. Creane uno nuovo e, in Impostazioni, premi «Cambia token».',
   'non-visibile': `Il token funziona, ma non vede ${NOME}. O non comprende quella repository, o è ancora in attesa di approvazione dal proprietario dell’organizzazione.`,
   permesso:
     'Il token non può scrivere nella repository. Serve il permesso Contents → Read and write, e una scadenza entro 366 giorni.',
@@ -50,6 +52,9 @@ export const TESTI: Record<MotivoSync, string> = {
   risposta: 'GitHub ha risposto in un modo inatteso. Se succede ancora, aggiorna l’app.',
   'serve-invito':
     'Questa è la chiave del circolo, non un token personale: da sola non dice chi sei. Per entrare serve un invito, da chiedere a chi amministra.',
+  'token-altrui':
+    'Questo token è di un altro account di GitHub. Per cambiarlo serve uno nuovo dello stesso account.',
+  'token-uguale': 'Questo è il token che usi già. Creane uno nuovo e incolla quello.',
   'chiave-personale':
     'Questo token appartiene a una persona del circolo. La chiave va creata con l’account di servizio.',
   'chiave-uguale': 'Questa è la chiave già in uso. Creane una nuova e incolla quella.',

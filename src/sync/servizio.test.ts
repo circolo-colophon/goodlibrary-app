@@ -3,6 +3,7 @@ import { Archivio } from '../archivio/archivio';
 import { DepositoMemoria } from '../archivio/depositoMemoria';
 import { DepositoOsservato } from '../archivio/depositoOsservato';
 import { creaLibro } from '../dominio/crea';
+import { oggi } from '../dominio/date';
 import { z } from '../dominio/zod';
 import { descrivi } from '../ui/IndicatoreSync';
 import { GitHubFinto } from './githubFinto';
@@ -56,6 +57,55 @@ describe('collegamento', () => {
       modificatoIl: prima.modificatoIl,
     });
     expect(servizio.leggiStato().conteggi).toEqual({ daInviare: 0, conflitti: 0, soloQui: 0 });
+  });
+
+  it('chiede la scadenza una volta sola, e avvisa 30 giorni prima', async () => {
+    const tra = (giorni: number) => oggi(new Date(Date.now() + giorni * 86_400_000));
+    // Come chi si era collegato prima che la si chiedesse.
+    const anna = finto.invita({ login: 'anna' });
+    await servizio.collega(anna);
+    await servizio.sincronizza();
+    expect(servizio.leggiStato().token).toEqual({ scadenza: undefined });
+    await servizio.segnaScadenza(null);
+    expect(servizio.leggiStato().token).toEqual({ scadenza: null });
+    expect(indicatore()).toBe('Aggiornato');
+    await servizio.segnaScadenza(tra(31));
+    expect(indicatore()).toBe('Aggiornato');
+    await servizio.segnaScadenza(tra(30));
+    expect(indicatore()).toBe('Token da cambiare');
+    expect(await token()).toEqual({ token: anna });
+    // Nello stato c'è la data, mai il token.
+    expect(JSON.stringify(servizio.leggiStato())).not.toContain(anna);
+  });
+
+  it('cambia il token senza scollegarsi, anche se quello di prima è scaduto', async () => {
+    const vecchio = finto.invita({ login: 'anna' });
+    await servizio.collega(vecchio, '2027-01-10');
+    await servizio.sincronizza();
+    await archivio.salva('libri', LIBRO);
+    finto.persone.delete(vecchio);
+    await servizio.sincronizza();
+    expect(servizio.leggiStato().errore?.motivo).toBe('token-errato');
+
+    const nuovo = finto.invita({ login: 'anna' }, '2');
+    const altrui = finto.invita({ login: 'bea' });
+    const senza = finto.invita({ login: 'anna', accesso: 'nessuno' }, '3');
+    const prova = (quale: string) => servizio.cambiaToken(quale, null);
+    await expect(prova(vecchio)).rejects.toMatchObject({ motivo: 'token-uguale' });
+    await expect(prova(altrui)).rejects.toMatchObject({ motivo: 'token-altrui' });
+    await expect(prova(senza)).rejects.toMatchObject({ motivo: 'non-visibile' });
+    expect(await token()).toEqual({ token: vecchio });
+
+    await servizio.cambiaToken(nuovo, '2099-01-01');
+    await servizio.sincronizza();
+    expect(await token()).toEqual({ token: nuovo });
+    expect(servizio.leggiStato()).toMatchObject({
+      login: 'anna',
+      errore: null,
+      token: { scadenza: '2099-01-01' },
+      conteggi: { daInviare: 0 },
+    });
+    expect(finto.file[`libri/${LIBRO.id}.json`]).toBeDefined();
   });
 
   it('scollegarsi cancella il token e tiene i libri', async () => {

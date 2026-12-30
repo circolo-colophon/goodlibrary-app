@@ -12,12 +12,12 @@ export function IndicatoreSync() {
   );
 }
 
-/** Quanti giorni prima della scadenza si avvisa chi amministra. */
+/** Quanti giorni prima della scadenza si avvisa: vale per la chiave del circolo e per il proprio token. */
 export const PREAVVISO = 30;
 
 type Tono = 'neutro' | 'attesa' | 'attenzione';
 
-export function descrivi({ fase, conteggi, errore, avanzamento, chiave }: StatoServizio): {
+export function descrivi({ fase, conteggi, errore, avanzamento, chiave, token }: StatoServizio): {
   testo: string;
   tono: Tono;
   meta: string;
@@ -44,6 +44,10 @@ export function descrivi({ fase, conteggi, errore, avanzamento, chiave }: StatoS
     return { testo, tono: 'attenzione', meta: '#/conflitti' };
   }
   if (daInviare) return { testo: attesa, tono: 'attesa', meta };
+  // Prima il proprio: senza, da qui non si può nemmeno rinnovare la chiave.
+  if (token?.scadenza && giorniA(token.scadenza) <= PREAVVISO) {
+    return { testo: 'Token da cambiare', tono: 'attesa', meta };
+  }
   if (chiave && giorniA(chiave.scadenza) <= PREAVVISO) {
     return { testo: 'Chiave da rinnovare', tono: 'attesa', meta: '#/inviti' };
   }

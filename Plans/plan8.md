@@ -25,7 +25,7 @@ Il percorso guidato per iPhone, Android e browser interni c'è già: è l'ingres
 
 La chiave del circolo ha già scadenza, avviso e rinnovo (piano 6b). Resta il token personale di chi ne usa uno, cioè chi amministra.
 
-- [ ] Chiedere la scadenza al collegamento, perché il browser non può leggerla da GitHub, e avvisare 14 giorni prima. A token scaduto si continua a lavorare in locale e nulla va perso.
+- [x] Chiedere la scadenza al collegamento, perché il browser non può leggerla da GitHub, e avvisare 30 giorni prima, come per la chiave del circolo. «Cambia token» lo sostituisce senza scollegarsi. A token scaduto si continua a lavorare in locale e nulla va perso.
 
 ### Sicurezza
 

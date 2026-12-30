@@ -71,6 +71,7 @@ export async function apriLibreria(
     amici = { bea: 'Bea' },
     amicizie = {},
     gestisce = null,
+    scadenza = null,
   }: {
     rotta?: string;
     collegato?: boolean;
@@ -80,6 +81,8 @@ export async function apriLibreria(
     amicizie?: Record<string, Amicizie>;
     /** Chi amministra il circolo. */
     gestisce?: string | null;
+    /** Quando scade il token; `undefined` non si può: vedi `scadenza.spec.ts`. */
+    scadenza?: string | null;
   } = {},
 ) {
   await pagina.context().route('https://api.github.com/**', (r) => r.abort('internetdisconnected'));
@@ -93,7 +96,7 @@ export async function apriLibreria(
     .first()
     .waitFor();
   await pagina.evaluate(
-    async ({ libri, collegato, login, amici, amicizie, gestisce }) => {
+    async ({ libri, collegato, login, amici, amicizie, gestisce, scadenza }) => {
       const attendi = <T>(richiesta: IDBRequest<T>) =>
         new Promise<T>((risolvi, rifiuta) => {
           richiesta.onsuccess = () => risolvi(richiesta.result);
@@ -178,7 +181,9 @@ export async function apriLibreria(
         t.objectStore('meta').put({ id: 'sync', valore });
       }
       if (collegato) {
-        const valore = { token: `github_pat_${'x'.repeat(40)}`, login, nome: 'Anna' };
+        // `scadenza` nulla: altrimenti l'app la chiederebbe in ogni pagina.
+        const token = `github_pat_${'x'.repeat(40)}`;
+        const valore = { token, login, nome: 'Anna', scadenza };
         t.objectStore('meta').put({ id: 'accesso', valore });
       }
       await new Promise((fatto) => {
@@ -186,7 +191,7 @@ export async function apriLibreria(
       });
       db.close();
     },
-    { libri, collegato, login: LOGIN, amici, amicizie, gestisce },
+    { libri, collegato, login: LOGIN, amici, amicizie, gestisce, scadenza },
   );
   await pagina.goto(`${sito.url}${rotta}`);
   await pagina.reload();
