@@ -51,18 +51,18 @@ Oggi cambiare solo `ramoDati` fermerebbe tutti: `sincronizza.ts` lancia `altro-r
 ### 2. Controlli prima del passaggio (sola lettura)
 - [x] Copia completa della repository dei dati in `~/GoodLibrary-copie`, con tutti i rami (`git bundle`), verificata. Senza copia riuscita non si prosegue.
 - [x] `main` contiene solo il README ed è un antenato di `prova`, quindi può raggiungerlo senza `--force`. Se non lo è, fermarsi e dirlo.
-- [ ] In `prova` non sono rimasti libri o persone inventati dalle prime prove. Se ce ne sono, dire all'utente quanti e fargli decidere dall'app: non cancellarli da qui.
+- [x] In `prova` non sono rimasti libri o persone inventati dalle prime prove. Se ce ne sono, dire all'utente quanti e fargli decidere dall'app: non cancellarli da qui.
 - [x] Preparare il commit che porta `ramoDati` a `main`, con tutti i test superati, **senza inviarlo**.
-- [ ] Dire all'utente di aprire l'app sui suoi dispositivi e aspettare "Aggiornato".
+- [x] Dire all'utente di aprire l'app sui suoi dispositivi e aspettare "Aggiornato".
 
 ### 3. Il passaggio (**ok dell'utente**, una volta sola per tutti i passi)
 Dura pochi minuti. Intanto chi usa l'app continua in locale: vede un avviso e non perde nulla.
 
-- [ ] Portare `main` sull'ultimo commit di `prova`, senza `force`.
-- [ ] Verificare che i due rami siano identici. Se intanto `prova` è avanzato, ripetere il passo di prima.
-- [ ] Eliminare il ramo `prova`: i suoi commit sono tutti in `main`. Da qui le versioni vecchie si fermano invece di continuare a scrivere altrove.
-- [ ] **Secondo push**, con `ramoDati` su `main`, e seguire la pubblicazione.
-- [ ] Se la pubblicazione non riesce e non si rimedia in fretta: ricreare `prova` dall'ultimo commit di `main`, così tutti continuano come prima, e dirlo. Si ritenta un altro giorno.
+- [x] Portare `main` sull'ultimo commit di `prova`, senza `force`.
+- [x] Verificare che i due rami siano identici. Se intanto `prova` è avanzato, ripetere il passo di prima.
+- [x] Eliminare il ramo `prova`: i suoi commit sono tutti in `main`. Da qui le versioni vecchie si fermano invece di continuare a scrivere altrove.
+- [x] **Secondo push**, con `ramoDati` su `main`, e seguire la pubblicazione.
+- [x] _(non è servito: pubblicazione riuscita al primo tentativo)_ Se la pubblicazione non riesce e non si rimedia in fretta: ricreare `prova` dall'ultimo commit di `main`, così tutti continuano come prima, e dirlo. Si ritenta un altro giorno.
 - [ ] L'utente aggiorna l'app su un dispositivo, aggiunge una modifica e vede "Aggiornato". Controllare che il commit sia arrivato su `main`.
 - [ ] Dare all'utente un messaggio breve da mandare agli amici: aprire l'app, premere il pulsante per aggiornarla, aspettare "Aggiornato". Usare il nome vero del pulsante.
 
@@ -190,3 +190,5 @@ Controlli prima del passaggio (30/12/2026), in sola lettura:
 - Passaggio simulato in locale su quei dati, per ogni persona: nessun file scartato, nulla da riscaricare o inviare, ogni file identico.
 - In `prova` restano due libri di prova. Decide l'utente dall'app.
 - Chiesto dall'utente: `pubblica.yml` si ferma prima di caricare i file se il ramo compilato non è `main` (`scripts/controllaRamo.mjs`). Provato con compilazioni vere: `main` passa; `prova`, e la variabile mancante, bloccano.
+
+Il passaggio (30/12/2026): `main` portato sull'ultimo commit di `prova` senza `force`, rami identici, `prova` eliminato, sito pubblicato con `main`. I file su `main` sono identici byte per byte a quelli della copia, con tutta la cronologia. I due libri di prova li cancella l'utente dall'app: è la modifica di verifica.
