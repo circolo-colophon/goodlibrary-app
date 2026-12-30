@@ -46,13 +46,13 @@ Oggi cambiare solo `ramoDati` fermerebbe tutti: `sincronizza.ts` lancia `altro-r
   - `main` con il solo README, o con una cronologia diversa: si ferma, e i libri restano;
   - versione vecchia con `prova` che non esiste più: si ferma, i libri restano, e dopo l'aggiornamento parte tutto;
   - persona nuova che entra con un invito dopo il passaggio.
-- [ ] Ok dell'utente e **primo push**, con `ramoDati` ancora `prova`. Aspettare che la pubblicazione riesca.
+- [x] Ok dell'utente e **primo push**, con `ramoDati` ancora `prova`. Aspettare che la pubblicazione riesca.
 
 ### 2. Controlli prima del passaggio (sola lettura)
-- [ ] Copia completa della repository dei dati in `~/GoodLibrary-copie`, con tutti i rami (`git bundle`), verificata. Senza copia riuscita non si prosegue.
-- [ ] `main` contiene solo il README ed è un antenato di `prova`, quindi può raggiungerlo senza `--force`. Se non lo è, fermarsi e dirlo.
+- [x] Copia completa della repository dei dati in `~/GoodLibrary-copie`, con tutti i rami (`git bundle`), verificata. Senza copia riuscita non si prosegue.
+- [x] `main` contiene solo il README ed è un antenato di `prova`, quindi può raggiungerlo senza `--force`. Se non lo è, fermarsi e dirlo.
 - [ ] In `prova` non sono rimasti libri o persone inventati dalle prime prove. Se ce ne sono, dire all'utente quanti e fargli decidere dall'app: non cancellarli da qui.
-- [ ] Preparare il commit che porta `ramoDati` a `main`, con tutti i test superati, **senza inviarlo**.
+- [x] Preparare il commit che porta `ramoDati` a `main`, con tutti i test superati, **senza inviarlo**.
 - [ ] Dire all'utente di aprire l'app sui suoi dispositivi e aspettare "Aggiornato".
 
 ### 3. Il passaggio (**ok dell'utente**, una volta sola per tutti i passi)
@@ -181,3 +181,11 @@ Preparazione dell'app (30/12/2026):
 - I dati veri li usa solo la compilazione fatta da `pubblica.yml`, che imposta una variabile. Senza, vale `test`: così anche `npm run build` su un computer non può toccarli. Se la variabile mancasse per errore, il sito cercherebbe `test` e si fermerebbe senza perdere nulla.
 - Chi ha usato `npm run dev` con dati di `prova` vedrà l'avviso `altro-ramo`: è voluto. Per ripartire si cancellano i dati di `localhost` nel browser.
 - Test: 15 unitari in `sync/trasloco.test.ts`, compresa la rete che cade a ogni richiesta prima e dopo il passaggio, e 10 nel browser in `e2e/trasloco.spec.ts`. Tolta una per volta ogni protezione, almeno un test fallisce.
+
+Controlli prima del passaggio (30/12/2026), in sola lettura:
+
+- Primo push pubblicato, con il ramo ancora `prova`.
+- Copia completa in `~/GoodLibrary-copie`, riaperta e confrontata: stessi rami e stessi file. `git fsck` senza errori.
+- `main` ha solo il README e un commit; `prova` lo contiene ed è avanti di 46. Si può portare `main` in pari senza `force`.
+- Passaggio simulato in locale su quei dati, per ogni persona: nessun file scartato, nulla da riscaricare o inviare, ogni file identico.
+- In `prova` restano due libri di prova. Decide l'utente dall'app.
