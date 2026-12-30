@@ -52,6 +52,22 @@ describe('chi usa i dati veri', () => {
     expect(pubblica).not.toMatch(/continue-on-error|always\(\)/);
   });
 
+  it('le azioni sono fissate a un commit, e solo chi pubblica può scrivere', () => {
+    const azioni = [...pubblica.matchAll(/uses: (\S+)(.*)/g)];
+    expect(azioni).toHaveLength(4);
+    for (const [, azione, versione] of azioni) {
+      expect(azione).toMatch(/^actions\/[a-z-]+@[0-9a-f]{40}$/);
+      expect(versione).toMatch(/^ # v\d+\.\d+\.\d+$/);
+    }
+    expect(pubblica).toMatch(/^permissions: \{\}$/m);
+    const [compila = '', scrive = ''] = pubblica.split(/^ {2}pubblica:$/m);
+    expect(compila).not.toContain(': write');
+    expect([...scrive.matchAll(/(\S+): write/g)].map((trovato) => trovato[1])).toEqual([
+      'pages',
+      'id-token',
+    ]);
+  });
+
   it('i test usano il ramo delle prove', () => {
     expect(CONFIG.ramoDati).toBe('test');
   });
