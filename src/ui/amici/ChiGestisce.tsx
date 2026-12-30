@@ -24,7 +24,8 @@ export function FraseGestore({ nome }: { nome: string | null }) {
   );
 }
 
-const nomeDi = ({ utenti, gestisce }: Visibile) =>
+/** Come si chiama chi gestisce il circolo, se si sa. */
+export const nomeGestore = ({ utenti, gestisce }: Visibile) =>
   utenti.find(({ login }) => login === gestisce)?.nome ?? gestisce;
 
 /** Dove si può rileggere, in Amici e in Impostazioni. */
@@ -36,7 +37,7 @@ export function ChiGestisce() {
       {dati.gestisce === dati.io ? (
         'Gestisci tu il circolo: vedi la libreria di tutti, e tutti vedono la tua. Gli altri si vedono tra loro solo se diventano amici.'
       ) : (
-        <FraseGestore nome={nomeDi(dati)} />
+        <FraseGestore nome={nomeGestore(dati)} />
       )}
     </p>
   );
@@ -61,7 +62,7 @@ export function AvvisoGestore() {
   return (
     <section className="scheda da-sapere" aria-label="Da sapere">
       <p>
-        <FraseGestore nome={nomeDi(dati)} /> Lo ritrovi scritto in Amici e in Impostazioni.
+        <FraseGestore nome={nomeGestore(dati)} /> Lo ritrovi scritto in Amici e in Impostazioni.
       </p>
       <button type="button" onClick={capito}>
         Ho capito

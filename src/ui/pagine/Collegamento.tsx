@@ -47,7 +47,7 @@ function DaCollegare() {
 }
 
 function Collegato({ login, conInvito }: { login: string; conInvito: boolean }) {
-  const { fase, conteggi, errore, avanzamento, ultima, scarti } = useSync();
+  const { fase, conteggi, errore, allarme, avanzamento, ultima, scarti } = useSync();
   const { daInviare, conflitti, soloQui } = conteggi;
   return (
     <>
@@ -74,7 +74,12 @@ function Collegato({ login, conInvito }: { login: string; conInvito: boolean }) 
           {errore.testo}
         </p>
       )}
-      {errore && conInvito && (
+      {allarme && (
+        <p>
+          <a href="#/conflitti">Controlla i tuoi libri</a>
+        </p>
+      )}
+      {errore && !allarme && conInvito && (
         <p>
           <a href="#/invito">Hai ricevuto un invito nuovo? Incollalo qui</a>
         </p>

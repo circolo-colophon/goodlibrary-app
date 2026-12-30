@@ -16,6 +16,7 @@ export type MotivoSync =
   | 'non-privata'
   | 'ramo-mancante'
   | 'altro-ramo'
+  | 'cancellazioni'
   | 'troncato'
   | 'versione-futura'
   | 'rete'
@@ -42,6 +43,8 @@ export const TESTI: Record<MotivoSync, string> = {
   'ramo-mancante': `Nella repository ${NOME} manca il ramo «${CONFIG.ramoDati}»: forse i dati hanno cambiato posto. Aggiorna l’app: chiudila, riaprila e, se compare, premi «Aggiorna». I libri e le modifiche sono al sicuro su questo dispositivo.`,
   'altro-ramo':
     'I dati su questo dispositivo vengono da un altro ramo della repository. Per non mescolarli la sincronizzazione è ferma.',
+  cancellazioni:
+    'Prima di aggiornare controlla i tuoi libri: molti stanno per sparire o cambiare. Su questo dispositivo non è stato toccato nulla.',
   troncato:
     'L’elenco dei file ricevuto da GitHub è incompleto. Per sicurezza non è stato cambiato nulla.',
   'versione-futura': 'I dati su GitHub vengono da una versione più recente: aggiorna l’app.',
@@ -215,7 +218,8 @@ export class GitHub {
   /** `true` se il ramo, ora a `testa`, contiene già `commitSha`. */
   async contiene(testa: string, commitSha: string): Promise<boolean> {
     if (testa === commitSha) return true;
-    const percorso = `${this.#repo}/compare/${commitSha}...${testa}?per_page=1`;
+    // Dalla seconda pagina in poi GitHub non elenca i file cambiati, che qui non servono e pesano.
+    const percorso = `${this.#repo}/compare/${commitSha}...${testa}?per_page=1&page=2`;
     const esito = await this.#chiedi('GET', percorso, confronto, [404]);
     return esito?.status === 'ahead' || esito?.status === 'identical';
   }

@@ -5,6 +5,7 @@ import { Immagine } from '../Copertina';
 import { nomeCampo, valoreCampo } from '../campi';
 import { archivio, servizio, useDati, useSync } from '../dati';
 import { indirizzoLibro } from '../rotte';
+import { LibriSpariti } from './LibriSpariti';
 
 const TIPI = {
   libri: 'Libro',
@@ -20,8 +21,9 @@ const caricaSospesi = () => servizio.sospesi();
 export function Conflitti() {
   const conflitti = useDati(carica);
   const sospesi = useDati(caricaSospesi);
+  const { allarme } = useSync();
   if (!conflitti || !sospesi) return null;
-  if (!conflitti.length && !sospesi.length) {
+  if (!conflitti.length && !sospesi.length && !allarme) {
     return (
       <p>
         Non c’è nulla da decidere. <a href="#/libri">Torna alla libreria</a>
@@ -30,6 +32,7 @@ export function Conflitti() {
   }
   return (
     <>
+      {allarme && <LibriSpariti allarme={allarme} />}
       {sospesi.length > 0 && <Sospesi sospesi={sospesi} />}
       {conflitti.length > 0 && (
         <p>

@@ -13,13 +13,28 @@ import { dimenticaCopertine, vedeCopertina } from '../archivio/visibili';
 import { amicoDi } from '../dominio/amicizie';
 import { creaUtente, spostaLettura } from '../dominio/crea';
 import { istante } from '../dominio/date';
-import { campiDiversi, leggi, scriviJson, solaLettura, stessoValore } from '../dominio/formato';
+import {
+  campiDiversi,
+  ErroreDati,
+  leggi,
+  scriviJson,
+  solaLettura,
+  stessoValore,
+} from '../dominio/formato';
 import { senzaMetadati } from '../dominio/jpeg';
 import { analizzaPercorso, idDi, percorsoCopertina, percorsoDi } from '../dominio/percorsi';
 import { type Dati, type Lettura, type Libro, TIPI, type Tipo } from '../dominio/schemi';
 import { shaDiGit } from '../dominio/sha';
 import { eMio } from '../dominio/stesso';
 import { z } from '../dominio/zod';
+import {
+  type Allarme,
+  chiudiAllarme,
+  leggiAllarme,
+  type Risposta,
+  SOGLIA,
+  scriviAllarme,
+} from './allarme';
 import { circolo } from './circolo';
 import {
   allinea,
@@ -217,20 +232,176 @@ export class Locale {
     });
   }
 
-  /** Fonde un file appena scaricato con ciò che c'è qui. */
-  async ricevi<T extends Tipo>(tipo: T, sha: string, dati: Dati[T]): Promise<void> {
+  // Cancellazioni sospette
+
+  /**
+   * Da chiamare prima di scrivere qualunque cosa ricevuta. `ferma`: i libri di chi usa l'app stanno
+   * per sparire e va chiesto; la domanda è già annotata. `rimetti`: ha risposto di tenerli e di
+   * rimandarli nel circolo.
+   */
+  sorveglia(
+    file: Map<string, FileRemoto>,
+    commit: string,
+    riscritta: boolean,
+  ): Promise<'via' | 'ferma' | 'rimetti'> {
+    return this.#deposito.transazione('scrittura', async (t) => {
+      const nota = await leggiAllarme(t, this.#login);
+      const { libri, toccati } = await this.#colpiti(t, file, riscritta);
+      const detto = nota?.scelta === 'toglili' ? nota : null;
+      const accettati = new Set(detto && [...detto.libri, ...detto.toccati]);
+      const nuovi = [...libri, ...toccati].filter((id) => !accettati.has(id));
+      // Una volta in allarme si riparte da soli solo se è tornato tutto: rimetterne quasi tutti non
+      // deve bastare a far sparire gli altri.
+      const soglia = nota && !detto ? 1 : SOGLIA;
+      if (!riscritta && nuovi.length < soglia) return 'via';
+      if (nota?.scelta === 'rimetti') return 'rimetti';
+      const scelta = nota?.scelta === 'tieni' ? 'tieni' : 'chiedi';
+      const nuova = { io: this.#login, commit, riscritta, libri, toccati, scelta } as const;
+      if (!stessoValore(nota, nuova)) await scriviAllarme(t, nuova);
+      return 'ferma';
+    });
+  }
+
+  /** I miei libri che, ricevendo `file`, sparirebbero o perderebbero qualcosa. */
+  async #colpiti(
+    t: Tabelle,
+    file: Map<string, FileRemoto>,
+    riscritta: boolean,
+  ): Promise<{ libri: string[]; toccati: string[] }> {
+    const colpita = (tipo: TipoFile, id: string, noto: string | undefined) => {
+      const sha = file.get(chiave(tipo, id))?.sha;
+      return noto !== undefined && (sha === undefined || (riscritta && sha !== noto));
+    };
+    // Se il conflitto dice già che altrove è cancellato, la domanda è stata fatta.
+    const noto = <D>({ base, conflitto }: Voce<D>) =>
+      conflitto ? conflitto.remoto?.sha : base?.sha;
+    const libri: string[] = [];
+    const toccati = new Set<string>();
+    const vivi = new Set<string>();
+    for (const voce of await t.libri.tutte()) {
+      if (voce.cancellato || !this.#miaVoce('libri', voce)) continue;
+      vivi.add(voce.id);
+      if (!colpita('libri', voce.id, noto(voce))) continue;
+      if (file.has(chiave('libri', voce.id))) toccati.add(voce.id);
+      else libri.push(voce.id);
+    }
+    for (const voce of await t.letture.tutte()) {
+      if (voce.cancellato || !this.#miaVoce('letture', voce)) continue;
+      if (colpita('letture', voce.id, noto(voce))) toccati.add(voce.dati.libroId);
+    }
+    for (const voce of await t.copertine.tutte()) {
+      if (voce.cancellato || !nelRamo(voce)) continue;
+      if (colpita('copertine', voce.id, voce.base?.sha)) toccati.add(voce.id);
+    }
+    const spariti = new Set(libri);
+    return { libri, toccati: [...toccati].filter((id) => vivi.has(id) && !spariti.has(id)).sort() };
+  }
+
+  allarme(): Promise<Allarme | null> {
+    return this.#deposito.transazione('lettura', async (t) => {
+      const nota = await leggiAllarme(t, this.#login);
+      return nota && { ...nota, copertineMancanti: (await this.#soloLi(t)).length };
+    });
+  }
+
+  async rispondi(scelta: Risposta): Promise<void> {
+    await this.#deposito.transazione('scrittura', async (t) => {
+      const nota = await leggiAllarme(t, this.#login);
+      if (nota) await scriviAllarme(t, { ...nota, scelta });
+    });
+  }
+
+  async chiudiAllarme(): Promise<void> {
+    await this.#deposito.transazione('scrittura', chiudiAllarme);
+  }
+
+  /** Le copertine dei miei libri che non sono mai state scaricate su questo dispositivo. */
+  copertineSoloLi(): Promise<{ id: string; sha: string }[]> {
+    return this.#deposito.transazione('lettura', (t) => this.#soloLi(t));
+  }
+
+  async #soloLi(t: Tabelle): Promise<{ id: string; sha: string }[]> {
+    const mie = await this.#mieCopertine(t);
+    return (await t.copertine.tutte()).flatMap(({ id, dati, base, cancellato }) =>
+      !cancellato && !dati && base && mie.has(id) ? [{ id, sha: base.sha }] : [],
+    );
+  }
+
+  /**
+   * Ciò che è mio e non è più su GitHub ci torna come se fosse nuovo, con i byte delle copertine: di
+   * una cronologia riscritta GitHub può aver già buttato tutto. Le copertine che non sono nemmeno qui
+   * chi chiama ha già provato a scaricarle: sono perse.
+   */
+  async #rimetti(t: Tabelle, file: Map<string, FileRemoto>): Promise<void> {
+    for (const tipo of TIPI) {
+      const tabella = tabellaDi(t, tipo);
+      for (const voce of await tabella.tutte()) {
+        if (voce.cancellato || !this.#miaVoce(tipo, voce)) continue;
+        if (!file.has(chiave(tipo, voce.id))) await tabella.scrivi(comeNuova(voce));
+      }
+    }
+    const riscritta = (await leggiAllarme(t, this.#login))?.riscritta;
+    const mie = await this.#mieCopertine(t);
+    for (const voce of await t.copertine.tutte()) {
+      if (voce.cancellato || !mie.has(voce.id)) continue;
+      const sha = file.get(chiave('copertine', voce.id))?.sha;
+      if (voce.dati && (sha ? riscritta && sha !== shaCopertina(voce) : true)) {
+        const { conflitto: _, ...senza } = voce;
+        await t.copertine.scrivi({ ...senza, base: sha ? { sha } : null, modificato: true });
+      } else if (!voce.dati && !sha) {
+        await t.copertine.elimina(voce.id);
+        const libro = await t.libri.leggi(voce.id);
+        if (!libro || libro.cancellato) continue;
+        const dati = { ...libro.dati, copertina: false, copertinaDa: null, copertinaDritta: null };
+        await t.libri.scrivi({ ...libro, dati, modificato: true });
+      }
+    }
+    // Se nel profilo c'è il segno di una libreria cancellata, la risposta vale anche per quello.
+    const profilo = await t.utenti.leggi(this.#login);
+    const segni = profilo?.base?.dati.svuotata ?? [];
+    const stato = await leggiSvuotamento(t, this.#login);
+    await scriviSvuotamento(t, { ...stato, viste: [...new Set([...stato.viste, ...segni])] });
+  }
+
+  /**
+   * Fonde un file appena scaricato con ciò che c'è qui. Con `rimetti`, di ciò che è mio vale la
+   * versione di questo dispositivo, a meno che l'altra sia più recente.
+   */
+  async ricevi<T extends Tipo>(
+    tipo: T,
+    sha: string,
+    dati: Dati[T],
+    rimetti = false,
+  ): Promise<void> {
     const id = idDi(tipo, dati);
     await this.#deposito.transazione('scrittura', async (t) => {
       const voce = await tabellaDi(t, tipo).leggi(id);
+      // Un libro è per sempre di chi lo ha aggiunto: cambiargli nome lo toglierebbe da qui.
+      if (voce?.base && this.#miaVoce(tipo, voce) && !this.#mio(tipo, dati)) {
+        throw new ErroreDati('non-valido', 'Il file dice di essere di un’altra persona.');
+      }
+      if (rimetti && voce && !voce.cancellato && this.#miaVoce(tipo, voce)) {
+        if (!solaLettura(dati) && quando(voce.dati) >= quando(dati)) {
+          const { conflitto: _, ...senza } = voce;
+          const modificato = !stessoValore(voce.dati, dati);
+          await tabellaDi(t, tipo).scrivi({ ...senza, base: { sha, dati }, modificato });
+          return;
+        }
+      }
       const mio = this.#mio(tipo, dati) && (!voce || this.#miaVoce(tipo, voce));
       await metti(tabellaDi(t, tipo), id, allinea(tipo, id, voce, { sha, dati }, mio));
     });
   }
 
   /** Ultimo passo della ricezione, tutto insieme: cancellazioni, copertine e nuovo stato. */
-  async concludiRicezione(file: Map<string, FileRemoto>, stato: StatoSync): Promise<void> {
+  async concludiRicezione(
+    file: Map<string, FileRemoto>,
+    stato: StatoSync,
+    rimetti = false,
+  ): Promise<void> {
     await this.#deposito.transazione('scrittura', async (t) => {
-      await this.#guardaSvuotamento(t, file);
+      if (rimetti) await this.#rimetti(t, file);
+      else await this.#guardaSvuotamento(t, file);
       for (const tipo of TIPI) await this.#cancellaMancanti(t, tipo, file);
 
       const tornate = new Set<string>();
@@ -249,6 +420,7 @@ export class Locale {
       await this.#ripristinaLibri(t, tornate);
       await this.#riordinaSvuotamento(t, file);
       await t.meta.scrivi({ id: STATO_SYNC, valore: stato });
+      await chiudiAllarme(t);
       // Ora si sa anche chi ha tolto l'amicizia.
       await dimenticaCopertine(t);
     });
@@ -770,6 +942,10 @@ async function ripristinaLibro(t: Tabelle, voce: Voce<Libro>): Promise<void> {
   await metti(t.libri, voce.id, nuova);
   await ripristinaCopertina(t, voce.id);
 }
+
+/** Il profilo non ha una data: tra due uguali vince quella di qui. */
+const quando = (dati: object): string =>
+  'modificatoIl' in dati && typeof dati.modificatoIl === 'string' ? dati.modificatoIl : '';
 
 /** Una riga che su GitHub non c'è più, da rimandare intera se si decide di tenerla. */
 function comeNuova<D>({ conflitto: _, ...voce }: Voce<D>): Voce<D> {

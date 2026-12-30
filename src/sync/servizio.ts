@@ -7,6 +7,7 @@ import { istante } from '../dominio/date';
 import { normalizzaLogin } from '../dominio/id';
 import type { Utente } from '../dominio/schemi';
 import { z } from '../dominio/zod';
+import type { Allarme, Risposta } from './allarme';
 import { type Chiave, chiaveDelCircolo, cifra, impronta, segui } from './chiave';
 import {
   type Circolo,
@@ -98,6 +99,8 @@ export interface StatoServizio {
   chiave: { scadenza: string; daEliminare: boolean } | null;
   conteggi: Conteggi;
   errore: { motivo: MotivoSync | 'interno'; testo: string } | null;
+  /** Molti dei miei libri stanno per sparire: è tutto fermo finché non si risponde. */
+  allarme: Allarme | null;
   avanzamento: Avanzamento | null;
   /** Ultima sincronizzazione riuscita. */
   ultima: string | null;
@@ -114,6 +117,7 @@ const INIZIALE: StatoServizio = {
   chiave: null,
   conteggi: { daInviare: 0, conflitti: 0, soloQui: 0 },
   errore: null,
+  allarme: null,
   avanzamento: null,
   ultima: null,
   scarti: [],
@@ -160,11 +164,12 @@ export class Servizio {
   async #aggiorna(): Promise<void> {
     this.#accesso = await this.#archivio.leggiMeta(ACCESSO, accesso);
     const locale = this.#locale();
-    const [io, chiave, conteggi, sync, ultima] = await Promise.all([
+    const [io, chiave, conteggi, sync, allarme, ultima] = await Promise.all([
       this.#archivio.chiUsa(),
       this.#archivio.leggiMeta(CHIAVE, conservata),
       locale?.conteggi() ?? INIZIALE.conteggi,
       locale?.stato() ?? null,
+      locale?.allarme() ?? null,
       this.#archivio.leggiMeta('ultima-sync', z.string()),
     ]);
     const fase = this.#inCorso ? 'in-corso' : this.#accesso ? 'fermo' : 'scollegato';
@@ -179,6 +184,8 @@ export class Servizio {
       circolo: sync?.circolo?.dati ?? null,
       chiave: chiave && { scadenza: chiave.scadenza, daEliminare: chiave.daEliminare },
       conteggi,
+      // Dopo una risposta che fa ripartire non c'è più nulla da chiedere, anche se manca la rete.
+      allarme: allarme?.scelta === 'chiedi' || allarme?.scelta === 'tieni' ? allarme : null,
       scarti: sync?.scarti ?? [],
       ultima,
       errore,
@@ -281,6 +288,11 @@ export class Servizio {
             : ERRORE_INTERNO,
         avanzamento: null,
       });
+      // Finché è tutto fermo, a ogni giro si riprova a mettere al sicuro le copertine.
+      if (errore instanceof ErroreSync && errore.motivo === 'cancellazioni') {
+        const nota = await this.#locale()?.allarme();
+        if (nota?.scelta === 'tieni') await this.#salvaCopertine().catch(() => {});
+      }
     }
   }
 
@@ -746,6 +758,38 @@ export class Servizio {
   /** Libri da tenere o da cancellare, dopo aver cancellato tutto da un altro dispositivo. */
   async sospesi(): Promise<Sospeso[]> {
     return (await this.#locale()?.sospesi()) ?? [];
+  }
+
+  /** La risposta a molti libri che stanno per sparire. */
+  async rispondi(risposta: Risposta): Promise<void> {
+    if (!this.#accesso) return;
+    // Rimettendoli si rinuncia alle copertine che non si trovano più: prima bisogna averci provato.
+    if (risposta === 'rimetti') await this.#salvaCopertine();
+    await this.#locale()?.rispondi(risposta);
+    await this.#aggiorna();
+    // Quella in corso può aver già deciso di fermarsi.
+    await this.#inCorso;
+    await this.sincronizza();
+  }
+
+  /**
+   * Scarica le copertine dei miei libri che non sono ancora qui. Quelle che non esistono più si
+   * saltano; se manca la rete lancia un errore, perché di loro non si sa ancora nulla.
+   */
+  async #salvaCopertine(): Promise<void> {
+    const [locale, accesso] = [this.#locale(), this.#accesso];
+    if (!locale || !accesso) return;
+    const github = new GitHub(accesso.token, this.#opzioni);
+    for (const { id, sha } of await locale.copertineSoloLi()) {
+      let byte: Uint8Array;
+      try {
+        byte = await github.blob(sha);
+      } catch (errore) {
+        if (errore instanceof ErroreSync && errore.motivo === 'non-visibile') continue;
+        throw errore;
+      }
+      await locale.conservaCopertina(id, sha, byte).catch(() => {});
+    }
   }
 
   async risolvi(

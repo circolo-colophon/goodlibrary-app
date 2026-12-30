@@ -648,7 +648,7 @@ it('la rete può cadere in ogni punto: nessuna perdita, nessun duplicato, nessun
       }
     }
   }
-  expect(punti).toBe(18); // 9 richieste, ognuna interrotta prima e dopo l'esecuzione
+  expect(punti).toBe(20); // 10 richieste, ognuna interrotta prima e dopo l'esecuzione
 });
 
 it('il token non compare in errori, indirizzi, corpi o esportazioni', async () => {

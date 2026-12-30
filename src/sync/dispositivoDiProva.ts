@@ -6,7 +6,8 @@ import { creaUtente } from '../dominio/crea';
 import { scriviJson } from '../dominio/formato';
 import { percorsoDi } from '../dominio/percorsi';
 import { TIPI } from '../dominio/schemi';
-import { GitHub } from './github';
+import type { Risposta } from './allarme';
+import { ErroreSync, GitHub } from './github';
 import type { GitHubFinto } from './githubFinto';
 import { Locale } from './locale';
 import { sincronizza } from './sincronizza';
@@ -30,6 +31,8 @@ export class Dispositivo {
   /** Quello che usa la versione dell'app installata qui. */
   ramo: string;
   rete: (richiesta: Request) => Promise<Response>;
+  /** Che cosa rispondere se l'app chiede di molti libri spariti. Senza, la domanda è un errore. */
+  risponde: (() => Promise<Risposta>) | null = null;
 
   constructor(finto: GitHubFinto, login: string) {
     this.rete = finto.fetch;
@@ -41,14 +44,47 @@ export class Dispositivo {
     void this.archivio.scriviMeta(ACCESSO, { token: this.token, login, nome: login });
   }
 
-  sincronizza(avanzamento = (_: { fatti: number; totali: number }) => {}) {
+  async sincronizza(avanzamento = (_: { fatti: number; totali: number }) => {}): Promise<void> {
+    try {
+      await this.#unGiro(avanzamento);
+    } catch (errore) {
+      if (!(errore instanceof ErroreSync) || errore.motivo !== 'cancellazioni') throw errore;
+      if (!this.risponde) throw errore;
+      await this.rispondi(await this.risponde());
+      await this.#unGiro(avanzamento);
+    }
+  }
+
+  /** Come `Servizio.rispondi`: prima di rimettere i libri si scaricano le copertine che mancano. */
+  async rispondi(risposta: Risposta): Promise<void> {
+    if (risposta === 'rimetti') {
+      for (const { id, sha } of await this.locale.copertineSoloLi()) {
+        const byte = await this.#github()
+          .blob(sha)
+          .catch((errore) => {
+            if (errore instanceof ErroreSync && errore.motivo === 'non-visibile') return null;
+            throw errore;
+          });
+        if (byte) await this.locale.conservaCopertina(id, sha, byte);
+      }
+    }
+    await this.locale.rispondi(risposta);
+  }
+
+  #github(): GitHub {
     const attendi = async () => {};
-    const github = new GitHub(this.token, {
-      fetch: (r) => this.rete(r),
+    return new GitHub(this.token, { fetch: (r) => this.rete(r), attendi, ramo: this.ramo });
+  }
+
+  #unGiro(avanzamento: (stato: { fatti: number; totali: number }) => void) {
+    const attendi = async () => {};
+    return sincronizza({
+      github: this.#github(),
+      locale: this.locale,
+      nome: this.login,
       attendi,
-      ramo: this.ramo,
+      avanzamento,
     });
-    return sincronizza({ github, locale: this.locale, nome: this.login, attendi, avanzamento });
   }
 
   async contenuto() {

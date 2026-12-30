@@ -17,6 +17,7 @@ import { Impostazioni } from './pagine/Impostazioni';
 import { Inviti } from './pagine/Inviti';
 import { Invito } from './pagine/Invito';
 import { Libreria } from './pagine/Libreria';
+import { AvvisoLibriSpariti } from './pagine/LibriSpariti';
 import { NonTrovata } from './pagine/NonTrovata';
 import { PaginaAmico } from './pagine/PaginaAmico';
 import { PaginaLibro } from './pagine/PaginaLibro';
@@ -112,6 +113,7 @@ export function App() {
         )}
       </div>
       <main>
+        {rotta !== 'conflitti' && <AvvisoLibriSpariti />}
         <AvvisoGestore />
         <ChiediScadenza />
         {rotta === 'libro' && libroId ? (

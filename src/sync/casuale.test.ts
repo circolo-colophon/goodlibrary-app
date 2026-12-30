@@ -43,6 +43,16 @@ async function prova(seme: number) {
   const dispositivi = ['anna', 'anna', 'bruno', 'carla'].map(
     (login) => new Dispositivo(finto, login),
   );
+  let allarmi = 0;
+  for (const d of dispositivi) {
+    // Molte cancellazioni insieme: a volte si risponde «sono stato io», a volte si rimette tutto.
+    d.risponde = async () => {
+      allarmi++;
+      if (caso() < 0.7) return 'toglili';
+      for (const id of (await d.locale.allarme())?.libri ?? []) tenuti.add(id);
+      return 'rimetti';
+    };
+  }
   const mai = { libriCancellati: new Set<string>(), lettureCancellate: new Set<string>() };
   /** Cancellati con tutta la libreria, e tornati perché qualcuno lo ha deciso. */
   const [spariti, tenuti] = [new Set<string>(), new Set<string>()];
@@ -322,14 +332,22 @@ async function prova(seme: number) {
     if (id) expect(diChi.get(id)).toBe(autore);
   }
   for (const { libroId, utente } of letture) expect(diChi.get(libroId)).toBe(utente);
-  return { conflitti, copie, amicizie, unioni, svuotamenti, sospesi };
+  return { conflitti, copie, amicizie, unioni, svuotamenti, sospesi, allarmi };
 }
 
 const jpeg = (n: number) =>
   new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 2, n, 0xff, 0xd9])]);
 
 describe('sequenze casuali su quattro dispositivi', () => {
-  const fatti = { conflitti: 0, copie: 0, amicizie: 0, unioni: 0, svuotamenti: 0, sospesi: 0 };
+  const fatti = {
+    conflitti: 0,
+    copie: 0,
+    amicizie: 0,
+    unioni: 0,
+    svuotamenti: 0,
+    sospesi: 0,
+    allarmi: 0,
+  };
   for (let seme = DAL; seme < DAL + SEMI; seme++) {
     it(`convergono allo stesso stato (seme ${seme})`, async () => {
       const esito = await prova(seme);
@@ -343,5 +361,6 @@ describe('sequenze casuali su quattro dispositivi', () => {
     expect(fatti.amicizie).toBeGreaterThan(SEMI / 15);
     expect(fatti.svuotamenti).toBeGreaterThan(SEMI / 3);
     expect(fatti.sospesi).toBeGreaterThan(SEMI / 15);
+    expect(fatti.allarmi).toBeGreaterThan(SEMI / 15);
   });
 });

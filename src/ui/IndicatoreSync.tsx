@@ -17,7 +17,15 @@ export const PREAVVISO = 30;
 
 type Tono = 'neutro' | 'attesa' | 'attenzione';
 
-export function descrivi({ fase, conteggi, errore, avanzamento, chiave, token }: StatoServizio): {
+export function descrivi({
+  fase,
+  conteggi,
+  errore,
+  allarme,
+  avanzamento,
+  chiave,
+  token,
+}: StatoServizio): {
   testo: string;
   tono: Tono;
   meta: string;
@@ -34,6 +42,10 @@ export function descrivi({ fase, conteggi, errore, avanzamento, chiave, token }:
   if (fase === 'in-corso') {
     const quanto = avanzamento ? ` ${avanzamento.fatti} di ${avanzamento.totali}` : '';
     return { testo: `Aggiorno…${quanto}`, tono: 'neutro', meta };
+  }
+  if (allarme) {
+    const testo = allarme.scelta === 'tieni' ? 'Aggiornamento fermo' : 'Controlla i tuoi libri';
+    return { testo, tono: 'attenzione', meta: '#/conflitti' };
   }
   if (errore?.motivo === 'rete') {
     return { testo: daInviare ? `Senza rete, ${attesa}` : 'Senza rete', tono: 'attesa', meta };

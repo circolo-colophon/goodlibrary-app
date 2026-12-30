@@ -4,6 +4,7 @@ import { DepositoMemoria } from '../archivio/depositoMemoria';
 import { DepositoOsservato } from '../archivio/depositoOsservato';
 import { creaLibro } from '../dominio/crea';
 import { oggi } from '../dominio/date';
+import { scriviJson } from '../dominio/formato';
 import { z } from '../dominio/zod';
 import { descrivi } from '../ui/IndicatoreSync';
 import { GitHubFinto } from './githubFinto';
@@ -191,4 +192,63 @@ it('l’indicatore conta al singolare e al plurale', () => {
   expect(
     descrivi({ ...stato, fase: 'in-corso', avanzamento: { fatti: 3, totali: 20 } }).testo,
   ).toBe('Aggiorno… 3 di 20');
+});
+
+describe('molti libri che stanno per sparire', () => {
+  const libri = ['Uno', 'Due', 'Tre'].map((titolo) =>
+    creaLibro({ titolo, copertina: true }, 'anna'),
+  );
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 2, 7, 0xff, 0xd9]);
+  const copertine = async () =>
+    (await Promise.all(libri.map(({ id }) => archivio.leggiCopertina(id)))).filter(Boolean).length;
+
+  beforeEach(async () => {
+    finto.scriviAMano(
+      Object.fromEntries(
+        libri.flatMap((libro) => [
+          [`libri/${libro.id}.json`, scriviJson('libri', libro)],
+          [`copertine/${libro.id}.jpg`, jpeg],
+        ]),
+      ),
+    );
+    await servizio.collega(finto.invita({ login: 'anna' }));
+    await servizio.sincronizza();
+    finto.scriviAMano(
+      Object.fromEntries(
+        libri.flatMap(({ id }) => [
+          [`libri/${id}.json`, null],
+          [`copertine/${id}.jpg`, null],
+        ]),
+      ),
+    );
+    await servizio.sincronizza();
+  });
+
+  it('lo dice, e tenendoli mette al sicuro le copertine', async () => {
+    expect(servizio.leggiStato().allarme).toMatchObject({ scelta: 'chiedi', copertineMancanti: 3 });
+    expect(indicatore()).toBe('Controlla i tuoi libri');
+    expect(await copertine()).toBe(0);
+    await servizio.rispondi('tieni');
+    expect(await copertine()).toBe(3);
+    expect(servizio.leggiStato().allarme).toMatchObject({ scelta: 'tieni', copertineMancanti: 0 });
+    expect(indicatore()).toBe('Aggiornamento fermo');
+    expect(Object.keys(finto.file).filter((p) => p.startsWith('libri/'))).toEqual([]);
+
+    await servizio.rispondi('rimetti');
+    expect(servizio.leggiStato()).toMatchObject({ allarme: null, errore: null });
+    expect(indicatore()).toBe('Aggiornato');
+    expect(Object.keys(finto.file).filter((p) => /^(libri|copertine)/.test(p))).toHaveLength(6);
+  });
+
+  it('senza rete non rinuncia alle copertine che mancano', async () => {
+    finto.intercetta = (_, percorso) => {
+      if (percorso.startsWith('/git/blobs')) throw new TypeError('Failed to fetch');
+      return null;
+    };
+    await expect(servizio.rispondi('rimetti')).rejects.toMatchObject({ motivo: 'rete' });
+    expect(servizio.leggiStato().allarme?.scelta).toBe('chiedi');
+    finto.intercetta = null;
+    await servizio.rispondi('rimetti');
+    expect(await copertine()).toBe(3);
+  });
 });

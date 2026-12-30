@@ -131,6 +131,32 @@ export class GitHubFinto {
     this.ramo = 'main';
   }
 
+  /** Il ramo riportato con la forza a un altro commit, o ricreato. */
+  riscrivi(commit: string): void {
+    this.rami.set(this.ramo, commit);
+  }
+
+  /** Un commit senza genitori con i soli file indicati, come in un ramo ricreato da zero. */
+  daZero(file: Record<string, string | Uint8Array>): void {
+    const voci = Object.entries(file).map(([percorso, contenuto]): [string, string] => [
+      percorso,
+      this.#nuovoBlob(contenuto),
+    ]);
+    const albero = this.#nuovoAlbero(new Map(voci));
+    this.riscrivi(this.#nuovoCommit({ albero, genitori: [], messaggio: 'da zero', autore: '' }));
+  }
+
+  /** Come GitHub quando fa pulizia: di ciò che nessun ramo raggiunge non resta nulla. */
+  faiPulizia(): void {
+    const commit = new Set([...this.rami.values()]);
+    for (const sha of commit) for (const g of this.#commit.get(sha)?.genitori ?? []) commit.add(g);
+    for (const sha of [...this.#commit.keys()]) if (!commit.has(sha)) this.#commit.delete(sha);
+    const alberi = new Set([...this.#commit.values()].map(({ albero }) => albero));
+    for (const sha of [...this.#alberi.keys()]) if (!alberi.has(sha)) this.#alberi.delete(sha);
+    const blob = new Set([...this.#alberi.values()].flatMap((albero) => [...albero.values()]));
+    for (const sha of [...this.#blob.keys()]) if (!blob.has(sha)) this.#blob.delete(sha);
+  }
+
   readonly fetch = async (richiesta: Request): Promise<Response> => {
     const { pathname, search } = new URL(richiesta.url);
     const testo = await richiesta.text();

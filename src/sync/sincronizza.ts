@@ -59,7 +59,7 @@ export async function sincronizza(lavoro: Lavoro): Promise<void> {
     if (nuovo) {
       await github.controllaRepository();
       stato = await ricevi(lavoro, testa);
-    }
+    } else await locale.chiudiAllarme();
     if (!stato) throw new ErroreSync('risposta');
     await locale.riconcilia();
     await locale.assicuraProfilo(lavoro.nome, stato.scarti);
@@ -103,6 +103,10 @@ async function ricevi(lavoro: Lavoro, testa: string): Promise<StatoSync> {
   const suo = albero.find(({ path }) => path === FILE_CIRCOLO);
   const noto = (await locale.stato())?.circolo;
   const { file, scarti } = riconosci(albero);
+  // Da qui in poi si scrive nell'archivio.
+  const esito = await locale.sorveglia(file, testa, await riscritta(github, locale, testa));
+  if (esito === 'ferma') throw new ErroreSync('cancellazioni');
+  const rimetti = esito === 'rimetti';
   let circolo: StatoSync['circolo'] = null;
   // Una versione precedente dell'app può averlo letto senza capire chi amministra: lo si rilegge.
   if (suo && noto?.sha === suo.sha && noto.dati.gestisce) circolo = noto;
@@ -120,7 +124,7 @@ async function ricevi(lavoro: Lavoro, testa: string): Promise<StatoSync> {
   const totali = daScaricare.length;
   if (totali) avanzamento?.({ fatti, totali });
   await inParallelo(daScaricare, RICHIESTE_INSIEME, async (remoto) => {
-    const motivo = await scarica(github, locale, remoto);
+    const motivo = await scarica(github, locale, remoto, rimetti);
     if (motivo) scarti.push({ percorso: remoto.percorso, motivo });
     avanzamento?.({ fatti: ++fatti, totali });
   });
@@ -135,8 +139,19 @@ async function ricevi(lavoro: Lavoro, testa: string): Promise<StatoSync> {
     scarti,
     circolo,
   };
-  await locale.concludiRicezione(file, stato);
+  await locale.concludiRicezione(file, stato, rimetti);
   return stato;
+}
+
+/**
+ * Se l'ultimo commit visto qui non fa più parte del ramo: qualcuno lo ha ricreato o riportato
+ * indietro. Non conta se l'utente ha già detto che va bene così.
+ */
+async function riscritta(github: GitHub, locale: Locale, testa: string): Promise<boolean> {
+  const stato = await locale.stato();
+  if (!stato || (await github.contiene(testa, stato.commit))) return false;
+  const nota = await locale.allarme();
+  return nota?.scelta !== 'toglili' || !(await github.contiene(testa, nota.commit));
 }
 
 async function controllaVersione(github: GitHub, sha: string): Promise<void> {
@@ -154,6 +169,7 @@ async function scarica(
   github: GitHub,
   locale: Locale,
   { tipo, percorso, sha, peso }: FileRemoto,
+  rimetti: boolean,
 ): Promise<string | null> {
   if (tipo === 'copertine') return null; // si scaricano solo quando servono a schermo
   if (peso > PESO_MASSIMO_JSON) return 'File troppo grande.';
@@ -167,7 +183,7 @@ async function scarica(
   try {
     const dati = leggiFile(tipo, percorso, testo);
     if ('creatoDa' in dati && !dati.creatoDa) return 'Il libro non dice di chi è.';
-    await locale.ricevi(tipo, sha, dati);
+    await locale.ricevi(tipo, sha, dati, rimetti);
     return null;
   } catch (errore) {
     if (errore instanceof ErroreDati) return errore.message;
