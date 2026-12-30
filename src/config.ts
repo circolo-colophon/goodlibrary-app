@@ -1,5 +1,8 @@
-/** Il ramo con i dati veri, che usa solo il sito pubblicato. Si passa a `main` nel piano 8. */
-const RAMO_DEL_SITO = 'prova';
+/**
+ * Il ramo con i dati veri, che usa solo il sito pubblicato. Fino al piano 8 era `prova`: quel nome non
+ * si riusa, perché una versione vecchia dell'app lo cerca ancora.
+ */
+const RAMO_DEL_SITO = 'main';
 /** Il ramo di sviluppo e prove, con soli dati inventati. */
 const RAMO_DELLE_PROVE = 'test';
 
