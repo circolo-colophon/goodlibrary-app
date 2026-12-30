@@ -156,7 +156,8 @@ test('cancellando la propria libreria, i file di tutti gli altri restano identic
   await finestra.getByLabel('Per confermare scrivi CANCELLA').fill('CANCELLA');
   await finestra.getByRole('button', { name: 'Cancella 3 libri' }).click();
   await expect(finestra).toBeHidden();
-  await expect.poll(() => finto.cronologia.length, { timeout: 15_000 }).toBe(commit + 1);
+  // Aprendo la finestra parte un aggiornamento: se è ancora in corso, l'invio aspetta 15 secondi.
+  await expect.poll(() => finto.cronologia.length, { timeout: 40_000 }).toBe(commit + 1);
   await expect(indicatore(anna)).toHaveText('Aggiornato');
 
   // Nel commit ci sono tutti i file di Anna, e nessun altro.
