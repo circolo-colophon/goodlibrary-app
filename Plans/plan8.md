@@ -1,6 +1,6 @@
 # Piano 8 - Messa in sicurezza e versione 1.0
 
-Stato: in corso (Parte A)
+Stato: in corso (Parte A completata)
 Dipende da: 7 (Parti A, B e C pubblicate). I piani 5, 6, 6b, 6c e 7 restano `in corso` solo per prove con telefoni e persone vere: **non aspettarle**, sono raccolte tutte nella Parte E di questo piano.
 
 Sostituisce la prima versione, scritta prima di inviti, amicizie e copie di sicurezza.
@@ -63,13 +63,13 @@ Dura pochi minuti. Intanto chi usa l'app continua in locale: vede un avviso e no
 - [x] Eliminare il ramo `prova`: i suoi commit sono tutti in `main`. Da qui le versioni vecchie si fermano invece di continuare a scrivere altrove.
 - [x] **Secondo push**, con `ramoDati` su `main`, e seguire la pubblicazione.
 - [x] _(non è servito: pubblicazione riuscita al primo tentativo)_ Se la pubblicazione non riesce e non si rimedia in fretta: ricreare `prova` dall'ultimo commit di `main`, così tutti continuano come prima, e dirlo. Si ritenta un altro giorno.
-- [ ] L'utente aggiorna l'app su un dispositivo, aggiunge una modifica e vede "Aggiornato". Controllare che il commit sia arrivato su `main`.
-- [ ] Dare all'utente un messaggio breve da mandare agli amici: aprire l'app, premere il pulsante per aggiornarla, aspettare "Aggiornato". Usare il nome vero del pulsante.
+- [x] L'utente aggiorna l'app su un dispositivo, aggiunge una modifica e vede "Aggiornato". Controllare che il commit sia arrivato su `main`.
+- [x] Dare all'utente un messaggio breve da mandare agli amici: aprire l'app, premere il pulsante per aggiornarla, aspettare "Aggiornato". Usare il nome vero del pulsante.
 
 ### 4. Dopo
-- [ ] Creare il ramo `test` con soli dati inventati e senza parentela con `main`. **Ok dell'utente.**
-- [ ] `CLAUDE.md`: `main` di `goodlibrary` contiene i dati veri e durante sviluppo e test non si tocca mai; per le prove c'è `test`; il nome `prova` non si riusa. Aggiornare la tabella dei piani e il commento in `src/config.ts`.
-- [ ] Il passaggio automatico da `prova` a `main` resta nel codice almeno fino alla 1.0: qualcuno può riaprire l'app dopo settimane.
+- [x] Creare il ramo `test` con soli dati inventati e senza parentela con `main`. **Ok dell'utente.**
+- [x] `CLAUDE.md`: `main` di `goodlibrary` contiene i dati veri e durante sviluppo e test non si tocca mai; per le prove c'è `test`; il nome `prova` non si riusa. Aggiornare la tabella dei piani e il commento in `src/config.ts`.
+- [x] Il passaggio automatico da `prova` a `main` resta nel codice almeno fino alla 1.0: qualcuno può riaprire l'app dopo settimane.
 
 ## Parte B - Solidità e sicurezza
 
@@ -152,9 +152,9 @@ Sono le prove rimaste aperte nei piani 5, 6, 6b, 6c e 7, unite e ridotte. Mentre
 
 ## Criteri di accettazione
 
-- [ ] I dati veri sono su `main` con tutta la cronologia di prima, e ogni libro, copertina, lettura e profilo che era in `prova` c'è, byte per byte.
+- [x] I dati veri sono su `main` con tutta la cronologia di prima, e ogni libro, copertina, lettura e profilo che era in `prova` c'è, byte per byte.
 - [ ] Nessuno ha dovuto ricollegarsi o ha perso modifiche.
-- [ ] Nessuna compilazione di sviluppo può scrivere tra i dati veri.
+- [x] Nessuna compilazione di sviluppo può scrivere tra i dati veri.
 - [ ] Il sito si compila da zero con il server dei modelli irraggiungibile.
 - [ ] Copia automatica partita da sola almeno una volta, e ripristino riuscito byte per byte.
 - [ ] Una persona trova nell'Aiuto, senza chiedere, come salvare una copia e chi vede i suoi libri.
@@ -191,4 +191,8 @@ Controlli prima del passaggio (30/12/2026), in sola lettura:
 - In `prova` restano due libri di prova. Decide l'utente dall'app.
 - Chiesto dall'utente: `pubblica.yml` si ferma prima di caricare i file se il ramo compilato non è `main` (`scripts/controllaRamo.mjs`). Provato con compilazioni vere: `main` passa; `prova`, e la variabile mancante, bloccano.
 
-Il passaggio (30/12/2026): `main` portato sull'ultimo commit di `prova` senza `force`, rami identici, `prova` eliminato, sito pubblicato con `main`. I file su `main` sono identici byte per byte a quelli della copia, con tutta la cronologia. I due libri di prova li cancella l'utente dall'app: è la modifica di verifica.
+Il passaggio (30/12/2026): `main` portato sull'ultimo commit di `prova` senza `force`, rami identici, `prova` eliminato, sito pubblicato con `main`. I file su `main` sono identici byte per byte a quelli della copia, con tutta la cronologia. Come modifica di verifica l'utente ha cancellato i due libri di prova, dopo aver aggiornato un computer e un telefono Android: su `main` sono arrivati due commit con quelle sole cancellazioni, tutto il resto è identico.
+
+Ramo `test`: un commit solo, senza genitori, con 2 persone, 5 libri e 5 letture inventati e nessuna copertina. Creato con le funzioni dell'app e riletto senza scarti. Non ha `circolo.json`: per provare gli inviti serve una chiave.
+
+Ancora aperto: il criterio «Nessuno ha dovuto ricollegarsi» si potrà spuntare quando anche gli amici avranno aggiornato l'app.

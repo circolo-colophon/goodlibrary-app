@@ -28,7 +28,7 @@ Se un piano è già `in corso`, riprendi dalla prima casella vuota. Se il piano 
 | 6b    | Librerie separate, inviti con link | 4, 6      |
 | 6c    | Amicizie: chi vede la libreria di chi | 6b     |
 | 7     | Doppioni, edizioni, ricerca       | 6          |
-| 8     | Rifinitura e consegna agli amici  | 7          |
+| 8     | Messa in sicurezza e versione 1.0 | 7          |
 
 ## Vincoli non negoziabili
 
@@ -132,7 +132,8 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - Commit piccoli, con messaggi come `estrazione: riconosce le ristampe`.
 - I commit locali sono liberi. **Chiedi prima di fare push**: un push su `main` pubblica il sito.
 - Mai `--force` e mai riscrivere la cronologia.
-- **Non scrivere mai nei rami `main` e `prova` di `goodlibrary`** durante sviluppo e test: `prova` ha i dati veri finché non passano a `main` (piano 8). Per le prove c'è il ramo `test`, che `npm run dev` usa da solo.
+- **Il ramo `main` di `goodlibrary` contiene i dati veri: durante sviluppo e test non si tocca mai.** Per le prove c'è `test`, con soli dati inventati e senza parentela con `main`: `npm run dev` lo usa da solo. I due rami non si uniscono mai.
+- Il nome `prova` non si riusa: era il ramo dei dati veri fino al 30/12/2026, e una versione vecchia dell'app lo cerca ancora. Trovandoci altri dati crederebbe cancellati i suoi libri.
 
 ## Trappole note
 
@@ -143,8 +144,8 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - Safari può cancellare i dati dei siti non usati per 7 giorni; le app aggiunte alla schermata Home hanno un conteggio proprio e un archivio separato da Safari. Su iPhone: prima si installa, poi si inserisce il token.
 - Le foto dell'iPhone possono essere HEIC, ruotate via EXIF e molto grandi: normalizzale sempre prima dell'OCR.
 - `api.github.com` può rispondere dalla cache del browser: usa `cache: 'no-store'`.
-- Il ramo dei dati veri lo usa solo la compilazione di `pubblica.yml`, che imposta `DATI_VERI`: ogni altra usa `test`. Non impostarla mai altrove. Nei test e2e un altro ramo si prova con `sito.usaRamo(...)`, che cambia i file mentre li serve.
-- Il ramo di un dispositivo si controlla solo con `verificaRamo` (`sync/ramo.ts`), prima di toccare l'archivio e prima di ogni commit: chi aggiunge un modo di scrivere nella repository deve passare di lì.
+- Il ramo dei dati veri lo usa solo la compilazione di `pubblica.yml`, che imposta `DATI_VERI`: ogni altra usa `test`. Non impostarla mai altrove. Prima di pubblicare `scripts/controllaRamo.mjs` si ferma se il ramo compilato non è `main`. Nei test e2e un altro ramo si prova con `sito.usaRamo(...)`, che cambia i file mentre li serve.
+- Il ramo di un dispositivo si controlla solo con `verificaRamo` (`sync/ramo.ts`), prima di toccare l'archivio e prima di ogni commit. Il passaggio automatico da `prova` a `main` resta almeno fino alla 1.0: qualcuno può riaprire l'app dopo settimane. Chi aggiunge un modo di scrivere nella repository deve passare di lì.
 - GitHub risponde `404`, non `403`, se il token non vede una repository privata.
 - Zod usa `new Function`, vietato dalla CSP: importa `z` da `dominio/zod.ts`, che lo disattiva, mai da `'zod'`.
 - Dexie tiene aperta una transazione tra un `await` e l'altro solo se la funzione passata è dichiarata `async`. Il deposito in memoria non mostra questo errore: ciò che tocca IndexedDB va provato anche in `e2e/`.
