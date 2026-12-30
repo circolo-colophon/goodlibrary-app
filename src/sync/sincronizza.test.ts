@@ -404,7 +404,7 @@ describe('ricezione', () => {
   it('senza novità basta una richiesta', async () => {
     await condiviso();
     await telefono.sincronizza();
-    expect(finto.richieste).toEqual(['GET /git/ref/heads/prova']);
+    expect(finto.richieste).toEqual([`GET /git/ref/heads/${finto.ramo}`]);
   });
 
   it('scarica solo i file cambiati, al massimo sei insieme, e mostra l’avanzamento', async () => {

@@ -36,6 +36,7 @@ import {
   type Sospeso,
   type TipoFile,
 } from './locale';
+import { verificaRamo } from './ramo';
 import { type Avanzamento, sincronizza } from './sincronizza';
 
 const accesso = z.object({
@@ -642,7 +643,9 @@ export class Servizio {
     const mio = this.#accesso;
     if (!mio) throw new Error('Prima collegati.');
     const github = new GitHub(mio.token, this.#opzioni);
-    await scriviCircolo(github, await this.#firma(mio), decidi, this.#attendi);
+    const locale = new Locale(this.#deposito, mio.login);
+    const verifica = (testa: string) => verificaRamo(github, locale, testa);
+    await scriviCircolo(github, await this.#firma(mio), verifica, decidi, this.#attendi);
   }
 
   /**

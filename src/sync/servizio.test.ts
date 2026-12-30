@@ -130,7 +130,7 @@ it('chiamate ravvicinate fanno una sincronizzazione sola', async () => {
   await servizio.sincronizza();
   finto.richieste.length = 0;
   await Promise.all([servizio.sincronizza(), servizio.sincronizza(), servizio.sincronizza()]);
-  expect(finto.richieste).toEqual(['GET /git/ref/heads/prova']);
+  expect(finto.richieste).toEqual([`GET /git/ref/heads/${finto.ramo}`]);
 });
 
 it('mentre si scrive un testo le modifiche aspettano, poi partono in un commit solo', async () => {

@@ -40,11 +40,12 @@ export class GitHubFinto {
   intercetta: ((metodo: string, percorso: string) => Response | null) | null = null;
   #contatore = 0;
 
-  constructor() {
+  /** `ramo` è quello guardato da `testa`, `file`, `cronologia` e dalle altre scorciatoie dei test. */
+  constructor(public ramo: string = CONFIG.ramoDati) {
     const albero = this.#nuovoAlbero(new Map([['README.md', this.#nuovoBlob('# goodlibrary\n')]]));
     const primo = this.#nuovoCommit({ albero, genitori: [], messaggio: 'README', autore: '' });
     this.rami.set('main', primo);
-    this.rami.set(CONFIG.ramoDati, primo);
+    this.rami.set(ramo, primo);
   }
 
   /** Aggiunge una persona e restituisce il suo token. `segno` serve ad averne più di uno. */
@@ -55,7 +56,7 @@ export class GitHubFinto {
   }
 
   get testa(): string {
-    return this.rami.get(CONFIG.ramoDati) ?? '';
+    return this.rami.get(this.ramo) ?? '';
   }
 
   /** I messaggi del ramo, dal più recente. */
@@ -120,7 +121,14 @@ export class GitHubFinto {
       messaggio: 'a mano',
       autore: '',
     };
-    this.rami.set(CONFIG.ramoDati, this.#nuovoCommit(nuovo));
+    this.rami.set(this.ramo, this.#nuovoCommit(nuovo));
+  }
+
+  /** Il trasloco del piano 8: `main` riceve gli stessi commit e il ramo di prima sparisce. */
+  trasloca(): void {
+    this.rami.set('main', this.testa);
+    this.rami.delete(this.ramo);
+    this.ramo = 'main';
   }
 
   readonly fetch = async (richiesta: Request): Promise<Response> => {

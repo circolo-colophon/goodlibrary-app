@@ -90,16 +90,19 @@ export interface Decisione {
 /**
  * Un commit di chi amministra, fuori dalla sincronizzazione. `decidi` riceve ciò che c'è su GitHub
  * in quel momento, e viene richiamata se intanto il ramo è avanzato. Con `null` non si scrive nulla.
+ * `verifica` riceve la testa del ramo e lancia un errore se non è quello di questo dispositivo.
  */
 export async function scriviCircolo(
   github: GitHub,
   autore: Autore | null,
+  verifica: (testa: string) => Promise<void>,
   decidi: (situazione: Situazione) => Promise<Decisione | null>,
   attendi: (ms: number) => Promise<void>,
 ): Promise<void> {
   for (let tentativo = 1; tentativo <= TENTATIVI; tentativo++) {
     const testa = await github.testa();
     await github.controllaRepository();
+    await verifica(testa);
     const { alberoSha, situazione } = await guardaCircolo(github, testa);
     const decisione = await decidi(situazione);
     if (!decisione) return;

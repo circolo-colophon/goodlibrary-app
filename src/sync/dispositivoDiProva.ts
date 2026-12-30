@@ -27,11 +27,14 @@ export class Dispositivo {
   readonly locale: Locale;
   readonly token: string;
   readonly login: string;
+  /** Quello che usa la versione dell'app installata qui. */
+  ramo: string;
   rete: (richiesta: Request) => Promise<Response>;
 
   constructor(finto: GitHubFinto, login: string) {
     this.rete = finto.fetch;
     this.login = login;
+    this.ramo = finto.ramo;
     this.locale = new Locale(this.deposito, login);
     this.token = finto.invita({ login });
     // Le transazioni vanno in fila: chi usa il dispositivo dopo trova già scritto chi è.
@@ -40,7 +43,11 @@ export class Dispositivo {
 
   sincronizza(avanzamento = (_: { fatti: number; totali: number }) => {}) {
     const attendi = async () => {};
-    const github = new GitHub(this.token, { fetch: (r) => this.rete(r), attendi });
+    const github = new GitHub(this.token, {
+      fetch: (r) => this.rete(r),
+      attendi,
+      ramo: this.ramo,
+    });
     return sincronizza({ github, locale: this.locale, nome: this.login, attendi, avanzamento });
   }
 

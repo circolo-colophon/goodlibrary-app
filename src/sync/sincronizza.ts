@@ -1,4 +1,3 @@
-import { CONFIG } from '../config';
 import { ErroreDati } from '../dominio/formato';
 import { FILE_SCHEMA, leggiFile } from '../dominio/percorsi';
 import { VERSIONE_SCHEMA } from '../dominio/schemi';
@@ -8,6 +7,7 @@ import { FILE_CIRCOLO, leggiCircolo } from './circolo';
 import { type Autore, type Cambio, ErroreSync, type GitHub, RamoSuperato } from './github';
 import { type FileRemoto, type Locale, type Modifica, riconosci, type StatoSync } from './locale';
 import { messaggio } from './messaggio';
+import { verificaRamo } from './ramo';
 
 const TENTATIVI = 5;
 const RICHIESTE_INSIEME = 6;
@@ -45,9 +45,9 @@ export async function sincronizza(lavoro: Lavoro): Promise<void> {
   const attendi = lavoro.attendi ?? ((ms) => new Promise<void>((fatto) => setTimeout(fatto, ms)));
   for (let tentativo = 1; tentativo <= TENTATIVI; tentativo++) {
     const testa = await github.testa();
+    await verificaRamo(github, locale, testa);
     await recuperaInvio(github, locale, testa);
     let stato = await locale.stato();
-    if (stato && stato.ramo !== CONFIG.ramoDati) throw new ErroreSync('altro-ramo');
 
     const nuovo =
       stato?.commit !== testa ||
@@ -127,7 +127,7 @@ async function ricevi(lavoro: Lavoro, testa: string): Promise<StatoSync> {
 
   scarti.sort((a, b) => (a.percorso < b.percorso ? -1 : 1));
   const stato: StatoSync = {
-    ramo: CONFIG.ramoDati,
+    ramo: github.ramo,
     commit: testa,
     albero: alberoSha,
     schema: VERSIONE_SCHEMA,

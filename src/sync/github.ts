@@ -39,7 +39,7 @@ export const TESTI: Record<MotivoSync, string> = {
     'Il token non può scrivere nella repository. Serve il permesso Contents → Read and write, e una scadenza entro 366 giorni.',
   limite: 'Troppe richieste a GitHub in poco tempo. L’app riproverà da sola più tardi.',
   'non-privata': `La repository ${NOME} è pubblica: chiunque potrebbe leggere i vostri dati. La sincronizzazione resta ferma finché non torna privata.`,
-  'ramo-mancante': `Nella repository ${NOME} manca il ramo «${CONFIG.ramoDati}». Va creato dal sito di GitHub.`,
+  'ramo-mancante': `Nella repository ${NOME} manca il ramo «${CONFIG.ramoDati}»: forse i dati hanno cambiato posto. Aggiorna l’app: chiudila, riaprila e, se compare, premi «Aggiorna». I libri e le modifiche sono al sicuro su questo dispositivo.`,
   'altro-ramo':
     'I dati su questo dispositivo vengono da un altro ramo della repository. Per non mescolarli la sincronizzazione è ferma.',
   troncato:
@@ -72,7 +72,7 @@ const TESTI_INVITO: Partial<Record<MotivoSync, string>> = {
   permesso: NON_VALE_PIU,
   limite: 'Troppe richieste in poco tempo. L’app riproverà da sola più tardi.',
   'non-privata': `I libri del circolo non sono più protetti, quindi per sicurezza è tutto fermo. ${AVVISA}`,
-  'ramo-mancante': `I libri del circolo non si trovano. ${AVVISA}`,
+  'ramo-mancante': `I libri del circolo hanno cambiato posto. Aggiorna l’app: chiudila, riaprila e, se compare, premi «Aggiorna». I tuoi libri e le tue modifiche sono al sicuro su questo dispositivo. Se non basta, avvisa chi ti ha invitato.`,
   'altro-ramo': `I libri su questo dispositivo vengono da un altro archivio, e per non mescolarli è tutto fermo. ${AVVISA}`,
   troncato: 'L’elenco dei libri è arrivato incompleto. Per sicurezza non è stato cambiato nulla.',
   'versione-futura': 'Gli altri usano una versione più recente: aggiorna l’app.',
@@ -134,6 +134,8 @@ export interface Autore {
 export interface Opzioni {
   fetch?: (richiesta: Request) => Promise<Response>;
   attendi?: (ms: number) => Promise<void>;
+  /** Solo per i test: l'app usa sempre `CONFIG.ramoDati`. */
+  ramo?: string;
 }
 
 /** I fine-grained token hanno questa forma. Controllarla evita anche intestazioni non valide. */
@@ -142,6 +144,8 @@ export function tokenPlausibile(token: string): boolean {
 }
 
 export class GitHub {
+  /** Il ramo su cui si legge e si scrive. */
+  readonly ramo: string;
   readonly #token: string;
   readonly #fetch: (richiesta: Request) => Promise<Response>;
   readonly #attendi: (ms: number) => Promise<void>;
@@ -152,6 +156,7 @@ export class GitHub {
     // Un'intestazione non valida farebbe fallire fetch con un errore che riporta il token.
     if (!tokenPlausibile(token)) throw new ErroreSync('token-errato');
     this.#token = token;
+    this.ramo = opzioni.ramo ?? CONFIG.ramoDati;
     this.#fetch = opzioni.fetch ?? ((richiesta) => fetch(richiesta));
     this.#attendi = opzioni.attendi ?? ((ms) => new Promise((fatto) => setTimeout(fatto, ms)));
   }
@@ -249,7 +254,7 @@ export class GitHub {
 
   /** Al singolare per leggere, al plurale per scrivere: così vogliono le API. */
   #ramo(risorsa: 'ref' | 'refs'): string {
-    return `${this.#repo}/git/${risorsa}/heads/${CONFIG.ramoDati}`;
+    return `${this.#repo}/git/${risorsa}/heads/${this.ramo}`;
   }
 
   /** Con uno dei codici in `ammessi` restituisce `null` invece di fallire. */

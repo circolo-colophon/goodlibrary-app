@@ -36,7 +36,7 @@ describe('errori distinti', () => {
   });
 
   it('un ramo che manca non si confonde con una repository invisibile', async () => {
-    finto.rami.delete('prova');
+    finto.rami.delete(finto.ramo);
     expect(await motivo(anna.testa())).toBe('ramo-mancante');
   });
 

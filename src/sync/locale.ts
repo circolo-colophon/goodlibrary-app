@@ -172,6 +172,15 @@ export class Locale {
     return this.#meta(STATO_SYNC, statoSync);
   }
 
+  /** I dati restano quelli: cambia solo il nome del ramo. Se intanto lo stato è cambiato, non tocca nulla. */
+  async cambiaRamo({ ramo, commit }: StatoSync, nuovo: string): Promise<void> {
+    await this.#deposito.transazione('scrittura', async (t) => {
+      const ora = statoSync.safeParse((await t.meta.leggi(STATO_SYNC))?.valore).data;
+      if (ora?.ramo !== ramo || ora.commit !== commit) return;
+      await t.meta.scrivi({ id: STATO_SYNC, valore: { ...ora, ramo: nuovo } });
+    });
+  }
+
   /** Commit creato ma di cui non si sa ancora se il ramo l'ha raggiunto. */
   invioInSospeso(): Promise<Invio | null> {
     return this.#meta('invio', invio);
