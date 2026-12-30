@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { modificaLettura } from '../../dominio/crea';
-import type { Lettura } from '../../dominio/schemi';
+import { type Lettura, RECENSIONE_MASSIMA } from '../../dominio/schemi';
 import { archivio, servizio, visibili } from '../dati';
 
 /** Si salva sul dispositivo poco dopo l'ultima lettera, e comunque ogni tanto a chi non si ferma. */
@@ -165,6 +165,7 @@ function Editor({ lettura, chiudi }: { lettura: Lettura; chiudi: () => void }) {
         <textarea
           className="scrivi-recensione"
           rows={8}
+          maxLength={RECENSIONE_MASSIMA}
           value={testo.recensione}
           // biome-ignore lint/a11y/noAutofocus: il campo compare perché lo si è chiesto.
           autoFocus

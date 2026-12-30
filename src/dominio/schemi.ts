@@ -7,17 +7,25 @@ export const VERSIONE_SCHEMA = 1;
 export const STATI = ['da-leggere', 'in-lettura', 'letto', 'abbandonato'] as const;
 export type Stato = (typeof STATI)[number];
 
+/**
+ * Molto oltre ciò che una persona scrive: serve solo a non farsi bloccare l'app da un file costruito
+ * apposta. Le caselle dell'interfaccia si fermano qui.
+ */
+export const TESTO_MASSIMO = 5_000;
+export const RECENSIONE_MASSIMA = 100_000;
+
 const pulisci = (testo: string) => testo.normalize('NFC').trim();
 
 // Un campo vuoto ha una sola forma, `null`: altrimenti lo stesso dato darebbe byte diversi.
 const testo = z
   .string()
+  .max(TESTO_MASSIMO)
   .nullable()
   .default(null)
   .transform((valore) => (valore && pulisci(valore)) || null);
 
 const elenco = z
-  .array(z.string())
+  .array(z.string().max(TESTO_MASSIMO))
   .default([])
   .transform((voci) => [...new Set(voci.map(pulisci).filter(Boolean))]);
 
@@ -41,7 +49,11 @@ const insiemeDiLibri = z
 const libro = z.looseObject({
   schema: versione,
   id: idLibro,
-  titolo: z.string().transform(pulisci).pipe(z.string().min(1, 'il titolo è obbligatorio')),
+  titolo: z
+    .string()
+    .max(TESTO_MASSIMO)
+    .transform(pulisci)
+    .pipe(z.string().min(1, 'il titolo è obbligatorio')),
   sottotitolo: testo,
   autori: elenco,
   curatori: elenco,
@@ -107,7 +119,7 @@ const lettura = z
     inizio: data,
     fine: data,
     voto: z.number().min(0.5).max(5).multipleOf(0.5).nullable().default(null),
-    recensione: z.string().default(''),
+    recensione: z.string().max(RECENSIONE_MASSIMA).default(''),
     /** La recensione svela la trama: agli altri si mostra coperta. */
     spoiler: z.boolean().default(false),
     /** Quando la recensione è comparsa. Correggerla non la fa tornare nuova. */
@@ -141,7 +153,11 @@ const amicizie = z.looseObject({
 const utente = z.looseObject({
   schema: versione,
   login,
-  nome: z.string().transform(pulisci).pipe(z.string().min(1, 'il nome è obbligatorio')),
+  nome: z
+    .string()
+    .max(TESTO_MASSIMO)
+    .transform(pulisci)
+    .pipe(z.string().min(1, 'il nome è obbligatorio')),
   /**
    * Id dei propri libri che si hanno anche di carta. L'app non lo mostra e non lo compila più: si
    * conserva ciò che è già scritto.

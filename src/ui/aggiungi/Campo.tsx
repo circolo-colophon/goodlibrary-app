@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { TESTO_MASSIMO } from '../../dominio/schemi';
 import type { TipoFoto } from '../../estrazione/tipi';
 import { type Bozza, TIPI_FOTO, testiDi } from './bozza';
 import { Ritaglio } from './Ritaglio';
@@ -99,6 +100,7 @@ export function Campo({
           // Più righe, così un titolo lungo si vede tutto e si può confrontare con la foto.
           <textarea
             {...comuni}
+            maxLength={TESTO_MASSIMO}
             rows={Math.min(4, Math.max(1, Math.ceil(testo.length / 30)))}
             onChange={(e) => scrivi(e.target.value.replace(/\s*\n\s*/g, ' '))}
             onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}

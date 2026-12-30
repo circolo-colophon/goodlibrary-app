@@ -8,6 +8,7 @@ import {
   modificaLibro,
 } from '../dominio/crea';
 import { scriviJson } from '../dominio/formato';
+import { PESO_MASSIMO_COPERTINA } from '../dominio/jpeg';
 import { TIPI } from '../dominio/schemi';
 import { Archivio } from './archivio';
 import { esporta, importa } from './copia';
@@ -235,5 +236,48 @@ describe('importazione', () => {
     await expect(importa(nuovo, rotto)).rejects.toThrow('danneggiato');
     const futuro = zip({ 'schema.json': strToU8('{"versione":2}') });
     await expect(importa(nuovo, futuro)).rejects.toThrow('prima aggiorna l’app');
+  });
+});
+
+describe('uno .zip costruito apposta', () => {
+  const nomi = (quanti: number) =>
+    Array.from({ length: quanti }, (_, i) => `libri/finto-${String(i).padStart(6, 'a')}.json`);
+
+  it('non riempie la memoria: si rifiuta prima di aprirlo', async () => {
+    const vuoti = new Uint8Array(4_900_000);
+    const file = Object.fromEntries(nomi(12).map((nome) => [nome, vuoti]));
+    const bomba = zip({ 'schema.json': SCHEMA, ...file });
+    expect(bomba.size).toBeLessThan(100_000);
+    await expect(importa(vuoto(), bomba)).rejects.toThrow('riempirebbe la memoria');
+  });
+
+  it('una copia vera grande passa: le copertine pesano aperte quanto chiuse', async () => {
+    const immagine = new Uint8Array(1_900_000).fill(7);
+    immagine.set(JPEG.subarray(0, 6));
+    immagine.set([0xff, 0xd9], immagine.length - 2);
+    const copertine = Object.fromEntries(
+      Array.from({ length: 40 }, (_, i) => [
+        `copertine/libro-${String(i).padStart(6, 'a')}.jpg`,
+        [immagine, { level: 0 as const }] as [Uint8Array, { level: 0 }],
+      ]),
+    );
+    const esito = await importa(vuoto(), zip({ 'schema.json': SCHEMA, ...copertine }));
+    // Senza i loro libri non servono, ma lo .zip si è aperto e nessuna è troppo pesante.
+    expect(esito.scartati.filter(({ motivo }) => motivo.includes('pesante'))).toEqual([]);
+  });
+
+  it('salta le copertine troppo pesanti e prende il resto', async () => {
+    const archivio = vuoto();
+    const pesante = new Uint8Array(PESO_MASSIMO_COPERTINA + 1);
+    const { scartati } = await importa(
+      archivio,
+      zip({
+        'schema.json': SCHEMA,
+        [`libri/${libro.id}.json`]: strToU8(scriviJson('libri', libro)),
+        [`copertine/${libro.id}.jpg`]: pesante,
+      }),
+    );
+    expect(scartati).toMatchObject([{ motivo: 'Copertina troppo pesante.' }]);
+    expect(await archivio.leggi('libri', libro.id)).toEqual(libro);
   });
 });

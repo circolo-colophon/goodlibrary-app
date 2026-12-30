@@ -5,6 +5,7 @@ import { Visibili } from '../archivio/visibili';
 import { maiEntrato } from '../dominio/amicizie';
 import { istante } from '../dominio/date';
 import { normalizzaLogin } from '../dominio/id';
+import { copertinaRicevuta } from '../dominio/jpeg';
 import type { Utente } from '../dominio/schemi';
 import { z } from '../dominio/zod';
 import type { Allarme, Risposta } from './allarme';
@@ -136,6 +137,8 @@ export class Servizio {
   /** Istante prima del quale GitHub ha chiesto di non riprovare. */
   #attesa: number | null = null;
   #sveglia: ReturnType<typeof setTimeout> | undefined;
+  /** Copertine che non si possono accettare: riscaricarle ogni volta che si guardano non serve. */
+  readonly #rifiutate = new Set<string>();
   /** Quanti testi si stanno scrivendo ora. */
   #scritture = 0;
 
@@ -809,11 +812,12 @@ export class Servizio {
     const locale = this.#locale();
     if (presente || !locale || !this.#accesso) return presente;
     const sha = await locale.copertinaMancante(libroId);
-    if (!sha) return null;
+    if (!sha || this.#rifiutate.has(sha)) return null;
     try {
       const byte = await new GitHub(this.#accesso.token, this.#opzioni).blob(sha);
       await locale.conservaCopertina(libroId, sha, byte);
-    } catch {
+    } catch (errore) {
+      if (!(errore instanceof ErroreSync)) this.#rifiutate.add(sha);
       return null;
     }
     return this.#archivio.leggiCopertina(libroId);
@@ -824,7 +828,7 @@ export class Servizio {
     if (!this.#accesso) return null;
     try {
       const byte = await new GitHub(this.#accesso.token, this.#opzioni).blob(sha);
-      return new Blob([byte], { type: 'image/jpeg' });
+      return new Blob([copertinaRicevuta(byte)], { type: 'image/jpeg' });
     } catch {
       return null;
     }

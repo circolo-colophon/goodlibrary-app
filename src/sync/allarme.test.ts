@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { creaLettura, creaLibro, modificaLettura, modificaLibro } from '../dominio/crea';
+import { PESO_MASSIMO_COPERTINA } from '../dominio/jpeg';
 import { SOGLIA } from './allarme';
 import { Dispositivo, profiliDiPrima } from './dispositivoDiProva';
 import { GitHubFinto } from './githubFinto';
@@ -361,5 +362,38 @@ describe('modifiche non inviate', () => {
       if (finita) return;
     }
     throw new Error('non finisce mai');
+  });
+});
+
+describe('file enormi messi da chi ha la chiave', () => {
+  it('una copertina troppo pesante non sostituisce quella che c’è, e non si propone ad altri', async () => {
+    const [mia, altra] = [libri[0]?.id, libri[1]?.id];
+    const enorme = new Uint8Array(PESO_MASSIMO_COPERTINA + 1);
+    finto.scriviAMano({ [`copertine/${mia}.jpg`]: enorme });
+    await telefono.sincronizza();
+    expect(await copertine(telefono)).toBe(5);
+    expect((await telefono.locale.stato())?.scarti).toMatchObject([
+      { percorso: `copertine/${mia}.jpg`, motivo: 'Copertina troppo pesante.' },
+    ]);
+    const nuovo = new Dispositivo(finto, 'bea');
+    await nuovo.sincronizza();
+    expect(await nuovo.locale.copertinaMancante(mia ?? '')).toBeNull();
+    expect(await nuovo.locale.copertinaMancante(altra ?? '')).not.toBeNull();
+  });
+
+  it('un titolo o una recensione lunghissimi si saltano, il resto si aggiorna', async () => {
+    const lungo = 'a'.repeat(900_000);
+    const [uno, due] = libri as [(typeof libri)[0], (typeof libri)[0]];
+    const sua = letture[0] as (typeof letture)[0];
+    finto.scriviAMano({
+      [`libri/${uno.id}.json`]: JSON.stringify({ ...uno, titolo: lungo }),
+      [`letture/anna/${sua.id}.json`]: JSON.stringify({ ...sua, recensione: lungo }),
+      [`libri/${due.id}.json`]: JSON.stringify({ ...due, pagine: 12 }),
+    });
+    await telefono.sincronizza();
+    expect(await telefono.titolo(uno.id)).toBe(uno.titolo);
+    expect((await telefono.archivio.leggi('letture', sua.id))?.recensione).toBe('Bello.');
+    expect((await telefono.archivio.leggi('libri', due.id))?.pagine).toBe(12);
+    expect((await telefono.locale.stato())?.scarti).toHaveLength(2);
   });
 });

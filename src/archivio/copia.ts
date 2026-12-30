@@ -1,6 +1,6 @@
 import { strFromU8, strToU8, unzipSync, type Zippable, zipSync } from 'fflate';
 import { assicuraModificabile, scriviJson } from '../dominio/formato';
-import { senzaMetadati } from '../dominio/jpeg';
+import { copertinaRicevuta } from '../dominio/jpeg';
 import {
   analizzaPercorso,
   FILE_SCHEMA,
@@ -22,6 +22,12 @@ import { z } from '../dominio/zod';
 import type { Archivio, EsitoAggiunta, Oggetto } from './archivio';
 
 const PESO_MASSIMO_FILE = 5_000_000;
+/**
+ * Un file costruito apposta può pesare poco e, aperto, riempire la memoria. In una copia vera quasi
+ * tutto il peso sono le copertine, che non si comprimono: aperta è grande quanto chiusa, più i testi.
+ */
+const TESTI_MASSIMI = 50_000_000;
+const pesoAmmesso = (zip: number) => TESTI_MASSIMI + 2 * zip;
 const CARTELLE = /^(libri|letture|utenti|copertine)\//;
 
 const fileSchema = z.looseObject({ versione: z.number().int().min(1) });
@@ -89,7 +95,7 @@ export async function importa(archivio: Archivio, zip: Blob): Promise<EsitoImpor
       const riferimento = analizzaPercorso(percorso);
       if (!riferimento) throw new Error('Nome del file non previsto.');
       if (riferimento.tipo === 'copertine') {
-        copertine.set(riferimento.id, senzaMetadati(byte));
+        copertine.set(riferimento.id, copertinaRicevuta(byte));
       } else {
         const { tipo } = riferimento;
         const testo = new TextDecoder('utf-8', { fatal: true }).decode(byte);
@@ -111,6 +117,8 @@ function estrai(
 ): Map<string, Uint8Array> {
   let radice: string | undefined;
   const file = new Map<string, Uint8Array>();
+  let peso = 0;
+  let troppo = false;
   try {
     // Primo passaggio sui soli nomi, per trovare la cartella che contiene schema.json.
     unzipSync(byte, {
@@ -127,13 +135,23 @@ function estrai(
         if (!name.startsWith(inizio) || name.endsWith('/')) return false;
         const percorso = name.slice(inizio.length);
         if (percorso !== FILE_SCHEMA && !CARTELLE.test(percorso)) return false;
-        if (originalSize <= PESO_MASSIMO_FILE) return true;
+        if (originalSize <= PESO_MASSIMO_FILE) {
+          peso += originalSize;
+          if (peso <= pesoAmmesso(byte.length)) return true;
+          troppo = true;
+          throw new Error();
+        }
         scartati.push({ percorso, motivo: 'File troppo grande.' });
         return false;
       },
     });
     for (const [nome, dati] of Object.entries(contenuto)) file.set(nome.slice(inizio.length), dati);
   } catch {
+    if (troppo) {
+      throw new Error(
+        'Aperto, questo file riempirebbe la memoria: non è una copia fatta dall’app.',
+      );
+    }
     throw new Error('Questo file non è una copia di GoodLibrary.');
   }
   return file;

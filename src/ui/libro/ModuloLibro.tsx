@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import type { Libro } from '../../dominio/schemi';
+import { type Libro, TESTO_MASSIMO } from '../../dominio/schemi';
 import {
   CAMPI_SCHEDA,
   type CampoScheda,
@@ -82,6 +82,7 @@ export function ModuloLibro({
               // Più righe, così un titolo lungo si vede tutto.
               <textarea
                 {...comuni}
+                maxLength={TESTO_MASSIMO}
                 rows={Math.min(4, Math.max(1, Math.ceil(testo.length / 34)))}
                 onChange={(e) => scrivi(e.target.value.replace(/\s*\n\s*/g, ' '))}
                 onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}

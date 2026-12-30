@@ -21,7 +21,7 @@ import {
   solaLettura,
   stessoValore,
 } from '../dominio/formato';
-import { senzaMetadati } from '../dominio/jpeg';
+import { copertinaRicevuta } from '../dominio/jpeg';
 import { analizzaPercorso, idDi, percorsoCopertina, percorsoDi } from '../dominio/percorsi';
 import { type Dati, type Lettura, type Libro, TIPI, type Tipo } from '../dominio/schemi';
 import { shaDiGit } from '../dominio/sha';
@@ -404,14 +404,17 @@ export class Locale {
       else await this.#guardaSvuotamento(t, file);
       for (const tipo of TIPI) await this.#cancellaMancanti(t, tipo, file);
 
+      // Una copertina che non si accetta non cambia quella che c'è, e non conta come cancellata.
+      const saltate = new Set(stato.scarti.map(({ percorso }) => percorso));
       const tornate = new Set<string>();
       const presenti = new Map((await t.copertine.tutte()).map((voce) => [voce.id, voce]));
-      for (const { tipo, id, sha } of file.values()) {
-        if (tipo !== 'copertine' || presenti.has(id)) continue;
+      for (const { tipo, id, sha, percorso } of file.values()) {
+        if (tipo !== 'copertine' || presenti.has(id) || saltate.has(percorso)) continue;
         await metti(t.copertine, id, allineaCopertina(id, undefined, sha));
       }
       const mie = await this.#mieCopertine(t);
       for (const [id, voce] of presenti) {
+        if (saltate.has(percorsoCopertina(id))) continue;
         const sha = file.get(chiave('copertine', id))?.sha ?? null;
         const nuova = allineaCopertina(id, voce, sha, mie.has(id));
         if (voce.cancellato && voce.modificato && nuova && !nuova.cancellato) tornate.add(id);
@@ -902,7 +905,7 @@ export class Locale {
   }
 
   async conservaCopertina(id: string, sha: string, byte: Uint8Array): Promise<void> {
-    const dati = senzaMetadati(byte);
+    const dati = copertinaRicevuta(byte);
     await this.#deposito.transazione('scrittura', async (t) => {
       // Mentre si scaricava l'amicizia può essere finita.
       if (!(await vedeCopertina(t, id))) return;

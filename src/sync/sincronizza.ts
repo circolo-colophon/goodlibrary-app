@@ -1,4 +1,5 @@
 import { ErroreDati } from '../dominio/formato';
+import { PESO_MASSIMO_COPERTINA } from '../dominio/jpeg';
 import { FILE_SCHEMA, leggiFile } from '../dominio/percorsi';
 import { VERSIONE_SCHEMA } from '../dominio/schemi';
 import { shaDiGit } from '../dominio/sha';
@@ -97,6 +98,7 @@ async function ricevi(lavoro: Lavoro, testa: string): Promise<StatoSync> {
   const schema = albero.find(({ path }) => path === FILE_SCHEMA);
   // Quasi sempre è il file che scriviamo noi: riconoscerlo evita di scaricarlo ogni volta.
   if (schema && schema.sha !== shaDiGit(CONTENUTO_SCHEMA)) {
+    if ((schema.size ?? 0) > PESO_MASSIMO_JSON) throw new ErroreSync('risposta');
     await controllaVersione(github, schema.sha);
   }
 
@@ -111,12 +113,18 @@ async function ricevi(lavoro: Lavoro, testa: string): Promise<StatoSync> {
   // Una versione precedente dell'app può averlo letto senza capire chi amministra: lo si rilegge.
   if (suo && noto?.sha === suo.sha && noto.dati.gestisce) circolo = noto;
   else if (suo) {
-    const testo = new TextDecoder().decode(await github.blob(suo.sha));
+    const byte = (suo.size ?? 0) <= PESO_MASSIMO_JSON ? await github.blob(suo.sha) : null;
     try {
-      circolo = { sha: suo.sha, dati: leggiCircolo(testo) };
+      if (!byte) throw new Error('File troppo grande.');
+      circolo = { sha: suo.sha, dati: leggiCircolo(new TextDecoder().decode(byte)) };
     } catch {
       // Riguarda la chiave comune, non i libri: quelli si sincronizzano lo stesso.
       scarti.push({ percorso: FILE_CIRCOLO, motivo: 'Questa versione dell’app non sa leggerlo.' });
+    }
+  }
+  for (const { tipo, percorso, peso } of file.values()) {
+    if (tipo === 'copertine' && peso > PESO_MASSIMO_COPERTINA) {
+      scarti.push({ percorso, motivo: 'Copertina troppo pesante.' });
     }
   }
   const daScaricare = await locale.daScaricare(file);

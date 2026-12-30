@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { senzaMetadati } from './jpeg';
+import { copertinaRicevuta, PESO_MASSIMO_COPERTINA, senzaMetadati } from './jpeg';
 
 const testo = (t: string) => [...t].map((c) => c.charCodeAt(0));
 const segmento = (marcatore: number, dati: number[]) => [
@@ -40,5 +40,25 @@ describe('senzaMetadati', () => {
     const tagliato = new Uint8Array([...INIZIO, ...EXIF.slice(0, 9)]);
     expect(() => senzaMetadati(tagliato)).toThrow('incompleto');
     expect(() => senzaMetadati(new Uint8Array([...INIZIO, 1, 2]))).toThrow('danneggiato');
+  });
+});
+
+describe('copertine che arrivano da fuori', () => {
+  /** Un JPEG che dichiara queste misure. */
+  const con = (alto: number, largo: number, marcatore = 0xc0) =>
+    new Uint8Array([
+      ...[0xff, 0xd8, 0xff, marcatore, 0, 8, 8, alto >> 8, alto & 255, largo >> 8, largo & 255, 0],
+      ...[0xff, 0xda, 0, 2, 1, 0xff, 0xd9],
+    ]);
+
+  it('accetta quelle dell’app e rifiuta le immagini enormi', () => {
+    expect(copertinaRicevuta(con(1200, 800))).toEqual(con(1200, 800));
+    for (const marcatore of [0xc0, 0xc2]) {
+      expect(() => copertinaRicevuta(con(65_500, 65_500, marcatore))).toThrow('troppo grande');
+      expect(() => copertinaRicevuta(con(10, 65_500, marcatore))).toThrow('troppo grande');
+    }
+    // Le foto fatte qui non hanno questo limite.
+    expect(senzaMetadati(con(5000, 3000))).toEqual(con(5000, 3000));
+    expect(() => copertinaRicevuta(new Uint8Array(PESO_MASSIMO_COPERTINA + 1))).toThrow('pesante');
   });
 });
