@@ -18,6 +18,11 @@ export function lettoDa(pagine: Pagine, estrazione: Estrazione, scelte: Scelte):
     const righe = fonte && pagine[fonte.foto];
     return Boolean(righe && fonte.righe.every((i) => (righe[i]?.confidenza ?? 0) >= NITIDA));
   };
+  // Un dato incerto non basta a dire che è un'altra edizione.
+  const certo = (campo: string) => {
+    const vista = viste.find((v) => v.campo === campo);
+    return vista?.stato === 'da-controllare' ? null : vista?.testo.trim() || null;
+  };
   // Un titolo scritto a mano vale più di ciò che si legge in copertina.
   const righe = scelte.titolo ? [] : [...(pagine.copertina ?? []), ...(pagine.frontespizio ?? [])];
   return {
@@ -26,6 +31,12 @@ export function lettoDa(pagine: Pagine, estrazione: Estrazione, scelte: Scelte):
     autori: separa(testo('autori')),
     righe: righe.map((riga) => riga.testo),
     sicuro: nitido('titolo') && nitido('autori'),
+    edizione: {
+      editore: certo('editore'),
+      collana: certo('collana'),
+      annoEdizione: Number(certo('annoEdizione')) || null,
+      isbn: certo('isbn'),
+    },
   };
 }
 

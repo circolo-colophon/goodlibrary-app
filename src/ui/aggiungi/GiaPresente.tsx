@@ -30,10 +30,13 @@ export function GiaPresente({
   const trovato = trovati.find((t) => t.libro.id === scelto) ?? trovati[0];
   const { bozza, immagini } = sessione.leggiStato();
   const chi = trovato && [trovato.libro, ...trovato.altri].map((l) => nomeDi(l.creatoDa));
+  const altra = trovato?.classe === 'altra-edizione';
   const titolo =
     trovato &&
     (trovato.mio
-      ? 'Sembra che tu ce l’abbia già'
+      ? altra
+        ? 'Hai un’altra edizione'
+        : 'Sembra che tu ce l’abbia già'
       : `Ce l’${chi && chi.length > 1 ? 'hanno' : 'ha'} ${inElenco(chi ?? [])}`);
   const apriScheda = async (libro: Libro, butta: boolean) => {
     if (butta) await sessione.ricomincia();
@@ -68,7 +71,10 @@ export function GiaPresente({
             </figure>
             <DatiEdizione libro={trovato.libro} />
           </div>
-          {trovato.altraGrafica && (
+          {altra && (
+            <p className="nota">Editore, collana o anno non sono quelli che ho letto finora.</p>
+          )}
+          {trovato.altraGrafica && !altra && (
             <p className="nota">Le due copertine sono diverse: forse è un’altra edizione.</p>
           )}
           {apre ? (
@@ -92,21 +98,28 @@ export function GiaPresente({
             </div>
           ) : (
             <>
-              {!trovato.mio && <p>È la stessa edizione?</p>}
+              {!trovato.mio && <p>{altra ? 'È un’altra edizione?' : 'È la stessa edizione?'}</p>}
               <div className="azioni">
                 <button
                   type="button"
+                  className={altra ? 'secondario' : undefined}
                   onClick={() =>
                     trovato.mio
                       ? setApre(true)
                       : sessione.imposta({ passo: 'copia', libroId: trovato.libro.id })
                   }
                 >
-                  {trovato.mio ? 'Sì, apri la mia scheda' : 'Sì, è questa'}
+                  {trovato.mio
+                    ? altra
+                      ? 'È la stessa, apri la mia scheda'
+                      : 'Sì, apri la mia scheda'
+                    : altra
+                      ? 'No, è proprio questa'
+                      : 'Sì, è questa'}
                 </button>
                 <button
                   type="button"
-                  className="secondario"
+                  className={altra ? undefined : 'secondario'}
                   onClick={() => sessione.altraEdizione(trovato.libro)}
                 >
                   È un’altra edizione

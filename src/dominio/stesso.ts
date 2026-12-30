@@ -1,5 +1,6 @@
-import { perConfronto } from './normalizza';
 import type { Libro } from './schemi';
+
+// Di chi è un libro, e da quale viene. Se due libri si somigliano lo dice `confronta.ts`.
 
 /**
  * Se il libro è di `io`. Chi non si è ancora collegato non ha un nome da scriverci: quei libri
@@ -11,27 +12,17 @@ export const eMio = ({ creatoDa }: Pick<Libro, 'creatoDa'>, io: string | null): 
 /** Il primo libro da cui derivano tutte le copie, anche quelle di una copia. */
 export const origineDi = ({ id, copiaDi }: Pick<Libro, 'id' | 'copiaDi'>): string => copiaDi ?? id;
 
-/**
- * Due libri di persone diverse sono lo stesso se hanno almeno una chiave uguale: la stessa origine,
- * oppure lo stesso titolo e un autore in comune. Il confronto completo arriva con il piano 7.
- */
-export function chiaviDi(libro: Libro): string[] {
-  const titolo = perConfronto(libro.titolo);
-  const autori = libro.autori.map(perConfronto).filter(Boolean);
-  const nomi = titolo ? (autori.length ? autori : ['']).map((autore) => `${titolo}|${autore}`) : [];
-  return [`=${origineDi(libro)}`, ...nomi];
-}
+/** La propria origine e quelle dei doppioni che si sono uniti a questo libro. */
+export const originiDi = (libro: Pick<Libro, 'id' | 'copiaDi' | 'uniti'>): string[] => [
+  origineDi(libro),
+  ...libro.uniti,
+];
 
-/** Cerca lo stesso libro tra molti senza confrontare ogni coppia. */
-export function trovaStesso(tra: Libro[]): (libro: Libro) => Libro[] {
-  const perChiave = new Map<string, Libro[]>();
-  for (const libro of tra) {
-    for (const chiave of chiaviDi(libro)) {
-      const altri = perChiave.get(chiave);
-      if (altri) altri.push(libro);
-      else perChiave.set(chiave, [libro]);
-    }
-  }
-  // Prima chi ha la stessa origine: è una certezza, il titolo un indizio.
-  return (libro) => [...new Set(chiaviDi(libro).flatMap((c) => perChiave.get(c) ?? []))];
+/** Uno è la copia dell'altro, o vengono dallo stesso: è una certezza, il titolo è un indizio. */
+export function stessaOrigine(
+  a: Pick<Libro, 'id' | 'copiaDi' | 'uniti'>,
+  b: Pick<Libro, 'id' | 'copiaDi' | 'uniti'>,
+): boolean {
+  const sue = originiDi(b);
+  return originiDi(a).some((origine) => sue.includes(origine));
 }

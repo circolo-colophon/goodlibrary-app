@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import type { Unione } from '../archivio/archivio';
+import { confronta } from '../dominio/confronta';
 import { creaLettura, creaLibro, modificaLettura, modificaLibro } from '../dominio/crea';
 import type { Libro } from '../dominio/schemi';
-import { trovaStesso } from '../dominio/stesso';
+import type { ScelteUnione } from '../dominio/unisci';
+import { daDecidere } from '../dominio/unisci';
 import { Dispositivo, profiliDiPrima } from './dispositivoDiProva';
 import { GitHubFinto } from './githubFinto';
 
@@ -44,6 +47,10 @@ async function prova(seme: number) {
   const creati = { libri: new Set<string>(), letture: new Set<string>() };
   let conflitti = 0;
   let copie = 0;
+  let unioni = 0;
+  const unite = new Map<Dispositivo, Unione>();
+  /** In quali libri è stato unito ognuno. */
+  const confluiti = new Map<string, string[]>();
   let amicizie = 0;
 
   async function agisci(d: Dispositivo) {
@@ -69,7 +76,31 @@ async function prova(seme: number) {
     );
     const dado = intero(100);
     const suo = scegli(libri.filter(({ creatoDa }) => creatoDa !== login));
-    if (dado >= 90 && suo && !trovaStesso(mieiLibri)(suo).length) {
+    const gia = suo && mieiLibri.some((m) => confronta(m, suo).classe === 'stessa-edizione');
+    const altro = scegli(mieiLibri);
+    if (caso() < 0.06 && libro && altro && libro !== altro) {
+      // Anche in versi opposti sui due dispositivi, e libri che non c'entrano nulla.
+      const lato = () => (caso() < 0.5 ? 'tieni' : 'togli');
+      const { diversi } = daDecidere(libro, altro);
+      const scelte: ScelteUnione = Object.fromEntries(diversi.map((campo) => [campo, lato()]));
+      scelte.copertina = lato();
+      try {
+        const unione = await archivio.unisci({ tieni: libro, togli: altro }, scelte, adesso());
+        confluiti.set(altro.id, [...(confluiti.get(altro.id) ?? []), libro.id]);
+        unite.set(d, unione);
+        unioni++;
+      } catch (errore) {
+        // La copertina scelta non è ancora stata scaricata.
+        expect(String(errore)).toContain('Riprova quando c’è rete');
+      }
+    } else if (caso() < 0.04 && unite.has(d)) {
+      try {
+        await archivio.annullaUnione(unite.get(d) as Unione, adesso());
+      } catch (errore) {
+        expect(String(errore)).toContain('intanto è stato cancellato');
+      }
+      unite.delete(d);
+    } else if (dado >= 90 && suo && !gia) {
       const copia = await archivio.copiaLibro(suo.id, { stato: 'da-leggere' }, adesso());
       creati.libri.add(copia.libro.id);
       creati.letture.add(copia.lettura.id);
@@ -219,9 +250,14 @@ async function prova(seme: number) {
     for (const altro of suoi) expect(amici.get(altro)).toContain(login);
   }
   // Nulla sparisce se nessuno l'ha cancellato, e ogni lettura ha ancora il suo libro.
-  for (const id of creati.libri) {
-    if (!mai.libriCancellati.has(id)) expect(remoti).toHaveProperty([`libri/${id}.json`]);
-  }
+  // Un doppione può mancare solo se c'è ancora il libro in cui è confluito, o se si è cancellato quello.
+  const spiegato = (id: string, visti: string[] = []): boolean =>
+    `libri/${id}.json` in remoti ||
+    mai.libriCancellati.has(id) ||
+    (confluiti.get(id) ?? []).some(
+      (altro) => !visti.includes(altro) && spiegato(altro, [...visti, id]),
+    );
+  for (const id of creati.libri) expect(spiegato(id), id).toBe(true);
   const letture = (await (dispositivi[0] as Dispositivo).archivio.elenca('letture')).dati;
   const presenti = new Set(letture.map(({ id }) => id));
   for (const id of creati.letture) {
@@ -245,25 +281,27 @@ async function prova(seme: number) {
     if (id) expect(diChi.get(id)).toBe(autore);
   }
   for (const { libroId, utente } of letture) expect(diChi.get(libroId)).toBe(utente);
-  return { conflitti, copie, amicizie };
+  return { conflitti, copie, amicizie, unioni };
 }
 
 const jpeg = (n: number) =>
   new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 2, n, 0xff, 0xd9])]);
 
 describe('sequenze casuali su quattro dispositivi', () => {
-  const fatti = { conflitti: 0, copie: 0, amicizie: 0 };
+  const fatti = { conflitti: 0, copie: 0, amicizie: 0, unioni: 0 };
   for (let seme = DAL; seme < DAL + SEMI; seme++) {
     it(`convergono allo stesso stato (seme ${seme})`, async () => {
-      const { conflitti, copie, amicizie } = await prova(seme);
+      const { conflitti, copie, amicizie, unioni } = await prova(seme);
       fatti.conflitti += conflitti;
       fatti.copie += copie;
       fatti.amicizie += amicizie;
+      fatti.unioni += unioni;
     });
   }
-  it('conflitti, copie e amicizie sono capitati davvero', () => {
+  it('conflitti, copie, amicizie e unioni sono capitati davvero', () => {
     expect(fatti.conflitti).toBeGreaterThan(SEMI / 3);
     expect(fatti.copie).toBeGreaterThan(SEMI / 3);
+    expect(fatti.unioni).toBeGreaterThan(SEMI / 3);
     expect(fatti.amicizie).toBeGreaterThan(SEMI / 15);
   });
 });

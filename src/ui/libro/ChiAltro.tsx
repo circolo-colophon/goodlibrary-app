@@ -7,6 +7,8 @@ import { Etichette, riassunto } from './riassunto';
 export interface DiAmico {
   libro: Libro;
   nome: string;
+  /** Se è la mia stessa edizione. */
+  edizione: string;
   letture: Lettura[];
 }
 
@@ -16,11 +18,12 @@ export function ChiAltro({ amici }: { amici: DiAmico[] }) {
   return (
     <section aria-labelledby="chi-altro" className="letture-amici">
       <h2 id="chi-altro">Chi altro ce l’ha</h2>
-      {amici.map(({ libro, nome, letture }) => (
+      {amici.map(({ libro, nome, edizione, letture }) => (
         <section key={libro.id} aria-label={nome}>
           <h3>
             <a href={indirizzoLibro(libro.id)}>{nome}</a>
           </h3>
+          <p className="nota">{edizione}</p>
           <LettureDi nome={nome} letture={letture} />
         </section>
       ))}

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import type { Uguale } from '../../dominio/confronta';
 import { oggi } from '../../dominio/date';
 import type { Libro, Stato } from '../../dominio/schemi';
 import { archivio } from '../dati';
@@ -17,12 +18,13 @@ export function AnchIo({
   mio,
 }: {
   libro: Libro;
-  /** Lo stesso libro nella mia libreria; `null` se non ce l'ho. */
-  mio: Libro | null;
+  /** Lo stesso libro nella mia libreria, o un'altra edizione; `null` se non ce l'ho. */
+  mio: Uguale | null;
 }) {
   const [aperto, setAperto] = useState(false);
   const [aggiunta, setAggiunta] = useState<{ id: string; stato: Stato } | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
+  const altra = mio?.classe === 'altra-edizione';
   const occupato = useRef(false);
   const zona = useRef<HTMLDivElement>(null);
 
@@ -68,12 +70,14 @@ export function AnchIo({
         ) : (
           mio && (
             <p>
-              <a href={indirizzoLibro(mio.id)}>Ce l’hai già</a>
+              <a href={indirizzoLibro(mio.libro.id)}>
+                {altra ? 'Hai un’altra edizione' : 'Ce l’hai già'}
+              </a>
             </p>
           )
         )}
       </div>
-      {!aggiunta && !mio && (
+      {!aggiunta && (!mio || altra) && (
         <>
           <button
             type="button"

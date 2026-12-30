@@ -29,6 +29,11 @@ const momento = z.iso.datetime().nullable().default(null);
 const versione = z.number().int().min(1);
 const idLibro = z.string().regex(ID_LIBRO, 'id del libro non valido');
 const login = z.string().regex(LOGIN, 'login non valido');
+/** Ordinato, così lo stesso insieme dà sempre gli stessi byte. */
+const insiemeDiLibri = z
+  .array(idLibro)
+  .default([])
+  .transform((id) => [...new Set(id)].sort());
 
 // L'ordine dei campi qui sotto è anche l'ordine in cui vengono scritti nei file JSON.
 // `looseObject` conserva i campi sconosciuti, scritti da versioni più recenti dell'app.
@@ -71,6 +76,13 @@ const libro = z.looseObject({
     .default(null),
   /** Id del primo libro da cui deriva questa copia. Può non esistere più: la copia vive da sola. */
   copiaDi: idLibro.nullable().default(null),
+  /**
+   * Id dei doppioni uniti a questo libro, e delle loro origini: così una copia fatta da un amico si
+   * riconosce ancora, e una lettura aggiunta altrove a un doppione trova il libro rimasto.
+   */
+  uniti: insiemeDiLibri,
+  /** Id di libri che gli somigliano ma che chi li ha dice essere un'altra cosa. */
+  distintoDa: insiemeDiLibri,
   copertina: z.boolean().default(false),
   /** Chi ha messo l'immagine. Nei libri di quando la libreria era di tutti può essere un altro. */
   copertinaDa: login.nullable().default(null),
@@ -132,12 +144,9 @@ const utente = z.looseObject({
   nome: z.string().transform(pulisci).pipe(z.string().min(1, 'il nome è obbligatorio')),
   /**
    * Id dei propri libri che si hanno anche di carta. L'app non lo mostra e non lo compila più: si
-   * conserva ciò che è già scritto. È un insieme: ordinato, così lo stesso contenuto dà gli stessi byte.
+   * conserva ciò che è già scritto.
    */
-  copie: z
-    .array(idLibro)
-    .default([])
-    .transform((id) => [...new Set(id)].sort()),
+  copie: insiemeDiLibri,
   /**
    * Dispositivi entrati con un invito, ognuno con l'impronta della chiave che usa: così chi
    * amministra sa chi non è ancora passato a quella nuova.

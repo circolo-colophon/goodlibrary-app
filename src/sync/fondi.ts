@@ -24,7 +24,7 @@ export interface Fusione<D> {
 
 /** Insiemi compilati a mano: due aggiunte da dispositivi diversi non sono un conflitto. */
 const INSIEMI: Record<Tipo, string[]> = {
-  libri: ['generi'],
+  libri: ['generi', 'uniti', 'distintoDa'],
   letture: ['etichette'],
   utenti: ['copie', 'dispositivi'],
 };
@@ -39,7 +39,12 @@ const AUTOMATICI = [
   'recensitoIl',
 ];
 /** Non si chiedono: vale la modifica più recente. */
-const PIU_RECENTI = ['copertinaDa', 'copertinaDritta', 'daCompletare'];
+const PIU_RECENTI: Record<Tipo, string[]> = {
+  libri: ['copertinaDa', 'copertinaDritta', 'daCompletare'],
+  // Cambia solo unendo due doppioni: dopo, uno vale l'altro.
+  letture: ['libroId'],
+  utenti: [],
+};
 
 export function fondi<T extends Tipo>(
   tipo: T,
@@ -60,7 +65,7 @@ export function fondi<T extends Tipo>(
     else if (stessoValore(l[campo], r[campo]) || invariato(b[campo], r[campo])) metti(campo, l);
     else if (invariato(b[campo], l[campo])) metti(campo, r);
     // Della copertina si chiede solo quale delle due immagini tenere.
-    else if (tipo === 'libri' && PIU_RECENTI.includes(campo)) metti(campo, piuRecente(l, r));
+    else if (PIU_RECENTI[tipo].includes(campo)) metti(campo, piuRecente(l, r));
     else conflitti.push({ campo, locale: l[campo], remoto: r[campo] });
   }
   fondiAutomatici(dati, l, r);

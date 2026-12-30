@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { type Amico, type Attivita, amiciDi, attivita } from '../../dominio/amici';
 import type { Relazione } from '../../dominio/amicizie';
+import { cercaUguali, type Uguale } from '../../dominio/confronta';
 import { dataInParole } from '../../dominio/date';
 import { primeParole } from '../../dominio/diario';
 import type { Libro } from '../../dominio/schemi';
-import { eMio, trovaStesso } from '../../dominio/stesso';
+import { eMio } from '../../dominio/stesso';
 import { AnchIo } from '../amici/AnchIo';
 import { ChiGestisce } from '../amici/ChiGestisce';
 import { type Decidi, Legame, useDecidi } from '../amici/Legame';
@@ -48,7 +49,7 @@ export function Amici() {
       ricevute: altri.filter(({ relazione }) => relazione === 'ricevuta'),
       altri: altri.filter(({ relazione }) => relazione !== 'ricevuta'),
       notizie: attivita(libri, letture, login),
-      miei: trovaStesso(libri.filter((libro) => eMio(libro, login))),
+      miei: cercaUguali(libri.filter((libro) => eMio(libro, login))),
     };
   }, [dati, login, circolo]);
   if (!pronti || fase === 'avvio') return null;
@@ -149,9 +150,11 @@ export function DaCollegare() {
   );
 }
 
-export const quantiInComune = ({ libri, inComune }: Amico): string =>
+export const quantiInComune = ({ libri, inComune, altreEdizioni }: Amico): string =>
   libri.length
-    ? `${quantiLibri(libri.length)}, ${inComune} in comune con te`
+    ? `${quantiLibri(libri.length)}, ${inComune} in comune con te${
+        altreEdizioni ? ` (${altreEdizioni} in un’altra edizione)` : ''
+      }`
     : 'Ancora nessun libro';
 
 /** Il primo iscritto trova la spiegazione di che cosa ci sarà, e come arrivarci. */
@@ -177,7 +180,7 @@ function Notizie({
   notizie: Attivita[];
   amici: Amico[];
   /** Dove trovo lo stesso libro nella mia libreria. */
-  miei: (libro: Libro) => Libro[];
+  miei: (libro: Libro) => Uguale[];
 }) {
   const [quante, setQuante] = useState(PER_VOLTA);
   const nomi = new Map(amici.map((amico) => [amico.login, amico.nome]));

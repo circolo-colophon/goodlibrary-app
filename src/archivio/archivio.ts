@@ -1,12 +1,14 @@
 import { amicoDi, decidi, maiEntrato } from '../dominio/amicizie';
-import { copiaLibro, creaLettura } from '../dominio/crea';
+import { confronta } from '../dominio/confronta';
+import { copiaLibro, creaLettura, spostaLettura } from '../dominio/crea';
 import { istante } from '../dominio/date';
-import { assicuraModificabile, leggi, scriviJson } from '../dominio/formato';
+import { assicuraModificabile, leggi, scriviJson, stessoValore } from '../dominio/formato';
 import { senzaMetadati } from '../dominio/jpeg';
 import { idDi, percorsoCopertina, percorsoDi } from '../dominio/percorsi';
 import type { Dati, Lettura, Libro, Stato, Tipo, Utente } from '../dominio/schemi';
 import { shaDiGit } from '../dominio/sha';
-import { eMio, origineDi, trovaStesso } from '../dominio/stesso';
+import { eMio, stessaOrigine } from '../dominio/stesso';
+import { latoCopertina, type ScelteUnione, separa, unisciLibri } from '../dominio/unisci';
 import type { z } from '../dominio/zod';
 import { copiaCopertina, ripristinaCopertina } from './copertine';
 import {
@@ -24,6 +26,9 @@ import { attivi, dimenticaCopertine, vede } from './visibili';
 const DI_ALTRI = 'Questo è di un’altra persona: puoi solo guardarlo.';
 const CANCELLATO = 'Nel frattempo questo libro è stato cancellato.';
 const GIA_MIO = 'Questo libro è già tra i tuoi.';
+const CAMBIATI = 'Intanto uno dei due libri è cambiato: ricontrolla i dati.';
+const SENZA_IMMAGINE =
+  'Le copertine non sono ancora su questo dispositivo. Riprova quando c’è rete.';
 
 /** Ognuno modifica solo la propria libreria. */
 export class ErroreNonTuo extends Error {
@@ -45,6 +50,20 @@ export interface Cancellazione {
   letture: Dati['letture'][];
   /** Era segnato tra quelli che si hanno di carta. */
   copia: boolean;
+}
+
+/** Ciò che serve per annullare l'unione di due doppioni. */
+export interface Unione {
+  /** Il libro rimasto, prima e dopo. */
+  prima: Libro;
+  dopo: Libro;
+  tolto: Libro;
+  /** Le letture passate dall'uno all'altro. */
+  letture: string[];
+  /** Quale dei due era segnato tra quelli che si hanno di carta. */
+  copie: string[];
+  /** La copertina di prima e quella nuova, se è cambiata; `prima` è `null` se non c'era. */
+  copertina: { prima: Uint8Array<ArrayBuffer> | null; dopo: Uint8Array<ArrayBuffer> } | null;
 }
 
 /** Un libro appena confermato, con ciò che lo accompagna. */
@@ -159,7 +178,10 @@ export class Archivio {
   ): Promise<{ libro: Libro; lettura: Lettura }> {
     return this.#deposito.transazione('scrittura', async (t) => {
       const { originale, io, miei } = await daCopiare(t, id);
-      if (trovaStesso(miei)(originale).length) throw new Error(GIA_MIO);
+      // Un'altra edizione è un altro libro sullo scaffale: si può avere anche quella.
+      if (miei.some((mio) => confronta(mio, originale).classe === 'stessa-edizione')) {
+        throw new Error(GIA_MIO);
+      }
       const libro = await scriviCopia(t, originale, io, quando, null);
       const lettura = creaLettura({ libroId: libro.id, utente: io, stato, inizio }, quando);
       await scriviVoce(t, 'letture', lettura);
@@ -244,6 +266,100 @@ export class Archivio {
         }
       }
       if (copia) await cambiaCopie(t, io, (copie) => [...copie, libro.id]);
+    });
+  }
+
+  /**
+   * Unisce due doppioni miei: `togli` sparisce, e le sue letture passano a `tieni`. `tieni` e `togli`
+   * sono i libri che si avevano davanti scegliendo: se intanto sono cambiati non si fa nulla.
+   */
+  async unisci(
+    { tieni, togli }: { tieni: Libro; togli: Libro },
+    scelte: ScelteUnione,
+    quando = new Date(),
+  ): Promise<Unione> {
+    return this.#deposito.transazione('scrittura', async (t) => {
+      const io = await chiUsa(t);
+      if (tieni.id === togli.id) throw new Error('È lo stesso libro.');
+      for (const visto of [tieni, togli]) {
+        await mioLibro(t, visto.id, io);
+        const riga = await t.libri.leggi(visto.id);
+        if (!riga || !stessoValore(leggi('libri', riga.dati), visto)) throw new Error(CAMBIATI);
+      }
+      const dopo = daScrivere('libri', unisciLibri(tieni, togli, scelte, io, quando));
+      let copertina: Unione['copertina'] = null;
+      if (latoCopertina(tieni, togli, scelte) === 'togli') {
+        const nuova = (await t.copertine.leggi(togli.id))?.dati;
+        const prima = tieni.copertina ? (await t.copertine.leggi(tieni.id))?.dati : null;
+        // Senza quella di prima non si potrebbe annullare.
+        if (!nuova || prima === undefined || (tieni.copertina && !prima)) {
+          throw new Error(SENZA_IMMAGINE);
+        }
+        copertina = { prima, dopo: nuova };
+        await scriviCopertina(t, tieni.id, nuova);
+      }
+      await scriviVoce(t, 'libri', dopo);
+      const letture: string[] = [];
+      for (const { cancellato, dati } of await t.letture.tutte()) {
+        if (cancellato || dati.libroId !== togli.id || dati.utente !== io) continue;
+        const sua = spostaLettura(leggi('letture', dati), tieni.id, quando);
+        await scriviVoce(t, 'letture', sua);
+        letture.push(sua.id);
+      }
+      const copie: string[] = [];
+      await cambiaCopie(t, io, (attuali) => {
+        copie.push(...attuali.filter((id) => id === tieni.id || id === togli.id));
+        if (!copie.includes(togli.id)) return attuali;
+        return [...attuali.filter((id) => id !== togli.id), tieni.id];
+      });
+      await segnaCancellata(t.copertine, togli.id);
+      await segnaCancellata(t.libri, togli.id);
+      return { prima: tieni, dopo, tolto: togli, letture, copie, copertina };
+    });
+  }
+
+  /** Rimette i due libri com'erano, anche se l'unione è già su GitHub. Ciò che si è cambiato dopo resta. */
+  async annullaUnione(
+    { prima, dopo, tolto, letture, copie, copertina }: Unione,
+    quando = new Date(),
+  ): Promise<void> {
+    await this.#deposito.transazione('scrittura', async (t) => {
+      const io = await chiUsa(t);
+      if (!eMio(prima, io)) throw new ErroreNonTuo();
+      const riga = await t.libri.leggi(prima.id);
+      if (!riga || riga.cancellato) {
+        throw new Error('Il libro rimasto intanto è stato cancellato o unito a un altro.');
+      }
+      const altra = await t.libri.leggi(tolto.id);
+      if (!altra || altra.cancellato) await scriviVoce(t, 'libri', daScrivere('libri', tolto));
+      await ripristinaCopertina(t, tolto.id);
+
+      const immagine = copertina && (await t.copertine.leggi(prima.id));
+      const ancoraQuella = Boolean(
+        copertina &&
+          immagine?.dati &&
+          !immagine.cancellato &&
+          stessiByte(immagine.dati, copertina.dopo),
+      );
+      const attuale = leggi('libri', riga.dati);
+      const separato = separa(attuale, prima, dopo, ancoraQuella, io, quando);
+      await scriviVoce(t, 'libri', daScrivere('libri', separato));
+      if (copertina && ancoraQuella) {
+        if (copertina.prima) await scriviCopertina(t, prima.id, copertina.prima);
+        else await segnaCancellata(t.copertine, prima.id);
+      }
+      for (const id of letture) {
+        const sua = await t.letture.leggi(id);
+        if (!sua || sua.cancellato || sua.dati.libroId !== prima.id) continue;
+        const tornata = spostaLettura(leggi('letture', sua.dati), tolto.id, quando);
+        await scriviVoce(t, 'letture', tornata);
+      }
+      if (copie.includes(tolto.id)) {
+        await cambiaCopie(t, io, (ora) => [
+          ...ora.filter((id) => id !== prima.id || copie.includes(id)),
+          tolto.id,
+        ]);
+      }
     });
   }
 
@@ -436,7 +552,7 @@ export class Archivio {
     };
     return this.#deposito.transazione('scrittura', async (t) => {
       const { originale, io, miei } = await daCopiare(t, id);
-      if (miei.some((libro) => origineDi(libro) === origineDi(originale))) {
+      if (miei.some((mio) => stessaOrigine(mio, originale))) {
         throw new Error(GIA_MIO);
       }
       const libro = await scriviCopia(t, originale, io, quando, mia || null);

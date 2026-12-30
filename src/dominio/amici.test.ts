@@ -48,6 +48,21 @@ describe('amiciDi', () => {
     expect(daBea.find((a) => a.login === 'anna')?.libri).toEqual([mio, copia, rinominata]);
   });
 
+  it('dei libri in comune dice quanti sono in un’altra edizione', () => {
+    const di = (login: string, titolo: string, editore: string | null) =>
+      creaLibro({ titolo, autori: ['Ada Moro'], editore }, login);
+    const libri = [
+      di('anna', 'Il vento', 'Molo'),
+      di('anna', 'La neve', 'Molo'),
+      di('anna', 'La neve', 'Carta Bianca'),
+      di('bea', 'Il vento', 'Carta Bianca'),
+      di('bea', 'La neve', 'Carta Bianca'),
+      di('bea', 'Il sale', null),
+    ];
+    const [bea] = amiciDi(libri, [], [creaUtente('bea')], 'anna');
+    expect(bea).toMatchObject({ inComune: 2, altreEdizioni: 1 });
+  });
+
   it('chi non ha ancora libri c’è lo stesso, io no', () => {
     const utenti = [creaUtente('anna'), creaUtente('bea')];
     expect(amiciDi([mio], [], utenti, 'anna')).toMatchObject([{ login: 'bea', libri: [] }]);

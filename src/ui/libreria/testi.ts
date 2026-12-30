@@ -1,3 +1,4 @@
+import { CERTEZZA_SUFFICIENTE, type Confronto } from '../../dominio/confronta';
 import type { Filtro, Ordine } from '../../dominio/libreria';
 import type { Libro, Stato } from '../../dominio/schemi';
 
@@ -33,3 +34,14 @@ export const votoInTesto = (voto: number) => `${String(voto).replace('.', ',')} 
 export const autoriDi = (libro: Libro): string => libro.autori.join(', ');
 export const edizioneDi = (libro: Libro): string =>
   [libro.editore, libro.annoEdizione].filter(Boolean).join(', ');
+/** Tutto ciò che distingue un'edizione da un'altra. */
+export const dettaglioEdizione = (libro: Libro): string =>
+  [libro.editore, libro.collana, libro.annoEdizione].filter(Boolean).join(', ');
+
+/** Se il libro di un altro è la stessa edizione del mio. */
+export function edizioneAConfronto({ classe, certezza, libro }: Confronto & { libro: Libro }) {
+  if (classe === 'altra-edizione') {
+    return ['Un’altra edizione', dettaglioEdizione(libro)].filter(Boolean).join(': ');
+  }
+  return certezza < CERTEZZA_SUFFICIENTE ? 'Forse la stessa edizione' : 'La stessa edizione';
+}

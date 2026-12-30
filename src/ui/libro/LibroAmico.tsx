@@ -1,3 +1,4 @@
+import type { Uguale } from '../../dominio/confronta';
 import type { Lettura, Libro } from '../../dominio/schemi';
 import { AnchIo } from '../amici/AnchIo';
 import { Copertina } from '../libreria/Copertina';
@@ -26,8 +27,8 @@ export function LibroAmico({
   /** Le sue, dalla più recente. */
   letture: Lettura[];
   io: string | null;
-  /** Lo stesso libro nella mia libreria, se c'è. */
-  mio: Libro | null;
+  /** Lo stesso libro nella mia libreria, o un'altra edizione. */
+  mio: Uguale | null;
 }) {
   return (
     <div className="pagina">

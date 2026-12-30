@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Cancellazione } from '../../archivio/archivio';
+import { cercaUguali, possibiliDoppioni } from '../../dominio/confronta';
 import { modificaLibro } from '../../dominio/crea';
 import { dallaPiuRecente } from '../../dominio/libreria';
 import type { Lettura } from '../../dominio/schemi';
-import { eMio, trovaStesso } from '../../dominio/stesso';
+import { eMio } from '../../dominio/stesso';
 import type { Valori } from '../aggiungi/scheda';
 import { archivio, fonte, useSync, visibili } from '../dati';
 import { Copertina } from '../libreria/Copertina';
-import { autoriDi } from '../libreria/testi';
+import { autoriDi, edizioneAConfronto } from '../libreria/testi';
+import { AltreEdizioni } from '../libro/AltreEdizioni';
 import { CambiaCopertina, type CopertinaCambiata } from '../libro/CambiaCopertina';
 import { CancellaLibro } from '../libro/CancellaLibro';
 import { ChiAltro } from '../libro/ChiAltro';
@@ -35,11 +37,11 @@ export function PaginaLibro({ id }: { id: string }) {
   const [errore, setErrore] = useState<string | null>(null);
   const datiLibro = useRef<HTMLHeadingElement>(null);
   const libro = dati?.libri.find((l) => l.id === id) ?? null;
-  // Lo stesso libro nella mia libreria, se questo è di un amico, e in quelle degli altri.
-  const stessi = useMemo(() => {
-    if (!dati || !libro) return [];
-    return trovaStesso(dati.libri)(libro).filter((altro) => altro.id !== libro.id);
-  }, [dati, libro]);
+  // Lo stesso libro, in qualunque edizione, nella mia libreria e in quelle degli amici.
+  const stessi = useMemo(
+    () => (dati && libro ? cercaUguali(dati.libri)(libro) : []),
+    [dati, libro],
+  );
   const titolo = libro?.titolo;
   useEffect(() => {
     if (titolo) document.title = `${titolo} - GoodLibrary`;
@@ -121,7 +123,7 @@ export function PaginaLibro({ id }: { id: string }) {
         nome={nomeDi(creatoDa)}
         letture={lettureDi(id, creatoDa)}
         io={io}
-        mio={stessi.find((altro) => eMio(altro, io)) ?? null}
+        mio={stessi.find((altro) => eMio(altro.libro, io)) ?? null}
       />
     );
   }
@@ -131,18 +133,17 @@ export function PaginaLibro({ id }: { id: string }) {
     ...new Set(tutte.filter((l) => l.utente === io).flatMap((l) => l.etichette)),
   ].sort((a, b) => a.localeCompare(b, 'it'));
   const amici = stessi
-    .flatMap((altro) =>
-      altro.creatoDa && !eMio(altro, io)
-        ? [
-            {
-              libro: altro,
-              nome: nomeDi(altro.creatoDa),
-              letture: lettureDi(altro.id, altro.creatoDa),
-            },
-          ]
-        : [],
-    )
+    .flatMap((altro) => {
+      const { id: suo, creatoDa: di } = altro.libro;
+      if (!di || eMio(altro.libro, io)) return [];
+      const edizione = edizioneAConfronto(altro);
+      return [{ libro: altro.libro, nome: nomeDi(di), edizione, letture: lettureDi(suo, di) }];
+    })
     .sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
+  const altreMie = stessi.filter((altro) => eMio(altro.libro, io));
+  const doppione = possibiliDoppioni([libro, ...altreMie.map((altro) => altro.libro)]).some(
+    (coppia) => coppia.includes(libro),
+  );
   const chiudiModifica = () => {
     // Subito, così il titolo a cui dare il fuoco c'è già.
     flushSync(() => setModifica(false));
@@ -231,6 +232,7 @@ export function PaginaLibro({ id }: { id: string }) {
             togli={togli}
           />
           <ChiAltro amici={amici} />
+          <AltreEdizioni altre={altreMie} doppione={doppione} />
           {modifica ? (
             <ModuloLibro libro={libro} salva={salva} annulla={chiudiModifica} />
           ) : (

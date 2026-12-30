@@ -1,14 +1,17 @@
+import { type Classe, type Edizione, stessaEdizione } from './confronta';
 import { cognome } from './id';
 import { somiglianzaImpronte } from './impronta';
-import { perConfronto, perConfrontoOcr, somiglianza } from './normalizza';
+import { perConfronto } from './normalizza';
+import { Parole, paroleDi, peso } from './parole';
 import type { Libro } from './schemi';
-import { eMio, origineDi } from './stesso';
+import { eMio, stessaOrigine } from './stesso';
 import { volumeDi } from './volume';
 
 /**
  * Cerca un libro appena fotografato tra quelli che si possono vedere: i miei e quelli degli amici.
  * Il testo e l'immagine si confrontano ognuno per conto suo, e ne basta uno. Le soglie vengono da
- * `npm run ocr:bench -- --doppioni`: meglio un avviso in più che un doppione perso.
+ * `npm run ocr:bench -- --doppioni`: meglio un avviso in più che un doppione perso. Due libri già
+ * salvati si confrontano invece con `confronta.ts`.
  */
 export const SOGLIE = { testo: 0.74, immagine: 0.55 };
 /** Sotto, le due copertine sono proprio diverse: forse è un'altra edizione. */
@@ -24,6 +27,8 @@ export interface Letto {
   righe: string[];
   /** Titolo e autori li ha scritti l'utente, o l'OCR li ha letti con buona sicurezza. */
   sicuro: boolean;
+  /** Ciò che si sa dell'edizione; di solito dopo il frontespizio e il colophon. */
+  edizione?: Edizione;
 }
 
 export interface Trovato {
@@ -31,68 +36,12 @@ export interface Trovato {
   /** Copie dello stesso libro presso altri amici. */
   altri: Libro[];
   mio: boolean;
+  /** `altra-edizione` se editore, collana o anno letti finora sono diversi. */
+  classe: Exclude<Classe, 'diverso'>;
   testo: number;
   /** `null` se di una delle due copertine non c'è l'impronta. */
   immagine: number | null;
   altraGrafica: boolean;
-}
-
-/** Parole che ci sono in quasi tutti i titoli: contano poco. */
-const COMUNI = new Set(
-  (
-    'il lo la i gli le l un uno una di a da in con su per tra fra e ed o d del dello della dei degli ' +
-    'delle al allo alla ai agli alle dal dalla nel nello nella nei nelle sul sullo sulla sui che non'
-  )
-    .split(' ')
-    .map(perConfrontoOcr),
-);
-const peso = (parola: string) =>
-  COMUNI.has(parola) ? 0.5 : /\d/.test(parola) ? 6 : Math.min(8, Math.max(2, parola.length));
-const paroleDi = (...testi: (string | null | undefined)[]): string[] =>
-  testi.flatMap((testo) => perConfrontoOcr(testo ?? '').split(' ')).filter(Boolean);
-
-/** Parole tra cui cercarne altre, ricordando quelle già cercate: nei titoli si ripetono. */
-class Parole {
-  readonly #tutte: Set<string>;
-  readonly #attaccate: string;
-  readonly #gia = new Map<string, number>();
-
-  constructor(parole: string[]) {
-    this.#tutte = new Set(parole);
-    this.#attaccate = parole.join('');
-  }
-
-  /** Quanto bene c'è una parola, da 0 a 1, con qualche lettera sbagliata o attaccata ad altre. */
-  credito(parola: string): number {
-    if (this.#tutte.has(parola)) return 1;
-    // Un numero sbagliato di una cifra è un altro numero.
-    if (/\d/.test(parola) || parola.length < 3) return 0;
-    let migliore = this.#gia.get(parola);
-    if (migliore !== undefined) return migliore;
-    migliore = parola.length >= 5 && this.#attaccate.includes(parola) ? 0.95 : 0;
-    for (const altra of this.#tutte) {
-      if (migliore >= 0.95) break;
-      const [corta, lunga] = [altra.length, parola.length].sort((a, b) => a - b) as [
-        number,
-        number,
-      ];
-      if (corta / lunga < 0.7) continue;
-      const simile = somiglianza(parola, altra);
-      if (simile >= 0.7) migliore = Math.max(migliore, (simile - 0.4) / 0.6);
-    }
-    this.#gia.set(parola, migliore);
-    return migliore;
-  }
-
-  /** Quanta parte di queste parole c'è, contando di più quelle lunghe. */
-  copre(parole: string[]): number {
-    let [presenti, totale] = [0, 0];
-    for (const parola of parole) {
-      totale += peso(parola);
-      presenti += peso(parola) * this.credito(parola);
-    }
-    return totale ? presenti / totale : 0;
-  }
 }
 
 interface Scheda {
@@ -201,6 +150,10 @@ export function ritrova(
       libro,
       altri: [],
       mio: eMio(libro, io),
+      classe:
+        letto.edizione && !stessaEdizione(letto.edizione, libro).si
+          ? 'altra-edizione'
+          : 'stessa-edizione',
       testo,
       immagine,
       altraGrafica: immagine !== null && immagine < ALTRA_GRAFICA,
@@ -216,15 +169,14 @@ export function ritrova(
       (a.libro.id < b.libro.id ? -1 : 1),
   );
   // Le copie di uno stesso libro sono una proposta sola: la mia, se c'è.
-  const perOrigine = new Map<string, (typeof trovati)[number]>();
+  const proposte: typeof trovati = [];
   for (const trovato of trovati) {
-    const origine = origineDi(trovato.libro);
-    const primo = perOrigine.get(origine);
-    if (!primo) perOrigine.set(origine, trovato);
-    else if (trovato.mio && !primo.mio) perOrigine.set(origine, { ...trovato, punti: primo.punti });
+    const i = proposte.findIndex((p) => stessaOrigine(p.libro, trovato.libro));
+    const primo = proposte[i];
+    if (!primo) proposte.push(trovato);
+    else if (trovato.mio && !primo.mio) proposte[i] = { ...trovato, punti: primo.punti };
     else if (!trovato.mio && !primo.mio) primo.altri.push(trovato.libro);
   }
-  const proposte = [...perOrigine.values()];
   const mio = proposte.find((p) => p.mio);
   const scelte = mio ? proposte.filter((p) => p.mio || p.punti > mio.punti + 0.1) : proposte;
   return scelte

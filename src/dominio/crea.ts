@@ -100,6 +100,8 @@ export function copiaLibro(
       ristampa: null,
       annoStampa: null,
       copiaDi,
+      // Con quali altri suoi libri non va confuso riguarda solo lui.
+      distintoDa: [],
       copertina,
       copertinaDritta: dritta,
       daCompletare: false,
@@ -160,4 +162,10 @@ export function creaUtente(
 ): Utente {
   const dati = { schema: VERSIONE_SCHEMA, login: normalizzaLogin(login), nome, copie };
   return leggi('utenti', amicizie ? { ...dati, amicizie } : dati);
+}
+
+/** La stessa lettura su un altro libro della stessa persona: serve quando due doppioni si uniscono. */
+export function spostaLettura(lettura: Lettura, libroId: string, quando = new Date()): Lettura {
+  assicuraModificabile(lettura);
+  return leggi('letture', { ...lettura, libroId, modificatoIl: istante(quando) });
 }

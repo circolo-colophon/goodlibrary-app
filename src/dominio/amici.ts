@@ -1,14 +1,17 @@
+import { cercaUguali } from './confronta';
 import { oggi } from './date';
 import type { Lettura, Libro, Utente } from './schemi';
-import { eMio, trovaStesso } from './stesso';
+import { eMio } from './stesso';
 
 /** Un'altra persona, con la sua libreria. */
 export interface Amico {
   login: string;
   nome: string;
   libri: Libro[];
-  /** Quanti di questi li ho anch'io, nella mia libreria. */
+  /** Quanti di questi li ho anch'io, nella mia libreria, in qualunque edizione. */
   inComune: number;
+  /** Quanti dei libri in comune li ho in un'altra edizione. */
+  altreEdizioni: number;
 }
 
 /** Tutti tranne `io`, in ordine di nome. Chi non ha un profilo si chiama col login. */
@@ -29,15 +32,20 @@ export function amiciDi(
     if (suoi) suoi.push(libro);
     else perPersona.set(libro.creatoDa, [libro]);
   }
-  const miei = trovaStesso(libri.filter((libro) => eMio(libro, io)));
+  const miei = cercaUguali(libri.filter((libro) => eMio(libro, io)));
   return [...perPersona]
     .filter(([login]) => login !== io)
-    .map(([login, suoi]) => ({
-      login,
-      nome: nomi.get(login) ?? login,
-      libri: suoi,
-      inComune: suoi.filter((libro) => miei(libro).length > 0).length,
-    }))
+    .map(([login, suoi]) => {
+      // Il primo è il più vicino: basta avere anche la stessa edizione.
+      const comuni = suoi.flatMap((libro) => miei(libro)[0] ?? []);
+      return {
+        login,
+        nome: nomi.get(login) ?? login,
+        libri: suoi,
+        inComune: comuni.length,
+        altreEdizioni: comuni.filter(({ classe }) => classe === 'altra-edizione').length,
+      };
+    })
     .sort((a, b) => a.nome.localeCompare(b.nome, 'it') || (a.login < b.login ? -1 : 1));
 }
 

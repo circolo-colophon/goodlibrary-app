@@ -10,9 +10,9 @@ import {
 import { STATO_SYNC } from '../archivio/identita';
 import { dimenticaCopertine, vedeCopertina } from '../archivio/visibili';
 import { amicoDi } from '../dominio/amicizie';
-import { creaUtente } from '../dominio/crea';
+import { creaUtente, spostaLettura } from '../dominio/crea';
 import { istante } from '../dominio/date';
-import { leggi, scriviJson, stessoValore } from '../dominio/formato';
+import { leggi, scriviJson, solaLettura, stessoValore } from '../dominio/formato';
 import { senzaMetadati } from '../dominio/jpeg';
 import { analizzaPercorso, idDi, percorsoCopertina, percorsoDi } from '../dominio/percorsi';
 import { type Dati, type Lettura, type Libro, TIPI, type Tipo } from '../dominio/schemi';
@@ -298,10 +298,47 @@ export class Locale {
   }
 
   /**
+   * Un doppione unito a un altro libro non torna perché altrove lo si è letto: la lettura passa al
+   * libro rimasto, come le altre. Se invece i due ci sono ancora, non si tocca nulla.
+   */
+  async #segueUnioni(t: Tabelle): Promise<void> {
+    const libri = await t.libri.tutte();
+    const vivi = new Set(libri.flatMap((voce) => (voce.cancellato ? [] : [voce.id])));
+    const rimasti = new Map<string, string>();
+    for (const voce of libri) {
+      if (voce.cancellato || voce.conflitto?.remoto === null || !this.#miaVoce('libri', voce)) {
+        continue;
+      }
+      // Le righe scritte da una versione precedente non hanno il campo.
+      for (const id of voce.dati.uniti ?? []) {
+        if (!vivi.has(id) && !rimasti.has(id)) rimasti.set(id, voce.id);
+      }
+    }
+    if (!rimasti.size) return;
+    for (const voce of await t.letture.tutte()) {
+      const nuovo = rimasti.get(voce.dati.libroId);
+      if (!nuovo || voce.cancellato || !this.#mio('letture', voce.dati)) continue;
+      if (solaLettura(voce.dati)) continue;
+      const dati = spostaLettura(voce.dati, nuovo);
+      await t.letture.scrivi({ ...voce, dati, modificato: true });
+    }
+    const profilo = await t.utenti.leggi(this.#login);
+    const copie = profilo?.dati.copie ?? [];
+    if (!profilo || profilo.cancellato || solaLettura(profilo.dati)) return;
+    if (!copie.some((id) => rimasti.has(id))) return;
+    const dati = leggi('utenti', {
+      ...profilo.dati,
+      copie: copie.map((id) => rimasti.get(id) ?? id),
+    });
+    await t.utenti.scrivi({ ...profilo, dati, modificato: true });
+  }
+
+  /**
    * Un mio libro cancellato torna se da un altro mio dispositivo l'ho letto, segnato tra quelli di
    * carta o ne ho cambiato la copertina. Ciò che fanno gli altri non lo tocca.
    */
   async #ripristinaLibri(t: Tabelle, usati: Set<string>): Promise<void> {
+    await this.#segueUnioni(t);
     // Una lettura cancellata altrove e modificata qui conterà solo se l'utente decide di tenerla.
     const vale = <T extends Tipo>(tipo: T, voce: Voce<Dati[T]>) =>
       !voce.cancellato && this.#mio(tipo, voce.dati) && voce.conflitto?.remoto !== null;

@@ -22,6 +22,8 @@ const DI_BEA: LibroFinto = {
   creatoDa: 'bea',
   foto: ['#fbfaf5', '#22405e'],
 };
+/** La stessa edizione della copertina. Quella qui sopra è di un altro editore. */
+const STESSA: LibroFinto = { ...DI_BEA, editore: 'Ponte alle Grazie' };
 const NOMI: Record<TipoFoto, string> = {
   copertina: 'Copertina',
   frontespizio: 'Frontespizio',
@@ -31,7 +33,7 @@ const NOMI: Record<TipoFoto, string> = {
 const pulsante = (pagina: Page, nome: string | RegExp) =>
   pagina.getByRole('button', { name: nome, exact: true });
 const riquadro = (pagina: Page) =>
-  pagina.getByRole('region', { name: /^(Ce l’ha|Ce l’hanno|Sembra che tu)/ });
+  pagina.getByRole('region', { name: /^(Ce l’ha|Ce l’hanno|Sembra che tu|Hai un’altra)/ });
 
 async function scatta(pagina: Page, tipo: TipoFoto, con?: RegExp) {
   const immagine = await foto(pagina, tipo);
@@ -83,10 +85,10 @@ const finisceAmicizia = (pagina: Page) =>
 
 test('ce l’ha un’amica: una foto, e i suoi dati diventano i miei', async ({ page, sito }) => {
   await motoreFinto(page);
-  await apriLibreria(page, sito, [DI_BEA], { rotta: '#/aggiungi' });
+  await apriLibreria(page, sito, [STESSA], { rotta: '#/aggiungi' });
   await scatta(page, 'copertina');
   await expect(riquadro(page)).toContainText('Ce l’ha Bea');
-  await expect(riquadro(page)).toContainText('Carta Bianca');
+  await expect(riquadro(page)).toContainText('Ponte alle Grazie');
   await expect(riquadro(page)).toContainText('Le nevi');
   await expect(riquadro(page)).toContainText('2019');
   // Non blocca: si può continuare a fotografare.
@@ -125,6 +127,8 @@ test('è un’altra edizione: si riprende solo l’opera e si continua', async (
   await motoreFinto(page);
   await apriLibreria(page, sito, [DI_BEA], { rotta: '#/aggiungi' });
   await scatta(page, 'copertina');
+  // L'editore si legge già in copertina, e non è quello di Bea.
+  await expect(riquadro(page)).toContainText('È un’altra edizione?');
   await pulsante(page, 'È un’altra edizione').click();
   await expect(riquadro(page)).toHaveCount(0);
   await scatta(page, 'frontespizio');
@@ -134,19 +138,33 @@ test('è un’altra edizione: si riprende solo l’opera e si continua', async (
   await expect(riquadro(page)).toHaveCount(0);
 });
 
+test('ho un’altra edizione: lo dicono editore e anno, appena letti', async ({ page, sito }) => {
+  await motoreFinto(page);
+  const mia = { ...DI_BEA, creatoDa: 'anna' };
+  await apriLibreria(page, sito, [mia], { rotta: '#/aggiungi' });
+  await scatta(page, 'copertina');
+  await expect(riquadro(page)).toBeVisible();
+  await scatta(page, 'frontespizio');
+  await scatta(page, 'colophon');
+  await expect(riquadro(page)).toContainText('Hai un’altra edizione');
+  await expect(pulsante(page, 'È la stessa, apri la mia scheda')).toBeVisible();
+  await pulsante(page, 'È un’altra edizione').click();
+  await expect(riquadro(page)).toHaveCount(0);
+});
+
 test('l’amicizia finisce durante l’aggiunta: il libro sparisce e non si copia', async ({
   page,
   sito,
 }) => {
   await motoreFinto(page);
-  await apriLibreria(page, sito, [DI_BEA], { rotta: '#/aggiungi' });
+  await apriLibreria(page, sito, [STESSA], { rotta: '#/aggiungi' });
   await scatta(page, 'copertina');
   await expect(riquadro(page)).toBeVisible();
   await pulsante(page, 'Sì, è questa').click();
-  await expect(page.getByText('Carta Bianca')).toBeVisible();
+  await expect(page.getByText('Le nevi')).toBeVisible();
   await finisceAmicizia(page);
   await expect(page.getByText('Questo libro non si può più copiare.')).toBeVisible();
-  await expect(page.getByText('Carta Bianca')).toHaveCount(0);
+  await expect(page.getByText('Le nevi')).toHaveCount(0);
   await pulsante(page, 'Torna alle foto').click();
   await expect(page.getByRole('button', { name: /la prossima: Frontespizio/ })).toBeVisible();
   await expect(riquadro(page)).toHaveCount(0);
