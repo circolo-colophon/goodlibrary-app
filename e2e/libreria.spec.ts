@@ -83,6 +83,13 @@ for (const [vista, voci] of [
     await expect(voci(page)).toHaveCount(1);
     await campo.fill('MOLO faro');
     await expect(voci(page)).toHaveCount(1);
+    await expect(page.getByRole('status').filter({ hasText: /^1 libro$/ })).toBeVisible();
+    // Un errore di battitura si perdona solo se la parola giusta non c'è, e lo si dice.
+    await campo.fill('nevw resta');
+    await expect(voci(page)).toHaveCount(0);
+    await campo.fill('cadroin');
+    await expect(voci(page)).toHaveCount(1);
+    await expect(page.getByRole('status').filter({ hasText: 'Non c’è «cadroin»' })).toBeVisible();
     await campo.fill('xyz');
     await expect(page.getByText('Nessun libro corrisponde a «xyz».')).toBeVisible();
     await page.getByRole('button', { name: 'Mostra tutti i libri' }).click();
@@ -225,6 +232,31 @@ test('i colori dei dorsi vengono dalle copertine, restano qui e non si ricalcola
   await page.reload();
   await faro.waitFor();
   expect(await rosso()).toBe(true);
+});
+
+test('nelle proprie recensioni si cerca solo chiedendolo, e resta scelto', async ({
+  page,
+  sito,
+}) => {
+  const libri = LIBRI.map((libro, i) =>
+    i === 1 ? { ...libro, lettura: { ...libro.lettura, recensione: 'Una noia mortale.' } } : libro,
+  );
+  await apriLibreria(page, sito, libri);
+  const nelle = page.getByRole('checkbox', { name: 'Cerca anche nelle mie recensioni' });
+  await expect(tessere(page)).toHaveCount(5);
+  await page.getByRole('button', { name: 'Cerca nella libreria' }).click();
+  await expect(nelle).toHaveCount(0);
+  await page.getByRole('searchbox').fill('noia');
+  await expect(tessere(page)).toHaveCount(0);
+  await nelle.focus();
+  await page.keyboard.press('Space');
+  await expect(tessere(page)).toHaveText(['Quello che resta della neve']);
+  // Aprendo la scheda e tornando si ritrova tutto.
+  await page.locator('.tessera').click();
+  await page.getByRole('link', { name: 'Torna alla libreria' }).click();
+  await expect(page.getByRole('searchbox')).toHaveValue('noia');
+  await expect(nelle).toBeChecked();
+  await expect(tessere(page)).toHaveCount(1);
 });
 
 test('una libreria vuota porta ad aggiungere il primo libro', async ({ page, sito }) => {

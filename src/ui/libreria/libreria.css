@@ -196,6 +196,23 @@
   width: 1.125rem;
 }
 
+/* Quanti libri si sono trovati, e dove altro cercare. Finché non si cerca non occupa spazio. */
+.esito-ricerca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.esito-ricerca:has(> :not(:empty)) {
+  margin: -0.5rem 0 1rem;
+}
+
+.esito-ricerca p {
+  margin: 0;
+}
+
 .nessuno {
   overflow-wrap: anywhere;
 }

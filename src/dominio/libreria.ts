@@ -1,5 +1,5 @@
+import { type Cercabile, cerca, cercabile, type Trovati, testoDi } from './cerca';
 import { cognome } from './id';
-import { perConfronto } from './normalizza';
 import type { Lettura, Libro, Stato } from './schemi';
 
 /** Un libro con le letture della persona a cui appartiene. */
@@ -10,8 +10,8 @@ export interface VoceLibreria {
   /** Letto almeno una volta, anche se ora lo si sta rileggendo. */
   letto: boolean;
   voto: number | null;
-  /** Titolo, autori ed editore, pronti per la ricerca. */
-  testo: string;
+  /** Tutte, dalla più recente. */
+  letture: Lettura[];
 }
 
 /**
@@ -53,7 +53,7 @@ export function componiLibreria(
       lettura: sue[0] ?? null,
       letto: sue.some(({ stato }) => stato === 'letto'),
       voto: sue.find(({ voto }) => voto !== null)?.voto ?? null,
-      testo: perConfronto([libro.titolo, ...libro.autori, libro.editore ?? ''].join(' ')),
+      letture: sue,
     };
   });
 }
@@ -91,13 +91,32 @@ const passa = (voce: VoceLibreria, filtro: Filtro): boolean =>
   filtro === 'tutti' ||
   (filtro === 'da-completare' ? voce.libro.daCompletare : statoDi(voce) === filtro);
 
-/** Tutte le parole cercate devono esserci, in qualunque ordine e anche solo in parte. */
-export function filtra(voci: VoceLibreria[], filtro: Filtro, cercato = ''): VoceLibreria[] {
-  const parole = perConfronto(cercato).split(' ').filter(Boolean);
-  return voci.filter(
-    (voce) => passa(voce, filtro) && parole.every((parola) => voce.testo.includes(parola)),
-  );
-}
+export const filtra = (voci: VoceLibreria[], filtro: Filtro): VoceLibreria[] =>
+  voci.filter((voce) => passa(voce, filtro));
+
+/** Prepara il testo di una voce la prima volta che serve: finché non si cerca, non costa nulla. */
+const unaVolta = (prepara: (voce: VoceLibreria) => (string | null)[]) => {
+  const pronti = new WeakMap<VoceLibreria, Cercabile>();
+  return (voce: VoceLibreria): Cercabile => {
+    const pronto = pronti.get(voce) ?? cercabile(prepara(voce));
+    pronti.set(voce, pronto);
+    return pronto;
+  };
+};
+const etichetteDi = unaVolta(({ letture }) => letture.flatMap(({ etichette }) => etichette));
+const recensioniDi = unaVolta(({ letture }) => letture.map(({ recensione }) => recensione));
+
+/** Cerca nei dati del libro e nelle etichette; nelle recensioni solo se lo si chiede. */
+export const cercaVoci = (
+  voci: VoceLibreria[],
+  cercato: string,
+  nelleRecensioni = false,
+): Trovati<VoceLibreria> =>
+  cerca(voci, cercato, (voce) => [
+    testoDi(voce.libro),
+    etichetteDi(voce),
+    ...(nelleRecensioni ? [recensioniDi(voce)] : []),
+  ]);
 
 export const ORDINI = ['aggiunta', 'lettura', 'titolo', 'autore', 'voto'] as const;
 export type Ordine = (typeof ORDINI)[number];

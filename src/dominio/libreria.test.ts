@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { creaLettura, creaLibro } from './crea';
 import {
+  cercaVoci,
   componiLibreria,
   conta,
   dallaPiuRecente,
@@ -95,13 +96,9 @@ describe('filtra e conta', () => {
     expect(filtra(voci, 'tutti')).toHaveLength(3);
   });
 
-  it('cerca in titolo, autore ed editore senza badare ad accenti, apostrofi e ordine', () => {
-    for (const cercato of ['eta', "l'ETÀ", 'dvorak sarka', 'molo sale', '  sal ']) {
-      expect(titoli(filtra(voci, 'tutti', cercato)), cercato).toEqual(['L’età del sale']);
-    }
-    expect(titoli(filtra(voci, 'tutti', 'nowak lucja'))).toEqual(['Perché no?']);
-    expect(filtra(voci, 'letto', 'nowak')).toEqual([]);
-    expect(filtra(voci, 'tutti', '?!')).toHaveLength(3);
+  it('insieme alla ricerca', () => {
+    expect(titoli(cercaVoci(filtra(voci, 'letto'), 'dvorak').voci)).toEqual(['L’età del sale']);
+    expect(cercaVoci(filtra(voci, 'letto'), 'nowak').voci).toEqual([]);
   });
 });
 

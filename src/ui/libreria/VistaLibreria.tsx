@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  cercaVoci,
   conta,
   FILTRI,
   type Filtro,
@@ -12,9 +13,10 @@ import {
 import { ASPETTI, scegliAspetto, useAspetto, useLargo } from '../aspetto';
 import { Icona } from '../Icona';
 import { Testata } from '../Testata';
+import { CampoCerca } from './CampoCerca';
 import type { Fonte } from './colori';
 import { InEvidenza, Mensole } from './Scaffale';
-import { NOMI_FILTRI, NOMI_ORDINI } from './testi';
+import { NOMI_FILTRI, NOMI_ORDINI, quantiLibri } from './testi';
 import { Griglia, InLettura } from './Vetrina';
 import './libreria.css';
 
@@ -23,6 +25,8 @@ export interface Memoria {
   filtro: Filtro;
   ordine: Ordine;
   cercato: string;
+  /** Cerca anche nelle proprie recensioni. */
+  recensioni: boolean;
   scelto: string | null;
   scorrimento: number;
 }
@@ -30,6 +34,7 @@ export const nuovaMemoria = (): Memoria => ({
   filtro: 'tutti',
   ordine: 'aggiunta',
   cercato: '',
+  recensioni: false,
   scelto: null,
   scorrimento: 0,
 });
@@ -58,20 +63,30 @@ export function VistaLibreria({
   const [filtroScelto, setFiltro] = useState(memoria.filtro);
   const [ordine, setOrdine] = useState(memoria.ordine);
   const [cercato, setCercato] = useState(memoria.cercato);
+  const [recensioni, setRecensioni] = useState(memoria.recensioni);
   const [scelto, setScelto] = useState(memoria.scelto);
   const [cerca, setCerca] = useState(memoria.cercato !== '');
   const [finito, setFinito] = useState<{ voce: VoceLibreria; annulla: () => Promise<void> }>();
   const [errore, setErrore] = useState<string | null>(null);
   useEffect(() => {
-    Object.assign(memoria, { filtro: filtroScelto, ordine, cercato, scelto });
-  }, [memoria, filtroScelto, ordine, cercato, scelto]);
+    Object.assign(memoria, { filtro: filtroScelto, ordine, cercato, recensioni, scelto });
+  }, [memoria, filtroScelto, ordine, cercato, recensioni, scelto]);
   useScorrimento(memoria);
 
   const conti = useMemo(() => conta(voci), [voci]);
   // Il gruppo che si guardava può svuotarsi, per esempio finendo l'unico libro in lettura.
   const filtro = conti[filtroScelto] ? filtroScelto : 'tutti';
   const ordinate = useMemo(() => ordina(voci, ordine), [voci, ordine]);
-  const visibili = useMemo(() => filtra(ordinate, filtro, cercato), [ordinate, filtro, cercato]);
+  // Di un amico si cercano i libri, non le recensioni.
+  const haRecensioni = useMemo(
+    () => !diAltri && voci.some(({ letture }) => letture.some((l) => l.recensione.trim())),
+    [voci, diAltri],
+  );
+  const nelleRecensioni = recensioni && haRecensioni;
+  const { voci: visibili, simili } = useMemo(
+    () => cercaVoci(filtra(ordinate, filtro), cercato, nelleRecensioni),
+    [ordinate, filtro, cercato, nelleRecensioni],
+  );
 
   if (!voci.length) {
     return (
@@ -145,7 +160,13 @@ export function VistaLibreria({
     </button>
   );
   const campo = (largo || cerca) && (
-    <CampoCerca cercato={cercato} cambia={setCercato} subito={!largo} />
+    <CampoCerca
+      nome="Cerca nella libreria"
+      esempio="Titolo, autore, genere…"
+      cercato={cercato}
+      cambia={setCercato}
+      subito={!largo}
+    />
   );
   const filtri = conti.tutti > 0 && (
     <Filtri conti={conti} filtro={filtro} scegli={setFiltro} conNumeri={largo} />
@@ -166,10 +187,29 @@ export function VistaLibreria({
       </button>
     </div>
   );
-  const quanti = (
-    <p role="status" className="nascosto">
-      {cercato.trim() && (visibili.length === 1 ? '1 libro' : `${visibili.length} libri`)}
-    </p>
+  const cerco = cercato.trim() !== '';
+  const esito = (
+    <div className="esito-ricerca">
+      {/* Se non c'è nulla lo spiega già `nessuno`, più sotto. */}
+      <p role="status" className={visibili.length ? '' : 'nascosto'}>
+        {cerco &&
+          (simili
+            ? `Non c’è «${cercato.trim()}». Con un errore di battitura: ${quantiLibri(visibili.length)}.`
+            : visibili.length
+              ? quantiLibri(visibili.length)
+              : 'Nessun libro')}
+      </p>
+      {cerco && haRecensioni && (
+        <label className="opzione">
+          <input
+            type="checkbox"
+            checked={recensioni}
+            onChange={(evento) => setRecensioni(evento.target.checked)}
+          />
+          <span>Cerca anche nelle mie recensioni</span>
+        </label>
+      )}
+    </div>
   );
 
   if (aspetto === 'vetrina') {
@@ -182,9 +222,9 @@ export function VistaLibreria({
         </Testata>
         {diAltri?.sotto}
         {!largo && campo}
-        {quanti}
+        {esito}
         {/* Chi cerca vuole vedere subito i risultati. */}
-        {!cercato.trim() && (
+        {!cerco && (
           <InLettura
             voci={voci}
             fonte={fonte}
@@ -219,7 +259,7 @@ export function VistaLibreria({
           <CambiaAspetto />
         </div>
         {!largo && campo}
-        {quanti}
+        {esito}
         {nessuno}
         {inVista && (
           <Mensole voci={visibili} fonte={fonte} scelto={inVista.libro.id} scegli={setScelto} />
@@ -273,38 +313,6 @@ function CambiaAspetto() {
     >
       <Icona nome={altro} />
     </button>
-  );
-}
-
-function CampoCerca({
-  cercato,
-  cambia,
-  subito,
-}: {
-  cercato: string;
-  cambia: (testo: string) => void;
-  /** Sul telefono il campo compare toccando la lente: si scrive senza un altro tocco. */
-  subito: boolean;
-}) {
-  return (
-    <label className="campo-cerca">
-      <Icona nome="cerca" />
-      <span className="nascosto">Cerca nella libreria</span>
-      <input
-        type="search"
-        placeholder="Titolo, autore, editore"
-        value={cercato}
-        // biome-ignore lint/a11y/noAutofocus: il campo compare perché lo si è chiesto.
-        autoFocus={subito && !cercato}
-        autoComplete="off"
-        enterKeyHint="search"
-        onChange={(evento) => cambia(evento.target.value)}
-        onKeyDown={(evento) => {
-          // La ricerca è già fatta: «Invio» sul telefono chiude solo la tastiera.
-          if (evento.key === 'Enter') evento.currentTarget.blur();
-        }}
-      />
-    </label>
   );
 }
 
