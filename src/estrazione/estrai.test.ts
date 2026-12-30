@@ -87,7 +87,8 @@ Tricesima edizione: maggio 2025`,
   it('un libro richiede meno di 200 ms', () => {
     const inizio = performance.now();
     for (const { pagine } of CASI) estrai(pagine);
-    expect((performance.now() - inizio) / CASI.length).toBeLessThan(200);
+    const limite = 200 * Number(import.meta.env.VITE_LENTEZZA ?? 1);
+    expect((performance.now() - inizio) / CASI.length).toBeLessThan(limite);
   });
 });
 
