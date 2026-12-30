@@ -22,9 +22,9 @@ export function RitagliaFoto({
 }) {
   const [riquadro, setRiquadro] = useState(INTERO);
   const cornice = useRef<HTMLDivElement>(null);
-  const gesti = useTrascina(cornice, (angolo, dx, dy) =>
-    setRiquadro((r) => spostaAngolo(r, angolo, dx, dy)),
-  );
+  const gesti = useTrascina(cornice, {
+    muovi: (angolo, dx, dy) => setRiquadro((r) => spostaAngolo(r, angolo, dx, dy)),
+  });
 
   const { x, y, w, h } = riquadro;
   return (

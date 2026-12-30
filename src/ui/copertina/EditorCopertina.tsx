@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { aggancia, type Mappa } from '../../dominio/bordi';
 import {
   type Angoli,
   FOTO_INTERA,
   nomiNellaFoto,
   ORDINE_ANGOLI,
+  type Punto,
   RIENTRATI,
   ruota,
   sposta,
@@ -12,9 +14,9 @@ import type { Angolo } from '../../dominio/riquadro';
 import { libera } from '../../ocr/prepara';
 import { Finestra } from '../Finestra';
 import { useBlob } from '../useBlob';
-import { cercaAngoli, disegnaCopertina, riduci } from './elabora';
+import { cercaAngoli, contorniDi, disegnaCopertina, riduci } from './elabora';
 import type { Ritocco } from './ritocco';
-import { NOMI_ANGOLI, percento, useTrascina } from './trascina';
+import { type Area, NOMI_ANGOLI, percento, useTrascina } from './trascina';
 import './copertina.css';
 
 const LATO_SORGENTE = 1000;
@@ -51,7 +53,14 @@ export function EditorCopertina({
   const [errore, setErrore] = useState<string | null>(null);
   const [occupato, setOccupato] = useState(false);
   /** L'angolo che si sta spostando, con le misure della foto a schermo. */
-  const [mosso, setMosso] = useState<{ angolo: Angolo; w: number; h: number } | null>(null);
+  const [mosso, setMosso] = useState<({ angolo: Angolo } & Area) | null>(null);
+  /** L'ultimo angolo agganciato a un bordo, e dove lo aveva lasciato l'utente. */
+  const [agganciato, setAgganciato] = useState<{ angolo: Angolo; prima: Punto } | null>(null);
+  /** Dove l'utente non ha voluto l'aggancio: non si insiste. */
+  const liberi = useRef(new Set<Angolo>());
+  /** Gli angoli durante un gesto: lo stato si aggiorna solo quando finisce. */
+  const vivi = useRef(angoli);
+  const contorni = useRef<Mappa | null>(null);
   const cornice = useRef<HTMLDivElement>(null);
   const risultato = useRef<HTMLCanvasElement>(null);
 
@@ -61,6 +70,7 @@ export function EditorCopertina({
     riduci(foto, LATO_SORGENTE).then(
       (pronta) => {
         tela = pronta;
+        contorni.current = null;
         if (attivo) setSorgente(pronta);
         else libera(pronta);
       },
@@ -73,7 +83,7 @@ export function EditorCopertina({
   }, [foto]);
 
   useEffect(() => {
-    // Trascinando arrivano più spostamenti che fotogrammi: si disegna solo l'ultimo.
+    // Tenendo premuta una freccia arrivano più spostamenti che fotogrammi: si disegna solo l'ultimo.
     const turno = requestAnimationFrame(() => {
       if (!sorgente?.width || !risultato.current) return;
       const ritocco = { angoli, coloriOriginali: originali };
@@ -82,28 +92,63 @@ export function EditorCopertina({
     return () => cancelAnimationFrame(turno);
   }, [sorgente, angoli, originali]);
 
+  const mostra = useMostra(cornice, mosso, angoli);
+  const metti = (nuovi: Angoli | ((attuali: Angoli) => Angoli)) => {
+    setAgganciato(null);
+    setAngoli(nuovi);
+  };
   const gesti = useTrascina(
     cornice,
-    (angolo, dx, dy) => {
-      const area = cornice.current?.getBoundingClientRect();
-      if (area) setMosso({ angolo, w: area.width, h: area.height });
-      setAngoli((attuali) => sposta(attuali, angolo, dx, dy));
+    {
+      inizia: (angolo, area) => {
+        vivi.current = angoli;
+        setMosso({ angolo, ...area });
+      },
+      muovi: (angolo, dx, dy) => {
+        vivi.current = sposta(vivi.current, angolo, dx, dy);
+        mostra.current?.(vivi.current);
+      },
+      finisci: (angolo, spostato) => {
+        setMosso(null);
+        if (!spostato) return;
+        const lasciati = vivi.current;
+        let bordo: Punto | null = null;
+        if (sorgente?.width && !liberi.current.has(angolo)) {
+          contorni.current ??= contorniDi(sorgente);
+          bordo = aggancia(contorni.current, lasciati, angolo);
+        }
+        metti(bordo ? { ...lasciati, [angolo]: bordo } : lasciati);
+        if (bordo) setAgganciato({ angolo, prima: lasciati[angolo] });
+        setNota(bordo ? 'Angolo agganciato al bordo.' : '');
+      },
+      tasto: (angolo, dx, dy, area) => {
+        setMosso({ angolo, ...area });
+        metti((attuali) => sposta(attuali, angolo, dx, dy));
+        setNota('');
+      },
+      lascia: () => setMosso(null),
     },
     0.005,
-    () => setMosso(null),
   );
+  const sgancia = () => {
+    if (!agganciato) return;
+    const { angolo, prima } = agganciato;
+    liberi.current.add(angolo);
+    metti((attuali) => ({ ...attuali, [angolo]: prima }));
+    setNota('Rimesso dove l’avevi lasciato.');
+  };
   const nomi = nomiNellaFoto(angoli);
-  const punti = ORDINE_ANGOLI.map((nome) => `${angoli[nome].x} ${angoli[nome].y}`);
   const contorno = (
     <svg className="contorno" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
-      <path fillRule="evenodd" d={`M0 0H1V1H0ZM${punti.join('L')}Z`} />
-      <polygon points={punti.join(' ')} />
+      <path fillRule="evenodd" d={forma(angoli).velo} />
+      <polygon points={forma(angoli).bordo} />
     </svg>
   );
 
   const cerca = async () => {
     const trovati = await cercaAngoli(foto).catch(() => null);
-    if (trovati) setAngoli(trovati);
+    if (trovati) metti(trovati);
+    liberi.current.clear();
     setNota(trovati ? 'Bordi trovati.' : 'Non ho trovato i bordi del libro: usa gli angoli.');
   };
   const concludi = async () => {
@@ -135,22 +180,30 @@ export function EditorCopertina({
                   type="button"
                   className="angolo"
                   aria-label={`Angolo ${NOMI_ANGOLI[nomi[angolo]]}`}
+                  data-angolo={angolo}
                   style={{ left: percento(angoli[angolo].x), top: percento(angoli[angolo].y) }}
                   {...gesti(angolo)}
                 />
               ))}
               {mosso && (
-                <Lente punto={angoli[mosso.angolo]} w={mosso.w} h={mosso.h}>
-                  <img src={indirizzo} alt="" />
-                  {contorno}
-                </Lente>
+                <div className="lente" aria-hidden="true">
+                  <div style={{ width: mosso.w * INGRANDIMENTO, height: mosso.h * INGRANDIMENTO }}>
+                    <img src={indirizzo} alt="" />
+                    {contorno}
+                  </div>
+                </div>
               )}
             </div>
           )}
         </div>
         <p>
           Porta gli angoli su quelli del libro: trascinali, oppure selezionali e usa le frecce.{' '}
-          <span role="status">{nota}</span>
+          <span role="status">{nota}</span>{' '}
+          {agganciato && (
+            <button type="button" className="come-link" onClick={sgancia}>
+              Annulla l’aggancio
+            </button>
+          )}
         </p>
         <div className="risultato">
           <canvas
@@ -183,11 +236,11 @@ export function EditorCopertina({
               {conferma}
             </button>
             {girabile && (
-              <button type="button" className="secondario" onClick={() => setAngoli(ruota)}>
+              <button type="button" className="secondario" onClick={() => metti(ruota)}>
                 Ruota
               </button>
             )}
-            <button type="button" className="secondario" onClick={() => setAngoli(intera)}>
+            <button type="button" className="secondario" onClick={() => metti(intera)}>
               Foto intera
             </button>
             <button type="button" className="secondario" onClick={() => void cerca()}>
@@ -219,42 +272,62 @@ function intera(angoli: Angoli): Angoli {
   };
 }
 
-function Lente({
-  punto: { x, y },
-  w,
-  h,
-  children,
-}: {
-  punto: { x: number; y: number };
-  w: number;
-  h: number;
-  children: React.ReactNode;
-}) {
-  // Sopra il dito; vicino al bordo alto non c'è posto, e allora va dall'altra parte della foto.
-  const sopra = `calc(${y * h}px - var(--lente) - 2.5rem)`;
-  const spazio =
-    y * h > 10 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-  const orizzontale = spazio
-    ? `clamp(0px, calc(${x * w}px - var(--lente) / 2), calc(100% - var(--lente)))`
-    : x < 0.5
-      ? 'calc(100% - var(--lente))'
-      : '0px';
-  return (
-    <div
-      className="lente"
-      aria-hidden="true"
-      style={{ left: orizzontale, top: spazio ? sopra : '0px' }}
-    >
-      <div
-        style={{
-          width: w * INGRANDIMENTO,
-          height: h * INGRANDIMENTO,
-          left: `calc(var(--lente) / 2 - 3px - ${x * w * INGRANDIMENTO}px)`,
-          top: `calc(var(--lente) / 2 - 3px - ${y * h * INGRANDIMENTO}px)`,
-        }}
-      >
-        {children}
-      </div>
-    </div>
-  );
+/** Il contorno del libro e, tutto intorno, il velo che copre ciò che resta fuori. */
+function forma(angoli: Angoli) {
+  const punti = ORDINE_ANGOLI.map((nome) => `${angoli[nome].x} ${angoli[nome].y}`);
+  return { velo: `M0 0H1V1H0ZM${punti.join('L')}Z`, bordo: punti.join(' ') };
+}
+
+/**
+ * Durante un gesto muove a mano maniglia, contorno e lente, senza passare da React e senza rileggere
+ * misure. Alla fine lo stato porta le stesse posizioni, e qui si toglie ciò che si era aggiunto.
+ */
+function useMostra(
+  cornice: RefObject<HTMLElement | null>,
+  mosso: ({ angolo: Angolo } & Area) | null,
+  angoli: Angoli,
+): RefObject<((nuovi: Angoli) => void) | null> {
+  const mostra = useRef<((nuovi: Angoli) => void) | null>(null);
+  // Prima che si veda: la lente nasce già al suo posto.
+  useLayoutEffect(() => {
+    const dove = cornice.current;
+    if (!dove || !mosso) return;
+    const { angolo, w, h } = mosso;
+    const maniglia = dove.querySelector<HTMLElement>(`[data-angolo="${angolo}"]`);
+    const lente = dove.querySelector<HTMLElement>('.lente');
+    const foto = lente?.querySelector<HTMLElement>('div');
+    const veli = [...dove.querySelectorAll('.contorno path')];
+    const bordi = [...dove.querySelectorAll('.contorno polygon')];
+    if (!maniglia || !lente || !foto) return;
+    const lato = lente.offsetWidth;
+    const mezzo = lente.clientWidth / 2;
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const partenza = angoli[angolo];
+    const disegna = (nuovi: Angoli) => {
+      const [x, y] = [nuovi[angolo].x * w, nuovi[angolo].y * h];
+      const { velo, bordo } = forma(nuovi);
+      for (const nodo of veli) nodo.setAttribute('d', velo);
+      for (const nodo of bordi) nodo.setAttribute('points', bordo);
+      const [dx, dy] = [x - partenza.x * w, y - partenza.y * h];
+      maniglia.style.transform = `translate(${dx}px, ${dy}px) translate(-50%, -50%)`;
+      // Sopra il dito; vicino al bordo alto non c'è posto, e allora va dall'altra parte della foto.
+      const spazio = y > 10 * rem;
+      const sinistra = spazio
+        ? Math.min(w - lato, Math.max(0, x - lato / 2))
+        : x < w / 2
+          ? w - lato
+          : 0;
+      const sopra = spazio ? y - lato - 2.5 * rem : 0;
+      lente.style.transform = `translate(${sinistra}px, ${sopra}px)`;
+      const [fx, fy] = [mezzo - x * INGRANDIMENTO, mezzo - y * INGRANDIMENTO];
+      foto.style.transform = `translate(${fx}px, ${fy}px)`;
+    };
+    disegna(angoli);
+    mostra.current = disegna;
+    return () => {
+      mostra.current = null;
+      maniglia.style.transform = '';
+    };
+  }, [cornice, mosso, angoli]);
+  return mostra;
 }

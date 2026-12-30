@@ -1,4 +1,5 @@
-import type { Angoli, Immagine, Punto } from './prospettiva';
+import { type Angoli, type Immagine, ORDINE_ANGOLI, type Punto, validi } from './prospettiva';
+import type { Angolo } from './riquadro';
 
 /** Cerca i quattro angoli di un libro in una foto. Codice puro: gira anche in Node. */
 
@@ -97,6 +98,87 @@ export function trovaBordi(foto: Immagine): { angoli: Angoli; affidabile: boolea
 
 /** Solo gli angoli, per quando il risultato lo guarda comunque l'utente. */
 export const trovaAngoli = (foto: Immagine): Angoli | null => trovaBordi(foto)?.angoli ?? null;
+
+/** I contorni di una foto, da calcolare una volta sola per agganciarci più angoli. */
+export interface Mappa extends Contorni {
+  larghezza: number;
+  altezza: number;
+}
+
+export function mappaContorni(foto: Immagine): Mappa {
+  const { larghezza, altezza } = foto;
+  const canali = sfoca(opponenti(foto), larghezza, altezza);
+  return { ...contorni(canali, larghezza, altezza), larghezza, altezza };
+}
+
+/** Quanto lontano si cerca un bordo, rispetto al lato lungo della foto: circa mezzo polpastrello. */
+const VICINO = 0.022;
+/** Il pezzo di lato, vicino all'angolo, su cui si cerca. Più in là l'altro angolo può essere fuori posto. */
+const TRATTO = 0.4;
+
+/**
+ * Dove va un angolo appena lasciato, se lì accanto si incrociano due bordi netti. `null` se non è
+ * chiaro: allora resta dove lo ha messo l'utente.
+ */
+export function aggancia(mappa: Mappa, angoli: Angoli, angolo: Angolo): Punto | null {
+  const { larghezza: w, altezza: h } = mappa;
+  const punti = ORDINE_ANGOLI.map((nome) => ({ x: angoli[nome].x * w, y: angoli[nome].y * h }));
+  const i = ORDINE_ANGOLI.indexOf(angolo as (typeof ORDINE_ANGOLI)[number]);
+  const [p, prima, dopo] = [punti[i], punti[(i + 3) % 4], punti[(i + 1) % 4]];
+  if (!p || !prima || !dopo) return null;
+  const raggio = VICINO * Math.max(w, h);
+  const [a, b] = [bordoVicino(mappa, p, prima, raggio), bordoVicino(mappa, p, dopo, raggio)];
+  const trovato = a && b && incontro(a, b);
+  if (!trovato || Math.hypot(trovato.x - p.x, trovato.y - p.y) > raggio) return null;
+  // Appena dentro il contorno, come in `trovaBordi`.
+  const centro = (chiave: 'x' | 'y') => punti.reduce((s, q) => s + q[chiave] / 4, 0);
+  const dentro = (valore: number, c: number, lungo: number) =>
+    Math.min(1, Math.max(0, (c + RIENTRO * (valore - c) + 0.5) / lungo));
+  const nuovo = {
+    x: dentro(trovato.x, centro('x'), w),
+    y: dentro(trovato.y, centro('y'), h),
+  };
+  return validi({ ...angoli, [angolo]: nuovo }) ? nuovo : null;
+}
+
+/** La retta del bordo più netto accanto al lato che va da `p` a `q`, vista vicino a `p`. */
+function bordoVicino(mappa: Mappa, p: Punto, q: Punto, raggio: number): [Punto, Punto] | null {
+  const { larghezza: w, altezza: h } = mappa;
+  const lungo = Math.hypot(q.x - p.x, q.y - p.y);
+  if (lungo < 4 * raggio) return null;
+  const [ux, uy] = [(q.x - p.x) / lungo, (q.y - p.y) / lungo];
+  const quanti = 32;
+  const tratto = TRATTO * lungo;
+  const trovati: { t: number; d: number; peso: number }[] = [];
+  for (let k = 0; k < quanti; k++) {
+    // Proprio nell'angolo si confondono i due bordi.
+    const t = raggio + ((tratto - raggio) * k) / (quanti - 1);
+    let migliore = { d: 0, peso: 0 };
+    for (let d = -raggio; d <= raggio; d += 0.5) {
+      const [x, y] = [Math.round(p.x + t * ux - d * uy), Math.round(p.y + t * uy + d * ux)];
+      if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) continue;
+      const j = y * w + x;
+      const forza = Math.abs((mappa.y[j] ?? 0) * ux - (mappa.x[j] ?? 0) * uy);
+      const peso = forza * (1 - (0.4 * Math.abs(d)) / raggio);
+      if (peso > migliore.peso) migliore = { d, peso };
+    }
+    if (migliore.peso > 0.25) trovati.push({ t, ...migliore });
+  }
+  let buoni = trovati;
+  let retta = { a: 0, b: 0 };
+  for (const limite of [3, 2, 1.25]) {
+    if (buoni.length < quanti * 0.7) return null;
+    retta = minimiQuadrati(buoni);
+    const { a, b } = retta;
+    buoni = trovati.filter(({ t, d }) => Math.abs(d - a - b * t) < limite);
+  }
+  if (buoni.length < quanti * 0.7) return null;
+  const punto = (t: number) => {
+    const d = retta.a + retta.b * t;
+    return { x: p.x + t * ux - d * uy, y: p.y + t * uy + d * ux };
+  };
+  return [punto(0), punto(tratto)];
+}
 
 /** Luminosità e due differenze di colore: un libro chiaro su legno chiaro si distingue dalla tinta. */
 function opponenti({ dati, larghezza: w, altezza: h }: Immagine): Float32Array[] {

@@ -119,6 +119,80 @@ test('gli angoli si spostano con il dito, sotto la lente, e con la tastiera', as
   expect((await salvata(page, FARO)).libro.copertinaDa ?? null).toBeNull();
 });
 
+test('con il dito l’angolo si muove fine, si aggancia al bordo vicino e si può annullare', async ({
+  page,
+  sito,
+}) => {
+  await apriLibreria(page, sito, LIBRI, { rotta: `#/libri/${FARO}` });
+  await pulsante(page, 'Cambia immagine').click();
+  await scegli(page, await fotoStorta(page));
+  /** Un dito che si sposta di `x`, `y` in `passi` movimenti, uno ogni `ogni` millisecondi. */
+  const dito = (x: number, y: number, passi: number, ogni: number) =>
+    pulsante(page, 'Angolo in basso a destra').evaluate(
+      async (nodo, { x, y, passi, ogni }) => {
+        // Un puntatore inventato non si può catturare.
+        nodo.setPointerCapture = () => {};
+        const tela = document.querySelector('dialog canvas') as HTMLCanvasElement;
+        const centro = () => {
+          const r = nodo.getBoundingClientRect();
+          return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+        };
+        const da = centro();
+        const manda = (tipo: string, quota: number) =>
+          nodo.dispatchEvent(
+            new PointerEvent(tipo, {
+              bubbles: true,
+              pointerId: 7,
+              pointerType: 'touch',
+              clientX: da.x + x * quota,
+              clientY: da.y + y * quota,
+            }),
+          );
+        const fotogramma = () => new Promise((f) => requestAnimationFrame(f));
+        const anteprima = tela.toDataURL();
+        manda('pointerdown', 0);
+        for (let i = 1; i <= passi; i++) {
+          await new Promise((f) => setTimeout(f, ogni));
+          manda('pointermove', i / passi);
+        }
+        await fotogramma();
+        await fotogramma();
+        const prima = centro();
+        const ferma = tela.toDataURL() === anteprima;
+        manda('pointerup', 1);
+        await fotogramma();
+        await fotogramma();
+        const dopo = centro();
+        const da0 = (p: typeof da) => ({ x: p.x - da.x, y: p.y - da.y });
+        return { prima: da0(prima), dopo: da0(dopo), ferma };
+      },
+      { x, y, passi, ogni },
+    );
+  const lontano = (p: { x: number; y: number }) => Math.hypot(p.x, p.y);
+  const annulla = pulsante(page, 'Annulla l’aggancio');
+
+  // Piano: si sposta meno del dito. È vicino al bordo, e ci torna.
+  const piano = await dito(-8, -8, 16, 40);
+  expect(lontano(piano.prima)).toBeGreaterThan(2);
+  expect(lontano(piano.prima)).toBeLessThan(9);
+  expect(piano.ferma).toBe(true);
+  await expect(page.getByText('Angolo agganciato al bordo.')).toBeVisible();
+  expect(lontano(piano.dopo)).toBeLessThan(2.5);
+
+  // Annullando torna dov'era, e quell'angolo non si aggancia più.
+  await annulla.click();
+  await expect(annulla).toHaveCount(0);
+  await expect(page.getByText('Rimesso dove l’avevi lasciato.')).toBeVisible();
+  const ancora = await dito(3, 3, 3, 1);
+  expect(ancora.dopo.x).toBeCloseTo(ancora.prima.x, 0);
+  await expect(annulla).toHaveCount(0);
+
+  // Svelto: resta sotto il dito, e lontano da ogni bordo non si aggancia.
+  const svelto = await dito(-40, -60, 6, 1);
+  expect(svelto.prima.x).toBeCloseTo(-40, 0);
+  expect(svelto.dopo.y).toBeCloseTo(-60, 0);
+});
+
 test('un’immagine incollata diventa la copertina, poi si toglie e torna il cartoncino', async ({
   page,
   sito,

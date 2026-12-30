@@ -1,5 +1,5 @@
 import { comprimi, dimensioniMiniatura } from '../../archivio/miniatura';
-import { LATO_RICERCA, trovaBordi } from '../../dominio/bordi';
+import { LATO_RICERCA, type Mappa, mappaContorni, trovaBordi } from '../../dominio/bordi';
 import { ALTA, improntaDi, impronteDi, LARGA } from '../../dominio/impronta';
 import { correggi } from '../../dominio/luce';
 import {
@@ -33,6 +33,22 @@ export async function cercaBordi(
   const tela = await riduci(foto, LATO_RICERCA);
   try {
     return trovaBordi(pixelDi(tela));
+  } finally {
+    libera(tela);
+  }
+}
+
+/** I contorni di una foto già aperta, per agganciarci gli angoli. */
+export function contorniDi(sorgente: HTMLCanvasElement): Mappa {
+  const scala = Math.min(1, LATO_RICERCA / Math.max(sorgente.width, sorgente.height));
+  const tela = document.createElement('canvas');
+  tela.width = Math.round(sorgente.width * scala);
+  tela.height = Math.round(sorgente.height * scala);
+  try {
+    const disegno = contesto(tela);
+    disegno.imageSmoothingQuality = 'high';
+    disegno.drawImage(sorgente, 0, 0, tela.width, tela.height);
+    return mappaContorni(pixelDi(tela));
   } finally {
     libera(tela);
   }
