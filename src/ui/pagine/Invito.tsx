@@ -46,8 +46,8 @@ export function Invito() {
       <p>Qui tieni i libri che leggi: per aggiungerne uno basta fotografarlo.</p>
       <p>Dai un voto, scrivi due righe, e ritrovi tutto anche senza rete.</p>
       <p>
-        Chiedi l’amicizia a chi conosci: se accetta, vedete i libri l’uno dell’altro. I tuoi li
-        modifichi solo tu.
+        Chiedi l’amicizia a chi conosci: se accetta, vedete i libri l’uno dell’altro. Nell’app i
+        tuoi libri li modifichi solo tu.
       </p>
       <Entra invito={invito} dopo={dopo} />
     </Pagina>

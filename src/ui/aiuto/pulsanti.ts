@@ -43,6 +43,8 @@ export const SCRITTE = {
   rimuovi: ['Rimuovi dal circolo', 'pagine/Inviti.tsx'],
   riammetti: ['Riammetti', 'pagine/Inviti.tsx'],
   rinnova: ['Rinnova la chiave', 'pagine/Inviti.tsx'],
+  preparaChiave: ['Prepara la chiave', 'pagine/Inviti.tsx'],
+  nuovaUsala: ['È nuova: usala', 'inviti/ModuloChiave.tsx'],
 } as const satisfies Record<string, readonly [testo: string, file: string]>;
 
 export type Scritta = keyof typeof SCRITTE;

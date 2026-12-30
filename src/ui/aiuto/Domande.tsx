@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { Esterno } from '../inviti/ModuloChiave';
+import { I_MIEI_TOKEN } from '../pagine/ModuloToken';
 import { SCRITTE, type Scritta } from './pulsanti';
 import './aiuto.css';
 
@@ -196,7 +198,12 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
           partito dal telefono vecchio.
         </p>
         <ul>
-          {!gestisce && (
+          {gestisce ? (
+            <li>
+              Il telefono è perso o rubato? Segui subito i passi di «Ho perso il mio telefono, o me
+              l’hanno rubato», più in basso.
+            </li>
+          ) : (
             <li>
               Il telefono è perso o rubato? Dillo subito a {chiGestisce}, anche se usi l’app
               altrove. Chi lo trova potrebbe entrare al posto tuo.
@@ -312,7 +319,43 @@ function PerChiGestisce() {
           soli.
         </p>
       </Domanda>
-      <Domanda titolo="Un telefono è stato rubato, o un link è finito in mani sbagliate">
+      <Domanda titolo="Ho perso il mio telefono, o me l’hanno rubato">
+        <p>Fallo subito, da un computer o da un altro telefono.</p>
+        <ol>
+          <li>
+            Entra sul sito di GitHub con il tuo account. Apri{' '}
+            <Esterno href={I_MIEI_TOKEN}>la pagina dei token</Esterno> ed elimina quello del
+            telefono perso.
+          </li>
+          <li>
+            Usi lo stesso token anche altrove? Lì apri <Impostazioni /> e tocca{' '}
+            <S di="cambiaToken" />.
+          </li>
+        </ol>
+        <p>
+          Da quel telefono mandavi gli inviti, o eri nell’app con un link? Allora c’era anche la
+          chiave del circolo. Se non lo sai, fai come se ci fosse:
+        </p>
+        <ol>
+          <li>
+            Per prima cosa elimina la chiave vecchia. Si fa nella stessa pagina di GitHub, ma
+            entrando con l’account di servizio.
+          </li>
+          <li>
+            Poi, da un altro tuo dispositivo, apri {persone} e tocca <S di="rinnova" />. Se non c’è,
+            vai a <S di="preparaChiave" />. Segui i passi per crearne una nuova.
+          </li>
+          <li>
+            Se l’app dice che non è la chiave in uso, tocca <S di="nuovaUsala" />.
+          </li>
+          <li>
+            Sempre in {persone}, tocca <S di="mandaLink" /> accanto a ogni nome. Serve a tutti,
+            anche se l’app dice che passano da soli.
+          </li>
+        </ol>
+        <p>Finché non aprono il link nuovo, i loro libri restano dove sono ma non si aggiornano.</p>
+      </Domanda>
+      <Domanda titolo="Un amico ha perso il telefono, o un link è finito in mani sbagliate">
         <p>
           La chiave del circolo è una sola, uguale per tutti. Per lasciare fuori qualcuno bisogna
           cambiarla.

@@ -522,3 +522,45 @@ it('chi si era aggiornato prima che il circolo esistesse lo trova lo stesso', as
   await marco.servizio.sincronizza();
   expect(marco.stato.circolo?.servizio).toBe(SERVIZIO);
 });
+
+describe('chi gestisce perde il telefono: i passi dell’Aiuto', () => {
+  it.each([
+    ['con la chiave sull’altro dispositivo', true],
+    ['senza la chiave sull’altro dispositivo', false],
+  ])('%s', async (_, conChiave) => {
+    // `anna` è il telefono che si perderà: ha il suo token e la chiave.
+    const bea = await entra('Bea');
+    const tokenDelComputer = finto.invita({ login: 'anna', name: 'Anna' }, 'computer');
+    const computer = new Telefono(finto);
+    await computer.servizio.collega(tokenDelComputer);
+    await computer.servizio.sincronizza();
+    if (conChiave) await computer.servizio.impostaChiave(chiave, SCADENZA);
+
+    // Su GitHub si eliminano il token del telefono e la chiave vecchia, prima di crearne una nuova.
+    for (const token of finto.persone.keys()) {
+      if (token !== tokenDelComputer) finto.persone.delete(token);
+    }
+    const nuova = nuovaChiave('n');
+    if (conChiave) await computer.servizio.rinnovaChiave(nuova, SCADENZA);
+    else {
+      await expect(computer.servizio.impostaChiave(nuova, SCADENZA)).rejects.toMatchObject({
+        motivo: 'chiave-diversa',
+      });
+      await computer.servizio.impostaChiave(nuova, SCADENZA, { nuova: true });
+    }
+    expect(circolo().gestisce).toBe('anna');
+
+    // Dal telefono perso non si entra più, e la chiave nuova non ci arriva.
+    await anna.servizio.sincronizza();
+    expect(anna.stato.errore?.motivo).toBe('token-errato');
+    expect(await anna.servizio.invitoPer('bea', 'Bea')).not.toContain(nuova);
+    expect(leggiInvito((await anna.servizio.invitoPer('bea', 'Bea')) ?? '')?.token).toBe(chiave);
+
+    // Bea resta fuori finché non apre il link nuovo.
+    await bea.servizio.sincronizza();
+    expect(bea.stato.errore?.motivo).toBe('token-errato');
+    await bea.entra(await computer.servizio.invitoPer('bea', 'Bea'));
+    await bea.servizio.sincronizza();
+    expect(bea.stato.errore).toBeNull();
+  });
+});

@@ -18,10 +18,8 @@ const INVITATO: ChiLegge = {
 };
 const GESTORE: ChiLegge = { ...INVITATO, gestisce: true, accessoProprio: true };
 const html = (chi: ChiLegge) => renderToStaticMarkup(<Domande {...chi} />);
-const testo = (chi: ChiLegge) =>
-  html(chi)
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ');
+const soloTesto = (pagina: string) => pagina.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+const testo = (chi: ChiLegge) => soloTesto(html(chi));
 
 /** Il testo intero di un elemento o di una stringa, non una parte di uno più lungo. */
 function compare(scritta: string, sorgente: string): boolean {
@@ -65,7 +63,11 @@ describe('le scritte citate nell’Aiuto', () => {
   it('i link portano a pagine che esistono nel sito pubblicato', () => {
     const link = [...html(GESTORE).matchAll(/href="([^"]+)"/g)].map((trovato) => trovato[1] ?? '');
     expect(link.length).toBeGreaterThan(5);
-    for (const uno of link) expect(posizioneDaHash(uno, false).rotta, uno).not.toBeNull();
+    const fuori = link.filter((uno) => !uno.startsWith('#/'));
+    expect(fuori).toEqual(['https://github.com/settings/personal-access-tokens']);
+    for (const uno of link) {
+      if (!fuori.includes(uno)) expect(posizioneDaHash(uno, false).rotta, uno).not.toBeNull();
+    }
   });
 });
 
@@ -75,9 +77,11 @@ describe('le parole dell’Aiuto', () => {
 
   it('niente parole tecniche', () => {
     expect(testo(INVITATO)).not.toMatch(TECNICHE);
-    // Restano solo i due nomi che chi ha un accesso proprio legge davvero sullo schermo, e per chi
-    // gestisce il posto in cui si elimina la chiave.
-    const senzaNomi = testo(GESTORE)
+    // Restano i due nomi che chi ha un accesso proprio legge davvero sullo schermo e, per chi
+    // gestisce, i posti di GitHub in cui si eliminano token e chiave.
+    const domanda = /<details><summary>Ho perso il mio telefono, o me l’hanno.*?<\/details>/;
+    expect(html(GESTORE)).toMatch(domanda);
+    const senzaNomi = soloTesto(html(GESTORE).replace(domanda, ''))
       .replaceAll('Token da cambiare', '')
       .replaceAll('Cambia token', '')
       .replace('Si fa sul sito di GitHub, entrando con l’account di servizio.', '');
@@ -98,7 +102,9 @@ describe('le parole dell’Aiuto', () => {
   });
 
   it('chi non gestisce non vede le domande per chi gestisce', () => {
-    expect(testo(INVITATO)).not.toMatch(/Per chi gestisce il circolo|chiave/);
+    expect(testo(INVITATO)).not.toMatch(
+      /Per chi gestisce il circolo|chiave|Ho perso il mio telefono/,
+    );
     expect(testo(GESTORE)).toContain('Per chi gestisce il circolo');
     expect(testo(INVITATO)).toContain('Bea, che gestisce il circolo');
     expect(testo({ ...INVITATO, gestore: null })).toContain('Chi gestisce il circolo. Vede');

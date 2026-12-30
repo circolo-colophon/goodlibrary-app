@@ -8,7 +8,7 @@ export function Visibilita() {
       <p>
         <strong>Gli amici</strong> vedono tutta la tua libreria, e tu la loro: libri e copertine,
         letture con date e voti, recensioni ed etichette. Una recensione con spoiler è solo coperta:
-        basta un tocco per leggerla. A modificare i tuoi libri sei solo tu.
+        basta un tocco per leggerla. Nell’app i tuoi libri li modifichi solo tu.
       </p>
       <p>
         <strong>Gli altri iscritti</strong> non vedono la tua libreria: vedono solo il tuo nome, per
