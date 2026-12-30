@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { CopertinaPronta } from '../copertina/CopertinaPronta';
 import { EditorCopertina } from '../copertina/EditorCopertina';
-import { RITOCCO_INIZIALE } from '../copertina/ritocco';
+import { BORDI_DUBBI, RITOCCO_INIZIALE } from '../copertina/ritocco';
 import { useSync } from '../dati';
 import { Finestra } from '../Finestra';
 import { type Bozza, daLeggere, TIPI_FOTO, testiDellaFonte } from './bozza';
@@ -268,6 +268,7 @@ function CopertinaDaSalvare({ bozza }: { bozza: Bozza }) {
       {!ritocco.angoli && (
         <p className="nota">Non ho trovato i bordi del libro: così si salva la foto intera.</p>
       )}
+      {ritocco.dubbi && <p className="avviso-foto">{BORDI_DUBBI}</p>}
       <div className="azioni">
         <button type="button" className="secondario" onClick={() => setRitaglia(true)}>
           Sistema la copertina

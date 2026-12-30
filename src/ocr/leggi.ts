@@ -33,7 +33,7 @@ export interface ComeLeggere {
 export const PREPARAZIONE: Preparazione = { lato: 1600 };
 
 /** Sotto questo valore il testo letto non basta per fidarsi del verso della pagina. */
-const TESTO_SUFFICIENTE = 25;
+export const TESTO_SUFFICIENTE = 25;
 
 /**
  * Legge la foto e, se il testo non convince, riprova con la pagina girata. Succede davvero:

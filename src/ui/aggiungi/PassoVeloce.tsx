@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CopertinaPronta } from '../copertina/CopertinaPronta';
-import { RITOCCO_INIZIALE } from '../copertina/ritocco';
+import { BORDI_DUBBI, RITOCCO_INIZIALE } from '../copertina/ritocco';
 import { useSync } from '../dati';
 import { testiDellaFonte } from './bozza';
 import { idCampo } from './Campo';
@@ -85,6 +85,7 @@ export function PassoVeloce({ stato, lettura }: { stato: StatoSessione; lettura:
           </div>
         )}
       </div>
+      {bozza.ritocco?.dubbi && <p className="avviso-foto">{BORDI_DUBBI}</p>}
       {errore && (
         <p role="alert" className="errore">
           {errore}

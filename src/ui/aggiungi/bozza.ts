@@ -85,6 +85,7 @@ export const SCHEMA_BOZZA = z.object({
         })
         .nullable(),
       coloriOriginali: z.boolean(),
+      dubbi: z.boolean().optional(),
     })
     .nullable()
     .default(null),

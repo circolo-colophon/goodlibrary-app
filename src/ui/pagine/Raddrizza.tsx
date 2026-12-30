@@ -5,9 +5,10 @@ import { FOTO_INTERA } from '../../dominio/prospettiva';
 import type { Libro } from '../../dominio/schemi';
 import { eMio } from '../../dominio/stesso';
 import { EditorCopertina } from '../copertina/EditorCopertina';
-import { cercaBordi, ricavaCopertina } from '../copertina/elabora';
+import { ricavaCopertina } from '../copertina/elabora';
+import { proponi } from '../copertina/proponi';
 import { RITOCCO_INIZIALE, type Ritocco } from '../copertina/ritocco';
-import { archivio, servizio, useSync, visibili } from '../dati';
+import { archivio, lettore, servizio, useSync, visibili } from '../dati';
 import { indirizzoLibro } from '../rotte';
 import { useBlob } from '../useBlob';
 import '../copertina/raddrizza.css';
@@ -54,9 +55,8 @@ async function esamina(libro: Libro): Promise<Voce | null> {
     const ritocco = { ...RITOCCO_INIZIALE, angoli: FOTO_INTERA };
     return { libro, prima, ritocco, dopo: null, scelta: false, nota: 'Tocca per sistemarla.' };
   }
-  const bordi = await cercaBordi(prima).catch(() => null);
-  const ritocco = { ...RITOCCO_INIZIALE, angoli: bordi?.angoli ?? null };
-  if (!bordi) {
+  const { ritocco, versoIncerto } = await proponi(prima, lettore);
+  if (!ritocco.angoli) {
     const nota = 'Bordi non trovati: tocca per indicarli.';
     return { libro, prima, ritocco, dopo: null, scelta: false, nota };
   }
@@ -65,8 +65,12 @@ async function esamina(libro: Libro): Promise<Voce | null> {
     prima,
     ritocco,
     dopo: await ricavaCopertina(prima, ritocco),
-    scelta: bordi.affidabile,
-    nota: bordi.affidabile ? '' : 'Bordi dubbi: tocca per controllarli.',
+    scelta: !ritocco.dubbi && !versoIncerto,
+    nota: ritocco.dubbi
+      ? 'Bordi dubbi: tocca per controllarli.'
+      : versoIncerto
+        ? 'Era di traverso: tocca per controllare che non sia capovolta.'
+        : '',
   };
 }
 
@@ -109,6 +113,7 @@ export function Raddrizza() {
         if (voce) trovate.push(voce);
         else daSaltare.push({ libro, motivo: 'assente' });
       }
+      lettore.riposa();
       if (!attiva) return;
       setVoci(trovate);
       setSaltate(daSaltare);

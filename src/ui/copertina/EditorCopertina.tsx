@@ -1,11 +1,9 @@
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { aggancia, type Mappa } from '../../dominio/bordi';
 import {
   type Angoli,
   FOTO_INTERA,
   nomiNellaFoto,
   ORDINE_ANGOLI,
-  type Punto,
   RIENTRATI,
   ruota,
   sposta,
@@ -14,8 +12,8 @@ import type { Angolo } from '../../dominio/riquadro';
 import { libera } from '../../ocr/prepara';
 import { Finestra } from '../Finestra';
 import { useBlob } from '../useBlob';
-import { cercaAngoli, contorniDi, disegnaCopertina, riduci } from './elabora';
-import type { Ritocco } from './ritocco';
+import { cercaBordi, disegnaCopertina, riduci } from './elabora';
+import { BORDI_DUBBI, type Ritocco } from './ritocco';
 import { type Area, NOMI_ANGOLI, percento, useTrascina } from './trascina';
 import './copertina.css';
 
@@ -27,6 +25,7 @@ const INGRANDIMENTO = 2.5;
 export function EditorCopertina({
   foto,
   iniziale,
+  avviso = '',
   conferma,
   girabile = false,
   usa,
@@ -35,6 +34,8 @@ export function EditorCopertina({
 }: {
   foto: Blob;
   iniziale: Ritocco;
+  /** Che altro controllare, oltre agli angoli. */
+  avviso?: string;
   conferma: string;
   /** Se nessun altro sa in che verso va la foto. */
   girabile?: boolean;
@@ -47,20 +48,16 @@ export function EditorCopertina({
   const [angoli, setAngoli] = useState<Angoli>(iniziale.angoli ?? RIENTRATI);
   const [originali, setOriginali] = useState(iniziale.coloriOriginali);
   const [sorgente, setSorgente] = useState<HTMLCanvasElement | null>(null);
-  const [nota, setNota] = useState(
-    iniziale.angoli ? '' : 'Non ho trovato i bordi del libro: porta tu gli angoli sui suoi.',
-  );
+  const [nota, setNota] = useState(() => {
+    if (!iniziale.angoli) return 'Non ho trovato i bordi del libro: porta tu gli angoli sui suoi.';
+    return [iniziale.dubbi && BORDI_DUBBI, avviso].filter(Boolean).join(' ');
+  });
   const [errore, setErrore] = useState<string | null>(null);
   const [occupato, setOccupato] = useState(false);
   /** L'angolo che si sta spostando, con le misure della foto a schermo. */
   const [mosso, setMosso] = useState<({ angolo: Angolo } & Area) | null>(null);
-  /** L'ultimo angolo agganciato a un bordo, e dove lo aveva lasciato l'utente. */
-  const [agganciato, setAgganciato] = useState<{ angolo: Angolo; prima: Punto } | null>(null);
-  /** Dove l'utente non ha voluto l'aggancio: non si insiste. */
-  const liberi = useRef(new Set<Angolo>());
   /** Gli angoli durante un gesto: lo stato si aggiorna solo quando finisce. */
   const vivi = useRef(angoli);
-  const contorni = useRef<Mappa | null>(null);
   const cornice = useRef<HTMLDivElement>(null);
   const risultato = useRef<HTMLCanvasElement>(null);
 
@@ -70,7 +67,6 @@ export function EditorCopertina({
     riduci(foto, LATO_SORGENTE).then(
       (pronta) => {
         tela = pronta;
-        contorni.current = null;
         if (attivo) setSorgente(pronta);
         else libera(pronta);
       },
@@ -93,10 +89,6 @@ export function EditorCopertina({
   }, [sorgente, angoli, originali]);
 
   const mostra = useMostra(cornice, mosso, angoli);
-  const metti = (nuovi: Angoli | ((attuali: Angoli) => Angoli)) => {
-    setAgganciato(null);
-    setAngoli(nuovi);
-  };
   const gesti = useTrascina(
     cornice,
     {
@@ -108,35 +100,22 @@ export function EditorCopertina({
         vivi.current = sposta(vivi.current, angolo, dx, dy);
         mostra.current?.(vivi.current);
       },
-      finisci: (angolo, spostato) => {
+      // Un angolo spostato a mano resta dove lo si lascia: chi ritocca vede meglio dell'app.
+      finisci: (_angolo, spostato) => {
         setMosso(null);
         if (!spostato) return;
-        const lasciati = vivi.current;
-        let bordo: Punto | null = null;
-        if (sorgente?.width && !liberi.current.has(angolo)) {
-          contorni.current ??= contorniDi(sorgente);
-          bordo = aggancia(contorni.current, lasciati, angolo);
-        }
-        metti(bordo ? { ...lasciati, [angolo]: bordo } : lasciati);
-        if (bordo) setAgganciato({ angolo, prima: lasciati[angolo] });
-        setNota(bordo ? 'Angolo agganciato al bordo.' : '');
+        setAngoli(vivi.current);
+        setNota('');
       },
       tasto: (angolo, dx, dy, area) => {
         setMosso({ angolo, ...area });
-        metti((attuali) => sposta(attuali, angolo, dx, dy));
+        setAngoli((attuali) => sposta(attuali, angolo, dx, dy));
         setNota('');
       },
       lascia: () => setMosso(null),
     },
     0.005,
   );
-  const sgancia = () => {
-    if (!agganciato) return;
-    const { angolo, prima } = agganciato;
-    liberi.current.add(angolo);
-    metti((attuali) => ({ ...attuali, [angolo]: prima }));
-    setNota('Rimesso dove l’avevi lasciato.');
-  };
   const nomi = nomiNellaFoto(angoli);
   const contorno = (
     <svg className="contorno" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
@@ -146,10 +125,14 @@ export function EditorCopertina({
   );
 
   const cerca = async () => {
-    const trovati = await cercaAngoli(foto).catch(() => null);
-    if (trovati) metti(trovati);
-    liberi.current.clear();
-    setNota(trovati ? 'Bordi trovati.' : 'Non ho trovato i bordi del libro: usa gli angoli.');
+    const trovati = await cercaBordi(foto).catch(() => null);
+    if (!trovati) {
+      setNota('Non ho trovato i bordi del libro: usa gli angoli.');
+      return;
+    }
+    // Un libro coricato resta girato com'è ora: il verso è già stato proposto, o scelto.
+    setAngoli((ora) => (trovati.coricato ? nelVersoDi(ora, trovati.angoli) : trovati.angoli));
+    setNota(trovati.affidabile ? 'Bordi trovati.' : BORDI_DUBBI);
   };
   const concludi = async () => {
     setOccupato(true);
@@ -198,12 +181,7 @@ export function EditorCopertina({
         </div>
         <p>
           Porta gli angoli su quelli del libro: trascinali, oppure selezionali e usa le frecce.{' '}
-          <span role="status">{nota}</span>{' '}
-          {agganciato && (
-            <button type="button" className="come-link" onClick={sgancia}>
-              Annulla l’aggancio
-            </button>
-          )}
+          <span role="status">{nota}</span>
         </p>
         <div className="risultato">
           <canvas
@@ -236,11 +214,11 @@ export function EditorCopertina({
               {conferma}
             </button>
             {girabile && (
-              <button type="button" className="secondario" onClick={() => metti(ruota)}>
+              <button type="button" className="secondario" onClick={() => setAngoli(ruota)}>
                 Ruota
               </button>
             )}
-            <button type="button" className="secondario" onClick={() => metti(intera)}>
+            <button type="button" className="secondario" onClick={() => setAngoli(intera)}>
               Foto intera
             </button>
             <button type="button" className="secondario" onClick={() => void cerca()}>
@@ -261,16 +239,19 @@ export function EditorCopertina({
   );
 }
 
-/** Tutta la foto, nello stesso verso in cui si trova ora. */
-function intera(angoli: Angoli): Angoli {
-  const nomi = nomiNellaFoto(angoli);
+/** I `nuovi` angoli, che sono quelli della foto, girati come gli `attuali`. */
+function nelVersoDi(attuali: Angoli, nuovi: Angoli): Angoli {
+  const nomi = nomiNellaFoto(attuali);
   return {
-    'alto-sinistra': FOTO_INTERA[nomi['alto-sinistra']],
-    'alto-destra': FOTO_INTERA[nomi['alto-destra']],
-    'basso-destra': FOTO_INTERA[nomi['basso-destra']],
-    'basso-sinistra': FOTO_INTERA[nomi['basso-sinistra']],
+    'alto-sinistra': nuovi[nomi['alto-sinistra']],
+    'alto-destra': nuovi[nomi['alto-destra']],
+    'basso-destra': nuovi[nomi['basso-destra']],
+    'basso-sinistra': nuovi[nomi['basso-sinistra']],
   };
 }
+
+/** Tutta la foto, nello stesso verso in cui si trova ora. */
+const intera = (angoli: Angoli): Angoli => nelVersoDi(angoli, FOTO_INTERA);
 
 /** Il contorno del libro e, tutto intorno, il velo che copre ciò che resta fuori. */
 function forma(angoli: Angoli) {

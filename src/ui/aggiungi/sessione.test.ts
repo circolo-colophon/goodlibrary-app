@@ -26,6 +26,7 @@ let rotazione: 0 | 90 | 180 | 270;
 let rompi: string | null;
 let ultima: number;
 let bordi: Angoli | null;
+let sicuri: boolean;
 let ritocchi: Ritocco[];
 
 function strumenti(): Strumenti {
@@ -63,7 +64,7 @@ function strumenti(): Strumenti {
     },
     giraFoto: async (_, gradi) => foto(`g${gradi}`),
     ritagliaFoto: async () => foto('r'),
-    cercaAngoli: async () => bordi,
+    cercaBordi: async () => bordi && { angoli: bordi, affidabile: sicuri },
     preparaCopertina: async (_, ritocco) => {
       ritocchi.push(ritocco);
       return new Blob([JPEG], { type: 'image/jpeg' });
@@ -90,6 +91,7 @@ beforeEach(() => {
   rompi = null;
   ultima = 0;
   bordi = null;
+  sicuri = true;
   ritocchi = [];
 });
 
@@ -129,7 +131,17 @@ describe('lettura', () => {
     await scatta(s, 'colophon');
     expect(s.leggiStato().bozza.ritocco).toBeNull();
     await scatta(s, 'copertina');
-    expect(s.leggiStato().bozza.ritocco).toEqual({ angoli: RIENTRATI, coloriOriginali: false });
+    expect(s.leggiStato().bozza.ritocco).toEqual({
+      angoli: RIENTRATI,
+      coloriOriginali: false,
+      dubbi: false,
+    });
+    sicuri = false;
+    await scatta(s, 'copertina', 'dubbia');
+    expect(s.leggiStato().bozza.ritocco?.dubbi).toBe(true);
+    // Resta detto anche riaprendo l'app.
+    await s.conservata();
+    expect((await nuova()).leggiStato().bozza.ritocco?.dubbi).toBe(true);
     bordi = null;
     await scatta(s, 'copertina', 'altra');
     expect(s.leggiStato().bozza.ritocco?.angoli).toBeNull();

@@ -6,6 +6,9 @@ export interface Ritocco {
   angoli: Angoli | null;
   /** Senza la correzione di luce e dominante gialla. */
   coloriOriginali: boolean;
+  /** Gli angoli li ha proposti l'app, e non è sicura: chi guarda va avvisato. */
+  dubbi?: boolean | undefined;
 }
 
+export const BORDI_DUBBI = 'Bordi dubbi: controlla gli angoli.';
 export const RITOCCO_INIZIALE: Ritocco = { angoli: null, coloriOriginali: false };

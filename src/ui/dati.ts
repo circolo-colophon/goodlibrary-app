@@ -11,7 +11,7 @@ import { nuovoLettore } from '../ocr/lettore';
 import { Servizio, type StatoServizio } from '../sync/servizio';
 import { RegistroImpronte, SCHEMA_IMPRONTE } from './aggiungi/impronte';
 import { Sessione, type StatoSessione, type Strumenti } from './aggiungi/sessione';
-import { cercaAngoli, improntaSalvata, preparaCopertina } from './copertina/elabora';
+import { cercaBordi, improntaSalvata, preparaCopertina } from './copertina/elabora';
 import { type Fonte, RegistroColori, SCHEMA_COLORI } from './libreria/colori';
 
 const canale =
@@ -54,13 +54,15 @@ export async function salvaCopia(
 
 /** Aggiunge ciò che manca. Ciò che è diverso lo restituisce, senza toccarlo. */
 export const ripristinaCopia = (zip: Blob) => importa(interno, zip);
+/** Un motore solo per tutta l'app: due insieme riempirebbero la memoria del telefono. */
+export const lettore = nuovoLettore();
 const strumenti: Strumenti = {
   archivio: interno,
-  lettore: nuovoLettore(),
+  lettore,
   normalizza,
   giraFoto,
   ritagliaFoto,
-  cercaAngoli,
+  cercaBordi,
   preparaCopertina,
 };
 /** Il libro che si sta aggiungendo: uno solo, anche cambiando pagina. */

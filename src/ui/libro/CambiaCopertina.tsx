@@ -5,9 +5,10 @@ import type { Libro } from '../../dominio/schemi';
 import { normalizza } from '../../ocr/foto';
 import { BottoneConferma } from '../BottoneConferma';
 import { EditorCopertina } from '../copertina/EditorCopertina';
-import { cercaAngoli, preparaCopertina } from '../copertina/elabora';
+import { preparaCopertina } from '../copertina/elabora';
+import { proponi } from '../copertina/proponi';
 import { RITOCCO_INIZIALE, type Ritocco } from '../copertina/ritocco';
-import { archivio, servizio, visibili } from '../dati';
+import { archivio, lettore, servizio, visibili } from '../dati';
 import { Finestra } from '../Finestra';
 import { conFotocamera, immagineIn, PrendiFoto } from '../PrendiFoto';
 
@@ -37,7 +38,11 @@ export function CambiaCopertina({
   cambiata: (esito: CopertinaCambiata) => void;
 }) {
   const [aperta, setAperta] = useState(false);
-  const [lavoro, setLavoro] = useState<{ foto: Blob; iniziale: Ritocco } | null>(null);
+  const [lavoro, setLavoro] = useState<{
+    foto: Blob;
+    iniziale: Ritocco;
+    avviso?: string;
+  } | null>(null);
   const [occupato, setOccupato] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
   const { id } = libro;
@@ -56,8 +61,10 @@ export function CambiaCopertina({
   const prendi = (file: Blob) =>
     void prova(async () => {
       const { jpeg } = await normalizza(file);
-      const angoli = await cercaAngoli(jpeg).catch(() => null);
-      setLavoro({ foto: jpeg, iniziale: { ...RITOCCO_INIZIALE, angoli } });
+      const { ritocco, versoIncerto } = await proponi(jpeg, lettore);
+      lettore.riposa();
+      const avviso = versoIncerto ? 'Se la copertina è capovolta, tocca «Ruota».' : '';
+      setLavoro({ foto: jpeg, iniziale: ritocco, avviso });
     });
   const ritocca = () =>
     void prova(async () => {

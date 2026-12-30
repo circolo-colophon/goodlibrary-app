@@ -1,5 +1,5 @@
-import { comprimi, dimensioniMiniatura } from '../../archivio/miniatura';
-import { LATO_RICERCA, type Mappa, mappaContorni, trovaBordi } from '../../dominio/bordi';
+import { comprimi, dimensioniMiniatura, inJpeg } from '../../archivio/miniatura';
+import { LATO_RICERCA, trovaBordi } from '../../dominio/bordi';
 import { ALTA, improntaDi, impronteDi, LARGA } from '../../dominio/impronta';
 import { correggi } from '../../dominio/luce';
 import {
@@ -26,36 +26,32 @@ export async function riduci(foto: Blob, lato: number): Promise<HTMLCanvasElemen
   return tela;
 }
 
-/** Dove sono gli angoli del libro e se ci si può fidare, o `null` se non si capisce. */
-export async function cercaBordi(
-  foto: Blob,
-): Promise<{ angoli: Angoli; affidabile: boolean } | null> {
+export interface Bordi {
+  angoli: Angoli;
+  /** Se no, bisogna dire di controllarli. */
+  affidabile: boolean;
+  /** Il libro è più largo che alto: di solito è stato fotografato di traverso. */
+  coricato: boolean;
+}
+
+/** Dove sono gli angoli del libro, o `null` se non si capisce. */
+export async function cercaBordi(foto: Blob): Promise<Bordi | null> {
+  const pixel = await pixelPerBordi(foto);
+  const bordi = trovaBordi(pixel);
+  if (!bordi) return null;
+  const dritta = misure(bordi.angoli, pixel.larghezza, pixel.altezza, LATO_RICERCA);
+  return { ...bordi, coricato: dritta.larghezza > dritta.altezza };
+}
+
+/** La foto nella misura in cui si cercano i bordi. */
+export async function pixelPerBordi(foto: Blob): Promise<Immagine> {
   const tela = await riduci(foto, LATO_RICERCA);
   try {
-    return trovaBordi(pixelDi(tela));
+    return pixelDi(tela);
   } finally {
     libera(tela);
   }
 }
-
-/** I contorni di una foto già aperta, per agganciarci gli angoli. */
-export function contorniDi(sorgente: HTMLCanvasElement): Mappa {
-  const scala = Math.min(1, LATO_RICERCA / Math.max(sorgente.width, sorgente.height));
-  const tela = document.createElement('canvas');
-  tela.width = Math.round(sorgente.width * scala);
-  tela.height = Math.round(sorgente.height * scala);
-  try {
-    const disegno = contesto(tela);
-    disegno.imageSmoothingQuality = 'high';
-    disegno.drawImage(sorgente, 0, 0, tela.width, tela.height);
-    return mappaContorni(pixelDi(tela));
-  } finally {
-    libera(tela);
-  }
-}
-
-export const cercaAngoli = async (foto: Blob): Promise<Angoli | null> =>
-  (await cercaBordi(foto))?.angoli ?? null;
 
 export const preparaCopertina = async (foto: Blob, ritocco: Ritocco): Promise<Blob> =>
   (await ricavaCopertina(foto, ritocco)).jpeg;
@@ -72,6 +68,19 @@ export async function ricavaCopertina(
     const { width, height } = tela;
     const { larghezza } = dimensioniMiniatura(width, height);
     return { jpeg: await comprimi(tela, width, height), larghezza };
+  } finally {
+    libera(sorgente);
+    libera(tela);
+  }
+}
+
+/** La copertina ritagliata, abbastanza grande da leggerci il titolo e con i colori della foto. */
+export async function perLeggere(foto: Blob, angoli: Angoli): Promise<Blob> {
+  const sorgente = await riduci(foto, 2 * LATO);
+  const tela = document.createElement('canvas');
+  try {
+    disegnaCopertina(sorgente, tela, { angoli, coloriOriginali: true }, LATO);
+    return await inJpeg(tela, 0.9);
   } finally {
     libera(sorgente);
     libera(tela);

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CopertinaPronta } from '../copertina/CopertinaPronta';
-import { RITOCCO_INIZIALE } from '../copertina/ritocco';
+import { BORDI_DUBBI, RITOCCO_INIZIALE } from '../copertina/ritocco';
 import { fonte } from '../dati';
 import { Copertina } from '../libreria/Copertina';
 import { useVisibili } from '../visibili';
@@ -90,6 +90,7 @@ export function PassoCopia({
           />
         )
       )}
+      {!usaSua && bozza.ritocco?.dubbi && <p className="avviso-foto">{BORDI_DUBBI}</p>}
       <div className="modulo">
         <SceltaLettura
           stato={punto}

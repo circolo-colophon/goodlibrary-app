@@ -2,13 +2,14 @@ import type { Archivio } from '../../archivio/archivio';
 import { CONFIG } from '../../config';
 import { creaLettura, creaLibro, datiOpera, modificaLettura } from '../../dominio/crea';
 import { istante, oggi } from '../../dominio/date';
-import { type Angoli, giraAngoli } from '../../dominio/prospettiva';
+import { giraAngoli } from '../../dominio/prospettiva';
 import type { Riquadro } from '../../dominio/riquadro';
 import type { Lettura, Libro, Stato } from '../../dominio/schemi';
 import type { TipoFoto } from '../../estrazione/tipi';
 import type { Foto, normalizza } from '../../ocr/foto';
 import type { Lettore } from '../../ocr/lettore';
 import type { Rotazione } from '../../ocr/prepara';
+import type { Bordi } from '../copertina/elabora';
 import { RITOCCO_INIZIALE, type Ritocco } from '../copertina/ritocco';
 import {
   BOZZA_VUOTA,
@@ -29,7 +30,7 @@ export interface Strumenti {
   giraFoto(foto: Blob, rotazione: Rotazione): Promise<Foto>;
   ritagliaFoto(foto: Blob, riquadro: Riquadro): Promise<Foto>;
   /** I bordi del libro nella foto di copertina, o `null` se non si capisce. */
-  cercaAngoli(foto: Blob): Promise<Angoli | null>;
+  cercaBordi(foto: Blob): Promise<Pick<Bordi, 'angoli' | 'affidabile'> | null>;
   preparaCopertina(foto: Blob, ritocco: Ritocco): Promise<Blob>;
 }
 
@@ -318,8 +319,9 @@ export class Sessione {
   }
 
   async #proponi(copertina: Blob): Promise<Ritocco> {
-    const angoli = await this.#strumenti.cercaAngoli(copertina).catch(() => null);
-    return { ...RITOCCO_INIZIALE, angoli };
+    const bordi = await this.#strumenti.cercaBordi(copertina).catch(() => null);
+    if (!bordi) return RITOCCO_INIZIALE;
+    return { ...RITOCCO_INIZIALE, angoli: bordi.angoli, dubbi: !bordi.affidabile };
   }
 
   /** Gli angoli scelti seguono la foto della copertina quando si gira. */

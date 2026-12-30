@@ -2,7 +2,7 @@ import { type DragEvent, type ReactNode, type RefObject, useEffect, useRef, useS
 import type { TipoFoto } from '../../estrazione/tipi';
 import { CopertinaPronta } from '../copertina/CopertinaPronta';
 import { EditorCopertina } from '../copertina/EditorCopertina';
-import { RITOCCO_INIZIALE } from '../copertina/ritocco';
+import { BORDI_DUBBI, RITOCCO_INIZIALE } from '../copertina/ritocco';
 import { conFotocamera, immagineIn, PrendiFoto } from '../PrendiFoto';
 import { type FotoBozza, incollato, TIPI_FOTO } from './bozza';
 import { useSessioneAttuale } from './contesto';
@@ -274,6 +274,7 @@ function RiquadroFoto({
               : 'La foto sembra sfocata: forse conviene rifarla.'}
           </p>
         ))}
+        {copertina && !inArrivo && ritocco.dubbi && <p className="avviso-foto">{BORDI_DUBBI}</p>}
         {rifiutata && (
           <p role="alert" className="errore">
             {rifiutata}

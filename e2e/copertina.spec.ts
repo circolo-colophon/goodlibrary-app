@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { apriLibreria, LIBRI, type LibroFinto } from './libreriaInventata';
+import { motoreFinto, PAGINE } from './libroInventato';
 import { copertinaLocale, fotoStorta, guarda } from './libroStorto';
 import { expect, test } from './sito';
 
@@ -119,7 +120,7 @@ test('gli angoli si spostano con il dito, sotto la lente, e con la tastiera', as
   expect((await salvata(page, FARO)).libro.copertinaDa ?? null).toBeNull();
 });
 
-test('con il dito l’angolo si muove fine, si aggancia al bordo vicino e si può annullare', async ({
+test('con il dito l’angolo si muove fine e resta dove lo si lascia, anche accanto a un bordo', async ({
   page,
   sito,
 }) => {
@@ -169,28 +170,112 @@ test('con il dito l’angolo si muove fine, si aggancia al bordo vicino e si pu�
       { x, y, passi, ogni },
     );
   const lontano = (p: { x: number; y: number }) => Math.hypot(p.x, p.y);
-  const annulla = pulsante(page, 'Annulla l’aggancio');
 
-  // Piano: si sposta meno del dito. È vicino al bordo, e ci torna.
+  // Piano: si sposta meno del dito. È vicino al bordo, ma non ci torna da solo.
   const piano = await dito(-8, -8, 16, 40);
   expect(lontano(piano.prima)).toBeGreaterThan(2);
   expect(lontano(piano.prima)).toBeLessThan(9);
   expect(piano.ferma).toBe(true);
-  await expect(page.getByText('Angolo agganciato al bordo.')).toBeVisible();
-  expect(lontano(piano.dopo)).toBeLessThan(2.5);
+  expect(piano.dopo.x).toBeCloseTo(piano.prima.x, 0);
+  expect(piano.dopo.y).toBeCloseTo(piano.prima.y, 0);
 
-  // Annullando torna dov'era, e quell'angolo non si aggancia più.
-  await annulla.click();
-  await expect(annulla).toHaveCount(0);
-  await expect(page.getByText('Rimesso dove l’avevi lasciato.')).toBeVisible();
-  const ancora = await dito(3, 3, 3, 1);
-  expect(ancora.dopo.x).toBeCloseTo(ancora.prima.x, 0);
-  await expect(annulla).toHaveCount(0);
-
-  // Svelto: resta sotto il dito, e lontano da ogni bordo non si aggancia.
+  // Svelto: resta sotto il dito.
   const svelto = await dito(-40, -60, 6, 1);
   expect(svelto.prima.x).toBeCloseTo(-40, 0);
   expect(svelto.dopo.y).toBeCloseTo(-60, 0);
+});
+
+/**
+ * Il libro di `libroInventato`, coricato su un tavolo scuro. Il quadrato nero, che per il motore
+ * finto è il verso giusto, sta nell'angolo in alto a sinistra della copertina.
+ */
+async function fotoCoricata(pagina: Page, gradi: 90 | 270, affondato = false) {
+  const base64 = await pagina.evaluate(
+    ({ gradi, affondato, fondo }) => {
+      const tela = document.createElement('canvas');
+      [tela.width, tela.height] = [1200, 900];
+      const disegno = tela.getContext('2d');
+      if (!disegno) throw new Error('canvas');
+      disegno.fillStyle = '#6b4226';
+      disegno.fillRect(0, 0, 1200, 900);
+      disegno.translate(600, 450);
+      disegno.rotate((gradi * Math.PI) / 180);
+      disegno.fillStyle = fondo;
+      disegno.fillRect(-300, -420, 600, 840);
+      disegno.fillStyle = '#101010';
+      disegno.fillRect(-300, -420, 40, 40);
+      if (affondato) {
+        // Un lato sfuma nel tavolo: il bordo lì non si vede.
+        disegno.fillStyle = '#704628';
+        disegno.fillRect(0, 340, 300, 80);
+      }
+      return tela.toDataURL('image/jpeg', 0.95).split(',')[1] ?? '';
+    },
+    { gradi, affondato, fondo: PAGINE.copertina.fondo },
+  );
+  return Buffer.from(base64, 'base64');
+}
+
+/** In quale angolo dell'anteprima sta il quadrato nero, in senso orario da quello in alto a sinistra. */
+const segno = (pagina: Page) =>
+  risultato(pagina).evaluate((nodo) => {
+    const tela = nodo as HTMLCanvasElement;
+    const disegno = tela.getContext('2d');
+    const [a, b] = [0.04, 0.96];
+    const luci = [
+      [a, a],
+      [b, a],
+      [b, b],
+      [a, b],
+    ].map(([x = 0, y = 0]) => {
+      const { data } = disegno?.getImageData(x * tela.width, y * tela.height, 1, 1) ?? {};
+      return (data?.[0] ?? 0) + (data?.[1] ?? 0) + (data?.[2] ?? 0);
+    });
+    return luci.indexOf(Math.min(...luci));
+  });
+
+test('un libro fotografato di traverso si propone in piedi, dal lato in cui si legge', async ({
+  page,
+  sito,
+}) => {
+  await motoreFinto(page);
+  await apriLibreria(page, sito, LIBRI, { rotta: `#/libri/${FARO}` });
+  for (const gradi of [90, 270] as const) {
+    await pulsante(page, 'Cambia immagine').click();
+    await scegli(page, await fotoCoricata(page, gradi));
+    await expect.poll(() => proporzione(page)).toBeCloseTo(600 / 840, 1);
+    await expect.poll(() => segno(page)).toBe(0);
+    // Cercando di nuovo i bordi non torna coricato.
+    await pulsante(page, 'Cerca i bordi').click();
+    await expect(page.getByText(/Bordi (trovati|dubbi)/)).toBeVisible();
+    await expect.poll(() => segno(page)).toBe(0);
+    await expect(page.getByText('tocca «Ruota»')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+});
+
+test('se il testo non si legge il libro si propone in piedi lo stesso, e lo si dice', async ({
+  page,
+  sito,
+}) => {
+  await motoreFinto(page, { illeggibile: true });
+  await apriLibreria(page, sito, LIBRI, { rotta: `#/libri/${FARO}` });
+  await pulsante(page, 'Cambia immagine').click();
+  await scegli(page, await fotoCoricata(page, 270));
+  await expect.poll(() => proporzione(page)).toBeCloseTo(600 / 840, 1);
+  await expect(page.getByText('Se la copertina è capovolta, tocca «Ruota».')).toBeVisible();
+  const prima = await segno(page);
+  await pulsante(page, 'Ruota').click();
+  await expect.poll(() => segno(page)).toBe((prima + 1) % 4);
+});
+
+test('se un bordo non si vede bene si chiede di controllare gli angoli', async ({ page, sito }) => {
+  await motoreFinto(page);
+  await apriLibreria(page, sito, LIBRI, { rotta: `#/libri/${FARO}` });
+  await pulsante(page, 'Cambia immagine').click();
+  await scegli(page, await fotoCoricata(page, 90, true));
+  await expect(page.getByText('Bordi dubbi: controlla gli angoli.')).toBeVisible();
 });
 
 test('un’immagine incollata diventa la copertina, poi si toglie e torna il cartoncino', async ({
