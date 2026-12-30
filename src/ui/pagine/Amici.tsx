@@ -7,6 +7,7 @@ import { primeParole } from '../../dominio/diario';
 import type { Libro } from '../../dominio/schemi';
 import { eMio } from '../../dominio/stesso';
 import { AnchIo } from '../amici/AnchIo';
+import { ChiCeLHa } from '../amici/ChiCeLHa';
 import { ChiGestisce } from '../amici/ChiGestisce';
 import { type Decidi, Legame, useDecidi } from '../amici/Legame';
 import { fonte, useSync } from '../dati';
@@ -64,6 +65,7 @@ export function Amici() {
         <Solo scaricata={ultima !== null} />
       ) : amici.length ? (
         <>
+          <ChiCeLHa amici={amici} />
           <h2>I tuoi amici</h2>
           <ul className="amici">
             {amici.map((amico) => (

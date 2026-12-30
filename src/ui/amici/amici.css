@@ -104,3 +104,50 @@
 .da-sapere p {
   margin-top: 0;
 }
+
+/* «Chi ce l'ha?»: i risultati usano le voci del Diario, ma si tocca il nome e non tutta la voce. */
+.chi-ce-l-ha .campo-cerca {
+  max-width: 30rem;
+}
+
+.chi-esito {
+  margin: 0.75rem 0;
+  overflow-wrap: anywhere;
+}
+
+.chi-esito:empty {
+  margin: 0;
+}
+
+.chi-altri {
+  margin-top: 1.25rem;
+}
+
+.trovato {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.chi-copie {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chi-copia {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.5rem;
+}
+
+.trovato .chi-nome {
+  align-items: center;
+  min-height: 2.75rem;
+  font-weight: 600;
+  text-decoration: underline;
+}

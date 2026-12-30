@@ -211,6 +211,81 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
   });
 }
 
+test('«Chi ce l’ha?» da tastiera: un libro solo, con chi ce l’ha e in che edizione', async ({
+  page,
+  sito,
+}) => {
+  const faro = { titolo: 'Il faro di carta', autori: ['Anna Verdi'] };
+  await apriLibreria(
+    page,
+    sito,
+    [
+      { ...faro, id: 'faro-aaaaaa', creatoDa: 'bea', editore: 'Molo', annoEdizione: 1994 },
+      { ...faro, id: 'faro-bbbbbb', creatoDa: 'carlo', editore: 'Altri', annoEdizione: 2020 },
+      { ...faro, id: 'faro-cccccc' },
+      { id: 'sale-dddddd', titolo: 'L’età del sale', creatoDa: 'carlo', foto: ['#1d5c63'] },
+    ],
+    { rotta: '#/amici', amici: { bea: 'Bea', carlo: 'Carlo' } },
+  );
+  const cerca = page.getByRole('region', { name: 'Chi ce l’ha?' });
+  const campo = cerca.getByRole('searchbox');
+  await campo.focus();
+  await page.keyboard.type('verdi faro');
+  await expect(cerca.getByRole('status')).toHaveText('1 libro.');
+  await expect(cerca.getByRole('list', { name: 'Chi ce l’ha' }).getByRole('listitem')).toHaveCount(
+    2,
+  );
+  await expect(cerca).toContainText(/Un’altra edizione: (Altri, 2020|Molo, 1994)/);
+  await campo.fill('leta slae');
+  await expect(cerca.getByRole('status')).toContainText('Nessuno dei tuoi amici');
+  await campo.fill('l’eta del sale');
+  const chi = cerca.getByRole('link', { name: 'Carlo: L’età del sale' });
+  await chi.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('L’età del sale');
+  // Tornando indietro la ricerca è ancora lì.
+  await page.goBack();
+  await expect(chi).toBeVisible();
+  await expect(campo).toHaveValue('l’eta del sale');
+});
+
+test('la ricerca nella libreria di un amico trova le sue etichette, non le recensioni', async ({
+  page,
+  sito,
+}) => {
+  await apriLibreria(
+    page,
+    sito,
+    [
+      {
+        id: 'mare-aaaaaa',
+        titolo: 'Mare',
+        creatoDa: 'bea',
+        generi: ['Saggio'],
+        daCompletare: true,
+        diBea: { etichette: ['Vacanze'], recensione: 'Noioso', voto: 2 },
+      },
+      { id: 'neve-bbbbbb', titolo: 'Neve', creatoDa: 'bea' },
+    ],
+    { rotta: '#/amici/bea' },
+  );
+  const tessere = page.locator('.tessera');
+  await expect(tessere).toHaveCount(2);
+  await page.getByRole('button', { name: 'Cerca nella libreria' }).click();
+  await page.getByRole('searchbox').fill('vacanze');
+  await expect(tessere).toHaveCount(1);
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await page.getByRole('searchbox').fill('noioso');
+  await expect(tessere).toHaveCount(0);
+  await page.getByRole('searchbox').fill('');
+  await page.getByRole('button', { name: 'Filtri' }).click();
+  // Che sia da completare riguarda solo Bea.
+  await expect(page.getByRole('dialog').getByRole('checkbox')).toHaveCount(0);
+  await page.getByRole('dialog').getByLabel('Genere').selectOption('Saggio');
+  await page.getByRole('button', { name: 'Mostra i libri' }).click();
+  await expect(tessere).toHaveCount(1);
+});
+
 test('la pagina di chi non c’è', async ({ page, sito }) => {
   await apriLibreria(page, sito, LIBRI, { rotta: '#/amici/zoe' });
   await expect(page.getByText('Questa persona non c’è')).toBeVisible();

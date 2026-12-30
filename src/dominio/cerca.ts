@@ -15,14 +15,21 @@ export interface Cercabile {
 const LUNGA = 5;
 
 /** `L'età` si trova anche scrivendo `leta`. */
-const APOSTROFI = /(?<=\p{L})['’](?=\p{L})/gu;
-/** I punti tra le iniziali: `J.R.R.`, `J. R. R.` e `jrr` sono la stessa cosa. */
-const INIZIALI = /(?<=(?<!\p{L})\p{L})\.\s?(?=\p{L}\.)/gu;
+const CON_APOSTROFO = /\p{L}+['’]\p{L}+/gu;
+/** `J.R.R.`, `J. R. R.` e `jrr` sono la stessa cosa. */
+const INIZIALI = /(?<!\p{L})\p{L}\.(?:\s?\p{L}\.)+/gu;
+const attacca = (iniziali: string) => iniziali.replace(/[.\s]/g, '');
 
 export function cercabile(testi: (string | null)[]): Cercabile {
   const intero = testi.filter(Boolean).join(' ');
-  const unito = intero.replace(APOSTROFI, '').replace(INIZIALI, '');
-  const testo = perConfronto(unito === intero ? intero : `${intero} ${unito}`);
+  // Le forme attaccate si aggiungono in fondo. Cercarle costa: prima si guarda se ce ne possono essere.
+  const unite = [
+    ...(/['’]/.test(intero) ? (intero.match(CON_APOSTROFO) ?? []) : []).map((parola) =>
+      parola.replace(/['’]/, ''),
+    ),
+    ...(intero.includes('.') ? (intero.match(INIZIALI) ?? []) : []).map(attacca),
+  ];
+  const testo = perConfronto([intero, ...unite].join(' '));
   return { testo, lunghe: testo.split(' ').filter((parola) => parola.length >= LUNGA) };
 }
 
@@ -68,7 +75,9 @@ export function unErrore(scritta: string, parola: string): boolean {
 }
 
 export const paroleCercate = (cercato: string): string[] =>
-  perConfronto(cercato.replace(INIZIALI, '')).split(' ').filter(Boolean);
+  perConfronto(cercato.replace(INIZIALI, (iniziali) => `${attacca(iniziali)} `))
+    .split(' ')
+    .filter(Boolean);
 
 export interface Trovati<V> {
   voci: V[];

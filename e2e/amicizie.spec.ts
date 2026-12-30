@@ -83,6 +83,7 @@ test('richieste ricevute: si vedono sull’icona, si accettano e si rifiutano', 
   await expect(page.locator('.amici li')).toHaveText(['Bea1 libro, 0 in comune con te']);
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
     'Una richiesta di amicizia',
+    'Chi ce l’ha?',
     'I tuoi amici',
     'Ultime attività',
     'Altre persone',
@@ -161,6 +162,53 @@ test('l’indirizzo di chi non è un amico mostra solo il nome, quello di un suo
   await vai(page, sito, '#/libri/moro-mio-cccccc');
   await expect(page.getByRole('heading', { name: 'La tua lettura' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Chi altro ce l’ha' })).toHaveCount(0);
+});
+
+test('«Chi ce l’ha?» trova i libri degli amici, e degli altri non lascia capire nulla', async ({
+  page,
+  sito,
+}) => {
+  await apriLibreria(page, sito, LIBRI, {
+    rotta: '#/amici',
+    amici: PERSONE,
+    amicizie: AMICIZIE,
+  });
+  const cerca = page.getByRole('region', { name: 'Chi ce l’ha?' });
+  const campo = cerca.getByRole('searchbox', { name: 'Cerca un libro tra quelli degli amici' });
+  await campo.fill('carta VERDI');
+  await expect(cerca.getByRole('status')).toHaveText('1 libro.');
+  await expect(cerca.getByRole('link')).toHaveText(['Bea']);
+
+  /** Tutta la pagina, con le parole cercate tolte: ogni altra differenza direbbe qualcosa. */
+  const conRicerca = async (cercato: string) => {
+    await campo.fill(cercato);
+    await expect(cerca.getByRole('status')).toContainText(`«${cercato}»`);
+    const testo = await page.locator('body').innerText();
+    const nodi = await principale(page).locator('*').count();
+    return { testo: testo.replaceAll(cercato, '…'), nodi };
+  };
+  const inesistente = await conRicerca('zzzzzz');
+  expect(inesistente.testo).toContain('Nessuno dei tuoi amici ha un libro');
+  // Di Carlo, che non è un amico: titolo, un errore di battitura, l'autore, la recensione. Ce l'ho
+  // anch'io, ma i miei non sono «degli amici».
+  for (const cercato of ['neve', 'La neve', 'moreo neve', 'Ada Moro', 'fredda', 'carlo']) {
+    expect(await conRicerca(cercato), cercato).toEqual(inesistente);
+  }
+
+  // Accettata l'amicizia il libro compare da solo; tolta, sparisce.
+  await campo.fill('neve');
+  await pulsante(page, /^Accetta/).click();
+  await expect(cerca.getByRole('link')).toHaveText(['Carlo']);
+  await cerca.getByRole('link').click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('La neve');
+  await vai(page, sito, '#/amici/carlo');
+  await pulsante(page, 'Togli l’amicizia').click();
+  await pulsante(page, 'Sì, togli l’amicizia').click();
+  await expect(principale(page)).toContainText('Non siete amici');
+  await vai(page, sito, '#/amici');
+  await expect(campo).toHaveValue('neve');
+  await expect(cerca.getByRole('status')).toContainText('Nessuno dei tuoi amici');
+  await expect(cerca.getByRole('link')).toHaveCount(0);
 });
 
 for (const aspetto of ['vetrina', 'scaffale'] as const) {

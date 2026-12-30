@@ -93,6 +93,14 @@ const unaVolta = (prepara: (voce: VoceLibreria) => (string | null)[]) => {
 const etichetteDi = unaVolta(({ letture }) => letture.flatMap(({ etichette }) => etichette));
 const recensioniDi = unaVolta(({ letture }) => letture.map(({ recensione }) => recensione));
 
+/** Il grosso del lavoro, da fare quando si apre la ricerca: così la prima lettera non aspetta. */
+export function preparaRicerca(voci: VoceLibreria[]): void {
+  for (const voce of voci) {
+    testoDi(voce.libro);
+    etichetteDi(voce);
+  }
+}
+
 /** Cerca nei dati del libro e nelle etichette; nelle recensioni solo se lo si chiede. */
 export const cercaVoci = (
   voci: VoceLibreria[],

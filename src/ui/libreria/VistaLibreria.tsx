@@ -17,6 +17,7 @@ import {
   ORDINI,
   type Ordine,
   ordina,
+  preparaRicerca,
   type VoceLibreria,
 } from '../../dominio/libreria';
 import { ASPETTI, scegliAspetto, useAspetto, useLargo } from '../aspetto';
@@ -184,6 +185,7 @@ export function VistaLibreria({
       esempio="Titolo, autore, genere…"
       cercato={cercato}
       cambia={setCercato}
+      prepara={() => preparaRicerca(voci)}
       subito={!largo}
     />
   );
