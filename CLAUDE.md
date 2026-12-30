@@ -78,7 +78,7 @@ library/
   public/aspetto.js    sceglie l'aspetto prima del primo disegno; blocca la pagina, tenerlo minimo
   scripts/             banco di prova e strumenti da riga di comando
   src/
-    dominio/           tipi, schemi Zod, normalizzazione. Codice puro. `stesso.ts`: di chi è un libro, e se due sono lo stesso. `ritrova.ts`: se un libro appena fotografato c'è già, dal testo o dall'`impronta.ts` della copertina. `amicizie.ts`: chi è amico di chi
+    dominio/           tipi, schemi Zod, normalizzazione. Codice puro. `stesso.ts`: di chi è un libro e da dove viene. `confronta.ts`: se due libri salvati sono la stessa edizione, un'altra o libri diversi. `unisci.ts`: due doppioni in uno. `parole.ts`: parole simili. `ritrova.ts`: se un libro appena fotografato c'è già, dal testo o dall'`impronta.ts` della copertina. `amicizie.ts`: chi è amico di chi
     ocr/               adattatori OCR e preparazione delle immagini
     estrazione/        da righe OCR a campi candidati. Codice puro
     archivio/          Dexie; `identita.ts` dice chi usa il dispositivo, `visibili.ts` è l'unico filtro su ciò che è di altri
@@ -88,6 +88,7 @@ library/
       aggiungi/        libro dalle foto: `sessione.ts` (bozza e letture), `scheda.ts` (campi, codice puro), `modulo.tsx` (campi e barra comuni ai passi), `GiaPresente.tsx` (avviso «ce l'hai già»), `impronte.ts` (impronte conservate)
       copertina/       editor degli angoli, anteprima; `elabora.ts` va dalla foto alla copertina da salvare
       diario/          ciò che Diario e Statistiche hanno in comune; i conti stanno in `dominio/diario.ts`
+      doppioni/        unione di due doppioni; `unioni.ts` tiene in memoria quelle ancora annullabili
       inviti/          link, codice QR, chiave del circolo; `codice.ts` toglie l'invito dall'indirizzo
       libreria/        Vetrina, Scaffale, copertine e colori dei dorsi
       libro/           scheda di un libro: `LibroAmico.tsx` se è di un altro (sola lettura), per i miei i moduli di dati, lettura, copertina, cancellazione
@@ -152,6 +153,10 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - Ci sono due sessioni: `sessione` per un libro nuovo e `completamento` per uno già salvato. I componenti di `ui/aggiungi/` usano `useSessioneAttuale()`, mai `sessione` direttamente.
 - Le soglie di `dominio/ritrova.ts` e i pesi di `dominio/impronta.ts` sono misurati: chi li cambia rifà `--doppioni`. Cambiando la forma dell'impronta deve cambiare la sua lunghezza, così quelle conservate si scartano.
 - L'immagine da sola non fa scattare l'avviso se titolo e autore si leggono bene e sono di un altro libro: le collane hanno la stessa grafica.
+- Per sapere se due libri salvati sono lo stesso si usa solo `cercaUguali` o `confronta` di `dominio/confronta.ts`. `ritrova.ts` è per le foto. `ristampa`, `annoStampa` ed `edizione` non contano mai.
+- Unendo due doppioni resta il più vecchio (`inOrdine`), che tiene in `uniti` gli id assorbiti: non toglierli, servono alle copie degli amici e a `#segueUnioni` in `sync/locale.ts`, che sposta le letture aggiunte altrove. `libroId` di una lettura cambia solo così.
+- «Non sono doppioni» è `distintoDa` nel libro, e basta che lo dica uno dei due.
+- Due edizioni diverse sono due libri: `archivio.copiaLibro` rifiuta solo la stessa edizione.
 - `daCompletare` di un amico esce da `visibili` sempre falso. `ristampa` e `annoStampa` non si copiano mai da un altro libro.
 - Dopo il salvataggio `PrendiFoto` non deve chiamare `sessione.inizia()` al tocco: la pagina cambierebbe e la foto andrebbe persa. L'ora del tocco si passa ad `aggiungiFoto`.
 - I test e2e di Aggiungi usano il motore finto di `e2e/libroInventato.ts`. Prima di un `page.evaluate` che cerca un elemento, aspettalo: `evaluate` non attende che la pagina sia disegnata.

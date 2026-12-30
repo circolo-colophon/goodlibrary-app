@@ -116,6 +116,7 @@ export async function misuraDoppioni({ pagine, pronto, rifai }) {
   const { improntaDi, impronteDi, LARGA, ALTA } = await carica('/src/dominio/impronta.ts');
   const { ritrova, SOGLIE } = await carica('/src/dominio/ritrova.ts');
   const { creaLibro } = await carica('/src/dominio/crea.ts');
+  const { confronta } = await carica('/src/dominio/confronta.ts');
   const { lettoDaCopertina } = await carica('/src/ui/aggiungi/confronto.ts');
   const immagine = ({ rgba }) => ({
     dati: Uint8ClampedArray.from(Buffer.from(rgba, 'base64')),
@@ -129,11 +130,19 @@ export async function misuraDoppioni({ pagine, pronto, rifai }) {
   const libreria = [];
   for (const vista of viste.filter((v) => DI_LIBRERIA.includes(v.variante))) {
     const verita = (await leggiJson(`samples/${vista.libro}/verita.json`)) ?? dati.get(vista.libro);
-    const { titolo, sottotitolo, autori, editore, collana } = verita;
-    const libro = creaLibro({ titolo, sottotitolo, autori, editore, collana }, 'io');
+    const { titolo, sottotitolo, autori, editore, collana, annoEdizione, titoloOriginale } = verita;
+    const { isbn } = verita;
+    const edizione = { editore, collana, annoEdizione, isbn };
+    const libro = creaLibro({ titolo, sottotitolo, autori, titoloOriginale, ...edizione }, 'io');
     libreria.push({ nome: vista.libro, libro, impronta: improntaDi(immagine(vista)) });
   }
   const di = new Map(libreria.map((v) => [v.libro, v]));
+  const coppie = libreria.flatMap((a, i) =>
+    libreria.slice(i + 1).flatMap((b) => {
+      const { classe } = confronta(a.libro, b.libro);
+      return classe === 'diverso' ? [] : [`${a.nome} ~ ${b.nome}: ${classe}`];
+    }),
+  );
 
   const MODI = ['testo', 'immagine', 'insieme'];
   const conti = Object.fromEntries(MODI.map((m) => [m, { trovati: {}, allarmi: [], coppie: 0 }]));
@@ -163,6 +172,7 @@ export async function misuraDoppioni({ pagine, pronto, rifai }) {
           // Basta che sia tra quelli proposti: le proposte si vedono tutte.
           si: cerca(libreria).some((t) => t.libro === suo[0].libro),
           primo: primo?.libro === suo[0].libro,
+          altra: primo?.libro === suo[0].libro && primo.classe === 'altra-edizione',
         });
       }
       const estranei = cerca(libreria.filter((v) => v !== suo[0]));
@@ -234,6 +244,7 @@ export async function misuraDoppioni({ pagine, pronto, rifai }) {
       '| --- | --- | --- | --- |',
       riga('**Doppioni trovati, foto rifatte**', (c) => quanti(tutte(c))),
       riga('di cui proposti per primi', (c) => quanti(tutte(c), 'primo')),
+      riga('di cui detti a torto un’altra edizione', (c) => quanti(tutte(c), 'altra')),
       ...rifatte.map((v) => riga(v, (c) => quanti(c.trovati[v] ?? []))),
       riga('scansioni dell’editore', (c) => quanti(c.trovati.scansione ?? [])),
       riga(
@@ -242,6 +253,8 @@ export async function misuraDoppioni({ pagine, pronto, rifai }) {
       ),
       riga('Falsi allarmi, tutte le foto', (c) => `${c.allarmi.length}/${prove}`),
     ].join('\n'),
+    '## Libri già in libreria, confrontati tra loro',
+    coppie.length ? coppie.map((c) => `- ${c}`).join('\n') : 'Nessun doppione.',
     '## Altre soglie, insieme',
     [
       `| Testo | Immagine | Rifatte, su ${tutte(conti.testo).length} | Scansioni | Rifatte, se il testo è illeggibile | Falsi allarmi, libri nuovi | Tutte le foto |`,
