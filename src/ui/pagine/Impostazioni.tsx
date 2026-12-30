@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { chiediPersistenza, type EsitoPersistenza } from '../../archivio/persistenza';
 import { ASPETTI, type Aspetto, scegliAspetto, useAspetto } from '../aspetto';
 import { Collegamento } from './Collegamento';
+import { PossibiliDoppioni } from './Doppioni';
 import { ErroriLettura } from './ErroriLettura';
 import { Visibilita } from './Visibilita';
 
@@ -28,6 +29,7 @@ export function Impostazioni() {
       <SceltaAspetto />
       <Collegamento />
       <Visibilita />
+      <PossibiliDoppioni />
       <h2>Copertine</h2>
       <p>
         Ritaglia sui bordi del libro le copertine salvate quando l’app conservava ancora la foto

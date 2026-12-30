@@ -10,6 +10,7 @@ export const ROTTE = [
   'statistiche',
   'impostazioni',
   'conflitti',
+  'doppioni',
   'raddrizza',
   'invito',
   'inviti',

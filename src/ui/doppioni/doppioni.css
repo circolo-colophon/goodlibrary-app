@@ -1,0 +1,52 @@
+/* Doppioni nella propria libreria: le coppie, e la scelta di che cosa tenere. */
+
+.doppione {
+  margin: 0 0 1rem;
+  padding: 0.75rem;
+  border-radius: var(--raggio-scheda);
+  background: var(--superficie);
+}
+
+.doppione h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.doppione ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.doppione li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.doppione .faccia {
+  flex: none;
+  width: 5rem;
+}
+
+.doppione .azioni {
+  margin: 0.75rem 0 0;
+}
+
+.unisci h3 {
+  margin: 1.5rem 0 0;
+}
+
+.scelta-copertina[data-manca] legend {
+  color: var(--accento);
+}
+
+:is(.unisci, .doppioni) :is(h2, fieldset):focus,
+.doppioni:focus {
+  outline: none;
+}

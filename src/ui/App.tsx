@@ -12,6 +12,7 @@ import { Amici } from './pagine/Amici';
 import { Completa } from './pagine/Completa';
 import { Conflitti } from './pagine/Conflitti';
 import { Diario } from './pagine/Diario';
+import { Doppioni } from './pagine/Doppioni';
 import { Impostazioni } from './pagine/Impostazioni';
 import { Inviti } from './pagine/Inviti';
 import { Invito } from './pagine/Invito';
@@ -41,6 +42,7 @@ const PAGINE: Record<Exclude<Rotta, ConNome>, { titolo: string; Pagina: Componen
   impostazioni: { titolo: 'Impostazioni', Pagina: Impostazioni },
   // Non compaiono nella navigazione: ci si arriva dall'indicatore e da Impostazioni.
   conflitti: { titolo: 'Da decidere', Pagina: Conflitti },
+  doppioni: { titolo: 'Possibili doppioni', Pagina: Doppioni },
   // Senza navigazione: chi entra ha davanti una cosa sola da fare.
   invito: { titolo: 'Il tuo invito', Pagina: Invito },
   inviti: { titolo: 'Inviti', Pagina: Inviti },
