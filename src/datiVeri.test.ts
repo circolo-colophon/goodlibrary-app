@@ -1,0 +1,46 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import pubblica from '../.github/workflows/pubblica.yml?raw';
+import pacchetto from '../package.json';
+import configurazione from '../vite.config';
+import { CONFIG } from './config';
+
+// Il ramo con i dati veri lo usa solo il sito pubblicato. Che nei file compilati ci sia davvero il
+// ramo delle prove lo controlla `e2e/trasloco.spec.ts`.
+
+const VARIABILE = 'DATI_VERI';
+afterEach(() => vi.unstubAllEnvs());
+
+const usaDatiVeri = async (command: 'build' | 'serve', mode: string) => {
+  const { define } = await configurazione({ command, mode });
+  return define?.__DATI_VERI__;
+};
+
+describe('chi usa i dati veri', () => {
+  it('nessuno, senza la variabile del sito pubblicato', async () => {
+    for (const valore of ['', 'true', '1', 'no']) {
+      vi.stubEnv(VARIABILE, valore);
+      expect(await usaDatiVeri('build', 'production')).toBe('false');
+    }
+  });
+
+  it('con la variabile, solo la compilazione del sito', async () => {
+    vi.stubEnv(VARIABILE, 'sito-pubblicato');
+    expect(await usaDatiVeri('build', 'production')).toBe('true');
+    expect(await usaDatiVeri('build', 'prova')).toBe('false');
+    expect(await usaDatiVeri('build', 'development')).toBe('false');
+    expect(await usaDatiVeri('serve', 'development')).toBe('false');
+    expect(await usaDatiVeri('serve', 'production')).toBe('false');
+  });
+
+  it('la variabile la imposta solo la compilazione di pubblica.yml', () => {
+    expect(pubblica.split(VARIABILE)).toHaveLength(2);
+    const passo = pubblica.split('- run: ').find((parte) => parte.includes(VARIABILE));
+    expect(passo).toMatch(/^npm run build\n/);
+    expect(passo).toContain(`${VARIABILE}: sito-pubblicato\n`);
+    expect(JSON.stringify(pacchetto.scripts)).not.toContain(VARIABILE);
+  });
+
+  it('i test usano il ramo delle prove', () => {
+    expect(CONFIG.ramoDati).toBe('test');
+  });
+});

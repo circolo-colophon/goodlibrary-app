@@ -1,81 +1,183 @@
-# Piano 8 - Rifinitura e consegna agli amici
+# Piano 8 - Messa in sicurezza e versione 1.0
 
-Stato: da fare
-Dipende da: 7
+Stato: in corso (Parte A)
+Dipende da: 7 (Parti A, B e C pubblicate). I piani 5, 6, 6b, 6c e 7 restano `in corso` solo per prove con telefoni e persone vere: **non aspettarle**, sono raccolte tutte nella Parte E di questo piano.
+
+Sostituisce la prima versione, scritta prima di inviti, amicizie e copie di sicurezza.
 
 ## Obiettivo
 
-Passare dal ramo `prova` ai dati veri e mettere gli amici in condizione di fare tutto da soli.
+1. I dati di tutti sopravvivono a un errore, a un telefono rotto e a una chiave finita in mani sbagliate.
+2. L'app si può ancora pubblicare tra due anni, senza dipendere da server di altri.
+3. Un amico che non sa nulla di GitHub trova nell'app le risposte che gli servono.
+4. Versione 1.0.
 
-## Prima di iniziare (utente)
+Cinque parti. **Alla fine di ognuna fermarsi, dire che cosa cambia e chiedere l'ok per il push.**
 
-- [ ] Decidere chi invitare. Gli amici entrano con un link (piano 6b): non serve un account GitHub né aggiungerli all'organizzazione.
-- [ ] Elencare i dispositivi di tutti (iPhone, Android, Mac, Linux) e i browser usati.
+## Decisioni già prese
 
-## Attività
+Deciso con l'utente il 30/12/2026:
 
-### Primo avvio
+- **I dati veri stanno su `main`.** Il sito pubblicato usa solo quello.
+- **Per le prove c'è un ramo a parte, con soli dati inventati.** Si chiama `test` e non `prova`: un telefono con la versione vecchia dell'app cerca ancora `prova`, e trovandoci dati inventati crederebbe che i suoi libri siano stati cancellati. Il nome `prova` non si riusa più.
 
-Il percorso guidato per iPhone, Android e browser interni c'è già: è l'ingresso con l'invito del piano 6b. Resta da rivedere alla luce delle prove con persone vere.
+## Regole che valgono ovunque
 
-- [ ] Se l'app gira in Safari su iPhone senza essere installata, avviso che i dati locali potrebbero essere cancellati dopo un periodo di inattività.
-- [ ] Rileggere le istruzioni per la chiave del circolo (Amici → Invita una persona) sulle pagine attuali di GitHub.
+- In questa repository, che è pubblica, mai: nomi di persone, titoli reali, chiavi, inviti, nome dell'account di servizio. Vale anche per piani, note e messaggi dei commit.
+- Nella repository dei dati non si scrive nulla durante il lavoro, tranne i passi della Parte A segnati con **ok dell'utente**. Le prove di ripristino si fanno in locale.
+- Tutto gratuito e senza servizi nuovi.
 
-### Scadenza delle chiavi
+## Parte A - Da `prova` a `main`
 
-La chiave del circolo ha già scadenza, avviso e rinnovo (piano 6b). Resta il token personale di chi ne usa uno, cioè chi amministra.
+In `prova` ci sono già le librerie vere di più persone, quindi non si riparte da zero: `main` riceve gli stessi commit, con tutta la cronologia. Nessuno deve ricollegarsi, riscaricare tutto o perdere le modifiche non ancora inviate.
 
-- [x] Chiedere la scadenza al collegamento, perché il browser non può leggerla da GitHub, e avvisare 30 giorni prima, come per la chiave del circolo. «Cambia token» lo sostituisce senza scollegarsi. A token scaduto si continua a lavorare in locale e nulla va perso.
+Oggi cambiare solo `ramoDati` fermerebbe tutti: `sincronizza.ts` lancia `altro-ramo` se il ramo annotato è diverso. La protezione è giusta e resta, tranne nel caso descritto qui sotto.
 
-### Sicurezza
+### 1. Preparare l'app, senza cambiare ramo
+- [x] Se un dispositivo ha annotato `prova` e l'app usa `main`, continua da dove era **solo se `main` contiene il suo ultimo commit** (`github.contiene`). Archivio, modifiche da inviare, conflitti e invii in sospeso restano com'erano: cambia solo il nome del ramo. In ogni altro caso si ferma con `altro-ramo`, come oggi, senza toccare nulla.
+- [x] Controllare ogni altro punto che scrive nella repository (inviti, chiave del circolo, amicizie): nessuno deve scrivere prima di questa verifica.
+- [x] Il messaggio di `ramo-mancante` dice anche di aggiornare l'app, e che i libri e le modifiche sono al sicuro sul dispositivo.
+- [x] In sviluppo (`npm run dev`) e nelle compilazioni di prova il ramo è `test`; il sito usa quello scelto in `config.ts`. Se `test` non esiste, l'app lo dice e lavora in locale. Un test controlla che nessuna compilazione diversa da quella del sito possa usare i dati veri.
+- [x] Test, con il GitHub finto, in Chromium e WebKit:
+  - dispositivo in pari: passa a `main` senza riscaricare né inviare nulla;
+  - dispositivo con libri, letture, copertine e cancellazioni non inviati: partono tutti verso `main`, una volta sola;
+  - dispositivo indietro di molti commit;
+  - invio interrotto a metà subito prima del passaggio;
+  - `main` con il solo README, o con una cronologia diversa: si ferma, e i libri restano;
+  - versione vecchia con `prova` che non esiste più: si ferma, i libri restano, e dopo l'aggiornamento parte tutto;
+  - persona nuova che entra con un invito dopo il passaggio.
+- [ ] Ok dell'utente e **primo push**, con `ramoDati` ancora `prova`. Aspettare che la pubblicazione riesca.
 
-- [ ] Rileggere tutto il codice cercando: token esposti, HTML non sicuro, percorsi costruiti da dati non validati, dipendenze con vulnerabilità note (`npm audit`).
-- [ ] Verificare che la CSP sia attiva sul sito pubblicato e che non partano richieste verso domini diversi da `api.github.com` e dal nostro.
-- [ ] Controllare **tutta la cronologia** di `goodlibrary-app`: nessuna foto, token o dato personale.
+### 2. Controlli prima del passaggio (sola lettura)
+- [ ] Copia completa della repository dei dati in `~/GoodLibrary-copie`, con tutti i rami (`git bundle`), verificata. Senza copia riuscita non si prosegue.
+- [ ] `main` contiene solo il README ed è un antenato di `prova`, quindi può raggiungerlo senza `--force`. Se non lo è, fermarsi e dirlo.
+- [ ] In `prova` non sono rimasti libri o persone inventati dalle prime prove. Se ce ne sono, dire all'utente quanti e fargli decidere dall'app: non cancellarli da qui.
+- [ ] Preparare il commit che porta `ramoDati` a `main`, con tutti i test superati, **senza inviarlo**.
+- [ ] Dire all'utente di aprire l'app sui suoi dispositivi e aspettare "Aggiornato".
+
+### 3. Il passaggio (**ok dell'utente**, una volta sola per tutti i passi)
+Dura pochi minuti. Intanto chi usa l'app continua in locale: vede un avviso e non perde nulla.
+
+- [ ] Portare `main` sull'ultimo commit di `prova`, senza `force`.
+- [ ] Verificare che i due rami siano identici. Se intanto `prova` è avanzato, ripetere il passo di prima.
+- [ ] Eliminare il ramo `prova`: i suoi commit sono tutti in `main`. Da qui le versioni vecchie si fermano invece di continuare a scrivere altrove.
+- [ ] **Secondo push**, con `ramoDati` su `main`, e seguire la pubblicazione.
+- [ ] Se la pubblicazione non riesce e non si rimedia in fretta: ricreare `prova` dall'ultimo commit di `main`, così tutti continuano come prima, e dirlo. Si ritenta un altro giorno.
+- [ ] L'utente aggiorna l'app su un dispositivo, aggiunge una modifica e vede "Aggiornato". Controllare che il commit sia arrivato su `main`.
+- [ ] Dare all'utente un messaggio breve da mandare agli amici: aprire l'app, premere il pulsante per aggiornarla, aspettare "Aggiornato". Usare il nome vero del pulsante.
+
+### 4. Dopo
+- [ ] Creare il ramo `test` con soli dati inventati e senza parentela con `main`. **Ok dell'utente.**
+- [ ] `CLAUDE.md`: `main` di `goodlibrary` contiene i dati veri e durante sviluppo e test non si tocca mai; per le prove c'è `test`; il nome `prova` non si riusa. Aggiornare la tabella dei piani e il commento in `src/config.ts`.
+- [ ] Il passaggio automatico da `prova` a `main` resta nel codice almeno fino alla 1.0: qualcuno può riaprire l'app dopo settimane.
+
+## Parte B - Solidità e sicurezza
+
+### Pubblicare senza dipendere da altri
+Oggi ogni pubblicazione scarica i modelli di lettura dal server di chi li produce (`scripts/ocr/motori.mjs`). L'impronta è controllata, quindi non possono essere sostituiti di nascosto, ma se quel server sparisce **il sito non si può più aggiornare**.
+
+- [ ] Verificare che la licenza dei modelli permetta di ridistribuirli, e riportarla nella repository.
+- [ ] Conservarne una copia tra i file di una Release di `goodlibrary-app`. Lo script prova prima quella, poi l'origine. L'impronta si controlla sempre.
+- [ ] Provare la compilazione da zero con l'origine irraggiungibile.
 - [ ] Azioni di GitHub fissate a un commit preciso e con permessi minimi.
 
-### Prestazioni e compatibilità
+### Controllo di sicurezza
+- [ ] Rileggere il codice cercando: chiavi che finiscono in log, errori, indirizzi, esportazioni o stato visibile; HTML non sicuro; percorsi costruiti da dati non controllati; file ricevuti dalla repository o da uno .zip che non rispettano gli schemi, enormi o malformati.
+- [ ] `npm audit`: nessuna vulnerabilità alta o critica nelle dipendenze di produzione.
+- [ ] Sul **sito pubblicato**: CSP attiva, e nessuna richiesta verso domini diversi da `api.github.com` e dal nostro durante aggiunta, lettura delle foto e sincronizzazione.
+- [ ] Controllare **tutta la cronologia** di `goodlibrary-app`: nessuna foto, chiave o dato personale. Se si trova qualcosa, fermarsi e dirlo, senza riscrivere la cronologia.
+- [ ] Scrivere nelle note, in parole semplici, che cosa può fare chi mette le mani su un link d'invito, compreso cancellare il ramo o riscriverne la cronologia, e come si rimedia. È il motivo della Parte C.
 
-- [ ] Motore OCR caricato solo entrando in "Aggiungi" e conservato per l'uso offline.
-- [ ] Prima apertura, OCR escluso, sotto i 300 kB compressi.
-- [ ] Prova su tutti i dispositivi dell'elenco.
+### Misure
+- [ ] Prima apertura, motore di lettura escluso: sotto i 300 kB compressi. Se è di più, dire di quanto e perché prima di intervenire.
+- [ ] Il motore di lettura si scarica solo entrando in "Aggiungi", poi funziona senza rete.
+- [ ] Un test di velocità non deve bloccare la pubblicazione solo perché la macchina di GitHub è lenta: verificare che i limiti larghi valgano per tutti i test di quel tipo.
 
-### Copie di sicurezza
+## Parte C - Copie di sicurezza
 
-Salvare una copia, ripristinarla e cancellare tutta la propria libreria si fa già in Impostazioni, «La tua libreria».
+Lo .zip di Impostazioni contiene solo la propria libreria. La cronologia di GitHub protegge dagli errori, ma non da chi ha la chiave e la cancella. Serve una copia completa **fuori da GitHub**.
 
-- [ ] Istruzioni per una copia periodica: esportazione `.zip` dall'app oppure `git clone` di `goodlibrary`.
-- [ ] Prova di ripristino completa da una copia su un ramo nuovo.
-- [ ] Istruzioni per recuperare una scheda cancellata o rovinata dalla cronologia di git.
+- [ ] Comando `npm run copia`, che rende ripetibile la copia fatta a mano nella Parte A: salva sul computer l'intera repository dei dati, con tutti i rami e la cronologia, in un solo file con la data (`git bundle`), e ne verifica l'integrità. Usa l'accesso a GitHub già presente sul computer; nessuna chiave nel comando, nel file o nei messaggi.
+- [ ] Le copie stanno in `~/GoodLibrary-copie`, **fuori** da questa cartella. Se ne tengono 8 settimanali e una al mese. Una copia non riuscita, o con meno libri della precedente di oltre un quinto, non ne elimina nessuna e lo segnala.
+- [ ] Comando `npm run copia:prova`: apre l'ultima copia in una cartella temporanea e dice quanti libri, copertine, letture e persone contiene e di quando è, senza elencare titoli né nomi.
+- [ ] Copia automatica ogni settimana sul Mac dell'utente (`launchd`). **Chiedere l'ok prima di installarla.** Attenzione: un'attività automatica può non avere accesso alla Scrivania e non trova `node` e `gh` nei percorsi abituali. Va provata facendola partire davvero da `launchd`, non dal terminale. Dire anche come si toglie.
+- [ ] Prova di ripristino completa, in locale: da una copia a una repository vuota, con gli stessi file byte per byte. Poi l'app, con il GitHub finto, legge quei dati senza errori.
+- [ ] `RIPRISTINO.md`, solo nella cartella dell'utente e in `.gitignore` come `RINNOVO.md`: recuperare un libro cancellato; tornare a com'era tutto un certo giorno; ricostruire tutto da una copia se la repository è rovinata o sparita. Comandi pronti, ognuno con una riga che dice che cosa fa.
+- [ ] In `RINNOVO.md`, sostituire il comando per la copia con `npm run copia`.
 
-### Passaggio ai dati veri
+## Parte D - Aiuto e pulizia
 
-- [ ] Controllare la dimensione del ramo `main` e che contenga solo il README.
-- [ ] Chiedere all'utente se portare i dati di `prova` in `main` o ripartire da zero. **Procedere solo dopo la risposta.**
-- [ ] Cambiare il ramo dei dati da `prova` a `main` in `src/config.ts`. Su ogni dispositivo già in uso, al cambio di ramo svuotare l'archivio locale e riscaricarlo, dopo aver verificato che non ci siano modifiche da inviare.
-- [ ] Versione 1.0.0 e pubblicazione.
+### Aiuto dentro l'app
+Gli amici non vanno su GitHub: la guida sta nell'app e funziona senza rete.
 
-### Guida
+- [ ] Pagina **Aiuto**, raggiungibile da Impostazioni e dalla Libreria vuota. Breve, a domande:
+  - Come aggiungo un libro in fretta? (sola copertina, "Salva e completa dopo", "Anch'io")
+  - Come fotografo bene il colophon?
+  - Chi vede i miei libri? (gli amici e chi gestisce il circolo; l'app nasconde, non cifra)
+  - Come uso l'app anche su un altro dispositivo?
+  - Come salvo una copia? Che cosa succede se cancello la mia libreria?
+  - Ho cambiato o perso il telefono: che cosa faccio?
+  - Che cosa vuol dire quello che leggo in alto? ("Aggiornato", "modifiche da inviare", "scelte da fare", "Non riesco ad aggiornare")
+- [ ] Le voci per chi gestisce il circolo compaiono solo a lui.
+- [ ] I nomi dei pulsanti citati nell'Aiuto sono controllati da un test: se un pulsante cambia nome, il test fallisce.
+- [ ] Se l'app gira in Safari su iPhone senza essere installata, avviso che i dati non ancora inviati potrebbero essere cancellati dopo un periodo senza usarla. Verificare prima che cosa dice oggi la documentazione di WebKit.
+- [ ] Rileggere le istruzioni per la chiave del circolo e per il token sulle pagine attuali di GitHub.
 
-- [ ] `GUIDA.md` nella repository del codice, per chi non è tecnico, di una o due pagine: installare, collegarsi, aggiungere un libro, fotografare bene il colophon, cosa vedono gli amici, chi gestisce il circolo e gli altri, cosa fare se qualcosa non va. Schermate solo con libri inventati.
+### Pulizia
+- [ ] "Pagina di prova della sincronizzazione" e le altre pagine di prova spariscono dal sito pubblicato e restano in sviluppo. `#/prova-ocr` si toglie solo dopo la prova su iPhone della Parte E.
+- [ ] "Raddrizza le copertine" in Impostazioni compare solo a chi ha copertine da raddrizzare.
+- [ ] Impostazioni, che è cresciuta molto: ordine per frequenza d'uso, tempi ed errori di lettura in fondo, informazioni tecniche in un blocco chiudibile. Leggibile a 390 px.
+- [ ] README: togliere "In costruzione".
+
+## Parte E - Prove vere e 1.0
+
+Sono le prove rimaste aperte nei piani 5, 6, 6b, 6c e 7, unite e ridotte. Mentre si aspettano non serve fare altro. Chiusa una prova, spuntare anche la casella nel piano d'origine e completarlo se non ha altro di aperto. Ciò che si decide di non provare va scritto, non spuntato.
+
+### Utente, sul telefono
+- [ ] Tempi in secondi per 3 libri con la sola copertina e 3 completi. Obiettivi: 40 e 90. Una prima misura del 30/12/2026: un libro completo in 94 secondi, di cui 37 di foto e 57 di controllo. **Riportare i numeri veri.**
+- [ ] Angoli della copertina, ricerca e filtri usati per qualche giorno.
+- [ ] `npm run copia:prova` dopo la prima copia automatica.
+
+### Una persona con iPhone
+- [ ] Entra con il solo link, installa l'app e aggiunge un libro. Annotare dove si ferma.
+- [ ] La lettura di una foto richiede meno di 15 secondi e la pagina non si chiude da sola. Se è così, togliere `v6-tiny` e `#/prova-ocr`; se no, fermarsi e parlarne.
+- [ ] In modalità aereo aggiunge un libro, chiude l'app e la riapre: il libro c'è, e parte quando torna la rete.
+
+### Una persona nuova
+- [ ] Non vede i libri degli altri, chiede un'amicizia e la ottiene. Può essere la stessa persona.
+
+### Chiusura
+- [ ] Una settimana di uso da parte di almeno due persone senza perdere dati.
+- [ ] Versione 1.0.0, con una Release che dice in italiano che cosa fa l'app, senza nomi né titoli reali.
 
 ## Criteri di accettazione
 
-- [ ] Un amico, con la sola guida e senza aiuto, installa l'app, si collega e aggiunge un libro.
-- [ ] Ripristino da copia di sicurezza riuscito.
-- [ ] Nessuna vulnerabilità alta o critica nelle dipendenze di produzione.
+- [ ] I dati veri sono su `main` con tutta la cronologia di prima, e ogni libro, copertina, lettura e profilo che era in `prova` c'è, byte per byte.
+- [ ] Nessuno ha dovuto ricollegarsi o ha perso modifiche.
+- [ ] Nessuna compilazione di sviluppo può scrivere tra i dati veri.
+- [ ] Il sito si compila da zero con il server dei modelli irraggiungibile.
+- [ ] Copia automatica partita da sola almeno una volta, e ripristino riuscito byte per byte.
+- [ ] Una persona trova nell'Aiuto, senza chiedere, come salvare una copia e chi vede i suoi libri.
+- [ ] Test unitari e nel browser superati in Chromium e WebKit.
 - [ ] Nessuna carta di credito o servizio a pagamento in tutto il percorso, per nessuno.
-- [ ] Una settimana di uso reale senza perdita di dati.
 
 ## Idee per dopo la 1.0
 
 Non realizzarle ora; ognuna richiede un piano a parte.
 
-- Importare la libreria esistente dall'esportazione CSV di Goodreads.
-- Confrontare la scheda con cataloghi gratuiti come OPAC SBN o Open Library. Da verificare prima se accettano richieste da un browser: senza un server nostro, un catalogo che le blocca è inutilizzabile.
+- Accorciare ancora il controllo dei dati, in base ai tempi raccolti.
+- Importare una libreria dall'esportazione CSV di Goodreads.
 - Obiettivo di lettura annuale e riepilogo di fine anno.
-- Etichette e scaffali personali, prestiti tra amici.
+- Prestiti tra amici.
 
 ## Note di chiusura
 
-_(da compilare al termine)_
+### Parte A
+
+Preparazione dell'app (30/12/2026):
+
+- La verifica del ramo è `verificaRamo` in `sync/ramo.ts`. Prima avveniva **dopo** il recupero di un invio interrotto, che poteva già cambiare l'archivio: ora viene prima di tutto. Vale solo da `prova` a `main`, mai per altri nomi, nemmeno se il commit c'è.
+- Inviti, chiave del circolo, rimozioni e «chi gestisce» scrivevano senza guardare il ramo: ora passano dalla stessa verifica prima di ogni commit. Resta un'eccezione innocua: per sapere se una chiave può scrivere, l'app crea in GitHub un blob di prova con un testo fisso, che nessun ramo contiene. Succede anche prima della verifica, perché chi ha una chiave scaduta deve prima passare a quella nuova.
+- I dati veri li usa solo la compilazione fatta da `pubblica.yml`, che imposta una variabile. Senza, vale `test`: così anche `npm run build` su un computer non può toccarli. Se la variabile mancasse per errore, il sito cercherebbe `test` e si fermerebbe senza perdere nulla.
+- Chi ha usato `npm run dev` con dati di `prova` vedrà l'avviso `altro-ramo`: è voluto. Per ripartire si cancellano i dati di `localhost` nel browser.
+- Test: 15 unitari in `sync/trasloco.test.ts`, compresa la rete che cade a ogni richiesta prima e dopo il passaggio, e 10 nel browser in `e2e/trasloco.spec.ts`. Tolta una per volta ogni protezione, almeno un test fallisce.

@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { CONFIG } from '../src/config';
 import type { Amicizie, Lettura, Libro } from '../src/dominio/schemi';
 import type { Sito } from './sito';
 
@@ -96,7 +97,7 @@ export async function apriLibreria(
     .first()
     .waitFor();
   await pagina.evaluate(
-    async ({ libri, collegato, login, amici, amicizie, gestisce, scadenza }) => {
+    async ({ ramo, libri, collegato, login, amici, amicizie, gestisce, scadenza }) => {
       const attendi = <T>(richiesta: IDBRequest<T>) =>
         new Promise<T>((risolvi, rifiuta) => {
           richiesta.onsuccess = () => risolvi(richiesta.result);
@@ -170,7 +171,7 @@ export async function apriLibreria(
       if (gestisce) {
         const dati = { versione: 1, servizio: 'circolo-bot', impronta: '0'.repeat(16), gestisce };
         const valore = {
-          ramo: 'prova',
+          ramo,
           commit: '0',
           albero: '0',
           schema: 1,
@@ -191,7 +192,7 @@ export async function apriLibreria(
       });
       db.close();
     },
-    { libri, collegato, login: LOGIN, amici, amicizie, gestisce, scadenza },
+    { ramo: CONFIG.ramoDati, libri, collegato, login: LOGIN, amici, amicizie, gestisce, scadenza },
   );
   await pagina.goto(`${sito.url}${rotta}`);
   await pagina.reload();

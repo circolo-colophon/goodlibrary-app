@@ -82,7 +82,7 @@ library/
     ocr/               adattatori OCR e preparazione delle immagini
     estrazione/        da righe OCR a campi candidati. Codice puro
     archivio/          Dexie; `identita.ts` dice chi usa il dispositivo, `visibili.ts` è l'unico filtro su ciò che è di altri, `copia.ts` esporta e ripristina, `svuotamento.ts` ricorda chi ha cancellato tutto
-    sync/              client GitHub e fusione; `invito.ts` (codice dei link), `chiave.ts` (rinnovo cifrato), `circolo.ts` (`circolo.json`)
+    sync/              client GitHub e fusione; `invito.ts` (codice dei link), `chiave.ts` (rinnovo cifrato), `circolo.ts` (`circolo.json`), `ramo.ts` (di quale ramo sono i dati, e il passaggio da `prova` a `main`)
     ui/                componenti e pagine
       amici/           «Anch'io», richieste di amicizia, frase su chi gestisce; attività in `dominio/amici.ts`
       aggiungi/        libro dalle foto: `sessione.ts` (bozza e letture), `scheda.ts` (campi, codice puro), `modulo.tsx` (campi e barra comuni ai passi), `GiaPresente.tsx` (avviso «ce l'hai già»), `impronte.ts` (impronte conservate)
@@ -132,7 +132,7 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - Commit piccoli, con messaggi come `estrazione: riconosce le ristampe`.
 - I commit locali sono liberi. **Chiedi prima di fare push**: un push su `main` pubblica il sito.
 - Mai `--force` e mai riscrivere la cronologia.
-- **Non scrivere mai sul ramo `main` di `goodlibrary`** durante sviluppo e test: usa il ramo `prova`.
+- **Non scrivere mai nei rami `main` e `prova` di `goodlibrary`** durante sviluppo e test: `prova` ha i dati veri finché non passano a `main` (piano 8). Per le prove c'è il ramo `test`, che `npm run dev` usa da solo.
 
 ## Trappole note
 
@@ -143,6 +143,8 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - Safari può cancellare i dati dei siti non usati per 7 giorni; le app aggiunte alla schermata Home hanno un conteggio proprio e un archivio separato da Safari. Su iPhone: prima si installa, poi si inserisce il token.
 - Le foto dell'iPhone possono essere HEIC, ruotate via EXIF e molto grandi: normalizzale sempre prima dell'OCR.
 - `api.github.com` può rispondere dalla cache del browser: usa `cache: 'no-store'`.
+- Il ramo dei dati veri lo usa solo la compilazione di `pubblica.yml`, che imposta `DATI_VERI`: ogni altra usa `test`. Non impostarla mai altrove. Nei test e2e un altro ramo si prova con `sito.usaRamo(...)`, che cambia i file mentre li serve.
+- Il ramo di un dispositivo si controlla solo con `verificaRamo` (`sync/ramo.ts`), prima di toccare l'archivio e prima di ogni commit: chi aggiunge un modo di scrivere nella repository deve passare di lì.
 - GitHub risponde `404`, non `403`, se il token non vede una repository privata.
 - Zod usa `new Function`, vietato dalla CSP: importa `z` da `dominio/zod.ts`, che lo disattiva, mai da `'zod'`.
 - Dexie tiene aperta una transazione tra un `await` e l'altro solo se la funzione passata è dichiarata `async`. Il deposito in memoria non mostra questo errore: ciò che tocca IndexedDB va provato anche in `e2e/`.

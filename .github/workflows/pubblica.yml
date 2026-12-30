@@ -27,6 +27,9 @@ jobs:
           # Quante volte più lenti possono essere i test di velocità.
           VITE_LENTEZZA: 5
       - run: npm run build
+        env:
+          # Solo qui: ogni altra compilazione usa il ramo delle prove.
+          DATI_VERI: sito-pubblicato
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

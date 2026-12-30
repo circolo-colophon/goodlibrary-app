@@ -44,10 +44,17 @@ function commitCorrente(): string {
 }
 
 /**
+ * I dati veri li usa solo il sito pubblicato: serve la variabile che imposta `pubblica.yml`, e solo
+ * quello. Ogni altra compilazione, anche `npm run build` su un computer, usa il ramo delle prove.
+ */
+const datiVeri = (command: string, mode: string): boolean =>
+  command === 'build' && mode === 'production' && process.env.DATI_VERI === 'sito-pubblicato';
+
+/**
  * `--mode prova` compila in dist-prova/ solo le pagine di prova, che espongono ai test e al banco
  * OCR il codice senza interfaccia. Non finisce mai nel sito pubblicato.
  */
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ command, mode }) => ({
   base: BASE,
   resolve: {
     alias: {
@@ -68,6 +75,7 @@ export default defineConfig(({ mode }) => ({
   define: {
     __VERSIONE__: JSON.stringify(`${pacchetto.version} (${commitCorrente()})`),
     __COMPILATO_IL__: JSON.stringify(new Date().toISOString()),
+    __DATI_VERI__: JSON.stringify(datiVeri(command, mode)),
   },
   plugins: [
     react(),

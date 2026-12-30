@@ -21,17 +21,29 @@ export interface Sito {
   spegni(): Promise<void>;
   /** Da qui in poi il service worker risulta diverso, come dopo una pubblicazione. */
   pubblicaNuovaVersione(): void;
+  /**
+   * Da qui in poi l'app usa questo ramo, come se fosse stata compilata così. Nei file di `dist/`
+   * resta quello delle prove: nessuna compilazione fatta qui può usare i dati veri.
+   */
+  usaRamo(ramo: string): void;
 }
+
+/** Dove il ramo dei dati compare nei file compilati. */
+export const RAMO_COMPILATO = /ramoDati:(["'`])([^"'`]*)\1/g;
 
 /** Serve una cartella compilata come GitHub Pages: 404 per i file mancanti, nessuna riscrittura degli URL. */
 async function avvia(cartella: string): Promise<Sito> {
   let suffisso = '';
+  let ramo: string | null = null;
   const server = createServer(async (richiesta, risposta) => {
     const percorso = new URL(richiesta.url ?? '/', 'http://localhost').pathname;
     const relativo = percorso === BASE ? 'index.html' : normalize(percorso).slice(BASE.length);
     try {
       if (!percorso.startsWith(BASE)) throw new Error('fuori dal sito');
-      const file = await readFile(join(cartella, relativo));
+      let file: Buffer | string = await readFile(join(cartella, relativo));
+      if (ramo && relativo.endsWith('.js')) {
+        file = file.toString().replace(RAMO_COMPILATO, `ramoDati:"${ramo}"`);
+      }
       // no-store: se una pagina si apre offline è merito del service worker, non della cache HTTP.
       risposta.writeHead(200, {
         'content-type': TIPI[extname(relativo)] ?? 'application/octet-stream',
@@ -52,6 +64,9 @@ async function avvia(cartella: string): Promise<Sito> {
       }),
     pubblicaNuovaVersione: () => {
       suffisso = `\n// versione successiva ${Date.now()}`;
+    },
+    usaRamo: (nuovo) => {
+      ramo = nuovo;
     },
   };
 }
