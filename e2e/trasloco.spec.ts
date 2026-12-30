@@ -1,4 +1,6 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Browser, Page } from '@playwright/test';
 import { creaLettura, creaLibro } from '../src/dominio/crea';
@@ -96,6 +98,29 @@ test('nei file compilati qui c’è solo il ramo delle prove', async () => {
     if (cartella === 'dist') expect(rami.length).toBeGreaterThan(0);
     expect(rami.filter((ramo) => ramo !== 'test')).toEqual([]);
   }
+});
+
+test('la pubblicazione si ferma se il ramo compilato non è quello giusto', async () => {
+  const controlla = async (testo: string) => {
+    const cartella = await mkdtemp(join(tmpdir(), 'ramo-'));
+    await writeFile(join(cartella, 'app.js'), testo);
+    const { status } = spawnSync('node', ['scripts/controllaRamo.mjs', cartella, 'main']);
+    await rm(cartella, { recursive: true });
+    return status;
+  };
+  expect(await controlla('var a={ramoDati:`main`};')).toBe(0);
+  for (const sbagliato of [
+    'var a={ramoDati:`prova`};',
+    'var a={ramoDati:"test"};',
+    'var a={ramoDati:"main"},b={ramoDati:"test"};',
+    'var a={ramoDati:b?"main":"test"};',
+    'var a={ramoDati:c};',
+    'var a={};',
+  ]) {
+    expect(await controlla(sbagliato), sbagliato).toBe(1);
+  }
+  // Una compilazione fatta qui usa il ramo delle prove: non si potrebbe pubblicare.
+  expect(spawnSync('node', ['scripts/controllaRamo.mjs', 'dist', 'main']).status).toBe(1);
 });
 
 test('se il ramo delle prove non c’è l’app lo dice e lavora in locale', async ({

@@ -40,6 +40,18 @@ describe('chi usa i dati veri', () => {
     expect(JSON.stringify(pacchetto.scripts)).not.toContain(VARIABILE);
   });
 
+  it('prima di pubblicare si controlla il ramo nei file compilati', () => {
+    const passi = [
+      '- run: npm run build\n',
+      '- run: node scripts/controllaRamo.mjs dist main\n',
+      '- uses: actions/upload-pages-artifact@',
+    ].map((passo) => pubblica.indexOf(passo));
+    expect(passi).not.toContain(-1);
+    expect(passi).toEqual([...passi].sort((a, b) => a - b));
+    expect(pubblica).toContain('needs: compila');
+    expect(pubblica).not.toMatch(/continue-on-error|always\(\)/);
+  });
+
   it('i test usano il ramo delle prove', () => {
     expect(CONFIG.ramoDati).toBe('test');
   });

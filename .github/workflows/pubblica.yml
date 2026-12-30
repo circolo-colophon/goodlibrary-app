@@ -30,6 +30,8 @@ jobs:
         env:
           # Solo qui: ogni altra compilazione usa il ramo delle prove.
           DATI_VERI: sito-pubblicato
+      # Se fallisce, i file non si caricano e il sito resta com'è.
+      - run: node scripts/controllaRamo.mjs dist main
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

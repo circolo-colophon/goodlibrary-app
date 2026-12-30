@@ -189,3 +189,4 @@ Controlli prima del passaggio (30/12/2026), in sola lettura:
 - `main` ha solo il README e un commit; `prova` lo contiene ed è avanti di 46. Si può portare `main` in pari senza `force`.
 - Passaggio simulato in locale su quei dati, per ogni persona: nessun file scartato, nulla da riscaricare o inviare, ogni file identico.
 - In `prova` restano due libri di prova. Decide l'utente dall'app.
+- Chiesto dall'utente: `pubblica.yml` si ferma prima di caricare i file se il ramo compilato non è `main` (`scripts/controllaRamo.mjs`). Provato con compilazioni vere: `main` passa; `prova`, e la variabile mancante, bloccano.
