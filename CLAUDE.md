@@ -78,7 +78,7 @@ library/
   public/aspetto.js    sceglie l'aspetto prima del primo disegno; blocca la pagina, tenerlo minimo
   scripts/             banco di prova e strumenti da riga di comando
   src/
-    dominio/           tipi, schemi Zod, normalizzazione. Codice puro. `stesso.ts`: di chi è un libro e da dove viene. `confronta.ts`: se due libri salvati sono la stessa edizione, un'altra o libri diversi. `unisci.ts`: due doppioni in uno. `parole.ts`: parole simili. `ritrova.ts`: se un libro appena fotografato c'è già, dal testo o dall'`impronta.ts` della copertina. `amicizie.ts`: chi è amico di chi
+    dominio/           tipi, schemi Zod, normalizzazione. Codice puro. `stesso.ts`: di chi è un libro e da dove viene. `confronta.ts`: se due libri salvati sono la stessa edizione, un'altra o libri diversi. `unisci.ts`: due doppioni in uno. `parole.ts`: parole simili. `cerca.ts`: ricerca scritta, con un errore di battitura. `filtri.ts`: filtri oltre allo stato. `traAmici.ts`: «Chi ce l'ha?». `ritrova.ts`: se un libro appena fotografato c'è già, dal testo o dall'`impronta.ts` della copertina. `amicizie.ts`: chi è amico di chi
     ocr/               adattatori OCR e preparazione delle immagini
     estrazione/        da righe OCR a campi candidati. Codice puro
     archivio/          Dexie; `identita.ts` dice chi usa il dispositivo, `visibili.ts` è l'unico filtro su ciò che è di altri, `copia.ts` esporta e ripristina, `svuotamento.ts` ricorda chi ha cancellato tutto
@@ -154,6 +154,8 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - Ci sono due sessioni: `sessione` per un libro nuovo e `completamento` per uno già salvato. I componenti di `ui/aggiungi/` usano `useSessioneAttuale()`, mai `sessione` direttamente.
 - Le soglie di `dominio/ritrova.ts` e i pesi di `dominio/impronta.ts` sono misurati: chi li cambia rifà `--doppioni`. Cambiando la forma dell'impronta deve cambiare la sua lunghezza, così quelle conservate si scartano.
 - L'immagine da sola non fa scattare l'avviso se titolo e autore si leggono bene e sono di un altro libro: le collane hanno la stessa grafica.
+- Ciò che una persona scrive si cerca solo con `cerca` di `dominio/cerca.ts` (`cercaVoci` in Libreria). Tollera un errore solo se non trova nulla di esatto, e lo dice con `simili`: la pagina deve dirlo. I testi si preparano entrando nella casella, non alla prima lettera.
+- I test di velocità hanno il limite moltiplicato per `VITE_LENTEZZA`, che vale 5 in `pubblica.yml` e 1 altrove, e un timeout di 30 secondi.
 - Per sapere se due libri salvati sono lo stesso si usa solo `cercaUguali` o `confronta` di `dominio/confronta.ts`. `ritrova.ts` è per le foto. `ristampa`, `annoStampa` ed `edizione` non contano mai.
 - Unendo due doppioni resta il più vecchio (`inOrdine`), che tiene in `uniti` gli id assorbiti: non toglierli, servono alle copie degli amici e a `#segueUnioni` in `sync/locale.ts`, che sposta le letture aggiunte altrove. `libroId` di una lettura cambia solo così.
 - Cancellare tutta la propria libreria è `archivio.cancellaLibreria`, non tante `cancellaLibro`: lascia un segno in `svuotata`, nel profilo, che annullando si toglie. Un altro dispositivo che lo riceve tiene sospesi (riga `svuotamento` di `meta`) i libri con modifiche non inviate: si vedono, ma non partono finché non si decide in `#/conflitti`. Cancellando un libro solo, invece, una lettura aggiunta altrove lo fa ancora tornare.

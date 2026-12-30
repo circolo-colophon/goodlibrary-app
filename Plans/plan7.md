@@ -1,6 +1,6 @@
 # Piano 7 - Aggiungere in fretta, doppioni, ricerca
 
-Stato: in corso (Parte A pronta, mancano le prove dell'utente; Parte B completata; Parte C da fare)
+Stato: in corso (Parte A pronta, mancano le prove dell'utente; Parti B e C completate)
 Dipende da: 6, 6b, 6c (anche se restano le prove con persone vere)
 
 Sostituisce la prima versione, scritta quando la libreria era una sola per tutti.
@@ -101,18 +101,18 @@ Ora ogni libreria è separata: un doppione può esistere solo tra i **miei** lib
 
 ## Parte C - Ricerca
 
-- [ ] Un'unica casella su titolo, sottotitolo, autori, traduttori, curatori, editore, collana, titolo originale, generi, etichette. Risultati mentre si scrive.
-- [ ] Senza distinzione di maiuscole e accenti, tollerante a un errore di battitura nelle parole di almeno 5 lettere.
-- [ ] Filtri combinabili oltre allo stato: voto, anno di lettura, genere, etichetta, da completare. Raccolti in un solo pannello, con il numero di quelli attivi e "Togli i filtri". Si mostrano solo quelli che hanno qualcosa da filtrare.
-- [ ] Ricerca nelle proprie recensioni, attivabile a parte.
-- [ ] In Amici, **Chi ce l'ha?**: cerca un libro nelle librerie di tutti gli amici insieme e mostra di chi è.
-- [ ] Funziona uguale in Vetrina e Scaffale, e nella libreria di un amico.
+- [x] Un'unica casella su titolo, sottotitolo, autori, traduttori, curatori, editore, collana, titolo originale, generi, etichette. Risultati mentre si scrive.
+- [x] Senza distinzione di maiuscole e accenti, tollerante a un errore di battitura nelle parole di almeno 5 lettere.
+- [x] Filtri combinabili oltre allo stato: voto, anno di lettura, genere, etichetta, da completare. Raccolti in un solo pannello, con il numero di quelli attivi e "Togli i filtri". Si mostrano solo quelli che hanno qualcosa da filtrare.
+- [x] Ricerca nelle proprie recensioni, attivabile a parte.
+- [x] In Amici, **Chi ce l'ha?**: cerca un libro nelle librerie di tutti gli amici insieme e mostra di chi è.
+- [x] Funziona uguale in Vetrina e Scaffale, e nella libreria di un amico.
 
 ### Criteri di accettazione della Parte C
-- [ ] Test su accenti, apostrofi, errori di battitura, più parole in ordine diverso.
-- [ ] Con 2.000 libri: risultati in meno di 100 ms.
-- [ ] Test: "Chi ce l'ha?" non trova nulla di chi non è amico, e non lo lascia capire.
-- [ ] Usabile da tastiera e con screen reader, che annuncia quanti risultati ci sono.
+- [x] Test su accenti, apostrofi, errori di battitura, più parole in ordine diverso.
+- [x] Con 2.000 libri: risultati in meno di 100 ms.
+- [x] Test: "Chi ce l'ha?" non trova nulla di chi non è amico, e non lo lascia capire.
+- [x] Usabile da tastiera e con screen reader, che annuncia quanti risultati ci sono.
 
 ## Fuori ambito
 
@@ -181,3 +181,16 @@ Cataloghi esterni, lettura del codice a barre, coda di più libri fotografati e 
 - Per unire tenendo la copertina del libro che sparisce serve avere le immagini sul dispositivo: senza rete può chiedere di riprovare.
 - Un libro senza editore né anno può sembrare il doppione di due edizioni diverse: l'app mostra due coppie e decide l'utente.
 - Due letture uguali, una per doppione, restano tutte e due: si toglie a mano quella ripetuta.
+
+### Parte C (30/12/2026)
+
+**Tempi con 2.000 libri, sul computer e con tutti gli altri test in corso.** Ricerca in Libreria: 1-12 ms, con le recensioni fino a 60. «Chi ce l'ha?»: fino a 50 ms. Prima c'è una preparazione di 30-100 ms, che avviene entrando nella casella: fatta alla prima lettera, superava a volte i 100 ms. Sul telefono non misurati.
+
+**Scelte**
+- L'errore di battitura si tollera solo se la parola esatta non c'è: altrimenti cercando "carta" uscirebbero anche tutte le "carte". La pagina dice quando è successo.
+- Un errore è una lettera sbagliata, mancante, di troppo o due scambiate. Vale anche a metà parola, mentre si scrive.
+- "Da completare" è passato dai pulsanti degli stati al pannello: così si combina con lo stato.
+- Il voto si filtra "da qui in su". L'anno è quello in cui si è finito, come nel Diario: gli abbandonati non contano, e un libro riletto sta in più anni.
+- Le etichette di un amico si possono cercare, perché si vedono già nella scheda. Le sue recensioni no.
+- "Chi ce l'ha?" mostra un libro una volta sola, con tutti gli amici che ce l'hanno e chi ne ha un'altra edizione. Servono almeno due lettere. Non cerca tra i miei.
+- Se non si trova nulla la risposta è identica che il libro non esista o sia di chi non è un amico: il test confronta l'intera pagina.
