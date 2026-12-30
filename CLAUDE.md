@@ -83,7 +83,7 @@ library/
     ocr/               adattatori OCR e preparazione delle immagini
     estrazione/        da righe OCR a campi candidati. Codice puro
     archivio/          Dexie; `identita.ts` dice chi usa il dispositivo, `visibili.ts` è l'unico filtro su ciò che è di altri, `copia.ts` esporta e ripristina, `svuotamento.ts` ricorda chi ha cancellato tutto
-    sync/              client GitHub e fusione; `invito.ts` (codice dei link), `chiave.ts` (rinnovo cifrato), `circolo.ts` (`circolo.json`), `ramo.ts` (di quale ramo sono i dati, e il passaggio da `prova` a `main`)
+    sync/              client GitHub e fusione; `invito.ts` (codice dei link), `chiave.ts` (rinnovo cifrato), `circolo.ts` (`circolo.json`), `allarme.ts` (molti miei libri stanno per sparire: ci si ferma e si chiede), `ramo.ts` (di quale ramo sono i dati, e il passaggio da `prova` a `main`)
     ui/                componenti e pagine
       amici/           «Anch'io», richieste di amicizia, frase su chi gestisce; attività in `dominio/amici.ts`
       aggiungi/        libro dalle foto: `sessione.ts` (bozza e letture), `scheda.ts` (campi, codice puro), `modulo.tsx` (campi e barra comuni ai passi), `GiaPresente.tsx` (avviso «ce l'hai già»), `impronte.ts` (impronte conservate)
@@ -165,6 +165,10 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - I test di velocità hanno il limite moltiplicato per `VITE_LENTEZZA`, che vale 5 in `pubblica.yml` e 1 altrove, e un timeout di 30 secondi, che `vite.config.ts` dà a tutti i test unitari.
 - Per sapere se due libri salvati sono lo stesso si usa solo `cercaUguali` o `confronta` di `dominio/confronta.ts`. `ritrova.ts` è per le foto. `ristampa`, `annoStampa` ed `edizione` non contano mai.
 - Unendo due doppioni resta il più vecchio (`inOrdine`), che tiene in `uniti` gli id assorbiti: non toglierli, servono alle copie degli amici e a `#segueUnioni` in `sync/locale.ts`, che sposta le letture aggiunte altrove. `libroId` di una lettura cambia solo così.
+- Prima di scrivere ciò che arriva da GitHub si chiama `locale.sorveglia`, in `ricevi` di `sync/sincronizza.ts`: se `SOGLIA` (3) o più dei miei libri sparirebbero, o la cronologia è riscritta, lancia `cancellazioni` senza toccare nulla. Chi aggiunge un modo di ricevere deve passare di lì. Il segno `svuotata` non evita la domanda: chi ha la chiave può scriverlo.
+- Nei test un `Dispositivo` davanti alla domanda lancia un errore, a meno che si imposti `risponde`.
+- Dopo «Non sono stato io» si riparte da soli solo se non manca più nulla. `rimetti` rimanda i byte delle copertine, non lo SHA: dopo una cronologia riscritta GitHub può averle eliminate.
+- Una copertina che arriva da fuori passa da `copertinaRicevuta` di `dominio/jpeg.ts`, che ha i limiti; `senzaMetadati` non ne ha. Abbassare un limite, o quelli in `schemi.ts`, renderebbe illeggibile ciò che c'è già: prima si prova su una copia dei dati.
 - Cancellare tutta la propria libreria è `archivio.cancellaLibreria`, non tante `cancellaLibro`: lascia un segno in `svuotata`, nel profilo, che annullando si toglie. Un altro dispositivo che lo riceve tiene sospesi (riga `svuotamento` di `meta`) i libri con modifiche non inviate: si vedono, ma non partono finché non si decide in `#/conflitti`. Cancellando un libro solo, invece, una lettura aggiunta altrove lo fa ancora tornare.
 - Dalla copia `.zip` non si riprende mai il profilo, se c'è già: riporterebbe le amicizie di allora.
 - «Non sono doppioni» è `distintoDa` nel libro, e basta che lo dica uno dei due.

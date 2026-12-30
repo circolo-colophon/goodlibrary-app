@@ -1,6 +1,6 @@
 # Piano 8 - Messa in sicurezza e versione 1.0
 
-Stato: in corso (Parte A completata, Parte B in corso)
+Stato: in corso (Parti A e B completate)
 Dipende da: 7 (Parti A, B e C pubblicate). I piani 5, 6, 6b, 6c e 7 restano `in corso` solo per prove con telefoni e persone vere: **non aspettarle**, sono raccolte tutte nella Parte E di questo piano.
 
 Sostituisce la prima versione, scritta prima di inviti, amicizie e copie di sicurezza.
@@ -77,8 +77,8 @@ Dura pochi minuti. Intanto chi usa l'app continua in locale: vede un avviso e no
 Oggi ogni pubblicazione scarica i modelli di lettura dal server di chi li produce (`scripts/ocr/motori.mjs`). L'impronta è controllata, quindi non possono essere sostituiti di nascosto, ma se quel server sparisce **il sito non si può più aggiornare**.
 
 - [x] Verificare che la licenza dei modelli permetta di ridistribuirli, e riportarla nella repository.
-- [ ] Conservarne una copia tra i file di una Release di `goodlibrary-app`. Lo script prova prima quella, poi l'origine. L'impronta si controlla sempre.
-- [ ] Provare la compilazione da zero con l'origine irraggiungibile.
+- [x] Conservarne una copia tra i file di una Release di `goodlibrary-app`. Lo script prova prima quella, poi l'origine. L'impronta si controlla sempre.
+- [x] Provare la compilazione da zero con l'origine irraggiungibile.
 - [x] Azioni di GitHub fissate a un commit preciso e con permessi minimi.
 
 ### Controllo di sicurezza
@@ -88,8 +88,12 @@ Oggi ogni pubblicazione scarica i modelli di lettura dal server di chi li produc
 - [x] Controllare **tutta la cronologia** di `goodlibrary-app`: nessuna foto, chiave o dato personale. Se si trova qualcosa, fermarsi e dirlo, senza riscrivere la cronologia.
 - [x] Scrivere nelle note, in parole semplici, che cosa può fare chi mette le mani su un link d'invito, compreso cancellare il ramo o riscriverne la cronologia, e come si rimedia. È il motivo della Parte C.
 
+### Correzioni chieste dopo il controllo
+- [x] Se una sincronizzazione sta per togliere molti dei miei libri, o la cronologia è stata riscritta, l'app si ferma prima di toccare l'archivio e chiede.
+- [x] Limiti al peso delle copertine, alla lunghezza dei testi e a quanto occupa uno .zip aperto. Nessun libro o copia esistente rifiutato.
+
 ### Misure
-- [ ] Prima apertura, motore di lettura escluso: sotto i 300 kB compressi. Se è di più, dire di quanto e perché prima di intervenire.
+- [x] Prima apertura, motore di lettura escluso: sotto i 300 kB compressi. Se è di più, dire di quanto e perché prima di intervenire. **Sono 404 kB: l'utente ha deciso che va bene così (30/12/2026).**
 - [x] Il motore di lettura si scarica solo entrando in "Aggiungi", poi funziona senza rete.
 - [x] Un test di velocità non deve bloccare la pubblicazione solo perché la macchina di GitHub è lenta: verificare che i limiti larghi valgano per tutti i test di quel tipo.
 
@@ -117,7 +121,8 @@ Gli amici non vanno su GitHub: la guida sta nell'app e funziona senza rete.
   - Come uso l'app anche su un altro dispositivo?
   - Come salvo una copia? Che cosa succede se cancello la mia libreria?
   - Ho cambiato o perso il telefono: che cosa faccio?
-  - Che cosa vuol dire quello che leggo in alto? ("Aggiornato", "modifiche da inviare", "scelte da fare", "Non riesco ad aggiornare")
+  - Che cosa vuol dire quello che leggo in alto? ("Aggiornato", "modifiche da inviare", "scelte da fare", "Controlla i tuoi libri", "Aggiornamento fermo", "Non riesco ad aggiornare")
+  - Ho aperto il mio link d'invito: devo cancellarlo? (sì: chi lo ha entra al posto mio. Dopo essere entrati conviene cancellare il messaggio con il link, e toglierlo dalla cronologia del browser, dove resta anche se l'app lo leva dalla barra. Per un altro dispositivo se ne fa uno nuovo dall'app)
 - [ ] Le voci per chi gestisce il circolo compaiono solo a lui.
 - [ ] I nomi dei pulsanti citati nell'Aiuto sono controllati da un test: se un pulsante cambia nome, il test fallisce.
 - [ ] Se l'app gira in Safari su iPhone senza essere installata, avviso che i dati non ancora inviati potrebbero essere cancellati dopo un periodo senza usarla. Verificare prima che cosa dice oggi la documentazione di WebKit.
@@ -213,18 +218,31 @@ Ancora aperto: il criterio «Nessuno ha dovuto ricollegarsi» si potrà spuntare
 
 - leggere tutto: libri, voti, recensioni e nomi di tutti, compreso ciò che l'app nasconde a chi non è amico;
 - modificare o cancellare i libri di chiunque, e farlo sembrare opera di un altro;
-- cancellare il ramo o riscriverne la cronologia. Se cancella il ramo, le app si fermano e i libri restano sui dispositivi. Se invece cancella i file, o riporta il ramo indietro, le app lo prendono per una cancellazione voluta e **tolgono i libri anche dai dispositivi**: provato con il GitHub finto. Le modifiche non ancora inviate restano.
+- cancellare il ramo o riscriverne la cronologia. Se cancella il ramo, le app si fermano e i libri restano sui dispositivi. Se invece cancella i file, o riporta il ramo indietro, l'app di ciascuno si ferma e chiede prima di togliere i suoi libri (vedi sotto). Prima di questa correzione sparivano anche dai dispositivi.
 
 Non può entrare nell'account di nessuno né toccare il sito o altre repository, se la chiave ha i soli permessi indicati nell'app.
 
 Come si rimedia: chi gestisce elimina subito la chiave su GitHub, così nessuno entra più; rimette il ramo da una copia; crea una chiave nuova e manda link nuovi. È il motivo della Parte C.
 
-**Altri punti trovati, non corretti: decide l'utente.**
+**Altri punti trovati.** Il primo non si può correggere e va nell'Aiuto (Parte D), gli altri due sono corretti.
 
 - Dopo aver aperto un invito il link resta nella cronologia di Chrome, oltre che nella chat. L'app lo toglie dalla barra, ma una pagina non può togliere altro.
-- Chi ha la chiave può caricare una copertina di molti MB o un nome lunghissimo: l'app li accetta, e può rallentare o bloccarsi.
-- Una copia .zip costruita apposta può occupare tutta la memoria: mezzo MB se ne apre 490. Riguarda solo chi la sceglie dal proprio dispositivo.
+- Chi ha la chiave può caricare una copertina di molti MB o un nome lunghissimo: l'app li accettava, e poteva rallentare o bloccarsi.
+- Una copia .zip costruita apposta poteva occupare tutta la memoria: mezzo MB se ne apre 490. Riguarda solo chi la sceglie dal proprio dispositivo.
 
-**Prima apertura: 404 kB compressi, 104 oltre l'obiettivo.** Codice 271, caratteri 121 (di cui 88 quello dei titoli), stile e pagina 12. Nel codice pesano React (circa 66), Dexie (31), Zod (30) e, già alla prima apertura, tutte le pagine e l'estrazione dei campi. Nulla è stato cambiato.
+**Prima apertura: 404 kB compressi, 104 oltre l'obiettivo.** Codice 271, caratteri 121 (di cui 88 quello dei titoli), stile e pagina 12. Nel codice pesano React (circa 66), Dexie (31), Zod (30) e, già alla prima apertura, tutte le pagine e l'estrazione dei campi. L'utente ha deciso che va bene così: nulla è stato cambiato.
 
 **Test di velocità.** Uno, quello sull'estrazione, non aveva il limite largo e su una macchina lenta avrebbe superato anche i 5 secondi predefiniti: corretto. Ora tutti i test unitari hanno 30 secondi. Quelli nel browser non girano durante la pubblicazione.
+
+**Release dei modelli.** `modelli-ocr-1`, con i 4 file e la licenza. Provata una compilazione in una cartella nuova, con dipendenze riscaricate e l'origine irraggiungibile: i modelli arrivano dalla nostra copia e le impronte coincidono. Una copia manomessa si scarta e si passa all'origine.
+
+**Cancellazioni sospette.** Prima di scrivere qualunque cosa ricevuta l'app confronta i file con ciò che c'è qui.
+
+- _Quando si ferma._ Se almeno **3** dei miei libri sparirebbero, o resterebbero senza una lettura o la copertina; oppure sempre, se l'ultimo commit visto non è più nella cronologia. Uno o due libri si cancellano o si uniscono di continuo e non devono disturbare; dal terzo una domanda di troppo costa un tocco, una di meno può costare i libri. Il segno di «Cancella la mia libreria» non evita la domanda.
+- _«Sono stato io»_ vale per i libri mostrati: se poi ne spariscono altri, si chiede di nuovo.
+- _«Non sono stato io»_ ferma tutto su quel dispositivo. Si riparte da soli solo quando nel circolo sono tornati **tutti**; altrimenti quando la persona preme «Rimetti i miei libri nel circolo», che rimanda libri, letture, copertine e profilo. Tra due versioni dello stesso libro vale la più recente.
+- _Copertine presenti solo su GitHub._ Sono quelle mai aperte su quel dispositivo. Se i file sono stati soltanto cancellati si recuperano dalla cronologia. Se la cronologia è stata riscritta GitHub può eliminarle quando fa pulizia, senza preavviso: **si possono perdere**. Per questo l'app le scarica appena si risponde «Non sono stato io», e di quelle che non trova più lascia il libro senza copertina. Un altro mio dispositivo, o una copia, può averle ancora.
+- _Che cosa resta scoperto._ Chi cancella uno o due libri alla volta, aspettando ogni volta che i dispositivi si aggiornino, o chi cambia i testi invece di cancellarli. Il rimedio sono le copie della Parte C.
+- Un file che cambia il proprietario di un mio libro si scarta: sarebbe stato un altro modo di toglierlo.
+
+**Limiti.** Copertine: 2 MB e 4.000 px per lato (l'app le fa di 1.200 px, la più pesante oggi è 44 kB). Testi: 5.000 caratteri per campo, 100.000 per una recensione. Uno .zip aperto: 50 MB più il doppio del suo peso, così una copia vera passa anche con migliaia di libri. Ciò che supera un limite si salta e si elenca, il resto si aggiorna. Controllato in locale sull'ultima copia dei dati: 35 file su 35 accettati, sincronizzazione, copia e ripristino uguali a prima.
