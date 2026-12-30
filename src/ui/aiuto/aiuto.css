@@ -1,0 +1,31 @@
+/* L'Aiuto: domande che si aprono con un tocco. */
+
+.aiuto details {
+  border-bottom: 1px solid var(--bordo);
+}
+
+.aiuto summary {
+  padding-block: 0.5rem;
+  font-weight: 600;
+}
+
+.aiuto details > :last-child {
+  margin-bottom: 1.25rem;
+}
+
+.aiuto li + li {
+  margin-top: 0.375rem;
+}
+
+.aiuto dl > div + div {
+  margin-top: 0.875rem;
+}
+
+.aiuto dd {
+  margin: 0.125rem 0 0;
+}
+
+/* L'avviso su iPhone, quando sta in Impostazioni e non ha un pulsante sotto. */
+.non-installata > :last-child {
+  margin-bottom: 0;
+}

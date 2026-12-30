@@ -2,7 +2,7 @@
 
 App web installabile per pochi amici: ognuno tiene la propria libreria e guarda quelle degli altri. Si fotografano copertina, frontespizio e colophon, e l'app ricava titolo, autore, editore e anno dell'edizione. Il riconoscimento del testo avviene sul dispositivo: le foto non vengono inviate a nessuno.
 
-In costruzione. L'app è su <https://circolo-colophon.github.io/goodlibrary-app/>.
+L'app è su <https://circolo-colophon.github.io/goodlibrary-app/>.
 
 ## Dove stanno i dati
 

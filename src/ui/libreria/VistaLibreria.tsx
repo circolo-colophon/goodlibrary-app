@@ -120,6 +120,9 @@ export function VistaLibreria({
             Aggiungi il primo libro
           </a>
         </p>
+        <p>
+          È la prima volta? <a href="#/aiuto">Leggi come funziona</a>.
+        </p>
       </>
     );
   }

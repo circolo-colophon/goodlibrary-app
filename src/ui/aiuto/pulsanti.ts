@@ -1,0 +1,48 @@
+/**
+ * Le scritte dell'app citate nell'Aiuto, e il file da cui vengono. Se una cambia lì e non qui,
+ * `aiuto.test.tsx` fallisce: chi legge deve trovare sullo schermo le stesse parole.
+ */
+export const SCRITTE = {
+  // Aggiungere un libro
+  salvaDopo: ['Salva e completa dopo', 'aggiungi/PassoFoto.tsx'],
+  continua: ['Continua', 'aggiungi/PassoFoto.tsx'],
+  rifai: ['Rifai', 'aggiungi/PassoFoto.tsx'],
+  incollaTesto: ['Incolla il testo del colophon', 'aggiungi/PassoFoto.tsx'],
+  completa: ['Completa con le foto', 'libro/DaCompletare.tsx'],
+  anchIo: ['Anch’io', 'amici/AnchIo.tsx'],
+  // Copie e cancellazione
+  salvaCopia: ['Salva una copia (.zip)', 'latua/SalvaCopia.tsx'],
+  ripristina: ['Ripristina da una copia', 'latua/Ripristina.tsx'],
+  cancella: ['Cancella la mia libreria', 'latua/Cancella.tsx'],
+  // Dispositivi
+  mioInvito: ['Mostra il mio invito', 'inviti/AltroDispositivo.tsx'],
+  copiaLink: ['Copia il link', 'inviti/AltroDispositivo.tsx'],
+  condividi: ['Condividi', 'pagine/Invito.tsx'],
+  schermataHome: ['Aggiungi alla schermata Home', 'pagine/Invito.tsx'],
+  // Libri che stanno per sparire
+  nonSonoStatoIo: ['Non sono stato io, tieni i miei libri', 'pagine/LibriSpariti.tsx'],
+  rimetti: ['Rimetti i miei libri nel circolo', 'pagine/LibriSpariti.tsx'],
+  // Le scritte in alto
+  aggiornato: ['Aggiornato', 'IndicatoreSync.tsx'],
+  aggiorno: ['Aggiorno…', 'IndicatoreSync.tsx'],
+  daInviare: ['modifiche da inviare', 'IndicatoreSync.tsx'],
+  senzaRete: ['Senza rete', 'IndicatoreSync.tsx'],
+  nonCollegato: ['Non collegato', 'IndicatoreSync.tsx'],
+  errore: ['Errore', 'IndicatoreSync.tsx'],
+  scelte: ['scelte da fare', 'IndicatoreSync.tsx'],
+  controlla: ['Controlla i tuoi libri', 'IndicatoreSync.tsx'],
+  fermo: ['Aggiornamento fermo', 'IndicatoreSync.tsx'],
+  nonRiesco: ['Non riesco ad aggiornare', 'IndicatoreSync.tsx'],
+  tokenDaCambiare: ['Token da cambiare', 'IndicatoreSync.tsx'],
+  chiaveDaRinnovare: ['Chiave da rinnovare', 'IndicatoreSync.tsx'],
+  cambiaToken: ['Cambia token', 'pagine/TuoToken.tsx'],
+  // Per chi gestisce
+  invita: ['Invita una persona', 'pagine/Amici.tsx'],
+  preparaInvito: ['Prepara l’invito', 'pagine/Inviti.tsx'],
+  mandaLink: ['Manda un link', 'pagine/Inviti.tsx'],
+  rimuovi: ['Rimuovi dal circolo', 'pagine/Inviti.tsx'],
+  riammetti: ['Riammetti', 'pagine/Inviti.tsx'],
+  rinnova: ['Rinnova la chiave', 'pagine/Inviti.tsx'],
+} as const satisfies Record<string, readonly [testo: string, file: string]>;
+
+export type Scritta = keyof typeof SCRITTE;

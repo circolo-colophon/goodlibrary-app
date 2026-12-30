@@ -139,7 +139,7 @@ function Collegato({ login, conInvito }: { login: string; conInvito: boolean }) 
           </ul>
         </details>
       )}
-      {!conInvito && (
+      {__PAGINE_DI_PROVA__ && !conInvito && (
         <p>
           <a href="#/prova-sync">Pagina di prova della sincronizzazione</a>
         </p>

@@ -47,6 +47,7 @@ const PAGINE = [
   '#/prova-sync',
   '#/invito',
   '#/inviti',
+  '#/aiuto',
 ];
 const MODI = [
   { aspetto: 'vetrina', tema: 'light' },
@@ -335,6 +336,7 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
       '#/statistiche',
       '#/invito',
       '#/inviti',
+      '#/aiuto',
       PAGINE[1] ?? '',
     ]) {
       await vai(page, rotta);

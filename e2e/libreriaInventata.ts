@@ -73,6 +73,7 @@ export async function apriLibreria(
     amicizie = {},
     gestisce = null,
     scadenza = null,
+    avvisoLetto = true,
   }: {
     rotta?: string;
     collegato?: boolean;
@@ -84,12 +85,14 @@ export async function apriLibreria(
     gestisce?: string | null;
     /** Quando scade il token; `undefined` non si può: vedi `scadenza.spec.ts`. */
     scadenza?: string | null;
+    /** Se su iPhone si è già letto che l'app non è installata: in WebKit occuperebbe la Libreria. */
+    avvisoLetto?: boolean;
   } = {},
 ) {
   await pagina.context().route('https://api.github.com/**', (r) => r.abort('internetdisconnected'));
   // La prima apertura crea le tabelle.
   await pagina.goto(`${sito.url}#/impostazioni`);
-  await pagina.getByRole('heading', { name: 'Informazioni' }).waitFor();
+  await pagina.getByText('Informazioni tecniche').waitFor();
   await pagina
     .locator('.indicatore')
     .getByText('Non collegato')
@@ -97,7 +100,7 @@ export async function apriLibreria(
     .first()
     .waitFor();
   await pagina.evaluate(
-    async ({ ramo, libri, collegato, login, amici, amicizie, gestisce, scadenza }) => {
+    async ({ ramo, libri, collegato, login, amici, amicizie, gestisce, scadenza, avvisoLetto }) => {
       const attendi = <T>(richiesta: IDBRequest<T>) =>
         new Promise<T>((risolvi, rifiuta) => {
           richiesta.onsuccess = () => risolvi(richiesta.result);
@@ -181,6 +184,7 @@ export async function apriLibreria(
         };
         t.objectStore('meta').put({ id: 'sync', valore });
       }
+      t.objectStore('meta').put({ id: 'avviso-safari', valore: avvisoLetto });
       if (collegato) {
         // `scadenza` nulla: altrimenti l'app la chiederebbe in ogni pagina.
         const token = `github_pat_${'x'.repeat(40)}`;
@@ -192,7 +196,17 @@ export async function apriLibreria(
       });
       db.close();
     },
-    { ramo: CONFIG.ramoDati, libri, collegato, login: LOGIN, amici, amicizie, gestisce, scadenza },
+    {
+      ramo: CONFIG.ramoDati,
+      libri,
+      collegato,
+      login: LOGIN,
+      amici,
+      amicizie,
+      gestisce,
+      scadenza,
+      avvisoLetto,
+    },
   );
   await pagina.goto(`${sito.url}${rotta}`);
   await pagina.reload();

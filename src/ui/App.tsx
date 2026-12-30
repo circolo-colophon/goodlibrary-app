@@ -1,5 +1,6 @@
 import { type ComponentType, useEffect } from 'react';
 import { AvvisoAggiornamento } from './AvvisoAggiornamento';
+import { AvvisoSafari } from './aiuto/AvvisoSafari';
 import { AvvisoGestore } from './amici/ChiGestisce';
 import { useAspetto, useLargo } from './aspetto';
 import { Icona } from './Icona';
@@ -8,6 +9,7 @@ import { mettiCodice } from './inviti/codice';
 import { usePrimaApertura } from './inviti/primaApertura';
 import { Navigazione } from './Navigazione';
 import { Aggiungi } from './pagine/Aggiungi';
+import { Aiuto } from './pagine/Aiuto';
 import { Amici } from './pagine/Amici';
 import { Completa } from './pagine/Completa';
 import { Conflitti } from './pagine/Conflitti';
@@ -27,7 +29,7 @@ import { ProvaSync } from './pagine/ProvaSync';
 import { Raddrizza } from './pagine/Raddrizza';
 import { Statistiche } from './pagine/Statistiche';
 import { ChiediScadenza } from './pagine/TuoToken';
-import { type Rotta, usePosizione } from './rotte';
+import { type Rotta, type SoloInSviluppo, soloInSviluppo, usePosizione } from './rotte';
 import { AggiungiUnLibro, Testata } from './Testata';
 
 /** Queste mettono nel titolo il nome del libro o della persona. */
@@ -35,7 +37,11 @@ type ConNome = 'libro' | 'completa' | 'amico';
 const conNome = (rotta: Rotta | null): rotta is ConNome =>
   rotta === 'libro' || rotta === 'completa' || rotta === 'amico';
 
-const PAGINE: Record<Exclude<Rotta, ConNome>, { titolo: string; Pagina: ComponentType }> = {
+interface Voce {
+  titolo: string;
+  Pagina: ComponentType;
+}
+const PAGINE: Record<Exclude<Rotta, ConNome | SoloInSviluppo>, Voce> = {
   libri: { titolo: 'Libreria', Pagina: Libreria },
   aggiungi: { titolo: 'Aggiungi', Pagina: Aggiungi },
   amici: { titolo: 'Amici', Pagina: Amici },
@@ -49,10 +55,23 @@ const PAGINE: Record<Exclude<Rotta, ConNome>, { titolo: string; Pagina: Componen
   invito: { titolo: 'Il tuo invito', Pagina: Invito },
   inviti: { titolo: 'Inviti', Pagina: Inviti },
   raddrizza: { titolo: 'Raddrizza le copertine', Pagina: Raddrizza },
-  'prova-sync': { titolo: 'Prova sincronizzazione', Pagina: ProvaSync },
+  aiuto: { titolo: 'Aiuto', Pagina: Aiuto },
   'prova-ocr': { titolo: 'Prova OCR', Pagina: ProvaOcr },
-  'prova-libreria': { titolo: 'Libreria', Pagina: ProvaLibreria },
 };
+/** Compilando il sito resta `null`, e il codice di queste pagine non ci finisce. */
+const DI_PROVA: Record<SoloInSviluppo, Voce> | null = __PAGINE_DI_PROVA__
+  ? {
+      'prova-sync': { titolo: 'Prova sincronizzazione', Pagina: ProvaSync },
+      'prova-libreria': { titolo: 'Libreria', Pagina: ProvaLibreria },
+    }
+  : null;
+const NESSUNA: Voce = { titolo: 'Pagina non trovata', Pagina: NonTrovata };
+
+function voceDi(rotta: Rotta | null): Voce {
+  if (!rotta || conNome(rotta)) return NESSUNA;
+  return soloInSviluppo(rotta) ? (DI_PROVA?.[rotta] ?? NESSUNA) : PAGINE[rotta];
+}
+
 /** Queste mettono da sé la testata, con i propri comandi. */
 const CON_TESTATA: Rotta[] = ['libri', 'amico', 'prova-libreria'];
 
@@ -61,8 +80,7 @@ export function App() {
   const aspetto = useAspetto();
   const largo = useLargo();
   usePrimaApertura();
-  const { titolo, Pagina } =
-    rotta && !conNome(rotta) ? PAGINE[rotta] : { titolo: 'Pagina non trovata', Pagina: NonTrovata };
+  const { titolo, Pagina } = voceDi(rotta);
 
   useEffect(() => {
     if (!conNome(rotta)) document.title = `${titolo} - GoodLibrary`;
@@ -116,6 +134,7 @@ export function App() {
         {rotta !== 'conflitti' && <AvvisoLibriSpariti />}
         <AvvisoGestore />
         <ChiediScadenza />
+        {rotta === 'libri' && <AvvisoSafari />}
         {rotta === 'libro' && libroId ? (
           <PaginaLibro key={libroId} id={libroId} />
         ) : rotta === 'completa' && libroId ? (

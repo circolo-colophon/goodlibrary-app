@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react';
 import { chiediPersistenza, type EsitoPersistenza } from '../../archivio/persistenza';
+import { giaDritta } from '../../dominio/crea';
+import { eMio } from '../../dominio/stesso';
+import { AvvisoSafari } from '../aiuto/AvvisoSafari';
 import { ASPETTI, type Aspetto, scegliAspetto, useAspetto } from '../aspetto';
 import { LaTuaLibreria } from '../latua/LaTuaLibreria';
+import { useVisibili } from '../visibili';
 import { Collegamento } from './Collegamento';
 import { PossibiliDoppioni } from './Doppioni';
 import { ErroriLettura } from './ErroriLettura';
+import { siPuoAnnullare } from './Raddrizza';
 import { Visibilita } from './Visibilita';
 
 const TESTI: Record<EsitoPersistenza, string> = {
@@ -27,32 +32,55 @@ export function Impostazioni() {
 
   return (
     <>
-      <SceltaAspetto />
-      <Collegamento />
-      <Visibilita />
-      <LaTuaLibreria />
-      <PossibiliDoppioni />
-      <h2>Copertine</h2>
       <p>
-        Ritaglia sui bordi del libro le copertine salvate quando l’app conservava ancora la foto
-        intera.
+        Come si aggiunge un libro, chi vede i tuoi, che cosa fare se cambi telefono:{' '}
+        <a href="#/aiuto">apri l’Aiuto</a>.
+      </p>
+      <AvvisoSafari fisso />
+      <Collegamento />
+      <PossibiliDoppioni />
+      <DaRaddrizzare />
+      <LaTuaLibreria />
+      <SceltaAspetto />
+      <Visibilita />
+      <ErroriLettura />
+      <details>
+        <summary>Informazioni tecniche</summary>
+        <dl className="dati">
+          <dt>Versione</dt>
+          <dd>{__VERSIONE__}</dd>
+          <dt>Compilata il</dt>
+          <dd>
+            <time dateTime={__COMPILATO_IL__}>{compilatoIl}</time>
+          </dd>
+          <dt>Archivio protetto</dt>
+          <dd>{esito ? TESTI[esito] : 'Controllo in corso…'}</dd>
+        </dl>
+      </details>
+    </>
+  );
+}
+
+/** Serve solo a chi ha copertine salvate quando l'app conservava ancora la foto intera. */
+function DaRaddrizzare() {
+  const dati = useVisibili();
+  const quante = dati?.libri.filter(
+    (libro) => libro.copertina && eMio(libro, dati.io) && !giaDritta(libro),
+  ).length;
+  // Appena raddrizzate tutte, da lì si può ancora annullare.
+  if (!quante && !siPuoAnnullare()) return null;
+  return (
+    <section aria-labelledby="da-raddrizzare">
+      <h2 id="da-raddrizzare">Copertine</h2>
+      <p>
+        {quante
+          ? 'Alcune copertine sono salvate con il tavolo intorno: si possono ritagliare sui bordi del libro.'
+          : 'Le copertine sono tutte ritagliate. Finché non chiudi l’app puoi annullare.'}
       </p>
       <a className="bottone secondario" href="#/raddrizza">
         Raddrizza le copertine
       </a>
-      <ErroriLettura />
-      <h2>Informazioni</h2>
-      <dl className="dati">
-        <dt>Versione</dt>
-        <dd>{__VERSIONE__}</dd>
-        <dt>Compilata il</dt>
-        <dd>
-          <time dateTime={__COMPILATO_IL__}>{compilatoIl}</time>
-        </dd>
-        <dt>Archivio protetto</dt>
-        <dd>{esito ? TESTI[esito] : 'Controllo in corso…'}</dd>
-      </dl>
-    </>
+    </section>
   );
 }
 

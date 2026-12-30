@@ -14,10 +14,16 @@ export const ROTTE = [
   'raddrizza',
   'invito',
   'inviti',
-  'prova-sync',
+  'aiuto',
   'prova-ocr',
+  'prova-sync',
   'prova-libreria',
 ] as const;
+/** Non esistono nel sito pubblicato. `prova-ocr` ci resta fino alla prova su iPhone. */
+export const SOLO_IN_SVILUPPO = ['prova-sync', 'prova-libreria'] as const;
+export type SoloInSviluppo = (typeof SOLO_IN_SVILUPPO)[number];
+export const soloInSviluppo = (rotta: string): rotta is SoloInSviluppo =>
+  SOLO_IN_SVILUPPO.some((una) => una === rotta);
 /**
  * `libro` è la scheda di un libro solo, `#/libri/<id>`; `completa` le foto che gli mancano,
  * `#/libri/<id>/completa`; `amico` la pagina di uno, `#/amici/<login>`.
@@ -31,7 +37,7 @@ export interface Posizione {
   utente: string | null;
 }
 
-export function posizioneDaHash(hash: string): Posizione {
+export function posizioneDaHash(hash: string, conProve = __PAGINE_DI_PROVA__): Posizione {
   const percorso = hash.replace(/^#?\/*/, '').replace(/\/+$/, '');
   const vuota = { libroId: null, utente: null };
   if (percorso === '') return { ...vuota, rotta: 'libri' };
@@ -44,6 +50,7 @@ export function posizioneDaHash(hash: string): Posizione {
   if (percorso.startsWith('invito/')) return { ...vuota, rotta: 'invito' };
   const utente = percorso.startsWith('amici/') ? percorso.slice('amici/'.length) : null;
   if (utente !== null && LOGIN.test(utente)) return { ...vuota, rotta: 'amico', utente };
+  if (!conProve && soloInSviluppo(percorso)) return { ...vuota, rotta: null };
   return { ...vuota, rotta: ROTTE.find((rotta) => rotta === percorso) ?? null };
 }
 

@@ -76,6 +76,7 @@ export default defineConfig(({ command, mode }) => ({
     __VERSIONE__: JSON.stringify(`${pacchetto.version} (${commitCorrente()})`),
     __COMPILATO_IL__: JSON.stringify(new Date().toISOString()),
     __DATI_VERI__: JSON.stringify(datiVeri(command, mode)),
+    __PAGINE_DI_PROVA__: JSON.stringify(!datiVeri(command, mode)),
   },
   plugins: [
     react(),

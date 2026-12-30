@@ -38,6 +38,7 @@ interface Applicate {
 
 /** L'ultima volta che si è applicato: si può annullare finché l'app resta aperta. */
 let ultime: Applicate | null = null;
+export const siPuoAnnullare = (): boolean => ultime !== null;
 
 const inOrdine = new Intl.Collator('it').compare;
 const messaggio = (problema: unknown) =>

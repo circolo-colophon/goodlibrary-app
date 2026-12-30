@@ -123,7 +123,7 @@ test('«Non sono doppioni» si ricorda, e si può ritirare', async ({ page, sito
   await page.reload();
   await expect(page.getByText('Non ci sono doppioni.')).toBeVisible();
   await vai(page, '#/impostazioni');
-  await expect(page.getByRole('heading', { name: 'Informazioni' })).toBeVisible();
+  await expect(page.getByText('Informazioni tecniche')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Possibili doppioni' })).toHaveCount(0);
 });
 

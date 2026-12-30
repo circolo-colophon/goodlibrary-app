@@ -1,6 +1,6 @@
 # Piano 8 - Messa in sicurezza e versione 1.0
 
-Stato: in corso (Parti A, B e C completate)
+Stato: in corso (Parti A, B, C e D completate)
 Dipende da: 7 (Parti A, B e C pubblicate). I piani 5, 6, 6b, 6c e 7 restano `in corso` solo per prove con telefoni e persone vere: **non aspettarle**, sono raccolte tutte nella Parte E di questo piano.
 
 Sostituisce la prima versione, scritta prima di inviti, amicizie e copie di sicurezza.
@@ -115,7 +115,7 @@ Lo .zip di Impostazioni contiene solo la propria libreria. La cronologia di GitH
 ### Aiuto dentro l'app
 Gli amici non vanno su GitHub: la guida sta nell'app e funziona senza rete.
 
-- [ ] Pagina **Aiuto**, raggiungibile da Impostazioni e dalla Libreria vuota. Breve, a domande:
+- [x] Pagina **Aiuto**, raggiungibile da Impostazioni e dalla Libreria vuota. Breve, a domande:
   - Come aggiungo un libro in fretta? (sola copertina, "Salva e completa dopo", "Anch'io")
   - Come fotografo bene il colophon?
   - Chi vede i miei libri? (gli amici e chi gestisce il circolo; l'app nasconde, non cifra)
@@ -124,16 +124,16 @@ Gli amici non vanno su GitHub: la guida sta nell'app e funziona senza rete.
   - Ho cambiato o perso il telefono: che cosa faccio?
   - Che cosa vuol dire quello che leggo in alto? ("Aggiornato", "modifiche da inviare", "scelte da fare", "Controlla i tuoi libri", "Aggiornamento fermo", "Non riesco ad aggiornare")
   - Ho aperto il mio link d'invito: devo cancellarlo? (sì: chi lo ha entra al posto mio. Dopo essere entrati conviene cancellare il messaggio con il link, e toglierlo dalla cronologia del browser, dove resta anche se l'app lo leva dalla barra. Per un altro dispositivo se ne fa uno nuovo dall'app)
-- [ ] Le voci per chi gestisce il circolo compaiono solo a lui.
-- [ ] I nomi dei pulsanti citati nell'Aiuto sono controllati da un test: se un pulsante cambia nome, il test fallisce.
-- [ ] Se l'app gira in Safari su iPhone senza essere installata, avviso che i dati non ancora inviati potrebbero essere cancellati dopo un periodo senza usarla. Verificare prima che cosa dice oggi la documentazione di WebKit.
-- [ ] Rileggere le istruzioni per la chiave del circolo e per il token sulle pagine attuali di GitHub.
+- [x] Le voci per chi gestisce il circolo compaiono solo a lui.
+- [x] I nomi dei pulsanti citati nell'Aiuto sono controllati da un test: se un pulsante cambia nome, il test fallisce.
+- [x] Se l'app gira in Safari su iPhone senza essere installata, avviso che i dati non ancora inviati potrebbero essere cancellati dopo un periodo senza usarla. Verificare prima che cosa dice oggi la documentazione di WebKit.
+- [x] Rileggere le istruzioni per la chiave del circolo e per il token sulle pagine attuali di GitHub.
 
 ### Pulizia
-- [ ] "Pagina di prova della sincronizzazione" e le altre pagine di prova spariscono dal sito pubblicato e restano in sviluppo. `#/prova-ocr` si toglie solo dopo la prova su iPhone della Parte E.
-- [ ] "Raddrizza le copertine" in Impostazioni compare solo a chi ha copertine da raddrizzare.
-- [ ] Impostazioni, che è cresciuta molto: ordine per frequenza d'uso, tempi ed errori di lettura in fondo, informazioni tecniche in un blocco chiudibile. Leggibile a 390 px.
-- [ ] README: togliere "In costruzione".
+- [x] "Pagina di prova della sincronizzazione" e le altre pagine di prova spariscono dal sito pubblicato e restano in sviluppo. `#/prova-ocr` si toglie solo dopo la prova su iPhone della Parte E.
+- [x] "Raddrizza le copertine" in Impostazioni compare solo a chi ha copertine da raddrizzare.
+- [x] Impostazioni, che è cresciuta molto: ordine per frequenza d'uso, tempi ed errori di lettura in fondo, informazioni tecniche in un blocco chiudibile. Leggibile a 390 px.
+- [x] README: togliere "In costruzione".
 
 ## Parte E - Prove vere e 1.0
 
@@ -264,3 +264,19 @@ Come si rimedia: chi gestisce elimina subito la chiave su GitHub, così nessuno 
 - Il Mac la avvia all'accesso e ogni ora. Fa una copia solo se l'ultima automatica ha 7 giorni o più: così recupera da sola dopo uno spegnimento o uno stop.
 - Avviata da `launchd`: copia riuscita, codice d'uscita 0. Il secondo avvio non ha fatto nulla, come deve. L'accesso a GitHub funziona anche da lì, e macOS non ha bloccato nulla.
 - Avvisi provati da `launchd` con un'attività temporanea, un indirizzo inesistente e una cartella finta: copia non riuscita, copie ferme da più di 15 giorni, programma che non parte. macOS li ha accettati senza errori; che si vedano sullo schermo lo conferma l'utente.
+
+### Parte D
+
+**Aiuto** (`#/aiuto`, `src/ui/aiuto/`). Domande che si aprono con un tocco, dentro l'app: funziona senza rete. Ci si arriva da Impostazioni e dalla Libreria vuota.
+
+- Le scritte dell'app citate stanno tutte in `pulsanti.ts`, con il file da cui vengono. `aiuto.test.tsx` le cerca lì, intere, e pretende che ogni parola in grassetto sia una di quelle.
+- Lo stesso test rifiuta parole tecniche, promesse di segretezza e frasi oltre le 24 parole. Unica eccezione le due scritte con «token», che compaiono solo a chi entra con un accesso proprio e le legge davvero sullo schermo.
+- Le domande per chi gestisce compaiono solo a chi è `gestisce` in `circolo.json`. Una dice ciò che non è ovvio: se un link finisce in mani sbagliate, rinnovare la chiave non basta, perché il rinnovo raggiunge anche chi ha il link vecchio. Bisogna rimuovere e poi riammettere.
+
+**Avviso su iPhone.** La documentazione di WebKit (`webkit.org/tracking-prevention`, riletta il 30/12/2026) conferma: dopo 7 giorni senza usare un sito Safari cancella tutto ciò che conserva, IndexedDB compreso; le app sulla schermata Home ne sono escluse. L'avviso compare in Libreria finché non si tocca «Ho capito», e resta in Impostazioni. Non compare a chi non ha ancora nulla da perdere. Su iPad vale lo stesso; su Mac lo dice solo l'Aiuto.
+
+**Istruzioni di GitHub.** Rilette sulla documentazione attuale: nomi dei campi, ordine, link già compilato e approvazione corrispondono. Nessuna modifica. Non sono state riviste le pagine vere, che richiedono di entrare con l'account.
+
+**Pagine di prova.** `#/prova-sync` e `#/prova-libreria`, con il loro codice, non ci sono nel sito compilato con `DATI_VERI`; restano in sviluppo e nei test (`__PAGINE_DI_PROVA__`). `#/prova-ocr` resta fino alla prova su iPhone.
+
+**Impostazioni.** Nell'ordine: link all'Aiuto, collegamento con gli amici, possibili doppioni e copertine da raddrizzare (solo se ce ne sono), la tua libreria, aspetto, chi vede che cosa, tempi ed errori di lettura, informazioni tecniche chiuse. «Copertine» resta anche dopo averle raddrizzate tutte, finché si può annullare.

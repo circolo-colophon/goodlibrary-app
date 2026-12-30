@@ -86,6 +86,7 @@ library/
     sync/              client GitHub e fusione; `invito.ts` (codice dei link), `chiave.ts` (rinnovo cifrato), `circolo.ts` (`circolo.json`), `allarme.ts` (molti miei libri stanno per sparire: ci si ferma e si chiede), `ramo.ts` (di quale ramo sono i dati, e il passaggio da `prova` a `main`)
     ui/                componenti e pagine
       amici/           «Anch'io», richieste di amicizia, frase su chi gestisce; attività in `dominio/amici.ts`
+      aiuto/           l'Aiuto; `pulsanti.ts` elenca le scritte dell'app che cita
       aggiungi/        libro dalle foto: `sessione.ts` (bozza e letture), `scheda.ts` (campi, codice puro), `modulo.tsx` (campi e barra comuni ai passi), `GiaPresente.tsx` (avviso «ce l'hai già»), `impronte.ts` (impronte conservate)
       copertina/       editor degli angoli, anteprima; `gesto.ts` (dito lento, movimento fine); `elabora.ts` va dalla foto alla copertina da salvare
       diario/          ciò che Diario e Statistiche hanno in comune; i conti stanno in `dominio/diario.ts`
@@ -218,7 +219,9 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - Safari non dà il fuoco ai pulsanti con un clic: nei test e2e sul ritorno del fuoco apri con `press('Enter')`.
 - I colori dei dorsi stanno solo in locale (tabella `meta`) e si ricalcolano quando cambia `modificatoIl` del libro: chi cambia una copertina deve aggiornarlo.
 - Anche le impronte delle copertine stanno solo in `meta` e seguono `modificatoIl`. Le righe elencate in `SILENZIOSE` (`depositoOsservato.ts`) non fanno ridisegnare la pagina.
-- `#/prova-libreria` mostra 2.000 libri inventati, solo in memoria: serve a provare la fluidità senza toccare l'archivio.
+- `#/prova-libreria` mostra 2.000 libri inventati, solo in memoria: serve a provare la fluidità senza toccare l'archivio. Come `#/prova-sync` non esiste nel sito pubblicato (`__PAGINE_DI_PROVA__`): chi aggiunge una pagina di prova la mette in `SOLO_IN_SVILUPPO` di `ui/rotte.ts`.
+- Nell'Aiuto il grassetto è solo per le scritte dell'app, prese da `ui/aiuto/pulsanti.ts`. Cambiando il nome di un pulsante citato, `aiuto.test.tsx` fallisce: si corregge lì e si rilegge la risposta. Niente parole tecniche, nemmeno per chi gestisce.
+- I test in WebKit si presentano come un iPhone: con dei libri, in Impostazioni c'è anche l'avviso «GoodLibrary non è sulla schermata Home». In Libreria `apriLibreria` lo dà per letto, a meno di `avvisoLetto: false`: spingerebbe in basso i libri.
 - Griglia e mensole disegnano solo ciò che è vicino allo schermo: nei test e2e che contano i libri serve uno schermo alto.
 - `test.use({ serviceWorkers: 'block' })` fa scrivere all'app "Service worker non registrato": nei test non è un errore.
 - Safari ignora `min-height` sui `<select>` finché li disegna lui: serve `appearance: none`, già messo per `.modulo select`.

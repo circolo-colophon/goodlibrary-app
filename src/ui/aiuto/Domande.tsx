@@ -1,0 +1,355 @@
+import type { ReactNode } from 'react';
+import { SCRITTE, type Scritta } from './pulsanti';
+import './aiuto.css';
+
+// Chi legge può non sapere nulla di informatica: frasi brevi, niente parole tecniche. Lo controlla
+// `aiuto.test.tsx`, che pretende anche che ogni parola in grassetto sia una scritta vera dell'app.
+
+/** Una scritta dell'app, con le stesse parole. */
+function S({ di }: { di: Scritta }) {
+  return <strong>{SCRITTE[di][0]}</strong>;
+}
+
+function Domanda({
+  titolo,
+  aperta,
+  children,
+}: {
+  titolo: string;
+  aperta?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <details open={aperta}>
+      <summary>{titolo}</summary>
+      {children}
+    </details>
+  );
+}
+
+const Impostazioni = () => <a href="#/impostazioni">Impostazioni</a>;
+
+export interface ChiLegge {
+  /** Gestisce il circolo: ha anche le sue domande. */
+  gestisce: boolean;
+  /** Entra con un accesso tutto suo, che scade, e non con un invito. */
+  accessoProprio: boolean;
+  /** Come si chiama chi gestisce, se si sa. */
+  gestore: string | null;
+  /** Usa l'app su un iPhone senza averla messa sulla schermata Home. */
+  senzaInstallare: boolean;
+}
+
+export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: ChiLegge) {
+  const chiGestisce = gestore ? `${gestore}, che gestisce il circolo` : 'chi gestisce il circolo';
+  const safari = (
+    <Domanda titolo="Posso usare l’app da Safari, sull’iPhone?" aperta={senzaInstallare}>
+      <p>
+        Meglio di no. Se non la apri per una settimana, Safari può cancellare ciò che l’app
+        conserva. Perderesti i libri non ancora partiti, e dovresti rientrare con il tuo invito.
+      </p>
+      <p>Con l’app sulla schermata Home non succede. Per passare:</p>
+      <ol>
+        <li>
+          Aspetta che in alto ci sia scritto <S di="aggiornato" />.
+        </li>
+        <li>
+          In <Impostazioni /> tocca <S di="mioInvito" />, poi <S di="copiaLink" />.
+        </li>
+        <li>
+          In Safari tocca <S di="condividi" />, il quadrato con la freccia in su, poi{' '}
+          <S di="schermataHome" />.
+        </li>
+        <li>Apri GoodLibrary dalla schermata Home e incolla il link.</li>
+      </ol>
+      <p>
+        Non hai un invito? Prima di passare tocca <S di="salvaCopia" />. Poi, nell’app nuova, tocca{' '}
+        <S di="ripristina" />.
+      </p>
+      <p>Safari fa così anche sul Mac: lì usa un altro programma, per esempio Chrome.</p>
+    </Domanda>
+  );
+  return (
+    <div className="aiuto">
+      {senzaInstallare && safari}
+
+      <h2>I tuoi libri</h2>
+      <Domanda titolo="Come aggiungo un libro in fretta?">
+        <ol>
+          <li>
+            Apri <a href="#/aggiungi">Aggiungi</a> e fotografa solo la copertina.
+          </li>
+          <li>Aspetta che l’app legga titolo e autore. La prima volta ci mette di più.</li>
+          <li>
+            Tocca <S di="salvaDopo" />, controlla e salva.
+          </li>
+        </ol>
+        <p>
+          Se quel pulsante non c’è, l’app non ha letto tutto: tocca <S di="continua" /> e scrivi tu
+          ciò che manca.
+        </p>
+        <p>
+          Quando hai tempo, apri il libro e tocca <S di="completa" />.
+        </p>
+        <p>
+          Un amico ha lo stesso libro? Aprilo nella sua libreria e tocca <S di="anchIo" />: ne hai
+          subito una copia tua, senza fare foto.
+        </p>
+      </Domanda>
+      <Domanda titolo="Come fotografo bene il colophon?">
+        <p>
+          Il colophon è la pagina con le scritte piccole: l’editore, gli anni, il segno ©. Di solito
+          è dietro la pagina con il titolo. A volte è in fondo al libro.
+        </p>
+        <ul>
+          <li>Apri bene il libro e tieni piatta la pagina. Le righe curve si leggono male.</li>
+          <li>Mettiti alla luce, senza l’ombra del telefono sulla pagina.</li>
+          <li>
+            Tieni il telefono dritto sopra la pagina, abbastanza vicino da riempire lo schermo.
+          </li>
+          <li>Aspetta che le scritte siano nitide, poi scatta.</li>
+        </ul>
+        <p>
+          È venuta male? Tocca <S di="rifai" />. Se il telefono sa copiare il testo da una foto,
+          puoi usare <S di="incollaTesto" />. Altrimenti scrivi i dati a mano, o lasciali vuoti.
+        </p>
+      </Domanda>
+      <Domanda titolo="Come salvo una copia dei miei libri?">
+        <p>
+          In <Impostazioni /> tocca <S di="salvaCopia" />. Trovi il file tra quelli scaricati.
+          Dentro ci sono solo i tuoi libri, con copertine, letture e recensioni.
+        </p>
+        <p>Tienilo anche in un altro posto, per esempio su un computer.</p>
+        <p>
+          Per rimettere i libri al loro posto tocca <S di="ripristina" /> e scegli quel file. L’app
+          aggiunge ciò che manca. Se qualcosa è diverso, scegli tu.
+        </p>
+      </Domanda>
+      <Domanda titolo="Che cosa succede se cancello la mia libreria?">
+        <p>
+          Con <S di="cancella" /> spariscono i tuoi libri, le letture e le recensioni, da tutti i
+          tuoi dispositivi. Gli amici non li vedono più.
+        </p>
+        <p>
+          Restano le amicizie, e le copie che gli amici si sono fatti con <S di="anchIo" />.
+        </p>
+        <p>
+          Puoi annullare finché non chiudi l’app. Dopo ti serve una copia: salvala prima di
+          cancellare.
+        </p>
+        <p>
+          Nell’archivio del circolo resta una traccia di ciò che cancelli. L’app non la mostra, ma
+          una persona esperta potrebbe ritrovarla.
+        </p>
+      </Domanda>
+
+      <h2>Gli amici</h2>
+      <Domanda titolo="Chi vede i miei libri?">
+        <ul>
+          <li>I tuoi amici. Vedono libri, voti, date e recensioni, e tu vedi i loro.</li>
+          <li>
+            {gestisce
+              ? 'Gestisci tu il circolo: tutti vedono la tua libreria, e tu vedi quella di tutti.'
+              : `${chiGestisce.charAt(0).toUpperCase()}${chiGestisce.slice(1)}. Vede la libreria di tutti.`}
+          </li>
+          {!gestisce && (
+            <li>
+              Nessun altro. Le altre persone vedono solo il tuo nome, e possono chiederti
+              l’amicizia. Decidi tu.
+            </li>
+          )}
+        </ul>
+        <p>I tuoi libri li modifichi solo tu.</p>
+        <p>
+          Attenzione: l’app nasconde i libri, non li chiude in una cassaforte. Una persona esperta
+          che fa parte del circolo potrebbe riuscire a leggerli. Non scrivere nulla che non diresti
+          a tutti.
+        </p>
+      </Domanda>
+      <Domanda titolo="Ho aperto il mio link d’invito: devo cancellarlo?">
+        <p>Sì, ma solo quando sei già nell’app. Chi ha quel link può entrare al posto tuo.</p>
+        <ol>
+          <li>Cancella dalla chat il messaggio con il link.</li>
+          <li>Cancella il link dalla cronologia, cioè dall’elenco delle pagine che hai aperto.</li>
+        </ol>
+        <p>Non ti serve più: per un altro telefono ne fai uno nuovo dall’app.</p>
+      </Domanda>
+
+      <h2>Telefono e computer</h2>
+      <Domanda titolo="Come uso l’app anche su un altro dispositivo?">
+        <ol>
+          <li>
+            Dove l’app funziona già, apri <Impostazioni /> e tocca <S di="mioInvito" />.
+          </li>
+          <li>Compare un quadrato a puntini. Inquadralo con la fotocamera dell’altro telefono.</li>
+          <li>Segui i passi sullo schermo. I tuoi libri arrivano da soli.</li>
+        </ol>
+        <p>
+          Per un computer tocca <S di="copiaLink" />, mandalo a te e aprilo lì. Poi cancella il
+          messaggio.
+        </p>
+      </Domanda>
+      <Domanda titolo="Ho cambiato o perso il telefono: che cosa faccio?">
+        <p>
+          I tuoi libri sono anche nell’archivio del circolo. Perdi solo ciò che non era ancora
+          partito dal telefono vecchio.
+        </p>
+        <ul>
+          <li>
+            Hai l’app anche altrove? Usa <S di="mioInvito" />, come spiegato qui sopra.
+          </li>
+          {gestisce ? (
+            <li>
+              Non ce l’hai altrove? Collegati di nuovo da <Impostazioni />, come la prima volta.
+            </li>
+          ) : (
+            <>
+              <li>Non ce l’hai altrove? Chiedi un link nuovo a {chiGestisce}.</li>
+              <li>
+                Il telefono è perso o rubato? Dillo subito a {chiGestisce}: chi lo trova potrebbe
+                entrare al posto tuo.
+              </li>
+            </>
+          )}
+          <li>
+            Vuoi darlo a qualcuno? Aspetta che in alto ci sia scritto <S di="aggiornato" />, poi
+            cancella tutto dalle impostazioni del telefono.
+          </li>
+        </ul>
+      </Domanda>
+      {!senzaInstallare && safari}
+
+      <h2>Le scritte in alto</h2>
+      <Domanda titolo="Che cosa vuol dire quello che leggo in alto?">
+        <dl>
+          <Voce di="aggiornato">È tutto a posto.</Voce>
+          <Voce di="aggiorno">L’app manda e riceve le novità. Puoi continuare a usarla.</Voce>
+          <Voce di="daInviare" prima="3 ">
+            Ciò che hai scritto è su questo dispositivo. Partirà da solo.
+          </Voce>
+          <Voce di="senzaRete">
+            Puoi usare l’app lo stesso. Le novità partono quando torna la rete.
+          </Voce>
+          <Voce di="scelte" prima="2 ">
+            Hai cambiato la stessa cosa su due dispositivi. Tocca la scritta e scegli quale tenere.
+          </Voce>
+          <Voce di="controlla">
+            Alcuni tuoi libri stanno per sparire da qui. Tocca la scritta. Se non li hai cancellati
+            tu, scegli <S di="nonSonoStatoIo" />.
+          </Voce>
+          <Voce di="fermo">
+            Hai detto che non sei stato tu a cancellare quei libri. Qui restano, ma non parte e non
+            arriva più nulla.{' '}
+            {gestisce
+              ? 'Quando è tutto a posto, tocca la scritta e poi'
+              : `Avvisa ${chiGestisce}. Quando ti dà il via, tocca la scritta e poi`}{' '}
+            <S di="rimetti" />.
+          </Voce>
+          <Voce di="nonRiesco">
+            I tuoi libri restano qui. Riprova più tardi. Se non passa, tocca la scritta e leggi il
+            motivo{gestisce ? '.' : ': potrebbe servirti un link nuovo.'}
+          </Voce>
+          <Voce di="nonCollegato">
+            I tuoi libri stanno solo su questo dispositivo. Per vederli anche altrove tocca la
+            scritta e usa il tuo invito.
+          </Voce>
+          <Voce di="errore">
+            L’app non riesce più a entrare nel circolo. Tocca la scritta e leggi il motivo.
+          </Voce>
+          {accessoProprio && (
+            <Voce di="tokenDaCambiare">
+              Il tuo accesso sta per scadere. Tocca la scritta, poi <S di="cambiaToken" />, e segui
+              i passi.
+            </Voce>
+          )}
+          {gestisce && (
+            <Voce di="chiaveDaRinnovare">
+              La chiave del circolo sta per scadere. Tocca la scritta, poi <S di="rinnova" />.
+            </Voce>
+          )}
+        </dl>
+      </Domanda>
+
+      {gestisce && <PerChiGestisce />}
+    </div>
+  );
+}
+
+function Voce({ di, prima, children }: { di: Scritta; prima?: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt>
+        {prima}
+        <S di={di} />
+      </dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
+
+function PerChiGestisce() {
+  const persone = <a href="#/inviti">Inviti</a>;
+  return (
+    <>
+      <h2>Per chi gestisce il circolo</h2>
+      <p className="nota">Queste risposte le vedi solo tu.</p>
+      <Domanda titolo="Come invito una persona?">
+        <ol>
+          <li>
+            In <a href="#/amici">Amici</a> tocca <S di="invita" />.
+          </li>
+          <li>
+            Scrivi come si chiama e tocca <S di="preparaInvito" />.
+          </li>
+          <li>Mandale il link in una chat a due, non in un gruppo.</li>
+        </ol>
+        <p>Chi ha un link può entrare. Mandalo solo a persone di cui ti fidi.</p>
+      </Domanda>
+      <Domanda titolo="Un amico ha cambiato telefono, o non riesce più a entrare">
+        <p>
+          In {persone}, accanto al suo nome, tocca <S di="mandaLink" />. I suoi libri tornano da
+          soli.
+        </p>
+      </Domanda>
+      <Domanda titolo="Un telefono è stato rubato, o un link è finito in mani sbagliate">
+        <p>
+          La chiave del circolo è una sola, uguale per tutti. Per lasciare fuori qualcuno bisogna
+          cambiarla.
+        </p>
+        <ol>
+          <li>
+            In {persone}, accanto al nome di chi ha perso il telefono o il link, tocca{' '}
+            <S di="rimuovi" /> e segui i passi. Elimina subito la chiave vecchia.
+          </li>
+          <li>
+            Tocca <S di="riammetti" /> accanto allo stesso nome. I suoi libri non si perdono.
+          </li>
+          <li>Manda un link nuovo a tutti.</li>
+        </ol>
+        <p>
+          <S di="rinnova" /> qui non basta: anche chi ha il link vecchio riceverebbe la chiave
+          nuova.
+        </p>
+      </Domanda>
+      <Domanda titolo="Sono spariti i libri di più persone">
+        <ol>
+          <li>Elimina la chiave del circolo: così non entra più nessuno.</li>
+          <li>
+            Di’ a tutti di scegliere <S di="nonSonoStatoIo" />.
+          </li>
+          <li>Segui le istruzioni per il ripristino che hai sul tuo computer.</li>
+        </ol>
+      </Domanda>
+      <Domanda titolo="La chiave del circolo scade?">
+        <p>
+          Sì, di solito dopo un anno. L’app te lo dice 30 giorni prima. In {persone} tocca{' '}
+          <S di="rinnova" />.
+        </p>
+        <p>
+          Gli altri devono solo aprire l’app prima che la chiave vecchia scada. A chi non lo fa
+          servirà un link nuovo.
+        </p>
+      </Domanda>
+    </>
+  );
+}

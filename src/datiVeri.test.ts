@@ -12,6 +12,8 @@ afterEach(() => vi.unstubAllEnvs());
 
 const usaDatiVeri = async (command: 'build' | 'serve', mode: string) => {
   const { define } = await configurazione({ command, mode });
+  // Le pagine di prova ci sono ovunque, tranne dove ci sono i dati veri.
+  expect(define?.__PAGINE_DI_PROVA__).toBe(define?.__DATI_VERI__ === 'true' ? 'false' : 'true');
   return define?.__DATI_VERI__;
 };
 

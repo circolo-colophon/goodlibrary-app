@@ -14,6 +14,14 @@ describe('posizioneDaHash', () => {
     }
   });
 
+  it('nel sito pubblicato le pagine di prova non esistono', () => {
+    const pubblicate = ROTTE.filter((rotta) => posizioneDaHash(`#/${rotta}`, false).rotta);
+    expect(ROTTE.filter((rotta) => !pubblicate.includes(rotta))).toEqual([
+      'prova-sync',
+      'prova-libreria',
+    ]);
+  });
+
   it('riconosce la scheda di un libro', () => {
     const id = nuovoIdLibro({ titolo: 'Il faro di carta' });
     expect(posizioneDaHash(indirizzoLibro(id))).toEqual({

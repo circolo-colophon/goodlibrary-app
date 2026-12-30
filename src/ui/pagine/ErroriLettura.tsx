@@ -29,7 +29,7 @@ export function ErroriLettura() {
   const { letturaMediana, letturaMassima } = riassunto;
   return (
     <section aria-labelledby="errori-lettura">
-      <h2 id="errori-lettura">Errori di lettura</h2>
+      <h2 id="errori-lettura">Tempi ed errori di lettura</h2>
       {libri === 0 ? (
         <p>
           Quando aggiungi un libro dalle foto, qui trovi quanto ci è voluto e che cosa hai dovuto
