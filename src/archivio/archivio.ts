@@ -10,6 +10,7 @@ import {
   spostaLettura,
 } from '../dominio/crea';
 import { istante } from '../dominio/date';
+import { conEmblema, type Emblema } from '../dominio/emblemi';
 import {
   assicuraModificabile,
   campiDiversi,
@@ -362,6 +363,15 @@ export class Archivio {
       const utente = await mioProfilo(t, await chiUsa(t));
       if (utente.nome === nome) return;
       await scriviVoce(t, 'utenti', daScrivere('utenti', { ...utente, nome }));
+    });
+  }
+
+  /** Il medaglione accanto al mio nome. Cambia solo ciò che c'è in `parte`. */
+  async cambiaEmblema(parte: Partial<Emblema>): Promise<void> {
+    await this.#deposito.transazione('scrittura', async (t) => {
+      const utente = await mioProfilo(t, await chiUsa(t));
+      const nuovo = daScrivere('utenti', conEmblema(utente, parte));
+      if (!uguali('utenti', utente, nuovo)) await scriviVoce(t, 'utenti', nuovo);
     });
   }
 

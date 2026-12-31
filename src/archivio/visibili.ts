@@ -9,7 +9,7 @@ import { chiUsa, STATO_SYNC } from './identita';
 // Sul dispositivo ci sono i dati di tutto il circolo. Che cosa se ne può vedere si decide solo qui:
 // l'interfaccia non ha altri modi di leggere i libri degli altri.
 
-/** Ciò che chi usa l'app può vedere. Di chi non è un amico c'è solo il nome. */
+/** Ciò che chi usa l'app può vedere. Di chi non è un amico ci sono solo nome ed emblema. */
 export interface Visibile {
   io: string | null;
   gestisce: string | null;

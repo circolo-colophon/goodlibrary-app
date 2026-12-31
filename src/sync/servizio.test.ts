@@ -173,6 +173,33 @@ it('mentre si scrive un testo le modifiche aspettano, poi partono in un commit s
   }
 });
 
+it('mentre si sceglie l’emblema non parte nulla, nemmeno dopo una pausa lunga: poi un commit solo', async () => {
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }));
+  vi.stubGlobal('window', new EventTarget());
+  await servizio.collega(finto.invita({ login: 'anna' }));
+  await servizio.sincronizza();
+  const smetti = servizio.avvia();
+  await vi.waitFor(() => expect(servizio.leggiStato().fase).toBe('fermo'));
+  await servizio.sincronizza();
+  vi.useFakeTimers();
+  try {
+    const commit = finto.cronologia.length;
+    const finito = servizio.staScegliendo();
+    for (const simbolo of ['volpe', 'gatto', 'gufo'] as const) {
+      await archivio.cambiaEmblema({ simbolo });
+      await vi.advanceTimersByTimeAsync(120_000);
+    }
+    expect(finto.cronologia).toHaveLength(commit);
+    finito();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(finto.cronologia).toHaveLength(commit + 1);
+  } finally {
+    smetti();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});
+
 it('un errore finisce nello stato, con le modifiche ancora da inviare', async () => {
   await servizio.collega(finto.invita({ login: 'anna' }));
   await servizio.sincronizza();

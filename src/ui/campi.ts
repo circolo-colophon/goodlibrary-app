@@ -32,6 +32,7 @@ const CAMPI: Record<string, string> = {
   spoiler: 'Contiene spoiler',
   etichette: 'Etichette',
   nome: 'Nome',
+  emblema: 'Emblema',
 };
 
 export const nomeCampo = (campo: string): string => CAMPI[campo] ?? campo;

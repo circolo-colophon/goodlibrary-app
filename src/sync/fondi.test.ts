@@ -130,6 +130,19 @@ describe('fusione campo per campo', () => {
     expect(dati.copie).toEqual([y, z]);
   });
 
+  it('due emblemi scelti su due dispositivi non sono una domanda: resta quello di qui', () => {
+    const con = (altro: object) =>
+      leggi('utenti', { schema: 1, login: 'anna', nome: 'Anna', ...altro });
+    const [volpe, gatto] = [{ simbolo: 'volpe' }, { simbolo: 'gatto' }];
+    const diversi = fondi('utenti', con({}), con({ emblema: volpe }), con({ emblema: gatto }));
+    expect(diversi).toMatchObject({ conflitti: [], dati: { emblema: volpe } });
+    // Se è cambiato solo altrove, arriva; e un nome diverso si chiede ancora.
+    const altrove = fondi('utenti', con({}), con({}), con({ emblema: gatto }));
+    expect(altrove).toMatchObject({ conflitti: [], dati: { emblema: gatto } });
+    const nome = fondi('utenti', con({}), con({ nome: 'A' }), con({ nome: 'B', emblema: gatto }));
+    expect(nome.conflitti.map(({ campo }) => campo)).toEqual(['nome']);
+  });
+
   it('autore e data dell’ultima modifica seguono la più recente, senza conflitti', () => {
     const locale = cambia({
       pagine: 1,

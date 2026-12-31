@@ -141,6 +141,7 @@ export class Servizio {
   readonly #rifiutate = new Set<string>();
   /** Quanti testi si stanno scrivendo ora. */
   #scritture = 0;
+  #scelte = 0;
 
   constructor(deposito: DepositoOsservato, opzioni: Opzioni = {}) {
     this.#deposito = deposito;
@@ -229,7 +230,9 @@ export class Servizio {
       return;
     }
     // Durante una sincronizzazione è lei stessa a scrivere: alla fine si ricontrolla comunque.
-    if (!this.#inCorso && this.#stato.conteggi.daInviare) this.#programma(this.#pausa);
+    if (!this.#inCorso && this.#stato.conteggi.daInviare && !this.#scelte) {
+      this.#programma(this.#pausa);
+    }
   }
 
   get #pausa(): number {
@@ -242,12 +245,25 @@ export class Servizio {
    */
   staScrivendo(): () => void {
     this.#scritture++;
+    return this.#quandoFinisce(() => this.#scritture--);
+  }
+
+  /**
+   * Come `staScrivendo`, per una scelta fatta di tanti tocchi: finché non si è finito non parte nulla,
+   * nemmeno dopo una pausa lunga. Se l'app si chiude prima, le modifiche partono alla riapertura.
+   */
+  staScegliendo(): () => void {
+    this.#scelte++;
+    return this.#quandoFinisce(() => this.#scelte--);
+  }
+
+  #quandoFinisce(togli: () => void): () => void {
     let finito = false;
     return () => {
       if (finito) return;
       finito = true;
-      this.#scritture--;
-      if (!this.#inCorso && this.#stato.conteggi.daInviare) this.#programma(this.#pausa);
+      togli();
+      void this.#datiCambiati();
     };
   }
 
@@ -333,7 +349,7 @@ export class Servizio {
   #riprogramma(): void {
     const { errore, conteggi, login } = this.#stato;
     if (!login) return;
-    if (!errore && conteggi.daInviare) {
+    if (!errore && conteggi.daInviare && !this.#scelte) {
       this.#programma(this.#scritture ? MENTRE_SI_SCRIVE : DOPO_UN_INVIO);
     }
     if (errore && PASSEGGERI.includes(errore.motivo)) {

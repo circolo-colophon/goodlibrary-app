@@ -280,6 +280,16 @@ describe('cancellazione di un libro', () => {
     await expect(archivio.cambiaNome('Bea')).rejects.toThrow('sincronizzazione');
   });
 
+  it('cambiaEmblema tocca solo l’emblema, una parte per volta', async () => {
+    const prima = await archivio.leggi('utenti', 'anna');
+    await archivio.cambiaEmblema({ simbolo: 'volpe', colore: 'mare' });
+    await archivio.cambiaEmblema({ sfondo: 'stelle' });
+    const emblema = { simbolo: 'volpe', colore: 'mare', sfondo: 'stelle' };
+    expect(await archivio.leggi('utenti', 'anna')).toEqual({ ...prima, emblema });
+    await entra('bea');
+    await expect(archivio.cambiaEmblema({ simbolo: null })).rejects.toThrow('sincronizzazione');
+  });
+
   it('porta con sé le proprie letture, la propria copia e la copertina', async () => {
     await archivio.cancellaLibro(libro.id);
     expect(await archivio.leggi('libri', libro.id)).toBeNull();

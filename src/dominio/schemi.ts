@@ -200,6 +200,11 @@ const utente = z.looseObject({
     .transform((voci) => [...new Set(voci)].sort()),
   /** Se manca, il profilo è di prima delle amicizie: l'assenza ha un significato, niente default. */
   amicizie: amicizie.optional(),
+  /**
+   * Il medaglione accanto al nome. Qui non si controlla che cosa contiene: un valore sconosciuto non
+   * deve rendere illeggibile il profilo, e va conservato. Si legge con `emblemaDi`.
+   */
+  emblema: z.unknown().optional(),
 });
 
 /** Toglie la firma `[campo: string]: unknown` di looseObject: nasconderebbe i refusi nei nomi. */

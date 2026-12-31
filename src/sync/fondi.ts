@@ -64,6 +64,8 @@ export function fondi<T extends Tipo>(
     else if (invariato(b[campo], l[campo])) metti(campo, r);
     // Della copertina si chiede solo quale delle due immagini tenere.
     else if (PIU_RECENTI[tipo].includes(campo)) metti(campo, piuRecente(l, r));
+    // Un disegno non vale una domanda: resta quello di chi arriva per ultimo, cioè di qui.
+    else if (tipo === 'utenti' && campo === 'emblema') metti(campo, l);
     else conflitti.push({ campo, locale: l[campo], remoto: r[campo] });
   }
   fondiAutomatici(dati, l, r);

@@ -8,6 +8,8 @@ import { eMio } from './stesso';
 export interface Amico {
   login: string;
   nome: string;
+  /** Com'è scritto nel profilo: si legge con `emblemaDi`. */
+  emblema?: unknown;
   libri: Libro[];
   /** Quelli che ha davvero, senza la lista dei desideri. */
   posseduti: Libro[];
@@ -24,9 +26,9 @@ export function amiciDi(
   utenti: Utente[],
   io: string | null,
 ): Amico[] {
-  const nomi = new Map(utenti.map(({ login, nome }) => [login, nome]));
+  const profili = new Map(utenti.map((utente) => [utente.login, utente]));
   const perPersona = new Map<string, Libro[]>();
-  for (const login of [...nomi.keys(), ...letture.map(({ utente }) => utente)]) {
+  for (const login of [...profili.keys(), ...letture.map(({ utente }) => utente)]) {
     perPersona.set(login, []);
   }
   for (const libro of libri) {
@@ -46,7 +48,8 @@ export function amiciDi(
       const comuni = posseduti.flatMap((libro) => miei(libro)[0] ?? []);
       return {
         login,
-        nome: nomi.get(login) ?? login,
+        nome: profili.get(login)?.nome ?? login,
+        emblema: profili.get(login)?.emblema,
         libri: suoi,
         posseduti,
         inComune: comuni.length,
