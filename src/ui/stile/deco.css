@@ -355,7 +355,8 @@
       .emblema-passi *,
       .filtri *,
       .righe-lette *,
-      .dove *
+      .dove *,
+      .generi-riga *
     )
   ) {
   padding: 0.125rem calc(var(--lato, 1.25rem) - 7px);

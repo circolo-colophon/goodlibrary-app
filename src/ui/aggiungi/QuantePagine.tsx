@@ -3,7 +3,7 @@ import { numeroScritto } from '../../dominio/numeriPagina';
 import { useSessioneAttuale } from './contesto';
 import './aggiungi.css';
 
-const SBAGLIATO = 'Scrivi solo il numero, per esempio 312. Non è salvato.';
+const SBAGLIATO = 'Scrivi solo il numero. Non è salvato.';
 
 /**
  * Il numero di pagine di un libro già salvato. Si salva da solo quando si è finito di scrivere:
@@ -69,10 +69,10 @@ export function QuantePagine({
 
   return (
     <div className="quante-pagine" data-nascosto={nascosto || undefined}>
-      <label htmlFor={id}>
-        {iniziali === null ? 'Quante pagine ha?' : 'Pagine'} <small>facoltativo</small>
-      </label>
       <div className="quante-pagine-casella">
+        <label htmlFor={id}>
+          {iniziali === null ? 'Quante pagine ha?' : 'Pagine'} <small>facoltativo</small>
+        </label>
         <input
           id={id}
           type="text"
@@ -93,7 +93,7 @@ export function QuantePagine({
       </div>
       <div className="quante-pagine-note" id={`${id}-nota`}>
         <p className="nota" data-spento={errore !== null || undefined}>
-          L’ultima pagina con il numero stampato. Se ha più volumi, la somma.
+          L’ultimo numero stampato. Più volumi: la somma.
         </p>
         <p role="alert" className="errore">
           {errore}

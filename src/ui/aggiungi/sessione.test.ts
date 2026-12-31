@@ -387,6 +387,28 @@ describe('salvataggio', () => {
     expect(await pagine()).toEqual({ 'Il faro': 200, 'Il vento': 90 });
   });
 
+  it('i generi vanno nel libro giusto, e se una scrittura fallisce ci pensa la successiva', async () => {
+    const s = await nuova();
+    const generi = async () =>
+      Object.fromEntries((await archivio.elenca('libri')).dati.map((l) => [l.titolo, l.generi]));
+    await s.salva({ titolo: 'Il faro', autori: ['Ada Moro'] }, 'anna', esito, true);
+    expect(s.leggiStato().salvato).toMatchObject({ autori: ['Ada Moro'], generi: [] });
+    const faro = s.leggiStato().salvato?.libroId ?? '';
+    const prima = s.cambiaGeneri(faro, [['Romanzo', true]]);
+    s.prosegui();
+    await s.salva({ titolo: 'Il vento' }, 'anna', esito);
+    const vento = s.leggiStato().salvato?.libroId ?? '';
+    await Promise.all([prima, s.cambiaGeneri(vento, [['Storia', true]])]);
+    expect(await generi()).toEqual({ 'Il faro': ['Romanzo'], 'Il vento': ['Storia'] });
+    vi.spyOn(archivio, 'cambiaGeneri').mockRejectedValueOnce(new Error('Spazio finito.'));
+    await expect(s.cambiaGeneri(vento, [['Viaggi', true]])).rejects.toThrow('Spazio finito.');
+    await s.cambiaGeneri(vento, [
+      ['Viaggi', true],
+      ['Storia', false],
+    ]);
+    expect(await generi()).toEqual({ 'Il faro': ['Romanzo'], 'Il vento': ['Viaggi'] });
+  });
+
   it('separa il tempo delle foto da quello del controllo, anche tornando indietro', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {

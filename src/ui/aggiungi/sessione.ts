@@ -41,16 +41,23 @@ export interface Strumenti {
   preparaCopertina(foto: Blob, ritocco: Ritocco): Promise<Blob>;
 }
 
-export type Salvato = Omit<VoceRegistro, 'modo'> & {
-  /** `spostato`: era nella lista dei desideri, e il libro c'era già. */
-  modo: VoceRegistro['modo'] | 'spostato';
-  libroId: string;
-  lettura: Lettura | null;
-  /** Mancano i dati di frontespizio e colophon. */
-  daCompletare: boolean;
-  /** Il numero di pagine al momento del salvataggio: se c'è già non lo si chiede. */
-  pagine: number | null;
-};
+export type Salvato = Omit<VoceRegistro, 'modo'> &
+  DelLibro & {
+    /** `spostato`: era nella lista dei desideri, e il libro c'era già. */
+    modo: VoceRegistro['modo'] | 'spostato';
+    lettura: Lettura | null;
+    /** Mancano i dati di frontespizio e colophon. */
+    daCompletare: boolean;
+  };
+
+/** Com'è il libro al momento del salvataggio: ciò che serve per chiedere pagine e genere. */
+type DelLibro = { libroId: string } & Pick<Libro, 'pagine' | 'autori' | 'generi'>;
+const delLibro = ({ id, pagine, autori, generi }: Libro): DelLibro => ({
+  libroId: id,
+  pagine,
+  autori,
+  generi,
+});
 
 export interface StatoSessione {
   fase: 'carico' | 'aperta' | 'salvo' | 'salvato';
@@ -115,7 +122,7 @@ export class Sessione {
   #daScrivere = false;
   #scrittura: Promise<void> | null = null;
   #valutazione: Promise<void> = Promise.resolve();
-  #pagine: Promise<unknown> = Promise.resolve();
+  #ritocchi: Promise<unknown> = Promise.resolve();
   /** Se nell'archivio c'è un libro a metà, saputo prima di caricarlo. */
   #aMeta: boolean | null = null;
 
@@ -575,8 +582,7 @@ export class Sessione {
         { libro, copertina: copertina?.jpeg, ...(usato && { registro: voce }) },
         this.#chiavi,
       );
-      const { id: libroId, pagine } = libro;
-      return { ...voce, libroId, lettura: null, daCompletare: veloce, pagine };
+      return { ...voce, ...delLibro(libro), lettura: null, daCompletare: veloce };
     });
   }
 
@@ -592,9 +598,7 @@ export class Sessione {
         },
         this.#chiavi,
       );
-      const voce = registro(libro.titolo);
-      const { id: libroId, pagine } = libro;
-      return { ...voce, libroId, lettura: null, daCompletare: false, pagine };
+      return { ...registro(libro.titolo), ...delLibro(libro), lettura: null, daCompletare: false };
     });
   }
 
@@ -604,8 +608,8 @@ export class Sessione {
       const mia = copertina ? null : await this.#copertinaMia();
       const { archivio } = this.#strumenti;
       const { libro, lettura } = await archivio.prendiDesiderato(id, mia, this.#chiavi);
-      const { daCompletare, titolo, pagine } = libro;
-      return { ...registro(titolo), modo: 'spostato', libroId: id, lettura, daCompletare, pagine };
+      const { daCompletare, titolo } = libro;
+      return { ...registro(titolo), ...delLibro(libro), modo: 'spostato', lettura, daCompletare };
     });
   }
 
@@ -614,8 +618,8 @@ export class Sessione {
     return this.#concludi('completamento', esito, async (registro) => {
       const voce = registro(libro.titolo);
       const { archivio } = this.#strumenti;
-      const { id: libroId, pagine } = await archivio.completa(libro.id, cambia, voce, this.#chiavi);
-      return { ...voce, libroId, lettura: null, daCompletare: false, pagine };
+      const completato = await archivio.completa(libro.id, cambia, voce, this.#chiavi);
+      return { ...voce, ...delLibro(completato), lettura: null, daCompletare: false };
     });
   }
 
@@ -706,12 +710,21 @@ export class Sessione {
 
   /**
    * Il numero di pagine di un libro già salvato. Il libro si dice sempre, perché intanto può esserne
-   * cominciato un altro. Una scrittura alla volta: vale l'ultima.
+   * cominciato un altro.
    */
   scriviPagine(libroId: string, pagine: number | null): Promise<void> {
-    const { archivio } = this.#strumenti;
-    const esito = this.#pagine.then(() => archivio.scriviPagine(libroId, pagine));
-    this.#pagine = esito.catch(() => {});
+    return this.#ritocca((archivio) => archivio.scriviPagine(libroId, pagine));
+  }
+
+  /** I generi messi e tolti a un libro già salvato: anche qui si dice sempre quale. */
+  cambiaGeneri(libroId: string, scelte: [string, boolean][]): Promise<void> {
+    return this.#ritocca((archivio) => archivio.cambiaGeneri(libroId, scelte));
+  }
+
+  /** Una scrittura alla volta, nell'ordine in cui si è toccato: vale l'ultima. */
+  #ritocca(scrivi: (archivio: Archivio) => Promise<void>): Promise<void> {
+    const esito = this.#ritocchi.then(() => scrivi(this.#strumenti.archivio));
+    this.#ritocchi = esito.catch(() => {});
     return esito;
   }
 }

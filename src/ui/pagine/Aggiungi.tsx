@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { Visibile } from '../../archivio/visibili';
 import { TIPI_FOTO } from '../aggiungi/bozza';
 import { DoveLoMetto, type Risposta } from '../aggiungi/DoveLoMetto';
 import { GiaPresente } from '../aggiungi/GiaPresente';
@@ -15,6 +16,7 @@ import type { Salvato } from '../aggiungi/sessione';
 import { PAGINE } from '../aggiungi/testi';
 import { BottoneConferma } from '../BottoneConferma';
 import { sessione, useSessione, useSync } from '../dati';
+import { GeneriLibro } from '../generi/GeneriLibro';
 import { conFotocamera, PrendiFoto } from '../PrendiFoto';
 import { desideratiDi, useVisibili } from '../visibili';
 import '../aggiungi/aggiungi.css';
@@ -73,7 +75,7 @@ export function Aggiungi() {
           />
         )}
         {salvato ? (
-          <Fatto key={salvato.libroId} salvato={salvato} errore={errore} />
+          <Fatto key={salvato.libroId} dati={dati} salvato={salvato} errore={errore} />
         ) : bozza.passo === 'foto' ? (
           <PassoFoto stato={stato} lettura={lettura} trovato={trovati.length > 0} />
         ) : bozza.passo === 'veloce' ? (
@@ -97,7 +99,15 @@ export function Aggiungi() {
   );
 }
 
-function Fatto({ salvato, errore }: { salvato: Salvato; errore: string | null }) {
+function Fatto({
+  dati,
+  salvato,
+  errore,
+}: {
+  dati: Visibile | undefined;
+  salvato: Salvato;
+  errore: string | null;
+}) {
   const { titolo, daCompletare, secondi, secondiFoto, secondiControllo, avvioMs, foto } = salvato;
   const { correzioni, proposti } = salvato;
   const dal = useRef<number>(undefined);
@@ -109,6 +119,10 @@ function Fatto({ salvato, errore }: { salvato: Salvato; errore: string | null })
         libroId={salvato.libroId}
         note={salvato.pagine}
         nascosto={risposta === 'desiderato'}
+      />
+      <GeneriLibro
+        dati={dati}
+        libro={{ id: salvato.libroId, autori: salvato.autori, generi: salvato.generi }}
       />
       <div className="azioni un-altro">
         {/* Si apre subito la fotocamera. La pagina cambia solo quando la foto c'è. */}

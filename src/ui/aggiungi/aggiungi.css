@@ -423,7 +423,10 @@
   margin: 0.5rem 0;
 }
 
-/* Quante pagine ha: titolo, casella, nota. Accanto alla casella c'è il posto per un pulsante. */
+/*
+ * Quante pagine ha, e sotto il genere: a sinistra il nome su due righe, a destra ciò che si tocca,
+ * così «Aggiungi un altro» resta in vista. Accanto alla casella c'è il posto per un'icona.
+ */
 
 .quante-pagine {
   max-width: 40rem;
@@ -438,12 +441,22 @@
 .quante-pagine-casella {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
-  margin: 0.25rem 0;
+  gap: 0.75rem;
+  margin: 0 0 0.125rem;
+}
+
+.quante-pagine label {
+  line-height: 1.25;
+}
+
+.quante-pagine small {
+  display: block;
+  color: var(--testo-tenue);
+  font-size: 0.875rem;
 }
 
 .quante-pagine input {
-  width: 7rem;
+  width: 6rem;
   /* Con la tastiera aperta deve restare visibile, sopra la barra in basso. */
   scroll-margin-block: 2rem calc(var(--barra) + 1rem);
   min-height: 2.75rem;
@@ -471,6 +484,30 @@
   visibility: hidden;
 }
 
+.genere-libro {
+  margin: 0.5rem 0;
+}
+
+.genere-libro > .generi {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 0.75rem;
+}
+
+/* Largo quanto la più lunga delle sue scritte: scegliendo, la riga accanto non si sposta. */
+.genere-libro .generi-nome {
+  min-width: 4.75rem;
+  /* Alto come un pulsante: sul computer le righe sono più di una, e il nome sta sulla prima. */
+  min-height: 2.75rem;
+  align-content: center;
+  align-self: start;
+  line-height: 1.25;
+}
+
+.genere-libro .generi-nome small {
+  display: block;
+}
+
 .un-altro {
   max-width: 40rem;
   margin: 0.75rem 0;
@@ -482,12 +519,12 @@
 }
 
 /*
- * I telefoni stretti sono anche bassi: «Aggiungi un altro» deve stare sopra la barra. Conta la
+ * I telefoni non grandi sono anche bassi: «Aggiungi un altro» deve stare sopra la barra. Conta la
  * larghezza e non l'altezza, che cambia aprendo la tastiera e sposterebbe tutto.
  */
-@media (width < 24em) {
+@media (width < 26em) {
   .dove button {
-    min-height: 3.125rem;
+    min-height: 2.75rem;
     padding-block: 0.125rem;
     line-height: 1.15;
   }

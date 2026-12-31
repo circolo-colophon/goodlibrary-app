@@ -227,6 +227,32 @@ describe('numeri di pagina', () => {
     await expect(archivio.scriviPagine(cancellato.id, 9)).rejects.toThrow('cancellato');
   });
 
+  it('i generi toccati cambiano solo quelli, e solo di un libro mio', async () => {
+    await archivio.salva('libri', modificaLibro(faro, { generi: ['romanzo'] }, 'anna'));
+    const prima = await leggiLibro(faro);
+    await archivio.cambiaGeneri(
+      faro.id,
+      [
+        ['Romanzo', true],
+        ['Storia', true],
+        ['Teatro', false],
+      ],
+      DOPO,
+    );
+    const scritto = {
+      ...prima,
+      generi: ['romanzo', 'Storia'],
+      modificatoIl: '2026-12-30T10:00:00Z',
+    };
+    expect(await leggiLibro(faro)).toEqual(scritto);
+    // Ripetere le stesse scelte non è una modifica.
+    await archivio.cambiaGeneri(faro.id, [['Storia', true]]);
+    expect(await leggiLibro(faro)).toEqual(scritto);
+    const gotico: [string, boolean][] = [['Gotico', true]];
+    await expect(archivio.cambiaGeneri(diBruno.id, gotico)).rejects.toBeInstanceOf(ErroreNonTuo);
+    await expect(archivio.cambiaGeneri(cancellato.id, gotico)).rejects.toThrow('cancellato');
+  });
+
   it('un numero non valido non ne scrive nessuno', async () => {
     const riempi = archivio.riempiPagine([numero(faro), numero(mare, -1)]);
     await expect(riempi).rejects.toThrow();

@@ -9,6 +9,7 @@ import { eMio } from '../../dominio/stesso';
 import { QuantePagine } from '../aggiungi/QuantePagine';
 import type { Valori } from '../aggiungi/scheda';
 import { archivio, completamento, fonte, useSync, visibili } from '../dati';
+import { GeneriLibro } from '../generi/GeneriLibro';
 import { Copertina } from '../libreria/Copertina';
 import { autoriDi, edizioneAConfronto } from '../libreria/testi';
 import { AltreEdizioni } from '../libro/AltreEdizioni';
@@ -37,10 +38,10 @@ export function PaginaLibro({ id }: { id: string }) {
   const [copertina, setCopertina] = useState<CopertinaCambiata | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const datiLibro = useRef<HTMLHeadingElement>(null);
-  // Si arriva qui dopo averlo completato con le foto: è il momento di chiedere le pagine.
-  const [chiediPagine] = useState(() => {
+  // Si arriva qui dopo averlo completato con le foto: è il momento di chiedere pagine e genere.
+  const [completato] = useState(() => {
     const { salvato } = completamento.leggiStato();
-    return salvato?.libroId === id && salvato.pagine === null;
+    return salvato?.libroId === id ? salvato : null;
   });
   useEffect(() => completamento.prosegui(), []);
   const libro = dati?.libri.find((l) => l.id === id) ?? null;
@@ -185,7 +186,12 @@ export function PaginaLibro({ id }: { id: string }) {
   return (
     <div className="pagina">
       <Testata titolo={libro.titolo} diLibro />
-      {chiediPagine && !modifica && <QuantePagine libroId={id} note={libro.pagine} />}
+      {completato && !modifica && (
+        <>
+          {completato.pagine === null && <QuantePagine libroId={id} note={libro.pagine} />}
+          <GeneriLibro dati={dati} libro={libro} />
+        </>
+      )}
       <div className="pagina-libro">
         <div className="pagina-libro-copertina">
           <Copertina
@@ -252,7 +258,7 @@ export function PaginaLibro({ id }: { id: string }) {
           <ChiAltro amici={amici} ioNo={desiderati.has(id)} />
           <AltreEdizioni altre={altreMie} desiderati={desiderati} doppione={doppione} />
           {modifica ? (
-            <ModuloLibro libro={libro} salva={salva} annulla={chiudiModifica} />
+            <ModuloLibro dati={dati} libro={libro} salva={salva} annulla={chiudiModifica} />
           ) : (
             <DatiLibro libro={libro} titolo={datiLibro}>
               <div className="azioni">

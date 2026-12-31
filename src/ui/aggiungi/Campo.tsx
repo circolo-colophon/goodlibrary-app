@@ -1,6 +1,9 @@
 import { useState } from 'react';
+import type { Visibile } from '../../archivio/visibili';
+import { conGeneri } from '../../dominio/generi';
 import { TESTO_MASSIMO } from '../../dominio/schemi';
 import type { TipoFoto } from '../../estrazione/tipi';
+import { SceltaGeneri } from '../generi/SceltaGeneri';
 import { type Bozza, TIPI_FOTO, testiDi } from './bozza';
 import { Ritaglio } from './Ritaglio';
 import {
@@ -11,6 +14,7 @@ import {
   type Fonte,
   genereDi,
   type Scelta,
+  separa,
   type Vista,
 } from './scheda';
 import { PAGINE } from './testi';
@@ -45,6 +49,8 @@ export function Campo({
   prova,
   pagine,
   noti,
+  dati,
+  autori,
   errore,
   aperto,
   apri,
@@ -55,6 +61,9 @@ export function Campo({
   prova: Fonte | null;
   pagine: Pick<Bozza, 'foto' | 'testo'>;
   noti: string[];
+  dati: Visibile | undefined;
+  /** Gli autori come sono ora: da loro dipende quali generi proporre per primi. */
+  autori: string;
   errore: string | undefined;
   aperto: boolean;
   apri: (campo: CampoScheda | null) => void;
@@ -74,6 +83,20 @@ export function Campo({
   };
   // Il ritaglio resta anche mentre si corregge: è lì che si guarda.
   const scrivi = (nuovo: string) => scegli(campo, { testo: nuovo, fonte });
+  if (campo === 'generi') {
+    const generi = separa(testo);
+    return (
+      <div className="campo" id={`${id}-zona`} tabIndex={-1} data-campo={campo}>
+        <SceltaGeneri
+          titolo={nome}
+          dati={dati}
+          libro={{ id: null, autori: separa(autori), generi }}
+          scelti={generi}
+          cambia={(genere, presente) => scrivi(conGeneri(generi, [[genere, presente]]).join(', '))}
+        />
+      </div>
+    );
+  }
   return (
     <div
       className="campo"

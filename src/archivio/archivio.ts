@@ -18,6 +18,7 @@ import {
   scriviJson,
   stessoValore,
 } from '../dominio/formato';
+import { conGeneri } from '../dominio/generi';
 import { senzaMetadati } from '../dominio/jpeg';
 import { destinazioneDi } from '../dominio/libreria';
 import { type Impedimento, impedimento } from '../dominio/numeriPagina';
@@ -613,24 +614,48 @@ export class Archivio {
     });
   }
 
-  // Numeri di pagina
+  // Un dato solo di un libro già salvato
 
-  /**
-   * Il numero di pagine di un mio libro, com'è scritto a mano; `null` lo toglie. Il resto del libro
-   * resta quello che è adesso, anche se intanto è cambiato.
-   */
-  async scriviPagine(id: string, pagine: number | null, quando = new Date()): Promise<void> {
+  /** Cambia un mio libro partendo da com'è adesso. Se `campi` dà `null` non c'è nulla da scrivere. */
+  async #ritocca(
+    id: string,
+    campi: (libro: Libro) => Partial<CampiLibro> | null,
+    quando: Date,
+  ): Promise<void> {
     await this.#deposito.transazione('scrittura', async (t) => {
       const io = await chiUsa(t);
       await mioLibro(t, id, io);
       const riga = await t.libri.leggi(id);
       if (!riga) throw new Error(CANCELLATO);
       const libro = leggi('libri', riga.dati);
-      if (libro.pagine === pagine) return;
-      const nuovo = modificaLibro(libro, { pagine }, io, quando);
+      const nuovi = campi(libro);
+      if (!nuovi) return;
+      const nuovo = modificaLibro(libro, nuovi, io, quando);
       await scriviVoce(t, 'libri', daScrivere('libri', nuovo));
     });
   }
+
+  /**
+   * Il numero di pagine di un mio libro, com'è scritto a mano; `null` lo toglie. Il resto del libro
+   * resta quello che è adesso, anche se intanto è cambiato.
+   */
+  scriviPagine(id: string, pagine: number | null, quando = new Date()): Promise<void> {
+    return this.#ritocca(id, (libro) => (libro.pagine === pagine ? null : { pagine }), quando);
+  }
+
+  /** Mette (`true`) e toglie (`false`) questi generi a un mio libro. Gli altri che ha restano. */
+  cambiaGeneri(id: string, scelte: [string, boolean][], quando = new Date()): Promise<void> {
+    return this.#ritocca(
+      id,
+      (libro) => {
+        const generi = conGeneri(libro.generi, scelte);
+        return generi === libro.generi ? null : { generi };
+      },
+      quando,
+    );
+  }
+
+  // Numeri di pagina
 
   /**
    * Scrive molti numeri di pagina insieme, solo dove mancano. Un libro che non è mio, che non c'è

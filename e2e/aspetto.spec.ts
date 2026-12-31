@@ -200,12 +200,16 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
           page.evaluate(() => {
             const larga = document.documentElement.scrollWidth - innerWidth;
             // Titoli, pulsanti e voci non devono essere tagliati né uscire di lato.
+            // Filtri e generi stanno su una riga che scorre.
             const tagliati = [
               ...document.querySelectorAll<HTMLElement>(
                 'h1, h2, .bottone, button, nav a span, dd, p',
               ),
             ]
-              .filter((n) => n.checkVisibility() && !n.closest('.nascosto, .dorso, .filtri'))
+              .filter(
+                (n) =>
+                  n.checkVisibility() && !n.closest('.nascosto, .dorso, .filtri, .generi-riga'),
+              )
               .filter((n) => {
                 const { left, right } = n.getBoundingClientRect();
                 return n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== 'inline'

@@ -1,4 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
+import type { Visibile } from '../../archivio/visibili';
+import { conGeneri } from '../../dominio/generi';
 import { type Libro, TESTO_MASSIMO } from '../../dominio/schemi';
 import {
   CAMPI_SCHEDA,
@@ -7,8 +9,10 @@ import {
   genereDi,
   inTesto,
   interpreta,
+  separa,
   type Valori,
 } from '../aggiungi/scheda';
+import { SceltaGeneri } from '../generi/SceltaGeneri';
 
 type Testi = Record<CampoScheda, string>;
 
@@ -17,10 +21,12 @@ const testiDi = (libro: Libro) =>
 
 /** Tutti i dati del libro. A `salva` arrivano solo i campi cambiati. */
 export function ModuloLibro({
+  dati,
   libro,
   salva,
   annulla,
 }: {
+  dati: Visibile;
   libro: Libro;
   salva: (cambiati: Valori) => void;
   annulla: () => void;
@@ -60,6 +66,21 @@ export function ModuloLibro({
         const errore = errori[campo];
         const testo = testi[campo];
         const scrivi = (nuovo: string) => setTesti((prima) => ({ ...prima, [campo]: nuovo }));
+        if (campo === 'generi') {
+          const generi = separa(testo);
+          return (
+            <SceltaGeneri
+              key={campo}
+              titolo={etichettaDi(campo)}
+              dati={dati}
+              libro={libro}
+              scelti={generi}
+              cambia={(genere, presente) =>
+                scrivi(conGeneri(generi, [[genere, presente]]).join(', '))
+              }
+            />
+          );
+        }
         const comuni = {
           id: `dato-${campo}`,
           value: testo,

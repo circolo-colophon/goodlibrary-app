@@ -96,6 +96,9 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
             libro. Se ha più volumi, scrivi la somma. Si salva da solo.
           </li>
           <li>
+            Se vuoi, scegli il <S di="genere" />: basta un tocco. Vedi la domanda qui sotto.
+          </li>
+          <li>
             <S di="unAltro" /> riapre la fotocamera.
           </li>
         </ol>
@@ -105,7 +108,7 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
         </p>
         <p>
           Quando hai tempo, apri il libro e tocca <S di="completa" />. Se mancano le pagine, l’app
-          te le chiede alla fine.
+          te le chiede alla fine, insieme al genere.
         </p>
         <p>
           In <S di="desideri" /> vanno i libri che vorresti ma non hai ancora. Quando ne avrai uno,
@@ -114,6 +117,24 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
         <p>
           Un amico ha lo stesso libro? Aprilo nella sua libreria e tocca <S di="anchIo" />: ne hai
           subito una copia tua, senza fare foto.
+        </p>
+      </Domanda>
+      <Domanda titolo="Come scelgo il genere di un libro?">
+        <p>
+          Quando hai salvato un libro, accanto a <S di="genere" /> tocchi quello giusto. La riga
+          scorre di lato. Puoi sceglierne fino a tre, o nessuno. Per toglierne uno, toccalo di
+          nuovo.
+        </p>
+        <p>
+          Prima trovi i generi degli altri tuoi libri dello stesso autore, poi quelli che usi di
+          più.
+        </p>
+        <p>
+          Se non c’è, tocca <S di="nuovoGenere" /> in fondo alla riga e scrivilo. Lo ritrovi anche
+          per gli altri tuoi libri. Quando nessun libro lo usa più, sparisce da solo.
+        </p>
+        <p>
+          Per cambiarlo dopo, apri il libro e tocca <S di="modificaDati" />.
         </p>
       </Domanda>
       <Domanda titolo="Come fotografo bene il colophon?">

@@ -105,7 +105,7 @@ export function Statistiche() {
       <PiuLetti
         titolo="Generi più letti"
         classifica={s.generi}
-        vuota="Nessun genere indicato. Si aggiungono da «Modifica i dati», nella scheda di un libro."
+        vuota="Nessun genere indicato. Si scelgono dopo aver aggiunto un libro, o da «Modifica i dati» nella sua scheda."
       />
       <p className="nota">
         Contano i libri finiti, non quelli abbandonati. Un libro riletto conta ogni volta.

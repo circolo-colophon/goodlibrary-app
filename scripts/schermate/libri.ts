@@ -33,7 +33,7 @@ export const OPERE = {
     editore: 'Cardomare',
     anno: 2019,
     pagine: 312,
-    generi: ['romanzo'],
+    generi: ['Romanzo'],
   },
   caseVuote: {
     righe: ['Atlante delle', 'case vuote'],
@@ -41,7 +41,7 @@ export const OPERE = {
     editore: 'Lunario Obliquo',
     anno: 2021,
     pagine: 228,
-    generi: ['racconti'],
+    generi: ['Racconti'],
   },
   venti: {
     righe: ['La sarta', 'dei venti'],
@@ -50,7 +50,7 @@ export const OPERE = {
     anno: 2016,
     prima: 1987,
     pagine: 264,
-    generi: ['romanzo'],
+    generi: ['Romanzo'],
   },
   treni: {
     righe: ['Nove modi', 'di perdere', 'un treno'],
@@ -58,7 +58,7 @@ export const OPERE = {
     editore: 'Passoferro',
     anno: 2022,
     pagine: 176,
-    generi: ['racconti'],
+    generi: ['Racconti'],
   },
   sale: {
     righe: ['Il sale sotto', 'le unghie'],
@@ -66,7 +66,7 @@ export const OPERE = {
     editore: 'Cardomare',
     anno: 2014,
     pagine: 340,
-    generi: ['romanzo'],
+    generi: ['Romanzo'],
   },
   temporale: {
     righe: ['Sillabario', 'del temporale'],
@@ -74,7 +74,7 @@ export const OPERE = {
     editore: 'Officina Brumale',
     anno: 2018,
     pagine: 112,
-    generi: ['poesia'],
+    generi: ['Poesia'],
   },
   api: {
     righe: ['Le api di', 'via Tramontana'],
@@ -82,7 +82,7 @@ export const OPERE = {
     editore: 'Borgolume',
     anno: 2023,
     pagine: 289,
-    generi: ['romanzo'],
+    generi: ['Romanzo'],
   },
   scale: {
     righe: ['Piccola teoria', 'delle scale'],
@@ -90,7 +90,7 @@ export const OPERE = {
     editore: 'Lunario Obliquo',
     anno: 2011,
     pagine: 148,
-    generi: ['saggio'],
+    generi: ['Saggistica'],
   },
   fiume: {
     righe: ['Il fiume che', 'cambiò idea'],
@@ -98,7 +98,7 @@ export const OPERE = {
     editore: 'Quercia Storta',
     anno: 2020,
     pagine: 402,
-    generi: ['romanzo'],
+    generi: ['Romanzo'],
   },
   galline: {
     righe: ['Un’orchestra', 'di undici', 'galline'],
@@ -106,7 +106,7 @@ export const OPERE = {
     editore: 'Borgolume',
     anno: 2017,
     pagine: 96,
-    generi: ['ragazzi'],
+    generi: ['Ragazzi'],
   },
   cartografo: {
     righe: ['Il cartografo', 'insonne'],
@@ -115,7 +115,7 @@ export const OPERE = {
     anno: 2009,
     prima: 1974,
     pagine: 356,
-    generi: ['romanzo'],
+    generi: ['Romanzo'],
   },
   limoni: {
     righe: ['La repubblica', 'dei limoni'],
@@ -123,7 +123,7 @@ export const OPERE = {
     editore: 'Cardomare',
     anno: 2024,
     pagine: 274,
-    generi: ['romanzo'],
+    generi: ['Romanzo'],
   },
   quartoPiano: {
     righe: ['Cronache dal', 'quarto piano'],
@@ -131,7 +131,7 @@ export const OPERE = {
     editore: 'Passoferro',
     anno: 2015,
     pagine: 208,
-    generi: ['giallo'],
+    generi: ['Giallo e thriller'],
   },
   naufragio: {
     righe: ['Inventario', 'di un naufragio'],
@@ -139,7 +139,7 @@ export const OPERE = {
     editore: 'Vetrospento',
     anno: 2013,
     pagine: 432,
-    generi: ['storia'],
+    generi: ['Storia'],
   },
   treLune: {
     righe: ['Tre lune', 'per Adelina'],
@@ -147,7 +147,7 @@ export const OPERE = {
     editore: 'Quercia Storta',
     anno: 2022,
     pagine: 196,
-    generi: ['romanzo'],
+    generi: ['Romanzo'],
   },
   faro: {
     righe: ['Lettere a un', 'faro spento'],
@@ -155,7 +155,7 @@ export const OPERE = {
     editore: 'Officina Brumale',
     anno: 2008,
     pagine: 164,
-    generi: ['lettere'],
+    generi: ['Lettere e diari'],
   },
   polo: {
     righe: ['Il giardiniere', 'del polo'],
@@ -165,7 +165,7 @@ export const OPERE = {
     anno: 2020,
     prima: 2017,
     pagine: 318,
-    generi: ['romanzo'],
+    generi: ['Romanzo'],
   },
   nuotatori: {
     righe: ['Manuale per', 'nuotatori notturni'],
@@ -173,7 +173,7 @@ export const OPERE = {
     editore: 'Passoferro',
     anno: 2025,
     pagine: 152,
-    generi: ['racconti'],
+    generi: ['Racconti'],
   },
   rondini: {
     righe: ['La matematica', 'delle rondini'],
@@ -181,7 +181,7 @@ export const OPERE = {
     editore: 'Lunario Obliquo',
     anno: 2019,
     pagine: 244,
-    generi: ['saggio'],
+    generi: ['Saggistica'],
   },
   bottoni: {
     righe: ['Storia naturale', 'dei bottoni'],
@@ -189,7 +189,7 @@ export const OPERE = {
     editore: 'Officina Brumale',
     anno: 2016,
     pagine: 188,
-    generi: ['saggio'],
+    generi: ['Saggistica'],
   },
   orePerse: {
     righe: ['Il museo', 'delle ore perse'],
@@ -197,7 +197,7 @@ export const OPERE = {
     editore: 'Borgolume',
     anno: 2021,
     pagine: 376,
-    generi: ['romanzo'],
+    generi: ['Romanzo'],
   },
   marmo: {
     righe: ['Il marmo', 'ricorda tutto'],
@@ -205,7 +205,7 @@ export const OPERE = {
     editore: 'Vetrospento',
     anno: 2012,
     pagine: 520,
-    generi: ['storia'],
+    generi: ['Storia'],
   },
   montagne: {
     righe: ['Montagne', 'tascabili'],
@@ -213,7 +213,7 @@ export const OPERE = {
     editore: 'Passoferro',
     anno: 2023,
     pagine: 132,
-    generi: ['viaggio'],
+    generi: ['Viaggi'],
   },
   pioggia: {
     righe: ['Dove piove', 'all’insù'],
@@ -221,7 +221,7 @@ export const OPERE = {
     editore: 'Cardomare',
     anno: 2018,
     pagine: 256,
-    generi: ['fantastico'],
+    generi: ['Fantasy'],
   },
   silenzi: {
     righe: ['Dizionario', 'dei silenzi', 'di famiglia'],
@@ -229,7 +229,7 @@ export const OPERE = {
     editore: 'Lunario Obliquo',
     anno: 2024,
     pagine: 216,
-    generi: ['memorie'],
+    generi: ['Biografie e memorie'],
   },
   ombrelli: {
     righe: ['L’anno degli', 'ombrelli rubati'],
@@ -237,7 +237,7 @@ export const OPERE = {
     editore: 'Passoferro',
     anno: 2017,
     pagine: 298,
-    generi: ['giallo'],
+    generi: ['Giallo e thriller'],
   },
   volpe: {
     righe: ['La volpe', 'e l’ascensore'],
@@ -245,7 +245,7 @@ export const OPERE = {
     editore: 'Borgolume',
     anno: 2022,
     pagine: 64,
-    generi: ['ragazzi'],
+    generi: ['Ragazzi'],
   },
   buio: {
     righe: ['Cento grammi', 'di buio'],
@@ -253,7 +253,7 @@ export const OPERE = {
     editore: 'Officina Brumale',
     anno: 2015,
     pagine: 104,
-    generi: ['poesia'],
+    generi: ['Poesia'],
   },
   balene: {
     righe: ['Le balene di', 'terraferma'],
@@ -264,7 +264,7 @@ export const OPERE = {
     anno: 2023,
     prima: 2023,
     pagine: 304,
-    generi: ['romanzo'],
+    generi: ['Romanzo'],
   },
   formiche: {
     righe: ['Sipario', 'per formiche'],
@@ -272,7 +272,7 @@ export const OPERE = {
     editore: 'Borgolume',
     anno: 2010,
     pagine: 142,
-    generi: ['teatro'],
+    generi: ['Teatro'],
   },
   fermi: {
     righe: ['Domani', 'si parte', 'da fermi'],
@@ -280,7 +280,7 @@ export const OPERE = {
     editore: 'Passoferro',
     anno: 2024,
     pagine: 168,
-    generi: ['viaggio'],
+    generi: ['Viaggi'],
   },
   acquaAlta: {
     righe: ['Acqua alta', 'al terzo binario'],
@@ -288,7 +288,7 @@ export const OPERE = {
     editore: 'Cardomare',
     anno: 2020,
     pagine: 332,
-    generi: ['giallo'],
+    generi: ['Giallo e thriller'],
   },
   cucina: {
     righe: ['La cucina', 'degli assenti'],
@@ -296,7 +296,7 @@ export const OPERE = {
     editore: 'Quercia Storta',
     anno: 2018,
     pagine: 236,
-    generi: ['romanzo'],
+    generi: ['Romanzo'],
   },
   inverni: {
     righe: ['Sette inverni', 'a Monteluna'],
@@ -305,7 +305,7 @@ export const OPERE = {
     anno: 2007,
     prima: 1969,
     pagine: 468,
-    generi: ['romanzo'],
+    generi: ['Romanzo'],
   },
   nebbia: {
     righe: ['L’arte', 'di piegare', 'la nebbia'],
@@ -315,7 +315,7 @@ export const OPERE = {
     anno: 2021,
     prima: 2004,
     pagine: 184,
-    generi: ['romanzo'],
+    generi: ['Romanzo'],
   },
   addio: {
     righe: ['Geometria', 'di un addio'],
@@ -323,7 +323,7 @@ export const OPERE = {
     editore: 'Lunario Obliquo',
     anno: 2013,
     pagine: 222,
-    generi: ['romanzo'],
+    generi: ['Romanzo'],
   },
   pesce: {
     righe: ['Il pesce che', 'sapeva il latino'],
@@ -331,7 +331,7 @@ export const OPERE = {
     editore: 'Borgolume',
     anno: 2019,
     pagine: 88,
-    generi: ['ragazzi'],
+    generi: ['Ragazzi'],
   },
   lavatrice: {
     righe: ['Notturno', 'con lavatrice'],
@@ -339,7 +339,7 @@ export const OPERE = {
     editore: 'Lunario Obliquo',
     anno: 2025,
     pagine: 128,
-    generi: ['poesia'],
+    generi: ['Poesia'],
   },
   mongolfiere: {
     righe: ['Il re delle', 'mongolfiere'],
@@ -347,7 +347,7 @@ export const OPERE = {
     editore: 'Quercia Storta',
     anno: 2016,
     pagine: 384,
-    generi: ['romanzo'],
+    generi: ['Romanzo'],
   },
   erbario: {
     righe: ['Erbario delle', 'parole perdute'],
@@ -355,7 +355,7 @@ export const OPERE = {
     editore: 'Officina Brumale',
     anno: 2022,
     pagine: 260,
-    generi: ['saggio'],
+    generi: ['Saggistica'],
   },
   vulcano: {
     righe: ['Radio Stromboli', 'non risponde'],
@@ -363,7 +363,7 @@ export const OPERE = {
     editore: 'Cardomare',
     anno: 2023,
     pagine: 246,
-    generi: ['giallo'],
+    generi: ['Giallo e thriller'],
   },
   porte: {
     righe: ['Tutte le porte', 'di Orsola'],
@@ -371,7 +371,7 @@ export const OPERE = {
     editore: 'Quercia Storta',
     anno: 2024,
     pagine: 292,
-    generi: ['memorie'],
+    generi: ['Biografie e memorie'],
   },
 } satisfies Record<Disegno, Opera>;
 

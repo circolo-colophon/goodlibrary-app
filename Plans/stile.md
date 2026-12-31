@@ -81,6 +81,7 @@ I campi di testo hanno sempre almeno 16 px: sotto, Safari su iPhone ingrandisce 
 - Vetrina: pulsanti e filtri a pillola, riquadro in evidenza con raggio 28 px (24 su telefono).
 - Scaffale: pulsanti a targa, con gli angoli scavati; filtri e campi con raggio 4 px, dorsi con raggio 2 px.
 - Elementi da toccare: almeno 44 px di altezza.
+- Generi: pulsanti piccoli ma alti 44 px. Sul telefono stanno su una riga che scorre fino al bordo dello schermo, dal computer in più righe. Quello scelto prende i colori del pulsante principale e non cambia misura: nulla si sposta.
 - Griglia della Vetrina: 2 colonne su telefono, poi quante ne stanno con almeno 136 px ciascuna. Spazio di 18-26 px in orizzontale e 24-32 in verticale.
 - Dorsi: larghi 32-74 px, alti 178-206 px, 2 px tra uno e l'altro. Titolo in verticale dall'alto in basso (`writing-mode: vertical-rl` con `text-orientation: sideways`, altrimenti gli apostrofi si staccano).
 - Il dorso scelto si solleva di 18 px.

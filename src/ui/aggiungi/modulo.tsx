@@ -32,7 +32,6 @@ function notiDa(libri: Libro[]): Partial<Record<CampoScheda, string[]>> & {
     autori: unici(libri.flatMap((l) => l.autori)),
     traduttori: unici(libri.flatMap((l) => l.traduttori)),
     curatori: unici(libri.flatMap((l) => l.curatori)),
-    generi: unici(libri.flatMap((l) => l.generi)),
     editore: editori ?? [],
     collana: collane ?? [],
     editori: editori ?? [],
@@ -73,6 +72,7 @@ export function useLettura({ foto, testo, scelte }: Bozza): Lettura {
 /** Come si modificano i campi: se ne apre uno per volta, e si tiene il conto di quelli guardati. */
 export function useCampi(bozza: Bozza, { noti, estrazione, viste }: Lettura) {
   const sessione = useSessioneAttuale();
+  const dati = useVisibili();
   const [aperto, setAperto] = useState<CampoScheda | null>(null);
   const [guardati, setGuardati] = useState<ReadonlySet<CampoScheda>>(new Set());
 
@@ -117,6 +117,8 @@ export function useCampi(bozza: Bozza, { noti, estrazione, viste }: Lettura) {
           prova={vista.fonte && !compresa(vista.fonte, gruppo.fonte) ? vista.fonte : null}
           pagine={bozza}
           noti={noti[nome] ?? []}
+          dati={dati}
+          autori={viste.find((v) => v.campo === 'autori')?.testo ?? ''}
           errore={errore}
           aperto={aperto === nome}
           apri={apri}
