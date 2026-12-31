@@ -96,7 +96,7 @@ library/
       latua/           «La tua libreria» in Impostazioni: copia, ripristino, cancellazione di tutto
       libreria/        Vetrina, Scaffale, copertine e colori dei dorsi
       libro/           scheda di un libro: `LibroAmico.tsx` se è di un altro (sola lettura), per i miei i moduli di dati, lettura, copertina, cancellazione
-      stile/           caratteri, variabili CSS dei due aspetti, regole comuni
+      stile/           caratteri, variabili CSS dei due aspetti, regole comuni; `deco.css` e i disegni in `deco/` sono solo dello Scaffale
 ```
 
 `dominio/` ed `estrazione/` non importano nulla da React, dal DOM o dalla rete: devono girare anche in Node.
@@ -240,6 +240,10 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - «Pagine» è l'ultima pagina numerata in cifre arabe: le romane non contano.
 - Molti numeri insieme si scrivono con `archivio.riempiPagine`, che salta i libri con un altro `modificatoIl`. `annullaPagine` rimette anche la data di prima, così lo stesso file si può ricaricare.
 - Safari non dà il fuoco ai pulsanti con un clic: nei test e2e sul ritorno del fuoco apri con `press('Enter')`.
+- Le decorazioni dello Scaffale stanno tutte in `ui/stile/deco.css`, che si carica per ultimo, e ogni regola comincia con `[data-aspetto="scaffale"]`: la Vetrina non deve cambiare. `e2e/deco.spec.ts` controlla che non si leggano e non si tocchino.
+- In Scaffale i pulsanti sono targhe, tranne quelli elencati nel `:not()` di `deco.css`: un pulsante nuovo che è un'icona, un link o una copertina va aggiunto lì.
+- Il titolo di un libro vuole la classe `titolo-libro`, o `diLibro` in `Testata`: senza, in Scaffale finisce in Josefin Sans.
+- Josefin Sans non è tra i file che il service worker scarica per tutti: la mette da parte `ui/stile/josefin.ts` quando si usa lo Scaffale.
 - I colori dei dorsi stanno solo in locale (tabella `meta`) e si ricalcolano quando cambia `modificatoIl` del libro: chi cambia una copertina deve aggiornarlo.
 - Anche le impronte delle copertine stanno solo in `meta` e seguono `modificatoIl`. Le righe elencate in `SILENZIOSE` (`depositoOsservato.ts`) non fanno ridisegnare la pagina.
 - `#/prova-libreria` mostra 2.000 libri inventati, solo in memoria: serve a provare la fluidità senza toccare l'archivio. Come `#/prova-sync` non esiste nel sito pubblicato (`__PAGINE_DI_PROVA__`): chi aggiunge una pagina di prova la mette in `SOLO_IN_SVILUPPO` di `ui/rotte.ts`.

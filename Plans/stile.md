@@ -4,7 +4,7 @@ Due aspetti per la stessa app. Cambiano colori, caratteri e disposizione della L
 
 ## Principi
 
-1. **Le copertine sono le protagoniste.** L'interfaccia intorno è piatta e silenziosa: niente sfumature, ombre morbide, bordi decorativi.
+1. **Le copertine sono le protagoniste.** L'interfaccia intorno è piatta e silenziosa: niente sfumature né ombre morbide. La Vetrina non ha bordi decorativi; lo Scaffale ha solo quelli in stile déco descritti in «Decorazioni dello Scaffale».
 2. **Un solo elemento forte per schermata.** In Vetrina è il riquadro giallo del libro in lettura; in Scaffale sono i dorsi.
 3. **I libri sembrano libri.** Angoli quasi vivi dal lato della costa e arrotondati dall'altro.
 4. **Parole semplici.** I pulsanti dicono cosa succede: "L'ho finito", "Aggiungi un libro". Maiuscola solo all'inizio, mai testo tutto maiuscolo.
@@ -35,8 +35,11 @@ Segue il tema chiaro o scuro del sistema.
 | Testo | `#EAF2EC` |
 | Testo secondario | `#B4CDC2` |
 | Accento e pulsante principale | `#F2C14E`, testo `#17392F` |
+| Oro delle decorazioni | `#D9B566`, mescolato a metà col fondo nei fili più leggeri |
 
 È sempre scuro, qualunque sia il tema del sistema.
+
+L'oro e il giallo non si scambiano: l'oro è di ciò che si guarda soltanto (cornici, righe, grafici, segnalibro), il giallo di ciò che si tocca o è attivo.
 
 ### Cartoncini
 
@@ -59,7 +62,9 @@ Titolo in alto a sinistra, autore in basso, nel carattere dei titoli dell'aspett
 | | Titoli | Testo |
 |---|---|---|
 | Vetrina | Bricolage Grotesque 700 e 800, spaziatura -0,035em sui titoli grandi | Instrument Sans 400 e 600 |
-| Scaffale | Barlow Condensed 600 e 700 | Barlow 400, 500 e 600 |
+| Scaffale | Josefin Sans 600 per pagine e sezioni, Barlow Condensed 600 e 700 per i libri | Barlow 400, 500 e 600 |
+
+In Scaffale il titolo di un libro è sempre in Barlow Condensed, anche quando è il titolo della pagina: Josefin Sans è larga, e i titoli lunghi non ci starebbero. I suoi titoli vanno a capo tra le parole, senza trattini. Si scarica solo in Scaffale.
 
 | Uso | Computer | Telefono |
 |---|---|---|
@@ -74,15 +79,37 @@ I campi di testo hanno sempre almeno 16 px: sotto, Safari su iPhone ingrandisce 
 
 - Copertina: raggio `3px 8px 8px 3px`.
 - Vetrina: pulsanti e filtri a pillola, riquadro in evidenza con raggio 28 px (24 su telefono).
-- Scaffale: pulsanti con raggio 4 px, dorsi con raggio 2 px.
+- Scaffale: pulsanti a targa, con gli angoli scavati; filtri e campi con raggio 4 px, dorsi con raggio 2 px.
 - Elementi da toccare: almeno 44 px di altezza.
 - Griglia della Vetrina: 2 colonne su telefono, poi quante ne stanno con almeno 136 px ciascuna. Spazio di 18-26 px in orizzontale e 24-32 in verticale.
 - Dorsi: larghi 32-74 px, alti 178-206 px, 2 px tra uno e l'altro. Titolo in verticale dall'alto in basso (`writing-mode: vertical-rl` con `text-orientation: sideways`, altrimenti gli apostrofi si staccano).
 - Il dorso scelto si solleva di 18 px.
 
+## Decorazioni dello Scaffale
+
+Stile déco, con pochi segni che si ripetono. I disegni sono file `.svg` in `src/ui/stile/deco/`, le regole in `src/ui/stile/deco.css`.
+
+| Dove | Che cosa |
+|---|---|
+| Cima della pagina | Squame appena visibili, che sfumano nel fondo |
+| Titolo della pagina | Tre righe d'oro, una più corta dell'altra |
+| Titolo di una mensola | Una riga che finisce in un piccolo sole |
+| Mensola | Archi e due staffe |
+| Menu | Una barra con un rombo tra le voci; in basso, sul telefono, un segno giallo sulla voce attiva |
+| Tra le sezioni delle pagine lunghe | Una riga sottile con un rombo |
+| Copertina del libro scelto e della sua scheda, finestre | Cornice a gradini |
+| Riquadri | Un filo d'oro leggero |
+| Libreria vuota | Un sole su una mensola |
+| «Il tuo anno in libri» | Cornice a gradini con un sole in basso |
+
+- Sono sfondi e bordi, oppure elementi `aria-hidden`: non si toccano e non si leggono.
+- Non coprono testi o pulsanti, e non spostano nulla mentre la pagina si carica.
+- Niente maschere, filtri o trasparenze calcolate: lo scorrimento deve restare fluido.
+- Dove una decorazione disturba si toglie: nessuna cornice sulle copertine piccole o su uno schermo basso, nessun separatore subito sotto il titolo della pagina, nessuna targa su filtri e pulsanti con la sola icona.
+
 ## Segnalibro
 
-Indica un libro letto: nastro di 20 x 34 px in alto a destra, con un segno di spunta. Bianco con spunta blu; sulle copertine chiare si inverte, altrimenti sparisce. Ha sempre un'alternativa testuale ("Letto").
+Indica un libro letto: nastro di 20 x 34 px in alto a destra, con un segno di spunta. In Vetrina è bianco con spunta blu, e sulle copertine chiare si inverte, altrimenti sparisce. In Scaffale è d'oro con spunta e contorno scuri, solo sulla copertina grande. Ha sempre un'alternativa testuale ("Letto").
 
 ## Navigazione
 
@@ -93,3 +120,5 @@ Indica un libro letto: nastro di 20 x 34 px in alto a destra, con un segno di sp
 ## Movimento
 
 Solo in risposta a un gesto: il dorso che si solleva, il cambio di aspetto, il segnalibro che scende quando si tocca "L'ho finito". Tra 150 e 250 ms. Con "riduci movimento" attivo, tutto è immediato.
+
+In Scaffale, segnando un libro come letto, accanto al titolo si apre un piccolo sole: 450 ms in tutto, poi sparisce. Non occupa posto, e con "riduci movimento" non c'è.
