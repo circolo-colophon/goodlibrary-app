@@ -127,6 +127,36 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
           puoi usare <S di="incollaTesto" />. Altrimenti scrivi i dati a mano, o lasciali vuoti.
         </p>
       </Domanda>
+      <Domanda titolo="Come faccio un’immagine con i libri che ho letto quest’anno?">
+        <ol>
+          <li>
+            In <Impostazioni />, sotto <S di="annoInLibri" />, tocca l’anno. Ci arrivi anche dalle{' '}
+            <a href="#/statistiche">Statistiche</a>.
+          </li>
+          <li>Tocca la copertina del tuo libro preferito: diventa la più grande.</li>
+          <li>
+            Se un libro non ce lo vuoi, tocca <S di="nascondi" />. Resta nella tua libreria.
+          </li>
+          <li>
+            Tocca <S di="condividi" /> o <S di="scarica" />.
+          </li>
+        </ol>
+        <p>
+          Sull’iPhone, per tenerla tra le foto, tocca <S di="condividi" /> e poi «Salva immagine».
+        </p>
+        <p>
+          Manca un libro? L’app deve sapere quando l’hai finito. Quelli senza data sono elencati in
+          alto nella stessa pagina: basta scrivere l’anno.
+        </p>
+        <p>
+          Dal 15 dicembre al 15 gennaio te lo propone l’app, nella Libreria. Se non ti interessa,
+          tocca <S di="nonQuestAnno" />.
+        </p>
+        <p>
+          Nell’immagine non ci sono né il tuo nome né le recensioni. La vede solo chi la riceve da
+          te.
+        </p>
+      </Domanda>
       <Domanda titolo="Come salvo una copia dei miei libri?">
         <p>
           In <Impostazioni /> tocca <S di="salvaCopia" />. Trovi il file tra quelli scaricati.

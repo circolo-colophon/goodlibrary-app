@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import { dataInParole, giorniA } from '../../dominio/date';
+import { useAvviso } from '../avvisi';
 import { servizio, useSync } from '../dati';
 import { PREAVVISO } from '../IndicatoreSync';
 import { I_MIEI_TOKEN, ModuloToken, scadenzaPassata } from './ModuloToken';
@@ -139,8 +140,10 @@ function ModuloData({
 
 /** A chi si era collegato quando la scadenza non si chiedeva ancora. Una risposta, e non torna più. */
 export function ChiediScadenza() {
-  const { token } = useSync();
-  if (!token || token.scadenza !== undefined) return null;
+  const { token, fase } = useSync();
+  const mostra = Boolean(token && token.scadenza === undefined);
+  useAvviso('scadenza', fase === 'avvio' ? undefined : mostra);
+  if (!mostra) return null;
   return (
     <section className="scheda da-sapere" aria-label="Scadenza del token">
       <p>

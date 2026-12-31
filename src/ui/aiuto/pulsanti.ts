@@ -13,6 +13,11 @@ export const SCRITTE = {
   desideri: ['Lista dei desideri', 'libreria/testi.ts'],
   completa: ['Completa con le foto', 'libro/DaCompletare.tsx'],
   anchIo: ['Anch’io', 'amici/AnchIo.tsx'],
+  // Il tuo anno in libri
+  annoInLibri: ['Il tuo anno in libri', 'anno/AnniInLibri.tsx'],
+  nascondi: ['Nascondi', 'pagine/Anno.tsx'],
+  scarica: ['Scarica', 'pagine/Anno.tsx'],
+  nonQuestAnno: ['Non quest’anno', 'anno/InvitoAnno.tsx'],
   // Copie e cancellazione
   salvaCopia: ['Salva una copia (.zip)', 'latua/SalvaCopia.tsx'],
   ripristina: ['Ripristina da una copia', 'latua/Ripristina.tsx'],

@@ -106,6 +106,7 @@ test.describe('chi legge', () => {
     const titoli = page.locator('main h2');
     const SEMPRE = [
       'Collegamento con gli amici',
+      'Il tuo anno in libri',
       'La tua libreria',
       'Aspetto',
       'Chi vede che cosa',

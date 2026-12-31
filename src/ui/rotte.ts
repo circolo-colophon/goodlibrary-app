@@ -8,6 +8,7 @@ export const ROTTE = [
   'amici',
   'diario',
   'statistiche',
+  'anno',
   'impostazioni',
   'conflitti',
   'doppioni',
@@ -26,7 +27,8 @@ export const soloInSviluppo = (rotta: string): rotta is SoloInSviluppo =>
   SOLO_IN_SVILUPPO.some((una) => una === rotta);
 /**
  * `libro` è la scheda di un libro solo, `#/libri/<id>`; `completa` le foto che gli mancano,
- * `#/libri/<id>/completa`; `amico` la pagina di uno, `#/amici/<login>`.
+ * `#/libri/<id>/completa`; `amico` la pagina di uno, `#/amici/<login>`. `anno` è «Il tuo anno in
+ * libri»: `#/anno` l'ultimo, `#/anno/2026` uno preciso.
  */
 export type Rotta = (typeof ROTTE)[number] | 'libro' | 'completa' | 'amico';
 
@@ -35,11 +37,12 @@ export interface Posizione {
   rotta: Rotta | null;
   libroId: string | null;
   utente: string | null;
+  anno: number | null;
 }
 
 export function posizioneDaHash(hash: string, conProve = __PAGINE_DI_PROVA__): Posizione {
   const percorso = hash.replace(/^#?\/*/, '').replace(/\/+$/, '');
-  const vuota = { libroId: null, utente: null };
+  const vuota = { libroId: null, utente: null, anno: null };
   if (percorso === '') return { ...vuota, rotta: 'libri' };
   const [prima, libroId, dopo, ...altro] = percorso.split('/');
   if (prima === 'libri' && libroId && ID_LIBRO.test(libroId) && !altro.length) {
@@ -50,11 +53,14 @@ export function posizioneDaHash(hash: string, conProve = __PAGINE_DI_PROVA__): P
   if (percorso.startsWith('invito/')) return { ...vuota, rotta: 'invito' };
   const utente = percorso.startsWith('amici/') ? percorso.slice('amici/'.length) : null;
   if (utente !== null && LOGIN.test(utente)) return { ...vuota, rotta: 'amico', utente };
+  const anno = /^anno\/(\d{4})$/.exec(percorso)?.[1];
+  if (anno) return { ...vuota, rotta: 'anno', anno: Number(anno) };
   if (!conProve && soloInSviluppo(percorso)) return { ...vuota, rotta: null };
   return { ...vuota, rotta: ROTTE.find((rotta) => rotta === percorso) ?? null };
 }
 
 export const indirizzoLibro = (id: string): string => `#/libri/${id}`;
+export const indirizzoAnno = (anno: number): string => `#/anno/${anno}`;
 export const indirizzoAmico = (login: string): string => `#/amici/${login}`;
 
 function ascolta(avvisa: () => void): () => void {

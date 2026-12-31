@@ -168,8 +168,8 @@ export class Sessione {
     }
   }
 
-  /** Se c'è un libro a metà; `null` se ancora non si sa. */
-  #inSospeso(): boolean | null {
+  /** Se si sta aggiungendo un libro, anche passando da un'altra pagina; `null` se ancora non si sa. */
+  aMeta(): boolean | null {
     const { fase, bozza, inArrivo } = this.#stato;
     if (fase === 'carico') return this.#aMeta;
     return fase === 'salvo' || inArrivo.length > 0 || daRiprendere(bozza);
@@ -180,7 +180,7 @@ export class Sessione {
    * Restituisce `false`, senza toccare nulla, se c'è un libro a metà o se non si sa ancora.
    */
   daCapo(): boolean {
-    if (this.#inSospeso() !== false) return false;
+    if (this.aMeta() !== false) return false;
     this.prosegui();
     if (this.#stato.fase === 'aperta' && this.#stato.bozza.iniziata !== null) {
       this.#svuota();

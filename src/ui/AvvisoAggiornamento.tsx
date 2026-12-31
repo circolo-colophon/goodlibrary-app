@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { avviaAggiornamenti } from './aggiornamento';
+import { useAvviso } from './avvisi';
 
 export function AvvisoAggiornamento() {
   const [applica, setApplica] = useState<(() => void) | null>(null);
+  useAvviso('aggiornamento', applica !== null);
 
   useEffect(() => {
     if (!import.meta.env.PROD) return;

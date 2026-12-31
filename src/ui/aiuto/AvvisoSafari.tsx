@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { eMio } from '../../dominio/stesso';
 import { z } from '../../dominio/zod';
+import { useAvviso } from '../avvisi';
 import { archivio, useDati, useSync } from '../dati';
 import { ambiente } from '../inviti/dispositivo';
 import { useVisibili } from '../visibili';
@@ -20,10 +21,16 @@ export function AvvisoSafari({ fisso = false }: { fisso?: boolean }) {
   const { login } = useSync();
   const dati = useVisibili();
   const riga = useDati(leggi, TABELLE);
-  if (dove !== 'iphone' && dove !== 'interno-iphone') return null;
-  if (!dati || !riga || (riga.letto && !fisso)) return null;
+  const suIphone = dove === 'iphone' || dove === 'interno-iphone';
+  const pronto = dati && riga;
   // Senza libri né accesso non c'è ancora nulla da perdere.
-  if (!login && !dati.libri.some((libro) => eMio(libro, dati.io))) return null;
+  const mostra =
+    suIphone &&
+    pronto &&
+    (fisso || !riga.letto) &&
+    (Boolean(login) || dati.libri.some((libro) => eMio(libro, dati.io)));
+  useAvviso('safari', mostra);
+  if (!mostra) return null;
   return (
     <section className="scheda da-sapere non-installata" aria-label="App non installata">
       <p>

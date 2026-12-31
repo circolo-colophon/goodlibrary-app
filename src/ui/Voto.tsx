@@ -5,7 +5,8 @@ import './voto.css';
 const VOTI = Array.from({ length: 10 }, (_, i) => (i + 1) / 2);
 
 const STELLA = 'l3 6.6 7.2.8-5.4 4.9 1.5 7.1-6.3-3.6-6.3 3.6 1.5-7.1-5.4-4.9 7.2-.8z';
-const CINQUE = [0, 1, 2, 3, 4].map((i) => `M${12 + 24 * i} 2${STELLA}`).join('');
+/** Cinque stelle in fila, larghe 120 e alte 24. */
+export const CINQUE = [0, 1, 2, 3, 4].map((i) => `M${12 + 24 * i} 2${STELLA}`).join('');
 
 /** Solo il disegno: il valore va sempre scritto accanto. */
 export function Stelle({ voto }: { voto: number }) {

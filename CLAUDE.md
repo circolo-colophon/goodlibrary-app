@@ -79,7 +79,7 @@ library/
   public/aspetto.js    sceglie l'aspetto prima del primo disegno; blocca la pagina, tenerlo minimo
   scripts/             banco di prova e strumenti da riga di comando; `copia/` fa le copie di sicurezza dei dati
   src/
-    dominio/           tipi, schemi Zod, normalizzazione. Codice puro. `stesso.ts`: di chi è un libro e da dove viene. `confronta.ts`: se due libri salvati sono la stessa edizione, un'altra o libri diversi. `unisci.ts`: due doppioni in uno. `parole.ts`: parole simili. `cerca.ts`: ricerca scritta, con un errore di battitura. `filtri.ts`: filtri oltre allo stato. `traAmici.ts`: «Chi ce l'ha?». `ritrova.ts`: se un libro appena fotografato c'è già, dal testo o dall'`impronta.ts` della copertina. `amicizie.ts`: chi è amico di chi
+    dominio/           tipi, schemi Zod, normalizzazione. Codice puro. `stesso.ts`: di chi è un libro e da dove viene. `confronta.ts`: se due libri salvati sono la stessa edizione, un'altra o libri diversi. `unisci.ts`: due doppioni in uno. `parole.ts`: parole simili. `cerca.ts`: ricerca scritta, con un errore di battitura. `filtri.ts`: filtri oltre allo stato. `traAmici.ts`: «Chi ce l'ha?». `ritrova.ts`: se un libro appena fotografato c'è già, dal testo o dall'`impronta.ts` della copertina. `amicizie.ts`: chi è amico di chi. `anno.ts` e `mosaico.ts`: «Il tuo anno in libri», quali libri e quando proporlo, e dove va ogni copertina
     ocr/               adattatori OCR e preparazione delle immagini
     estrazione/        da righe OCR a campi candidati. Codice puro
     archivio/          Dexie; `identita.ts` dice chi usa il dispositivo, `visibili.ts` è l'unico filtro su ciò che è di altri, `copia.ts` esporta e ripristina, `svuotamento.ts` ricorda chi ha cancellato tutto
@@ -87,6 +87,7 @@ library/
     ui/                componenti e pagine
       amici/           «Anch'io», richieste di amicizia, frase su chi gestisce; attività in `dominio/amici.ts`
       aiuto/           l'Aiuto; `pulsanti.ts` elenca le scritte dell'app che cita
+      anno/            «Il tuo anno in libri»: `disegna.ts` fa l'immagine, `immagine.ts` la tiene pronta, `InvitoAnno.tsx` la propone, `ricordo.ts` conserva scelte e risposte
       aggiungi/        libro dalle foto: `sessione.ts` (bozza e letture), `scheda.ts` (campi, codice puro), `modulo.tsx` (campi e barra comuni ai passi), `GiaPresente.tsx` (avviso «ce l'hai già»), `impronte.ts` (impronte conservate)
       copertina/       editor degli angoli, anteprima; `gesto.ts` (dito lento, movimento fine); `elabora.ts` va dalla foto alla copertina da salvare; `proponi.ts` cerca i bordi e il verso
       diario/          ciò che Diario e Statistiche hanno in comune; i conti stanno in `dominio/diario.ts`
@@ -217,6 +218,11 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - Un `Archivio` nuovo nei test non sa chi lo usa, e rifiuta i libri che hanno un nome: scrivi prima `accesso` in `meta`.
 - La lista dei desideri non è uno stato: nei file è `da-leggere` con `desiderato: true`, perché una versione di prima scarterebbe uno stato che non conosce. Mai aggiungere un valore a `STATI`. Si legge con `destinazioneDi` e si scrive con `conDestinazione`, mai a mano: su un libro letto il segno può restare, e non conta.
 - Chi un libro lo desidera soltanto non ce l'ha: chi dice «ce l'ha» passa da `desideratiDi` di `ui/visibili.ts`, o usa `posseduti` di un `Amico` e non `libri`. Lo stesso libro fotografato si sposta con `archivio.prendiDesiderato`.
+- Ogni avviso che può comparire in Libreria chiama `useAvviso` di `ui/avvisi.ts`, prima di decidere se disegnarsi: l'invito a «Il tuo anno in libri» compare solo se non ce n'è nessun altro. `undefined` vuol dire «non lo so ancora», e l'invito aspetta.
+- `apriLibreria` nei test e2e spegne l'invito dell'anno: tra il 15 dicembre e il 15 gennaio cambierebbe l'esito dei test. Per provarlo `invitoAnno: true` e `page.clock.setFixedTime`.
+- L'immagine dell'anno prende colori e caratteri dalle variabili CSS dell'aspetto attivo. Il file è pronto prima del tocco: tra il tocco su «Condividi» e `navigator.share` non ci deve essere nessun `await`, o l'iPhone rifiuta. Non ci entrano mai nomi di persone, recensioni o dati degli amici.
+- In `disponiMosaico` nessuna copertina supera la sua misura vera; una molto piccola ha un posto più grande, e `disegna.ts` la mette al centro sul suo colore. Cambiando i pesi di `giudica` si riguardano le immagini, non solo i test: esempi in `samples/anno/`.
+- Scelte e risposte dell'anno in libri stanno in `meta` (`anno-in-libri`), per persona: non si sincronizzano.
 - L'ordine delle letture di un libro lo decide `dallaPiuRecente` in `dominio/libreria.ts`, non l'id.
 - La ricerca dei bordi (`dominio/bordi.ts`) va usata sulle foto, non sulle copertine già ritagliate: lì può scambiare le cornici stampate per il bordo. Soglie e pesi sono misurati sulle 32 foto di `samples/angoli-veri.json` e sulle loro varianti (specchiate, girate, scure, sfocate, con grana): chi li cambia rifà `--bordi` nei due browser e `--doppioni`. Nessuna proposta sbagliata deve risultare `affidabile`.
 - Se `affidabile` è falso l'app deve dirlo: `Ritocco.dubbi`, con la scritta `BORDI_DUBBI`, dovunque si propone una copertina. Sistemando gli angoli a mano il dubbio sparisce.

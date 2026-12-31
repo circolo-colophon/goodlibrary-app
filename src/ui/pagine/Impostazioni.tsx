@@ -3,6 +3,7 @@ import { chiediPersistenza, type EsitoPersistenza } from '../../archivio/persist
 import { giaDritta } from '../../dominio/crea';
 import { eMio } from '../../dominio/stesso';
 import { AvvisoSafari } from '../aiuto/AvvisoSafari';
+import { AnniInLibri } from '../anno/AnniInLibri';
 import { ASPETTI, type Aspetto, scegliAspetto, useAspetto } from '../aspetto';
 import { LaTuaLibreria } from '../latua/LaTuaLibreria';
 import { useVisibili } from '../visibili';
@@ -40,6 +41,7 @@ export function Impostazioni() {
       <Collegamento />
       <PossibiliDoppioni />
       <DaRaddrizzare />
+      <AnniInLibri />
       <LaTuaLibreria />
       <SceltaAspetto />
       <Visibilita />

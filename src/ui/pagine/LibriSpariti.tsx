@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { eMio } from '../../dominio/stesso';
 import type { Allarme, Risposta } from '../../sync/allarme';
 import { nomeGestore } from '../amici/ChiGestisce';
+import { useAvviso } from '../avvisi';
 import { BottoneConferma } from '../BottoneConferma';
 import { servizio, useSync } from '../dati';
 import { SalvaCopia } from '../latua/SalvaCopia';
@@ -169,6 +170,8 @@ function Fermo({
 /** In ogni pagina, finché non si è risposto. */
 export function AvvisoLibriSpariti() {
   const { allarme } = useSync();
+  // Anche mentre è tutto fermo, dopo aver risposto: non è il momento di proporre altro.
+  useAvviso('spariti', Boolean(allarme));
   if (allarme?.scelta !== 'chiedi') return null;
   const quanti = allarme.libri.length;
   return (

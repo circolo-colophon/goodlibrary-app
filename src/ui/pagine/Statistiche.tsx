@@ -3,6 +3,7 @@ import { MESI } from '../../dominio/date';
 import { annoDi, type Classifica, contaPerAnno, statistiche } from '../../dominio/diario';
 import { useFinite } from '../diario/letture';
 import { SenzaLetture } from '../diario/SenzaLetture';
+import { indirizzoAnno } from '../rotte';
 import { Stelle } from '../Voto';
 import '../libreria/libreria.css';
 import '../diario/diario.css';
@@ -26,6 +27,8 @@ export function Statistiche() {
   const sempre = periodo === SEMPRE;
   const s = statistiche(sempre ? finite : finite.filter((f) => String(annoDi(f)) === periodo));
   const senzaData = conti.get(null) ?? 0;
+  /** L'anno che si guarda, o l'ultimo se si guardano tutti. */
+  const ultimo = sempre ? anni[0] : Number(periodo);
   return (
     <>
       <div className="scelte">
@@ -69,6 +72,13 @@ export function Statistiche() {
           )}
         </Numero>
       </dl>
+      {ultimo !== undefined && (
+        <p>
+          <a className="bottone secondario" href={indirizzoAnno(ultimo)}>
+            Il tuo {ultimo} in libri
+          </a>
+        </p>
+      )}
       {sempre ? (
         <Barre
           titolo="Libri per anno"

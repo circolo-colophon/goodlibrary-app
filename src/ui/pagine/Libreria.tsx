@@ -4,6 +4,7 @@ import { oggi } from '../../dominio/date';
 import { componiLibreria } from '../../dominio/libreria';
 import { eMio } from '../../dominio/stesso';
 import { useImpronte } from '../aggiungi/ritrovati';
+import { InvitoAnno } from '../anno/InvitoAnno';
 import { archivio, fonte, useSync, visibili } from '../dati';
 import { type AzioniLibreria, nuovaMemoria, VistaLibreria } from '../libreria/VistaLibreria';
 import { Testata } from '../Testata';
@@ -57,6 +58,7 @@ export function Libreria() {
   const { illeggibili } = dati;
   return (
     <>
+      {illeggibili === 0 && <InvitoAnno />}
       <VistaLibreria voci={voci} fonte={fonte} memoria={memoria} azioni={azioni} />
       {illeggibili > 0 && (
         <p className="nota">

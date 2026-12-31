@@ -1,6 +1,7 @@
 import type { Visibile } from '../../archivio/visibili';
 import { z } from '../../dominio/zod';
 import { DETTO_GESTORE, dettoGestore } from '../../sync/servizio';
+import { useAvviso } from '../avvisi';
 import { archivio, useDati, useSync } from '../dati';
 import { useVisibili } from '../visibili';
 import './amici.css';
@@ -53,9 +54,14 @@ export function AvvisoGestore() {
   const { login } = useSync();
   const dati = useVisibili();
   const letto = useDati(leggiDetto, TABELLE);
-  if (!login || !letto || !dati?.gestisce || dati.gestisce === login) return null;
-  const { detto } = letto;
-  if (detto?.io === login && (detto.gestisce ?? dati.gestisce) === dati.gestisce) return null;
+  const detto = letto?.detto;
+  const mostra =
+    dati &&
+    letto &&
+    Boolean(login && dati.gestisce && dati.gestisce !== login) &&
+    !(detto?.io === login && (detto?.gestisce ?? dati.gestisce) === dati.gestisce);
+  useAvviso('gestore', mostra);
+  if (!mostra) return null;
   const capito = () => {
     void archivio.scriviMeta(DETTO_GESTORE, { io: login, gestisce: dati.gestisce });
   };

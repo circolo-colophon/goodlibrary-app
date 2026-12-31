@@ -43,6 +43,10 @@ export function giorniA(data: string, da: string = oggi()): number {
   return Math.round((Date.parse(data) - Date.parse(da)) / 86_400_000);
 }
 
+/** Il giorno che viene `giorni` dopo una data intera. */
+export const fraGiorni = (data: string, giorni: number): string =>
+  new Date(Date.parse(data) + giorni * 86_400_000).toISOString().slice(0, 10);
+
 const MESE_E_ANNO = new Intl.DateTimeFormat('it', {
   month: 'long',
   year: 'numeric',

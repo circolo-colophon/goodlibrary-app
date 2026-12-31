@@ -12,6 +12,7 @@ import { Navigazione } from './Navigazione';
 import { Aggiungi } from './pagine/Aggiungi';
 import { Aiuto } from './pagine/Aiuto';
 import { Amici } from './pagine/Amici';
+import { Anno } from './pagine/Anno';
 import { Completa } from './pagine/Completa';
 import { Conflitti } from './pagine/Conflitti';
 import { Diario } from './pagine/Diario';
@@ -48,6 +49,7 @@ const PAGINE: Record<Exclude<Rotta, ConNome | SoloInSviluppo>, Voce> = {
   amici: { titolo: 'Amici', Pagina: Amici },
   diario: { titolo: 'Diario', Pagina: Diario },
   statistiche: { titolo: 'Statistiche', Pagina: Statistiche },
+  anno: { titolo: 'Il tuo anno in libri', Pagina: Anno },
   impostazioni: { titolo: 'Impostazioni', Pagina: Impostazioni },
   // Non compaiono nella navigazione: ci si arriva dall'indicatore e da Impostazioni.
   conflitti: { titolo: 'Da decidere', Pagina: Conflitti },

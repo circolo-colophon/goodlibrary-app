@@ -74,6 +74,7 @@ export async function apriLibreria(
     gestisce = null,
     scadenza = null,
     avvisoLetto = true,
+    invitoAnno = false,
   }: {
     rotta?: string;
     collegato?: boolean;
@@ -87,6 +88,11 @@ export async function apriLibreria(
     scadenza?: string | null;
     /** Se su iPhone si è già letto che l'app non è installata: in WebKit occuperebbe la Libreria. */
     avvisoLetto?: boolean;
+    /**
+     * Se tra dicembre e gennaio può comparire l'invito a guardare il proprio anno. Di solito no: i
+     * test cambierebbero esito secondo il giorno in cui girano.
+     */
+    invitoAnno?: boolean;
   } = {},
 ) {
   await pagina.context().route('https://api.github.com/**', (r) => r.abort('internetdisconnected'));
@@ -100,7 +106,18 @@ export async function apriLibreria(
     .first()
     .waitFor();
   await pagina.evaluate(
-    async ({ ramo, libri, collegato, login, amici, amicizie, gestisce, scadenza, avvisoLetto }) => {
+    async ({
+      ramo,
+      libri,
+      collegato,
+      login,
+      amici,
+      amicizie,
+      gestisce,
+      scadenza,
+      avvisoLetto,
+      invitoAnno,
+    }) => {
       const attendi = <T>(richiesta: IDBRequest<T>) =>
         new Promise<T>((risolvi, rifiuta) => {
           richiesta.onsuccess = () => risolvi(richiesta.result);
@@ -185,6 +202,11 @@ export async function apriLibreria(
         t.objectStore('meta').put({ id: 'sync', valore });
       }
       t.objectStore('meta').put({ id: 'avviso-safari', valore: avvisoLetto });
+      if (!invitoAnno) {
+        const anno = new Date().getFullYear();
+        const anni = { [anno]: { mai: true }, [anno - 1]: { mai: true } };
+        t.objectStore('meta').put({ id: 'anno-in-libri', valore: { io: login, anni } });
+      }
       if (collegato) {
         // `scadenza` nulla: altrimenti l'app la chiederebbe in ogni pagina.
         const token = `github_pat_${'x'.repeat(40)}`;
@@ -206,6 +228,7 @@ export async function apriLibreria(
       gestisce,
       scadenza,
       avvisoLetto,
+      invitoAnno,
     },
   );
   await pagina.goto(`${sito.url}${rotta}`);

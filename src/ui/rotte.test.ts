@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { nuovoIdLibro } from '../dominio/id';
-import { indirizzoAmico, indirizzoLibro, posizioneDaHash, ROTTE } from './rotte';
+import { indirizzoAmico, indirizzoAnno, indirizzoLibro, posizioneDaHash, ROTTE } from './rotte';
 
 describe('posizioneDaHash', () => {
   it('senza percorso apre la libreria', () => {
@@ -9,7 +9,12 @@ describe('posizioneDaHash', () => {
 
   it('riconosce tutte le pagine, anche con la barra finale', () => {
     for (const rotta of ROTTE) {
-      expect(posizioneDaHash(`#/${rotta}`)).toEqual({ rotta, libroId: null, utente: null });
+      expect(posizioneDaHash(`#/${rotta}`)).toEqual({
+        rotta,
+        libroId: null,
+        utente: null,
+        anno: null,
+      });
       expect(posizioneDaHash(`#/${rotta}/`).rotta).toBe(rotta);
     }
   });
@@ -28,6 +33,7 @@ describe('posizioneDaHash', () => {
       rotta: 'libro',
       libroId: id,
       utente: null,
+      anno: null,
     });
   });
 
@@ -47,7 +53,20 @@ describe('posizioneDaHash', () => {
       rotta: 'amico',
       libroId: null,
       utente: 'bea-2',
+      anno: null,
     });
+  });
+
+  it('riconosce un anno in libri, solo con quattro cifre', () => {
+    expect(posizioneDaHash(indirizzoAnno(2026))).toEqual({
+      rotta: 'anno',
+      libroId: null,
+      utente: null,
+      anno: 2026,
+    });
+    for (const hash of ['#/anno/26', '#/anno/2026/altro', '#/anno/duemila']) {
+      expect(posizioneDaHash(hash).rotta).toBeNull();
+    }
   });
 
   it('non inventa pagine per indirizzi sconosciuti', () => {
@@ -59,7 +78,12 @@ describe('posizioneDaHash', () => {
       '#/amico',
       '#/amici/a b',
     ]) {
-      expect(posizioneDaHash(hash)).toEqual({ rotta: null, libroId: null, utente: null });
+      expect(posizioneDaHash(hash)).toEqual({
+        rotta: null,
+        libroId: null,
+        utente: null,
+        anno: null,
+      });
     }
   });
 });

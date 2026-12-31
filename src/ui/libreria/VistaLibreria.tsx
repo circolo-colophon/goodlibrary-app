@@ -22,6 +22,7 @@ import {
 } from '../../dominio/libreria';
 import { ApriAggiungi } from '../ApriAggiungi';
 import { ASPETTI, scegliAspetto, useAspetto, useLargo } from '../aspetto';
+import { useAvviso } from '../avvisi';
 import { Icona } from '../Icona';
 import { Testata } from '../Testata';
 import { CampoCerca } from './CampoCerca';
@@ -85,6 +86,7 @@ export function VistaLibreria({
   const [cerca, setCerca] = useState(memoria.cercato !== '');
   const [finito, setFinito] = useState<{ voce: VoceLibreria; annulla: () => Promise<void> }>();
   const [errore, setErrore] = useState<string | null>(null);
+  useAvviso('libreria', finito !== undefined || errore !== null);
   useEffect(() => {
     const filtri = filtriScelti;
     Object.assign(memoria, { filtro: filtroScelto, filtri, ordine, cercato, recensioni, scelto });

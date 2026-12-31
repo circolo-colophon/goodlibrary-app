@@ -60,10 +60,12 @@ export function Navigazione({
   const voci = largo ? SU_COMPUTER : SU_TELEFONO;
   const richieste = useRichieste();
   const madreDelLibro = useMadreDelLibro(libroId);
-  // La scheda di un libro sta con la libreria di chi lo ha; su telefono le Statistiche nel Diario.
+  // La scheda di un libro sta con la libreria di chi lo ha; su telefono le Statistiche nel Diario,
+  // e l'anno in libri dove sono le Statistiche.
   const madri: Partial<Record<Rotta, Rotta>> = {
     amico: 'amici',
     inviti: 'amici',
+    anno: largo ? 'statistiche' : 'diario',
     ...(!largo && { statistiche: 'diario' }),
   };
   const trovata = attuale === 'libro' ? madreDelLibro : attuale && (madri[attuale] ?? attuale);
