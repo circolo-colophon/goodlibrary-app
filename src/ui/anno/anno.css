@@ -36,7 +36,8 @@
   cursor: pointer;
 }
 
-.anteprima-anno p {
+.attesa-anno {
+  width: 100%;
   padding: 1rem;
 }
 

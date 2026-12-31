@@ -149,6 +149,10 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
           alto nella stessa pagina: basta scrivere l’anno.
         </p>
         <p>
+          La prima volta apri la pagina quando hai la rete: l’app scarica le copertine che sul tuo
+          dispositivo non ci sono ancora.
+        </p>
+        <p>
           Dal 15 dicembre al 15 gennaio te lo propone l’app, nella Libreria. Se non ti interessa,
           tocca <S di="nonQuestAnno" />.
         </p>

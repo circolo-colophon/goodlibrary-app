@@ -17,11 +17,16 @@ const LIBRO = creaLibro({ titolo: 'Alba' }, 'anna');
 let finto: GitHubFinto;
 let archivio: Archivio;
 let servizio: Servizio;
+let rete: GitHubFinto['fetch'];
 beforeEach(() => {
   finto = new GitHubFinto();
+  rete = finto.fetch;
   const deposito = new DepositoOsservato(new DepositoMemoria());
   archivio = new Archivio(deposito);
-  servizio = new Servizio(deposito, { fetch: finto.fetch, attendi: async () => {} });
+  servizio = new Servizio(deposito, {
+    fetch: (richiesta) => rete(richiesta),
+    attendi: async () => {},
+  });
 });
 
 const token = () => archivio.leggiMeta('accesso', z.object({ token: z.string() }));
@@ -192,6 +197,42 @@ it('l’indicatore conta al singolare e al plurale', () => {
   expect(
     descrivi({ ...stato, fase: 'in-corso', avanzamento: { fatti: 3, totali: 20 } }).testo,
   ).toBe('Aggiorno… 3 di 20');
+});
+
+it('di una copertina che non c’è dice se conviene riprovare', async () => {
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 2, 7, 0xff, 0xd9]);
+  const [faro, rotta, senza] = ['Faro', 'Rotta', 'Senza'].map((titolo) =>
+    creaLibro({ titolo, copertina: true }, 'anna'),
+  ) as [typeof LIBRO, typeof LIBRO, typeof LIBRO];
+  finto.scriviAMano({
+    ...Object.fromEntries(
+      [faro, rotta, senza].map((uno) => [`libri/${uno.id}.json`, scriviJson('libri', uno)]),
+    ),
+    [`copertine/${faro.id}.jpg`]: jpeg,
+    [`copertine/${rotta.id}.jpg`]: new Uint8Array([1, 2, 3]),
+  });
+  await servizio.collega(finto.invita({ login: 'anna' }));
+  await servizio.sincronizza();
+  const cerca = async (id: string) => {
+    const esito = await servizio.cercaCopertina(id);
+    return esito.foto ? 'foto' : esito.perche;
+  };
+
+  const cade = async () => {
+    throw new TypeError('rete');
+  };
+  rete = cade;
+  expect(await cerca(faro.id)).toBe('non-ora');
+  expect(await servizio.copertina(faro.id)).toBeNull();
+  rete = async () => new Response('{}', { status: 404 });
+  expect(await cerca(faro.id)).toBe('non-esiste');
+  rete = finto.fetch;
+  expect(await cerca(faro.id)).toBe('foto');
+  rete = cade;
+  expect(await cerca(faro.id)).toBe('foto'); // ormai è qui
+  rete = finto.fetch;
+  expect(await cerca(rotta.id)).toBe('non-esiste');
+  expect(await cerca(senza.id)).toBe('non-esiste');
 });
 
 describe('molti libri che stanno per sparire', () => {

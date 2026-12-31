@@ -1,65 +1,49 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { Formato } from '../../dominio/mosaico';
 import type { Libro } from '../../dominio/schemi';
 import { apriFoto } from '../../ocr/prepara';
 import { useAspetto } from '../aspetto';
+import { colori, servizio, visibili } from '../dati';
 import type { Fonte } from '../libreria/colori';
-import {
-  type Copertina,
-  disegnaAnno,
-  type Immagine,
-  MISURE_CARTONCINO,
-  type Testi,
-} from './disegna';
+import { type Copertina, disegnaAnno, type Immagine, type Testi } from './disegna';
+import { Raccolta, type Strumenti } from './raccolta';
 
-/** Quante copertine si leggono insieme. */
-const INSIEME = 4;
+const STRUMENTI: Strumenti = {
+  qui: (id) => visibili.immagine(id),
+  scarica: (id) => servizio.cercaCopertina(id),
+  inRete: () => navigator.onLine !== false,
+  misura: async (foto) => {
+    const aperta = await apriFoto(foto);
+    const misure = { larghezza: aperta.naturalWidth, altezza: aperta.naturalHeight };
+    aperta.src = '';
+    return misure;
+  },
+  fondo: (libro) => colori.di(libro)?.fondo ?? null,
+};
 
-export interface Copertine {
-  perId: ReadonlyMap<string, Copertina>;
-  lette: number;
-  /** Hanno una foto, ma non è su questo dispositivo e non si è potuta scaricare. */
-  mancanti: number;
-}
-
-/** Le copertine e le loro misure. Restano compresse: aperte tutte insieme sarebbero troppe. */
-export function useCopertine(
-  libri: Libro[],
-  fonte: Fonte,
-): { pronte: Copertine | null; lette: number } {
-  const chiave = libri.map(({ id, modificatoIl }) => `${id} ${modificatoIl}`).join();
-  const [stato, setStato] = useState<{ chiave: string; pronte: Copertine | null; lette: number }>();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `chiave` dice già se i libri cambiano.
+/**
+ * Le copertine e le loro misure. Quelle che non sono qui si scaricano prima di disegnare; se non ci
+ * si riesce si riprova da soli quando torna la rete, o con `riprova`.
+ */
+export function useCopertine(libri: Libro[]) {
+  const [giro, setGiro] = useState(0);
+  const chiave = `${giro} ${libri.map(({ id, modificatoIl }) => `${id} ${modificatoIl}`).join()}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `chiave` dice già se i libri cambiano, e se si riprova.
+  const raccolta = useMemo(() => new Raccolta(libri, STRUMENTI), [chiave]);
   useEffect(() => {
-    let attiva = true;
-    const perId = new Map<string, Copertina>();
-    let [prossimo, mancanti] = [0, 0];
-    const leggi = async () => {
-      while (attiva && prossimo < libri.length) {
-        const libro = libri[prossimo++] as Libro;
-        const foto = libro.copertina ? await fonte.copertina(libro.id).catch(() => null) : null;
-        const aperta = foto && (await apriFoto(foto).catch(() => null));
-        if (libro.copertina && !aperta) mancanti++;
-        const misure = aperta
-          ? { larghezza: aperta.naturalWidth, altezza: aperta.naturalHeight }
-          : MISURE_CARTONCINO;
-        if (aperta) aperta.src = '';
-        const fondo = fonte.colori.di(libro)?.fondo ?? null;
-        perId.set(libro.id, { libro, foto: aperta ? foto : null, ...misure, fondo });
-        if (attiva) setStato({ chiave, pronte: null, lette: perId.size });
-      }
-    };
-    void Promise.all(Array.from({ length: INSIEME }, leggi)).then(() => {
-      if (attiva) {
-        const pronte = { perId, lette: perId.size, mancanti };
-        setStato({ chiave, pronte, lette: perId.size });
-      }
-    });
-    return () => {
-      attiva = false;
-    };
-  }, [chiave, fonte]);
-  return stato?.chiave === chiave ? stato : { pronte: null, lette: 0 };
+    void raccolta.avvia();
+    return () => raccolta.ferma();
+  }, [raccolta]);
+  const stato = useSyncExternalStore(raccolta.osserva, raccolta.leggiStato);
+  const riprova = useCallback(() => setGiro((n) => n + 1), []);
+  const daRiprovare = stato.fase === 'pronta' && stato.mancanti.size > 0;
+  useEffect(() => {
+    if (!daRiprovare) return;
+    window.addEventListener('online', riprova);
+    return () => window.removeEventListener('online', riprova);
+  }, [daRiprovare, riprova]);
+  const fonte = useMemo<Fonte>(() => ({ copertina: raccolta.copertina, colori }), [raccolta]);
+  return { stato, fonte, riprova };
 }
 
 const scuro = matchMedia('(prefers-color-scheme: dark)');
@@ -85,7 +69,7 @@ export function useImmagine(
   const aspetto = useAspetto();
   const temaScuro = useSyncExternalStore(osservaScuro, () => scuro.matches);
   const chiave = JSON.stringify([
-    copertine?.map(({ libro: { id, modificatoIl } }) => [id, modificatoIl]),
+    copertine?.map(({ libro: { id, modificatoIl }, foto }) => [id, modificatoIl, foto !== null]),
     testi,
     formato,
     aspetto,

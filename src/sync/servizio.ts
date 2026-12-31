@@ -807,20 +807,28 @@ export class Servizio {
    * se il libro è di chi non è un amico.
    */
   async copertina(libroId: string): Promise<Blob | null> {
-    if (!(await this.#visibili.copertina(libroId))) return null;
+    return (await this.cercaCopertina(libroId)).foto;
+  }
+
+  /** Come `copertina`, ma se non c'è dice perché: solo a volte serve riprovare. */
+  async cercaCopertina(libroId: string): Promise<CopertinaCercata> {
+    if (!(await this.#visibili.copertina(libroId))) return NON_ESISTE;
     const presente = await this.#archivio.leggiCopertina(libroId);
+    if (presente) return { foto: presente };
     const locale = this.#locale();
-    if (presente || !locale || !this.#accesso) return presente;
+    if (!locale || !this.#accesso) return NON_ORA;
     const sha = await locale.copertinaMancante(libroId);
-    if (!sha || this.#rifiutate.has(sha)) return null;
+    if (!sha || this.#rifiutate.has(sha)) return NON_ESISTE;
     try {
       const byte = await new GitHub(this.#accesso.token, this.#opzioni).blob(sha);
       await locale.conservaCopertina(libroId, sha, byte);
     } catch (errore) {
       if (!(errore instanceof ErroreSync)) this.#rifiutate.add(sha);
-      return null;
+      else if (errore.motivo !== 'non-visibile') return NON_ORA;
+      return NON_ESISTE;
     }
-    return this.#archivio.leggiCopertina(libroId);
+    const foto = await this.#archivio.leggiCopertina(libroId);
+    return foto ? { foto } : NON_ESISTE;
   }
 
   /** L'altra immagine di un conflitto: si guarda soltanto, non si conserva. */
@@ -834,6 +842,11 @@ export class Servizio {
     }
   }
 }
+
+/** `non-ora`: manca la rete, o GitHub non risponde. Più tardi può riuscire. */
+export type CopertinaCercata = { foto: Blob } | { foto: null; perche: 'non-esiste' | 'non-ora' };
+const NON_ESISTE: CopertinaCercata = { foto: null, perche: 'non-esiste' };
+const NON_ORA: CopertinaCercata = { foto: null, perche: 'non-ora' };
 
 const ERRORE_INTERNO = {
   motivo: 'interno',

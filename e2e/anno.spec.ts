@@ -345,15 +345,117 @@ test('«Scarica» funziona anche senza rete, e non parte nessuna richiesta', asy
   expect(richieste).toEqual([]);
 });
 
-test('una copertina che non è su questo dispositivo diventa un cartoncino, e si dice', async ({
-  page,
-  sito,
-}) => {
-  const [faro, ...altri] = LIBRI as [LibroFinto, ...LibroFinto[]];
-  const { foto: _, ...senza } = faro;
-  await apriLibreria(page, sito, [{ ...senza, copertina: true }, ...altri], { rotta: '#/anno' });
-  await pronta(page);
-  await expect(page.getByText('Una copertina non è ancora su questo dispositivo')).toBeVisible();
+test.describe('le copertine che non sono qui', () => {
+  const [faro, neve, sale] = LIBRI as [LibroFinto, LibroFinto, LibroFinto];
+  const SHA = ['a', 'b'].map((lettera) => lettera.repeat(40)) as [string, string];
+  const soloLi = ({ foto: _, ...libro }: LibroFinto, sha: string) => ({ ...libro, soloLi: sha });
+  const DA_SCARICARE: LibroFinto[] = [soloLi(faro, SHA[0]), soloLi(neve, SHA[1]), sale];
+
+  /** GitHub, ma solo per le copertine: tutte di un verde che nessun cartoncino ha. */
+  async function github(pagina: Page) {
+    const jpeg = await pagina.evaluate(() => {
+      const tela = document.createElement('canvas');
+      [tela.width, tela.height] = [400, 600];
+      const disegno = tela.getContext('2d');
+      if (!disegno) throw new Error('canvas');
+      disegno.fillStyle = '#00ff40';
+      disegno.fillRect(0, 0, 400, 600);
+      return tela.toDataURL('image/jpeg').split(',')[1] ?? '';
+    });
+    const stato = { chieste: [] as string[], manca: '', aspetta: Promise.resolve() };
+    await pagina.context().route('https://api.github.com/**/git/blobs/**', async (rotta) => {
+      const sha = rotta.request().url().split('/').at(-1) ?? '';
+      stato.chieste.push(sha);
+      await stato.aspetta;
+      await rotta.fulfill({
+        status: sha === stato.manca ? 404 : 200,
+        contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' },
+        body: JSON.stringify({ content: jpeg, encoding: 'base64' }),
+      });
+    });
+    return stato;
+  }
+  const conLaFoto = async (pagina: Page) => {
+    const [r = 0, g = 0] = (await guarda(pagina, 0.35, 0.65)).colore;
+    return g > 220 && r < 60;
+  };
+
+  test('con la rete si scaricano prima di creare l’immagine, e si vede', async ({ page, sito }) => {
+    await apriLibreria(page, sito, DA_SCARICARE, { rotta: '#/impostazioni' });
+    const rete = await github(page);
+    let lasciaAndare = () => {};
+    rete.aspetta = new Promise((fatto) => {
+      lasciaAndare = fatto;
+    });
+    await vai(page, '#/anno/2026');
+    await expect(page.getByText('Scarico 2 copertine che qui non ci sono ancora')).toBeVisible();
+    await expect(page.getByRole('progressbar', { name: 'Copertine scaricate' })).toBeVisible();
+    await expect(anteprima(page)).toHaveCount(0);
+    await expect(pulsante(page, 'Scarica')).toBeDisabled();
+    lasciaAndare();
+    await pronta(page);
+    expect(await conLaFoto(page)).toBe(true);
+    await expect(page.locator('.libri-anno img')).toHaveCount(2);
+    await expect(page.getByText('cartoncino colorato')).toHaveCount(0);
+    // Una volta sola ciascuna, anche se servono all'immagine e all'elenco.
+    expect(rete.chieste.sort()).toEqual([...SHA]);
+
+    // Ora sono qui: non si scaricano più.
+    await vai(page, '#/statistiche');
+    await page.getByRole('link', { name: 'Il tuo 2026 in libri' }).click();
+    await pronta(page);
+    expect(rete.chieste).toHaveLength(2);
+  });
+
+  test('senza rete c’è il cartoncino; quando torna l’immagine si rifà da sola', async ({
+    page,
+    context,
+    sito,
+  }) => {
+    await apriLibreria(page, sito, DA_SCARICARE, { rotta: '#/impostazioni' });
+    const rete = await github(page);
+    await context.setOffline(true);
+    await vai(page, '#/anno/2026');
+    await pronta(page);
+    expect(await conLaFoto(page)).toBe(false);
+    await expect(page.getByText('non riesco a scaricare 2 copertine')).toBeVisible();
+    expect(rete.chieste).toEqual([]);
+    await context.setOffline(false);
+    await expect(page.getByText('non riesco a scaricare')).toHaveCount(0);
+    await pronta(page);
+    await expect.poll(() => conLaFoto(page)).toBe(true);
+    await expect(page.locator('.libri-anno img')).toHaveCount(2);
+  });
+
+  test('se la rete c’è ma non risponde si può riprovare', async ({ page, sito }) => {
+    await apriLibreria(page, sito, DA_SCARICARE, { rotta: '#/anno/2026' });
+    // Prima di rinunciare l'app riprova da sola, per qualche secondo.
+    await expect(page.getByText('non riesco a scaricare 2 copertine')).toBeVisible({
+      timeout: 20_000,
+    });
+    await pronta(page);
+    await github(page);
+    await pulsante(page, 'Riprova').click();
+    await expect(page.getByText('non riesco a scaricare')).toHaveCount(0);
+    await pronta(page);
+    await expect.poll(() => conLaFoto(page)).toBe(true);
+  });
+
+  test('se la copertina non esiste più resta il cartoncino, e si dice', async ({ page, sito }) => {
+    await apriLibreria(page, sito, DA_SCARICARE, { rotta: '#/impostazioni' });
+    const rete = await github(page);
+    rete.manca = SHA[0];
+    await vai(page, '#/anno/2026');
+    await pronta(page);
+    await expect(page.getByText('Una copertina non si trova')).toBeVisible();
+    await expect(pulsante(page, 'Riprova')).toHaveCount(0);
+    expect(await conLaFoto(page)).toBe(false);
+    await expect(page.locator('.libri-anno img')).toHaveCount(1);
+    // Se quel libro è nascosto non c'è nulla da dire.
+    await pulsante(page, 'Nascondi «Il faro di carta»').click();
+    await expect(page.getByText('Una copertina non si trova')).toHaveCount(0);
+  });
 });
 
 test.describe('l’invito', () => {

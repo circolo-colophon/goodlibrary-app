@@ -14,7 +14,7 @@ import { FORMATI, type Formato } from '../../dominio/mosaico';
 import type { Libro } from '../../dominio/schemi';
 import { type Pronta, useCopertine, useImmagine } from '../anno/immagine';
 import { ricorda, useRicordo } from '../anno/ricordo';
-import { fonte } from '../dati';
+import { fonte, useSync } from '../dati';
 import { useFinite } from '../diario/letture';
 import { SenzaLetture } from '../diario/SenzaLetture';
 import { Copertina } from '../libreria/Copertina';
@@ -78,15 +78,16 @@ export function Anno() {
 let elencoAperto = false;
 
 function SenzaData({ libri, anno }: { libri: Libro[]; anno: number | null }) {
-  const [aperto] = useState(elencoAperto);
+  const [aperto, setAperto] = useState(elencoAperto || anno === null);
   if (!libri.length) return null;
   const uno = libri.length === 1;
   return (
     <details
       className="scheda senza-data"
-      open={aperto || anno === null}
+      open={aperto}
       onToggle={(evento) => {
         elencoAperto = evento.currentTarget.open;
+        setAperto(elencoAperto);
       }}
     >
       <summary>
@@ -101,7 +102,8 @@ function SenzaData({ libri, anno }: { libri: Libro[]; anno: number | null }) {
       </summary>
       <p>Apri un libro, tocca «Modifica la lettura» e scrivi quando l’hai finito. Basta l’anno.</p>
       <ul className="diario">
-        {libri.map((libro) => (
+        {/* Chiuso non si disegna: scaricherebbe copertine che nessuno guarda. */}
+        {(aperto ? libri : []).map((libro) => (
           <li key={libro.id}>
             <a href={indirizzoLibro(libro.id)}>
               <Copertina libro={libro} fonte={fonte} />
@@ -142,10 +144,12 @@ function Resoconto({
     ricorda(io, anno, { visto: { il: oggi(), libri: visti.split(',') } });
   }, [io, anno, visti]);
 
-  const { pronte, lette } = useCopertine(
-    useMemo(() => libri.map(({ libro }) => libro), [libri]),
-    fonte,
-  );
+  const {
+    stato: raccolta,
+    fonte: raccolte,
+    riprova,
+  } = useCopertine(useMemo(() => libri.map(({ libro }) => libro), [libri]));
+  const pronte = raccolta.fase === 'pronta' ? raccolta : null;
   const visibili = libri.filter(({ libro }) => !nascosti.includes(libro.id));
   const preferito = preferitoDi(visibili, scelto);
   const pagine = pagineDi(visibili);
@@ -155,7 +159,7 @@ function Resoconto({
     ...visibili.filter((uno) => uno !== preferito).reverse(),
   ];
   const { immagine, aggiornata, errore } = useImmagine(
-    pronte && inOrdine.flatMap(({ libro }) => pronte.perId.get(libro.id) ?? []),
+    pronte && inOrdine.flatMap(({ libro }) => pronte.copertine.get(libro.id) ?? []),
     {
       anno,
       pagine: conPagine ? pagine : null,
@@ -202,20 +206,26 @@ function Resoconto({
             errore ??
             (visibili.length === 0
               ? 'Hai nascosto tutti i libri: mostrane almeno uno.'
-              : pronte
-                ? 'Preparo l’immagine…'
-                : `Preparo le copertine: ${lette} di ${libri.length}…`)
+              : raccolta.fase === 'scarico'
+                ? raccolta.tutte === 1
+                  ? 'Scarico una copertina che qui non c’è ancora…'
+                  : `Scarico ${raccolta.tutte} copertine che qui non ci sono ancora…`
+                : 'Preparo l’immagine…')
+          }
+          avanzamento={
+            raccolta.fase === 'scarico' && visibili.length > 0
+              ? { fatte: raccolta.fatte, tutte: raccolta.tutte }
+              : null
           }
           tocca={scegli}
         />
         <Comandi file={aggiornata && immagine ? immagine.file : null} />
-        {pronte !== null && pronte.mancanti > 0 && (
-          <p className="nota">
-            {pronte.mancanti === 1
-              ? 'Una copertina non è ancora su questo dispositivo'
-              : `${pronte.mancanti} copertine non sono ancora su questo dispositivo`}
-            : al suo posto c’è un cartoncino colorato. Riapri questa pagina quando hai la rete.
-          </p>
+        {pronte && (
+          <SenzaFoto
+            mancanti={visibili.filter(({ libro }) => pronte.mancanti.has(libro.id)).length}
+            perse={visibili.filter(({ libro }) => pronte.perse.has(libro.id)).length}
+            riprova={riprova}
+          />
         )}
       </div>
       <div className="resoconto-scelte">
@@ -268,7 +278,7 @@ function Resoconto({
                   disabled={nascosto}
                   onClick={() => scegli(libro.id)}
                 >
-                  <Copertina libro={libro} fonte={fonte} />
+                  <Copertina libro={libro} fonte={raccolte} />
                   <span className="libro-titolo">{libro.titolo}</span>
                 </button>
                 <button
@@ -294,12 +304,55 @@ function Resoconto({
   );
 }
 
+/** Perché al posto di qualche copertina c'è un cartoncino, e se si può rimediare. */
+function SenzaFoto({
+  mancanti,
+  perse,
+  riprova,
+}: {
+  mancanti: number;
+  perse: number;
+  riprova: () => void;
+}) {
+  const { login } = useSync();
+  const alPosto = (quante: number) =>
+    `: al ${quante === 1 ? 'suo' : 'loro'} posto c’è un cartoncino colorato.`;
+  return (
+    <>
+      {mancanti > 0 && (
+        <>
+          <p className="nota">
+            Per ora non riesco a scaricare{' '}
+            {mancanti === 1 ? 'una copertina' : `${mancanti} copertine`}
+            {alPosto(mancanti)}{' '}
+            {login
+              ? 'Quando torna la rete l’app riprova da sola.'
+              : 'Prima devi collegarti, in Impostazioni.'}
+          </p>
+          {login && (
+            <button type="button" className="secondario" onClick={riprova}>
+              Riprova
+            </button>
+          )}
+        </>
+      )}
+      {perse > 0 && (
+        <p className="nota">
+          {perse === 1 ? 'Una copertina non si trova' : `${perse} copertine non si trovano`}
+          {alPosto(perse)}
+        </p>
+      )}
+    </>
+  );
+}
+
 function Anteprima({
   anno,
   quanti,
   formato,
   immagine,
   attesa,
+  avanzamento,
   tocca,
 }: {
   anno: number;
@@ -307,6 +360,8 @@ function Anteprima({
   formato: Formato;
   immagine: Pronta | null;
   attesa: string;
+  /** Mentre si scaricano le copertine. */
+  avanzamento: { fatte: number; tutte: number } | null;
   tocca: (id: string) => void;
 }) {
   const indirizzo = useBlob(immagine?.jpeg);
@@ -337,7 +392,16 @@ function Anteprima({
           height={altezza}
         />
       ) : (
-        <p role="status">{attesa}</p>
+        <div className="attesa-anno">
+          <p role="status">{attesa}</p>
+          {avanzamento && (
+            <progress
+              value={avanzamento.fatte}
+              max={avanzamento.tutte}
+              aria-label="Copertine scaricate"
+            />
+          )}
+        </div>
       )}
     </div>
   );

@@ -15,6 +15,8 @@ export type LibroFinto = Partial<Libro> & {
   di?: Record<string, Partial<Lettura>>;
   /** Colore della copertina; con due colori il secondo occupa la fascia in basso. */
   foto?: [string, string?];
+  /** La copertina è solo su GitHub, con questo SHA: qui non è mai stata scaricata. */
+  soloLi?: string;
 };
 
 export const LOGIN = 'anna';
@@ -149,7 +151,7 @@ export async function apriLibreria(
       const db = await attendi(indexedDB.open('goodlibrary'));
       const t = db.transaction(['libri', 'letture', 'utenti', 'copertine', 'meta'], 'readwrite');
       let quante = 0;
-      libri.forEach(({ lettura, diBea, di, foto, ...libro }, i) => {
+      libri.forEach(({ lettura, diBea, di, foto, soloLi, ...libro }, i) => {
         // Il primo dell'elenco è l'ultimo aggiunto.
         const creatoIl = new Date(Date.UTC(2026, 0, 1) - i * 86_400_000)
           .toISOString()
@@ -158,11 +160,15 @@ export async function apriLibreria(
           schema: 1,
           creatoIl,
           modificatoIl: creatoIl,
-          copertina: !!foto,
+          copertina: !!foto || !!soloLi,
           creatoDa: collegato ? login : null,
           ...libro,
         };
         t.objectStore('libri').put(voce(libro.id, dati));
+        if (soloLi) {
+          const base = { sha: soloLi };
+          t.objectStore('copertine').put({ ...voce(libro.id, null), base });
+        }
         for (const [utente, campi] of Object.entries({
           [login]: lettura,
           bea: diBea,
