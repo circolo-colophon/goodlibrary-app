@@ -1,13 +1,18 @@
 import { useEffect, useMemo } from 'react';
 import { amiciDi } from '../../dominio/amici';
 import { componiLibreria } from '../../dominio/libreria';
+import { cinqueDi } from '../../dominio/personale';
+import { eMio } from '../../dominio/stesso';
 import { Legame, useDecidi } from '../amici/Legame';
 import { BottoneConferma } from '../BottoneConferma';
 import { fonte, useSync } from '../dati';
 import { EmblemaAmico } from '../emblemi/EmblemaAmico';
+import { quantiLibri } from '../libreria/testi';
 import { type Memoria, nuovaMemoria, VistaLibreria } from '../libreria/VistaLibreria';
+import { LaTuaPagina } from '../personale/LaTuaPagina';
+import { Personale } from '../personale/Personale';
 import { Testata } from '../Testata';
-import { useVisibili } from '../visibili';
+import { desideratiDi, useVisibili } from '../visibili';
 import { DaCollegare, quantiInComune } from './Amici';
 
 /** Come si era lasciata la pagina di ognuno. */
@@ -20,6 +25,69 @@ const memoriaDi = (login: string) => {
 
 /** I libri di un amico, nell'aspetto scelto da chi guarda. Di chi non lo è, solo nome ed emblema. */
 export function PaginaAmico({ utente }: { utente: string }) {
+  const { io } = useSync();
+  return utente === io ? <MiaPagina io={utente} /> : <PaginaAltro utente={utente} />;
+}
+
+/** La mia pagina, com'è per gli amici; in più, sopra, ciò che serve per cambiarla. */
+function MiaPagina({ io }: { io: string }) {
+  const dati = useVisibili();
+  const persona = dati?.utenti.find(({ login }) => login === io);
+  const voci = useMemo(() => {
+    // Che un libro sia da completare gli amici non lo vedono.
+    const miei = dati?.libri.filter((libro) => eMio(libro, io)) ?? [];
+    const mostrati = miei.map((libro) => ({ ...libro, daCompletare: false }));
+    return dati ? componiLibreria(mostrati, dati.letture, io) : [];
+  }, [dati, io]);
+  const nome = persona?.nome ?? io;
+  useEffect(() => {
+    document.title = `${nome} - GoodLibrary`;
+  }, [nome]);
+  if (!dati) return null;
+  // Il profilo nasce con la prima sincronizzazione.
+  if (!persona) {
+    return (
+      <div className="pagina">
+        <Testata titolo="La tua pagina" aggiungi={false} />
+        <p>La tua pagina sarà pronta dopo il primo aggiornamento.</p>
+      </div>
+    );
+  }
+  const voluti = desideratiDi(dati);
+  const posseduti = voci.filter(({ libro }) => !voluti.has(libro.id));
+  const cinque = cinqueDi(
+    persona,
+    posseduti.map(({ libro }) => libro),
+    voluti,
+  );
+  const soloVoluti = voci.length - posseduti.length;
+  const titolo = `I libri di ${nome}`;
+  const sotto = (
+    <div className="sotto-amico">
+      <LaTuaPagina io={persona} voci={posseduti} cinque={cinque} />
+      <EmblemaAmico persona={persona}>
+        <p>
+          {posseduti.length ? quantiLibri(posseduti.length) : 'Ancora nessun libro'}
+          {soloVoluti > 0 && `, ${soloVoluti} nella lista dei desideri`}.
+        </p>
+      </EmblemaAmico>
+      <Personale persona={persona} cinque={cinque} />
+    </div>
+  );
+  if (!voci.length) {
+    return (
+      <div className="pagina">
+        <Testata titolo={titolo} aggiungi={false} />
+        {sotto}
+      </div>
+    );
+  }
+  return (
+    <VistaLibreria voci={voci} fonte={fonte} memoria={memoriaDi(io)} diAltri={{ titolo, sotto }} />
+  );
+}
+
+function PaginaAltro({ utente }: { utente: string }) {
   const { login, fase, circolo } = useSync();
   const dati = useVisibili();
   const { decidi, messaggio } = useDecidi();
@@ -73,10 +141,6 @@ export function PaginaAmico({ utente }: { utente: string }) {
         <Testata titolo="Amici" />
         {!login ? (
           <DaCollegare />
-        ) : utente === login ? (
-          <p>
-            Questo è il tuo nome utente: i tuoi libri sono nella <a href="#/libri">Libreria</a>.
-          </p>
         ) : (
           <p>Questa persona non c’è, o non si è ancora collegata. {indietro}</p>
         )}
@@ -92,6 +156,7 @@ export function PaginaAmico({ utente }: { utente: string }) {
           {quantiInComune(amico)}.{uscito && ' Non è più nel circolo.'} {indietro}
         </p>
       </EmblemaAmico>
+      <Personale persona={amico} cinque={amico.cinque} />
       {dati.gestisce === utente ? (
         <p>Gestisce il circolo, quindi vede tutte le librerie e tutti vedono la sua.</p>
       ) : dati.gestisce === login ? (

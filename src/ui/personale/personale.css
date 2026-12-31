@@ -1,0 +1,269 @@
+/* La pagina di una persona: i libri che la rappresentano, l'ex libris e le finestre per sceglierli. */
+
+.personale {
+  max-width: 52rem;
+  margin: 1.5rem 0 2.5rem;
+}
+
+.personale h2 {
+  margin: 0 0 1rem;
+  overflow-wrap: anywhere;
+}
+
+/* I posti sono sempre cinque: con meno libri le copertine non si ingrandiscono. */
+.cinque {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(0.4rem, 1.6vw, 1.4rem);
+  align-items: end;
+  margin: 0;
+  padding: 0 0.6rem;
+  list-style: none;
+}
+
+.cinque a {
+  display: block;
+  border-radius: var(--raggio-copertina);
+}
+
+.cinque a:focus-visible {
+  outline-offset: 3px;
+}
+
+/* In Scaffale lo sostituisce la mensola di `deco.css`. */
+.ripiano {
+  height: 0.75rem;
+  border-radius: 0.375rem;
+  background: var(--evidenza);
+}
+
+.exlibris {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.exlibris-segno .pieno {
+  fill: currentcolor;
+  stroke: none;
+}
+
+.exlibris-pagina {
+  width: min(11rem, 60%);
+  margin-top: 1.75rem;
+}
+
+@media (width >= 56.25em) {
+  .personale:has(> section + .exlibris-pagina) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 10rem;
+    gap: 2.5rem;
+    align-items: end;
+    max-width: 62rem;
+  }
+
+  .personale > section + .exlibris-pagina {
+    width: auto;
+    margin: 0;
+  }
+}
+
+/* Solo per chi è a casa sua. */
+.la-tua-pagina {
+  max-width: 52rem;
+  margin: 0 0 1.5rem;
+  padding: 0.25rem 1rem;
+  border-radius: var(--raggio-scheda);
+  background: var(--superficie);
+}
+
+.la-tua-pagina p {
+  margin: 0.75rem 0;
+}
+
+.alle-impostazioni {
+  display: inline-block;
+  padding: 0.75rem 0;
+}
+
+.la-tua-pagina p:last-child {
+  margin: 0;
+}
+
+/* Le finestre */
+
+.scelta-cinque h3 {
+  margin: 1.25rem 0 0.5rem;
+}
+
+.scelta-cinque h3:focus {
+  outline: none;
+}
+
+.cinque-scelti {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cinque-scelti li {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.cinque-scelti strong {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 1rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.cinque-scelti li > div:last-child {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.cinque-scelti .tondo {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.cinque-scelti .come-link {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  margin-left: 0.25rem;
+}
+
+/* Su uno schermo stretto i comandi vanno sotto, e il titolo resta leggibile. */
+@media (width < 24rem) {
+  .cinque-scelti li {
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    row-gap: 0.25rem;
+  }
+
+  .cinque-scelti li > div:last-child {
+    grid-column: 2;
+  }
+
+  .cinque-scelti li > :first-child {
+    grid-row: 1 / span 2;
+  }
+}
+
+/* Il posto c'è anche senza frase: i libri sotto non si spostano mentre si tocca. */
+.cinque-detto {
+  min-height: 2.8em;
+}
+
+.cinque-tra {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 5.25rem), 1fr));
+  gap: 1rem 0.875rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.scegli-libro {
+  display: grid;
+  gap: 0.375rem;
+  align-content: start;
+  width: 100%;
+  padding: 0;
+  border-radius: var(--raggio-copertina);
+  background: none;
+  color: var(--testo);
+  font-weight: 400;
+  text-align: left;
+}
+
+.scegli-libro > span {
+  display: -webkit-box;
+  height: 2.6em;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.scegli-libro[aria-pressed="true"] .faccia {
+  outline: 4px solid var(--accento);
+  outline-offset: 2px;
+}
+
+.scegli-libro[aria-pressed="true"] > span {
+  font-weight: 600;
+}
+
+.personale-fondo {
+  position: sticky;
+  bottom: -1rem;
+  z-index: 2;
+  /* Copre anche il contorno dei libri scelti, che esce di 6 px. */
+  margin: 0 -0.375rem;
+  padding: 0.75rem 0.375rem;
+  background: var(--fondo);
+}
+
+.finestra:has(.scelta-cinque, .scelta-exlibris) {
+  scroll-padding-bottom: 5.5rem;
+}
+
+.scelta-exlibris fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.exlibris-opzioni {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 13rem));
+  gap: 0.5rem;
+}
+
+.exlibris-opzioni label {
+  position: relative;
+  display: grid;
+  gap: 0.375rem;
+  align-content: start;
+  padding: 0.375rem;
+  border: 2px solid transparent;
+  border-radius: var(--raggio-campo);
+  text-align: center;
+  cursor: pointer;
+}
+
+.exlibris-opzioni input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.exlibris-opzioni label:has(:checked) {
+  border-color: var(--accento);
+  background: var(--superficie);
+}
+
+.exlibris-opzioni label:has(:focus-visible) {
+  outline: 3px solid var(--accento);
+  outline-offset: 1px;
+}
+
+/* Sotto l'emblema, in Impostazioni. */
+.il-tuo-emblema .azioni {
+  margin: 0;
+}

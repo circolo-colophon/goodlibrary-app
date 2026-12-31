@@ -165,6 +165,27 @@ describe('fusione campo per campo', () => {
     expect(nome.dati.obiettivi).toEqual({ 2025: 10 });
   });
 
+  it('i libri scelti e l’ex libris non sono mai una domanda', () => {
+    const con = (altro: object) =>
+      leggi('utenti', { schema: 1, login: 'anna', nome: 'Anna', ...altro });
+    const base = con({ cinque: ['a', 'b'] });
+    const daUnaParte = fondi(
+      'utenti',
+      base,
+      con({ cinque: ['a', 'b'], exlibris: { disegno: 'alba' } }),
+      con({ cinque: ['b'] }),
+    );
+    expect(daUnaParte).toEqual({
+      conflitti: [],
+      dati: con({ cinque: ['b'], exlibris: { disegno: 'alba' } }),
+    });
+    const daDue = fondi('utenti', base, con({ cinque: ['b', 'a'] }), con({ cinque: ['c'] }));
+    expect(daDue).toEqual({ conflitti: [], dati: con({ cinque: ['b', 'a'] }) });
+    const tolti = fondi('utenti', base, con({}), con({ cinque: ['c'] }));
+    expect(tolti.conflitti).toEqual([]);
+    expect(tolti.dati).not.toHaveProperty('cinque');
+  });
+
   it('autore e data dell’ultima modifica seguono la più recente, senza conflitti', () => {
     const locale = cambia({
       pagine: 1,

@@ -1,5 +1,6 @@
 import { type Cerchia, cerchia, incerto, maiEntrato, type Relazione } from '../dominio/amicizie';
 import { leggi } from '../dominio/formato';
+import { senzaNascosti } from '../dominio/personale';
 import type { Citazione, Dati, Lettura, Libro, Tipo, Utente } from '../dominio/schemi';
 import { eMio } from '../dominio/stesso';
 import { z } from '../dominio/zod';
@@ -40,12 +41,14 @@ async function gestoreNoto(t: Tabelle): Promise<string | null> {
 
 /**
  * L'obiettivo di lettura non lo vede nessun altro, nemmeno un amico o chi amministra. `copie` parla
- * di libri: di chi non è un amico non deve uscire da qui.
+ * di libri: di chi non è un amico non deve uscire da qui, e così la sua pagina.
  */
 function personaDaMostrare(utente: Utente, io: string | null, amico: boolean): Utente {
   if (utente.login === io) return utente;
   const { obiettivi: _, ...suo } = utente;
-  return amico ? suo : { ...suo, copie: [] };
+  if (amico) return senzaNascosti(suo);
+  const { cinque: _c, exlibris: _e, ...estraneo } = suo;
+  return { ...estraneo, copie: [] };
 }
 
 /** Che un libro sia da completare riguarda solo chi ce l'ha. */

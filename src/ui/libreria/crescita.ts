@@ -25,7 +25,7 @@ interface Viaggio {
 }
 let viaggio: Viaggio | null = null;
 /** Da dove si è aperta l'ultima scheda: lo stesso libro può stare anche nel riquadro in alto. */
-let provenienza: { id: string; dove: 'griglia' | 'riquadro' | 'accanto' } | null = null;
+let provenienza: { id: string; dove: 'griglia' | 'riquadro' | 'accanto' | 'cinque' } | null = null;
 /** Il browser ha già mostrato il ritorno, seguendo il dito: un secondo movimento sarebbe di troppo. */
 let giaMostrato = false;
 
@@ -171,7 +171,9 @@ export function ascoltaCopertine(): void {
       ? 'griglia'
       : link.closest('.anche-in-lettura')
         ? 'accanto'
-        : 'riquadro';
+        : link.closest('.cinque')
+          ? 'cinque'
+          : 'riquadro';
     provenienza = { id, dove };
     parti(id, copertinaIn(id, dove));
   });
@@ -180,6 +182,7 @@ export function ascoltaCopertine(): void {
 function copertinaIn(id: string, dove: string): HTMLElement | null {
   const suo = `[href="#/libri/${id}"]`;
   if (dove === 'griglia') return document.querySelector(`.tessera${suo} .tessera-copertina`);
+  if (dove === 'cinque') return document.querySelector(`.cinque ${suo} .faccia`);
   if (dove === 'accanto') return document.querySelector(`.anche-in-lettura ${suo} .faccia`);
   return document.querySelector(`.in-lettura:has(> .in-lettura-testo ${suo}) > .faccia`);
 }

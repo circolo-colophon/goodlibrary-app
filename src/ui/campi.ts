@@ -36,6 +36,8 @@ const CAMPI: Record<string, string> = {
   nome: 'Nome',
   emblema: 'Emblema',
   obiettivi: 'Obiettivi di lettura',
+  cinque: 'I libri che ti rappresentano',
+  exlibris: 'Ex libris',
 };
 
 export const nomeCampo = (campo: string): string => CAMPI[campo] ?? campo;

@@ -7,7 +7,9 @@ import {
   TUTTI_I_COLORI,
   TUTTI_I_SIMBOLI,
 } from '../../dominio/emblemi';
+import { TUTTI_I_DISEGNI } from '../../dominio/personale';
 import { Medaglione } from '../emblemi/Medaglione';
+import { ExLibris } from '../personale/ExLibris';
 
 /*
  * Pagina nascosta, solo da `#/prova-emblemi`: tutti i medaglioni insieme, per guardarli dopo aver
@@ -19,6 +21,13 @@ const persona = (emblema: Partial<Emblema>, nome = 'Anna Verdi') => ({
   nome,
   emblema,
 });
+const NOMI_DIFFICILI = [
+  'Al',
+  'Mara Wolf',
+  'Maria Giovanna Bellinzona Ventimiglia',
+  'Wolfeschlegelsteinhausenbergerdorffwelch',
+  'Šárka Dvořáková',
+];
 const colore = (i: number) => TUTTI_I_COLORI[i % TUTTI_I_COLORI.length] ?? 'notte';
 const riga = { display: 'flex', flexWrap: 'wrap', gap: '1rem', margin: '1rem 0' } as const;
 const voce = { width: '8.5rem', textAlign: 'center' } as const;
@@ -82,6 +91,23 @@ export function ProvaEmblemi() {
                 persona={persona({ simbolo, colore: colore(i + 4), sfondo })}
                 misura={40}
               />
+            ))}
+          </div>
+        ))}
+      </section>
+      <section id="exlibris" aria-label="Ex libris">
+        <h2>Gli ex libris</h2>
+        {TUTTI_I_DISEGNI.map((disegno) => (
+          <div key={disegno} style={riga}>
+            {[...TUTTI_I_SIMBOLI, null].map((simbolo) => (
+              <div key={simbolo} style={{ width: '9.375rem' }}>
+                <ExLibris persona={persona({ simbolo })} disegno={disegno} />
+              </div>
+            ))}
+            {NOMI_DIFFICILI.map((nome) => (
+              <div key={nome} style={{ width: '9.375rem' }}>
+                <ExLibris persona={persona({}, nome)} disegno={disegno} />
+              </div>
             ))}
           </div>
         ))}

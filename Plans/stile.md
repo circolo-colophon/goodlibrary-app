@@ -166,6 +166,30 @@ Un medaglione tondo accanto al nome di una persona: un simbolo, o le iniziali, c
 
 Per guardarli tutti insieme c'è `#/prova-emblemi`, che non esiste nel sito pubblicato.
 
+## La tua pagina
+
+È quella che un amico vede aprendo un nome: emblema, libri che rappresentano la persona, ex libris, libreria. La propria si apre da Impostazioni, sotto l'emblema, ed è identica: in più c'è solo un riquadro `--superficie` con i pulsanti per cambiarla, che dice di essere visibile solo a chi la possiede.
+
+- I libri in cima sono al massimo cinque, in cinque posti sempre uguali: con meno libri le copertine non si allargano. Stanno di fronte, appoggiati a un ripiano alto 12 px: in Scaffale la mensola con il filo d'oro, in Vetrina una barra `--evidenza` con gli angoli tondi.
+- Senza libri scelti e senza ex libris non c'è nulla: nessuna mensola vuota, nessun invito a riempirla.
+- Da 900 px l'ex libris sta accanto alla mensola, largo 10rem; sul telefono sotto, largo 11rem.
+- I libri si riordinano con le frecce, non trascinandoli: funziona allo stesso modo con dito, tastiera e lettore di schermo. Ai due capi la freccia resta, spenta, così il fuoco non si perde.
+
+### Ex libris
+
+Tre disegni in una cornice di 300 x 420, in `src/ui/personale/ExLibris.tsx`. Sono fatti per la stampa: gli inchiostri sono fissi, uguali in ogni aspetto e tinta, e per questo scritti a mano lì.
+
+| Disegno | Fondo | Inchiostri |
+|---|---|---|
+| La nicchia (iniziale) | `#F4ECD9` | `#1A2142`, nicchia `#7D1D3F` con filo `#D9B566`, sei libri colorati |
+| L'alba | `#1A2142` | `#D9B566`, segno `#F0D38F`, nome `#F7E9C4` |
+| Il timbro | `#FBF8F0` | solo `#7D1D3F` |
+
+- Il segno è il simbolo dell'emblema, senza tinta né sfondo, o le iniziali. Il testo è sempre in Josefin Sans 600.
+- Il nome si rimpicciolisce per stare in 226; quando scenderebbe sotto il 62% va su due righe. Nel timbro segue il cerchio, in 144 gradi al massimo.
+- Tutto sta negli attributi dell'SVG, mai nel CSS: il file per la stampa (2400 x 3360, PNG) nasce dallo stesso disegno.
+- Cambiando un disegno si guardano tutti insieme in `#/prova-emblemi`: 24 simboli, iniziali e nomi difficili.
+
 ## Obiettivo dell'anno
 
 Solo in Statistiche, sotto i tre numeri. È discreto: nessun avviso, nessun segno altrove, nessun colore che cambia secondo come va.

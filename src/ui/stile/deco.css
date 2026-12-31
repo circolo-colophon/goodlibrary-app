@@ -163,6 +163,13 @@
   content: "";
 }
 
+/* La stessa mensola, senza staffe, sotto i libri che rappresentano una persona. */
+[data-aspetto="scaffale"] .ripiano {
+  border-bottom: 1.5px solid var(--oro);
+  border-radius: 0;
+  background: url("./deco/mensola.svg") center top / 1.75rem 0.75rem round var(--superficie);
+}
+
 /* La fascetta con un filo sopra e uno sotto. */
 [data-aspetto="scaffale"] .dorso:not([data-via])::after {
   height: 0.6875rem;
@@ -354,6 +361,7 @@
       .spoiler,
       .confronto,
       .scegli-preferito,
+      .scegli-libro,
       .apri-filtri,
       .tocca-emblema,
       .emblema-passi *,

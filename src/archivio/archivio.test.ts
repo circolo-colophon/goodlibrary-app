@@ -330,6 +330,20 @@ describe('cancellazione di un libro', () => {
     await expect(archivio.cambiaObiettivo(2027, 1)).rejects.toThrow('sincronizzazione');
   });
 
+  it('nella propria pagina vanno solo i propri libri', async () => {
+    const prima = await archivio.leggi('utenti', 'anna');
+    await archivio.scegliCinque([libro.id]);
+    await archivio.cambiaExLibris({ disegno: 'timbro' });
+    expect(await archivio.leggi('utenti', 'anna')).toEqual({
+      ...prima,
+      cinque: [libro.id],
+      exlibris: { disegno: 'timbro', mostra: false },
+    });
+    await expect(archivio.scegliCinque(['non-esiste-aaaaaa'])).rejects.toThrow(ErroreNonTuo);
+    await entra('bea');
+    await expect(archivio.scegliCinque([libro.id])).rejects.toThrow(ErroreNonTuo);
+  });
+
   it('porta con sé le proprie letture, la propria copia e la copertina', async () => {
     await archivio.cancellaLibro(libro.id);
     expect(await archivio.leggi('libri', libro.id)).toBeNull();

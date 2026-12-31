@@ -32,13 +32,18 @@ export const SCRITTE = {
   aCaso: ['A caso', 'emblemi/SceltaEmblema.tsx'],
   leIniziali: ['Le iniziali', 'emblemi/SceltaEmblema.tsx'],
   haiLetto: ['L’hai letto', 'emblemi/SceltaEmblema.tsx'],
+  // La tua pagina
+  laTuaPagina: ['La tua pagina', 'emblemi/SceltaEmblema.tsx'],
+  scegliCinque: ['Scegli i tuoi libri', 'personale/LaTuaPagina.tsx'],
+  exlibris: ['Il tuo ex libris', 'personale/LaTuaPagina.tsx'],
+  mostraExlibris: ['Mostralo nella tua pagina', 'personale/SceltaExLibris.tsx'],
   // L'aspetto
   aspetto: ['Aspetto', 'pagine/Impostazioni.tsx'],
   colore: ['Colore', 'pagine/Impostazioni.tsx'],
   // Il tuo anno in libri
   annoInLibri: ['Il tuo anno in libri', 'anno/AnniInLibri.tsx'],
   nascondi: ['Nascondi', 'pagine/Anno.tsx'],
-  scarica: ['Scarica', 'pagine/Anno.tsx'],
+  scarica: ['Scarica', 'Condividi.tsx'],
   nonQuestAnno: ['Non quest’anno', 'anno/InvitoAnno.tsx'],
   // L'obiettivo dell'anno
   fissaObiettivo: ['Fissa un obiettivo per il', 'diario/Obiettivo.tsx'],

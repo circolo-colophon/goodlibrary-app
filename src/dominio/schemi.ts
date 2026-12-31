@@ -230,6 +230,12 @@ const utente = z.looseObject({
    * qui: si legge con `obiettivoDi`, si scrive con `conObiettivo`. Lo vede solo chi l'ha scritto.
    */
   obiettivi: z.unknown().optional(),
+  /**
+   * I libri che rappresentano questa persona, fino a cinque id, e il suo ex libris. Come per
+   * l'emblema il contenuto non si controlla qui: si leggono con `cinqueDi` ed `exlibrisDi`.
+   */
+  cinque: z.unknown().optional(),
+  exlibris: z.unknown().optional(),
 });
 
 /** Toglie la firma `[campo: string]: unknown` di looseObject: nasconderebbe i refusi nei nomi. */

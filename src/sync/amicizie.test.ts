@@ -95,6 +95,32 @@ describe('due compagnie e chi gestisce', () => {
     }
   });
 
+  it('la pagina di una persona la vedono gli amici e chi gestisce; l’ex libris solo se lo decide', async () => {
+    const [bea, bice, dino] = [await entra('Bea'), await entra('Bice'), await entra('Dino')];
+    await diventanoAmici(bea, bice);
+    const faro = await conLibro(bea, 'Il faro', 1);
+    await bea.archivio.scegliCinque([faro.id]);
+    await bea.archivio.cambiaExLibris({ disegno: 'alba' });
+    await giro(bea, bice, dino, anna);
+    const diBea = async (chi: Telefono) =>
+      (await chi.visibili.tutto()).utenti.find(({ login }) => login === 'bea');
+    for (const chi of [bea, bice, anna]) expect((await diBea(chi))?.cinque).toEqual([faro.id]);
+    expect((await diBea(bea))?.exlibris).toEqual({ disegno: 'alba', mostra: false });
+    for (const altro of [bice, anna]) expect(await diBea(altro)).not.toHaveProperty('exlibris');
+
+    await bea.archivio.cambiaExLibris({ mostra: true });
+    await giro(bea, bice, dino, anna);
+    for (const chi of [bice, anna]) {
+      expect((await diBea(chi))?.exlibris).toEqual({ disegno: 'alba', mostra: true });
+    }
+    // Per chi non è un amico non c'è nulla, nemmeno che esistano.
+    expect((await diBea(dino))?.nome).toBe('Bea');
+    expect(await diBea(dino)).not.toHaveProperty('cinque');
+    expect(await diBea(dino)).not.toHaveProperty('exlibris');
+    await bice.archivio.decidiAmicizia('bea', false);
+    expect(await diBea(bice)).not.toHaveProperty('cinque');
+  });
+
   it('con chi gestisce l’amicizia non si toglie né si rifiuta', async () => {
     const bea = await entra('Bea');
     await bea.archivio.decidiAmicizia('anna', false);

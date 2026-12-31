@@ -47,6 +47,9 @@ const PIU_RECENTI: Record<Tipo, string[]> = {
   utenti: [],
 };
 
+/** Del profilo: ciò che si sceglie per la propria pagina. */
+const DI_CHI_ARRIVA = ['emblema', 'cinque', 'exlibris'];
+
 export function fondi<T extends Tipo>(
   tipo: T,
   base: Dati[T] | null,
@@ -73,8 +76,8 @@ export function fondi<T extends Tipo>(
     // La stessa citazione corretta in due posti: due correzioni della stessa parola sono uguali, e
     // se non lo sono vale l'ultima.
     else if (tipo === 'citazioni') metti(campo, piuRecente(l, r));
-    // Un disegno non vale una domanda: resta quello di chi arriva per ultimo, cioè di qui.
-    else if (tipo === 'utenti' && campo === 'emblema') metti(campo, l);
+    // Non valgono una domanda: resta la scelta di chi arriva per ultimo, cioè di qui.
+    else if (tipo === 'utenti' && DI_CHI_ARRIVA.includes(campo)) metti(campo, l);
     else conflitti.push({ campo, locale: l[campo], remoto: r[campo] });
   }
   fondiAutomatici(dati, l, r);

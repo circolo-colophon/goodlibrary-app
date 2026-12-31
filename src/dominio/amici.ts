@@ -1,6 +1,7 @@
 import { cercaUguali } from './confronta';
 import { oggi } from './date';
 import { desiderati } from './libreria';
+import { cinqueDi } from './personale';
 import type { Lettura, Libro, Utente } from './schemi';
 import { eMio } from './stesso';
 
@@ -10,6 +11,10 @@ export interface Amico {
   nome: string;
   /** Com'è scritto nel profilo: si legge con `emblemaDi`. */
   emblema?: unknown;
+  /** I libri che la rappresentano, già pronti. */
+  cinque: Libro[];
+  /** C'è solo se ha deciso di mostrarlo: si legge con `exlibrisDi`. */
+  exlibris?: unknown;
   libri: Libro[];
   /** Quelli che ha davvero, senza la lista dei desideri. */
   posseduti: Libro[];
@@ -50,6 +55,8 @@ export function amiciDi(
         login,
         nome: profili.get(login)?.nome ?? login,
         emblema: profili.get(login)?.emblema,
+        cinque: cinqueDi({ login, cinque: profili.get(login)?.cinque }, posseduti, voluti),
+        exlibris: profili.get(login)?.exlibris,
         libri: suoi,
         posseduti,
         inComune: comuni.length,

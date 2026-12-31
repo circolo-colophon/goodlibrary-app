@@ -346,6 +346,35 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
           quello di un amico, apri la sua pagina e toccalo.
         </p>
       </Domanda>
+      <Domanda titolo="Che cosa vede un amico quando apre il mio nome?">
+        <p>
+          La tua pagina, con i tuoi libri. Per vederla anche tu apri <Impostazioni /> e tocca{' '}
+          <S di="laTuaPagina" />.
+        </p>
+        <p>
+          In cima puoi mettere fino a cinque libri che ti rappresentano. Tocca{' '}
+          <S di="scegliCinque" />, poi spostali con le frecce. Se non ne scegli, gli amici non
+          vedono nulla di vuoto.
+        </p>
+      </Domanda>
+      <Domanda titolo="Che cos’è un ex libris?">
+        <p>
+          È l’etichetta che si incolla dentro un libro per dire di chi è. L’app fa la tua, con il
+          tuo emblema e il tuo nome:
+        </p>
+        <ol>
+          <li>
+            Apri la tua pagina e tocca <S di="exlibris" />.
+          </li>
+          <li>Scegli uno dei tre disegni.</li>
+          <li>
+            Tocca <S di="scarica" /> e stampa l’immagine.
+          </li>
+        </ol>
+        <p>
+          Gli amici lo vedono solo se attivi <S di="mostraExlibris" />.
+        </p>
+      </Domanda>
       <Domanda titolo="Ho aperto il mio link d’invito: devo cancellarlo?">
         <p>Sì, ma solo quando sei già nell’app. Chi ha quel link può entrare al posto tuo.</p>
         <ol>

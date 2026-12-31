@@ -209,6 +209,36 @@ describe('importazione', () => {
     expect((await archivio.leggi('utenti', 'anna'))?.nome).toBe('Annina');
   });
 
+  it('riprende la propria pagina solo se adesso manca, e mai le amicizie', async () => {
+    await archivio.scegliCinque([libro.id]);
+    await archivio.cambiaExLibris({ disegno: 'alba', mostra: true });
+    const { zip } = await esporta(archivio);
+
+    // Su un profilo nuovo, con un altro nome e le sue amicizie.
+    const altrove = vuoto();
+    const nuovo = { ...creaUtente('anna', 'Annina'), amicizie: { diPrima: false, verso: {} } };
+    await altrove.salva('utenti', nuovo);
+    await importa(altrove, zip);
+    expect(await altrove.leggi('utenti', 'anna')).toEqual({
+      ...nuovo,
+      cinque: [libro.id],
+      exlibris: { disegno: 'alba', mostra: true },
+    });
+
+    // Ciò che c'è già non cambia.
+    await archivio.scegliCinque([]);
+    await archivio.cambiaExLibris({ disegno: 'timbro' });
+    await importa(archivio, zip);
+    expect(await archivio.leggi('utenti', 'anna')).toMatchObject({
+      cinque: [libro.id],
+      exlibris: { disegno: 'timbro', mostra: true },
+    });
+    await archivio.cancellaLibreria();
+    await importa(archivio, zip);
+    expect((await archivio.leggi('utenti', 'anna'))?.cinque).toEqual([libro.id]);
+    expect((await archivio.leggi('libri', libro.id))?.titolo).toBe('Il faro di carta');
+  });
+
   it('ripristina tutta la libreria dopo averla cancellata', async () => {
     const { zip } = await esporta(archivio);
     const prima = await contenuto(archivio);

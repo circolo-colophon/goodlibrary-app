@@ -27,6 +27,7 @@ import { destinazioneDi } from '../dominio/libreria';
 import { type Impedimento, impedimento } from '../dominio/numeriPagina';
 import { conObiettivo } from '../dominio/obiettivo';
 import { idDi, percorsoCopertina, percorsoDi } from '../dominio/percorsi';
+import { conCinque, conExLibris, type ExLibris } from '../dominio/personale';
 import type {
   Citazione,
   Dati,
@@ -452,6 +453,29 @@ export class Archivio {
     await this.#deposito.transazione('scrittura', async (t) => {
       const utente = await mioProfilo(t, await chiUsa(t));
       const nuovo = daScrivere('utenti', conObiettivo(utente, anno, quanti));
+      if (!uguali('utenti', utente, nuovo)) await scriviVoce(t, 'utenti', nuovo);
+    });
+  }
+
+  /** I libri che mi rappresentano, nell'ordine in cui si vedono. Con un elenco vuoto non ce ne sono. */
+  async scegliCinque(ids: readonly string[]): Promise<void> {
+    await this.#deposito.transazione('scrittura', async (t) => {
+      const io = await chiUsa(t);
+      for (const id of ids) {
+        const riga = await t.libri.leggi(id);
+        if (!riga || riga.cancellato || !eMio(riga.dati, io)) throw new ErroreNonTuo();
+      }
+      const utente = await mioProfilo(t, io);
+      const nuovo = daScrivere('utenti', conCinque(utente, ids));
+      if (!uguali('utenti', utente, nuovo)) await scriviVoce(t, 'utenti', nuovo);
+    });
+  }
+
+  /** Il disegno del mio ex libris, e se gli amici lo vedono. */
+  async cambiaExLibris(parte: Partial<ExLibris>): Promise<void> {
+    await this.#deposito.transazione('scrittura', async (t) => {
+      const utente = await mioProfilo(t, await chiUsa(t));
+      const nuovo = daScrivere('utenti', conExLibris(utente, parte));
       if (!uguali('utenti', utente, nuovo)) await scriviVoce(t, 'utenti', nuovo);
     });
   }
@@ -887,8 +911,21 @@ export class Archivio {
         if (tipo !== 'utenti') continue;
         const profilo = dati as Utente;
         if (rifiutato(percorsoDi(tipo, profilo), await perche(t, tipo, profilo, io))) continue;
-        // Del profilo non si chiede nulla: tornare a quello di prima cambierebbe le amicizie.
-        if (!(await aggiunto(tipo, profilo))) esito.uguali++;
+        if (await aggiunto(tipo, profilo)) continue;
+        // Del profilo non si chiede nulla: tornare a quello di prima cambierebbe le amicizie. Si
+        // riprende solo la propria pagina, e solo ciò che adesso manca.
+        const mio = await mioProfilo(t, io);
+        const { cinque = profilo.cinque, exlibris = profilo.exlibris } = mio;
+        const completo = daScrivere('utenti', {
+          ...mio,
+          ...(cinque !== undefined && { cinque }),
+          ...(exlibris !== undefined && { exlibris }),
+        });
+        if (uguali('utenti', mio, completo)) esito.uguali++;
+        else {
+          await scriviVoce(t, 'utenti', completo);
+          esito.aggiunti++;
+        }
       }
       const delLibro = async <T extends 'letture' | 'citazioni'>(tipo: T, copia: Dati[T]) => {
         if (rifiutato(percorsoDi(tipo, copia), await perche(t, tipo, copia, io))) return;
