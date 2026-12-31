@@ -4,11 +4,11 @@ import type { Visibile } from '../archivio/visibili';
 import { desiderati } from '../dominio/libreria';
 import { colori, useDati, useSync, visibili } from './dati';
 
-const TUTTE: NomeTabella[] = ['libri', 'letture', 'utenti'];
+const TUTTE: NomeTabella[] = ['libri', 'letture', 'citazioni', 'utenti'];
 const PERSONE: NomeTabella[] = ['libri', 'utenti'];
 
 /**
- * I libri e le letture che chi usa l'app può vedere, con le persone del circolo; `undefined`
+ * I libri, le letture e le citazioni che chi usa l'app può vedere, con le persone del circolo; `undefined`
  * finché non si è letto. È l'unico modo in cui l'interfaccia conosce i libri degli altri.
  */
 export function useVisibili(): Visibile | undefined {

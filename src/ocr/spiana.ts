@@ -119,6 +119,7 @@ function trovaPagina(ink: Float32Array, w: number, h: number): Fascia {
   const pieno = lisce.toSorted()[Math.floor(w * 0.7)] as number;
   const larga = 9 * scala(w);
   const margine = Math.round(6 * scala(w));
+  const piu = Math.round(40 * scala(w));
   /** Le fasce scritte, separate da vuoti abbastanza larghi; un vuoto sul bordo vale sempre. */
   const fasce: Fascia[] = [];
   let inizio = 0;
@@ -143,9 +144,20 @@ function trovaPagina(ink: Float32Array, w: number, h: number): Fascia {
     fasce.find(({ sinistra, destra }) => sinistra <= centro && centro < destra) ??
     fasce.sort((a, b) => peso(b) - peso(a))[0];
   if (!scelta) return { sinistra: 0, destra: w };
+  // Dove finisce la fascia possono arrivare ancora le poche righe più lunghe: si prende anche un po' del
+  // vuoto che segue, ma non oltre metà strada dalla pagina accanto.
+  const accanto = (da: number, verso: 1 | -1) => {
+    const altra =
+      verso > 0
+        ? Math.min(w, ...fasce.filter((f) => f.sinistra >= da).map((f) => f.sinistra))
+        : Math.max(0, ...fasce.filter((f) => f.destra <= da).map((f) => f.destra));
+    const vuoto = Math.abs(altra - da);
+    return Math.max(margine, Math.min(altra === w || altra === 0 ? vuoto : vuoto / 2, piu));
+  };
+  const { sinistra, destra } = scelta;
   return {
-    sinistra: Math.max(0, scelta.sinistra - margine),
-    destra: Math.min(w, scelta.destra + margine),
+    sinistra: Math.round(Math.max(0, sinistra - accanto(sinistra, -1))),
+    destra: Math.round(Math.min(w, destra + accanto(destra, 1))),
   };
 }
 

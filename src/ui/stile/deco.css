@@ -355,6 +355,7 @@
       .emblema-passi *,
       .filtri *,
       .righe-lette *,
+      .riga-pagina,
       .dove *,
       .generi-riga *
     )
@@ -376,6 +377,8 @@
     .comandi .azioni,
     .campo-data,
     .suggerimenti,
+    .citazione .azioni,
+    .dubbi,
     .altri-candidati,
     .etichette-note
   ) {

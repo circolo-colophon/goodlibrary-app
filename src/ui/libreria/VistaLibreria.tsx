@@ -325,7 +325,7 @@ export function VistaLibreria({
   const scaffale = (
     <div className="vista-scaffale">
       {!diAltri && <h1 className="nascosto">Libreria</h1>}
-      {inVista && <InEvidenza voce={inVista} fonte={fonte} />}
+      {inVista && <InEvidenza voce={inVista} fonte={fonte} mio={azioni !== undefined} />}
       <div className="lato-mensole">
         {avvisi}
         <div className="scelte">

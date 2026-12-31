@@ -12,6 +12,7 @@ import { inchiostroSu } from '../../dominio/colori';
 import { cartoncinoDi, type Dorso, disponi, dorsoDi } from '../../dominio/forme';
 import { statoDi, type VoceLibreria } from '../../dominio/libreria';
 import type { Destinazione } from '../../dominio/schemi';
+import { VaiACitazione } from '../citazioni/VaiACitazione';
 import { indirizzoLibro } from '../rotte';
 import { Copertina } from './Copertina';
 import { type Fonte, useColori, useCopertina } from './colori';
@@ -48,12 +49,17 @@ const REPARTI: (Destinazione | null)[] = [
 
 /** Il libro scelto, con la copertina in vista. */
 export function InEvidenza({
-  voce: { libro, letto },
+  voce,
   fonte,
+  mio,
 }: {
   voce: VoceLibreria;
   fonte: Fonte;
+  /** Di un amico si può solo aprire la scheda. */
+  mio: boolean;
 }) {
+  const { libro, letto } = voce;
+  const cita = mio && statoDi(voce) === 'in-lettura';
   return (
     <section className="in-evidenza" aria-live="polite" aria-label="Libro scelto">
       <Copertina key={libro.id} libro={libro} fonte={fonte} grande letto={letto} />
@@ -65,6 +71,7 @@ export function InEvidenza({
         <a className="bottone secondario" href={indirizzoLibro(libro.id)}>
           Apri la scheda
         </a>
+        {cita && <VaiACitazione libroId={libro.id} />}
       </div>
     </section>
   );

@@ -1,6 +1,7 @@
 import type { Uguale } from '../../dominio/confronta';
-import type { Lettura, Libro } from '../../dominio/schemi';
+import type { Citazione, Lettura, Libro } from '../../dominio/schemi';
 import { AnchIo } from '../amici/AnchIo';
+import { CitazioniDi } from '../citazioni/Citazioni';
 import { Copertina } from '../libreria/Copertina';
 import type { Fonte } from '../libreria/colori';
 import { autoriDi } from '../libreria/testi';
@@ -16,6 +17,7 @@ export function LibroAmico({
   login,
   nome,
   letture,
+  citazioni,
   io,
   mio,
   mioDesiderato,
@@ -28,6 +30,8 @@ export function LibroAmico({
   nome: string;
   /** Le sue, dalla più recente. */
   letture: Lettura[];
+  /** Quelle che ha salvato da questo libro. */
+  citazioni: Citazione[];
   io: string | null;
   /** Lo stesso libro nella mia libreria, o un'altra edizione. */
   mio: Uguale | null;
@@ -65,6 +69,7 @@ export function LibroAmico({
             <h2 id="sua-lettura">La lettura di {nome}</h2>
             <LettureDi nome={nome} letture={letture} />
           </section>
+          <CitazioniDi nome={nome} citazioni={citazioni} />
           <DatiLibro libro={libro} />
           <p>
             <a href={indirizzoAmico(login)}>Torna ai libri di {nome}</a>

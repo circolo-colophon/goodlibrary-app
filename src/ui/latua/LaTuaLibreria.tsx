@@ -17,6 +17,7 @@ export function LaTuaLibreria() {
   if (!dati) return null;
   const libri = dati.libri.filter((libro) => eMio(libro, dati.io));
   const letture = dati.letture.filter(({ utente }) => utente === dati.io);
+  const citazioni = dati.citazioni.filter(({ utente }) => utente === dati.io);
   const annulla = async () => {
     if (!cancellata) return;
     setErrore(null);
@@ -53,8 +54,8 @@ export function LaTuaLibreria() {
         </p>
       )}
       <p>
-        Una copia contiene i tuoi libri, le copertine, le letture e le recensioni. Ripristinarla
-        aggiunge ciò che manca; se qualcosa è diverso, scegli tu.
+        Una copia contiene i tuoi libri, le copertine, le letture, le recensioni e le citazioni.
+        Ripristinarla aggiunge ciò che manca; se qualcosa è diverso, scegli tu.
       </p>
       {libri.length > 0 && (
         <div className="azioni">
@@ -66,7 +67,7 @@ export function LaTuaLibreria() {
       </div>
       {libri.length > 0 && (
         <div className="azioni">
-          <Cancella libri={libri} letture={letture} />
+          <Cancella libri={libri} letture={letture} citazioni={citazioni.length} />
         </div>
       )}
     </section>

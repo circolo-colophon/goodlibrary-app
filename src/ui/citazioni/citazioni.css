@@ -1,0 +1,197 @@
+/* Citazioni: come si leggono, e i passi per aggiungerne una. */
+
+.citazioni {
+  display: grid;
+  gap: 1.75rem;
+  max-width: 40rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.citazione {
+  min-width: 0;
+}
+
+.citazione .azioni {
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+}
+
+.citazione-testo {
+  margin: 0;
+  padding-left: 1rem;
+  border-left: 3px solid var(--testo-tenue);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+/* Gli a capo sono quelli di chi l'ha salvata. */
+.citazione-testo p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.citazione-testo footer {
+  margin-top: 0.25rem;
+  color: var(--testo-tenue);
+  font-size: 0.875rem;
+}
+
+.citazione .modulo {
+  max-width: none;
+  margin: 0;
+}
+
+.tutte-citazioni .campo-cerca {
+  max-width: 30rem;
+}
+
+.tutte-citazioni h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.citazione-autore {
+  margin: 0 0 0.625rem;
+  color: var(--testo-tenue);
+}
+
+.scrivi-citazione {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.modulo .campo-pagina input {
+  width: 7rem;
+}
+
+/* Aggiungere */
+
+.passo-citazione:focus {
+  outline: none;
+}
+
+.passo-citazione .avanzamento {
+  max-width: 30rem;
+}
+
+.che-fare {
+  margin: 0 0 0.5rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.butta {
+  min-height: 2.75rem;
+  margin: 0.5rem 0 0;
+}
+
+.pagina-foto {
+  position: relative;
+  max-width: 40rem;
+  overflow: hidden;
+  border-radius: var(--raggio-campo);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  /* Due dita ingrandiscono ancora; il doppio tocco no, o il secondo tocco sulla riga si perderebbe. */
+  touch-action: manipulation;
+}
+
+.pagina-foto img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.tocco {
+  position: absolute;
+  inset-inline: 0;
+  height: 0.25rem;
+  margin-top: -0.125rem;
+  background: var(--tocco);
+  pointer-events: none;
+}
+
+.riga-pagina {
+  position: absolute;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.125rem;
+  background: none;
+}
+
+.riga-pagina[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--tocco) 38%, transparent);
+  box-shadow: 0 0 0 2px var(--tocco);
+}
+
+/* Sulla carta, che è sempre chiara. */
+.riga-pagina:focus-visible {
+  outline: 3px solid var(--tocco);
+  outline-offset: 2px;
+}
+
+.righe-scelte {
+  max-width: 40rem;
+  max-height: min(20rem, 45dvh);
+  overflow-y: auto;
+  border: 1px solid var(--bordo);
+  border-radius: 0.25rem;
+}
+
+.righe-scelte > div {
+  position: relative;
+  overflow: hidden;
+}
+
+.righe-scelte img {
+  position: absolute;
+  max-width: none;
+  height: auto;
+}
+
+.sposta-righe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0.75rem 0;
+}
+
+.sposta-righe > div {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sposta-righe .tondo {
+  font-size: 1.25rem;
+}
+
+.dubbi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dubbi li {
+  max-width: 100%;
+}
+
+.dubbi button {
+  padding-inline: 1rem;
+  font-weight: 400;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.citazione .azioni button {
+  padding-inline: 1rem;
+}

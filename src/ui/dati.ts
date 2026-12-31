@@ -8,9 +8,11 @@ import { Visibili } from '../archivio/visibili';
 import { eMio } from '../dominio/stesso';
 import { giraFoto, normalizza, ritagliaFoto } from '../ocr/foto';
 import { nuovoLettore } from '../ocr/lettore';
+import { spianaFoto } from '../ocr/pagina';
 import { Servizio, type StatoServizio } from '../sync/servizio';
 import { RegistroImpronte, SCHEMA_IMPRONTE } from './aggiungi/impronte';
 import { Sessione, type StatoSessione, type Strumenti } from './aggiungi/sessione';
+import { SessioneCitazione, type StatoCitazione } from './citazioni/sessione';
 import { cercaBordi, improntaSalvata, preparaCopertina } from './copertina/elabora';
 import { type Fonte, RegistroColori, SCHEMA_COLORI } from './libreria/colori';
 
@@ -70,6 +72,14 @@ export const sessione = new Sessione(strumenti);
 /** Quello già in libreria di cui si stanno fotografando le pagine che mancavano. */
 export const completamento = new Sessione(strumenti, 'completa');
 
+/** La citazione che si sta aggiungendo: anche questa una sola, qualunque sia il libro. */
+export const citazione = new SessioneCitazione({
+  archivio: interno,
+  lettore,
+  spianaFoto,
+  giraFoto,
+});
+
 /** I colori dei dorsi: restano su questo dispositivo, mai tra i dati condivisi. */
 export const colori = new RegistroColori({
   leggi: () => archivio.leggiMeta(COLORI, SCHEMA_COLORI),
@@ -90,6 +100,10 @@ export const impronte = new RegistroImpronte({
 
 export function useSessione(quale = sessione): StatoSessione {
   return useSyncExternalStore(quale.osserva, quale.leggiStato);
+}
+
+export function useCitazione(): StatoCitazione {
+  return useSyncExternalStore(citazione.osserva, citazione.leggiStato);
 }
 
 export function useSync(): StatoServizio {

@@ -8,6 +8,7 @@ import type { Lettura } from '../../dominio/schemi';
 import { eMio } from '../../dominio/stesso';
 import { QuantePagine } from '../aggiungi/QuantePagine';
 import type { Valori } from '../aggiungi/scheda';
+import { MieCitazioni } from '../citazioni/Citazioni';
 import { archivio, completamento, fonte, useSync, visibili } from '../dati';
 import { GeneriLibro } from '../generi/GeneriLibro';
 import { Copertina } from '../libreria/Copertina';
@@ -57,12 +58,15 @@ export function PaginaLibro({ id }: { id: string }) {
 
   // Prima di sapere chi usa l'app, i suoi libri sembrerebbero di altri.
   if (!dati || fase === 'avvio') return null;
-  const { letture: tutte, utenti } = dati;
+  const { letture: tutte, citazioni, utenti } = dati;
 
   const nomeDi = (utente: string) => utenti.find((u) => u.login === utente)?.nome ?? utente;
   /** Le letture di un libro fatte da chi lo possiede. */
   const lettureDi = (libroId: string, utente: string | null) =>
     dallaPiuRecente(tutte.filter((l) => l.libroId === libroId && l.utente === utente));
+  /** Anche le citazioni sono sempre di chi possiede il libro. */
+  const citazioniDi = (libroId: string, utente: string | null) =>
+    citazioni.filter((c) => c.libroId === libroId && c.utente === utente);
   const prova = async (lavoro: () => Promise<void>): Promise<boolean> => {
     setErrore(null);
     try {
@@ -132,6 +136,7 @@ export function PaginaLibro({ id }: { id: string }) {
         login={creatoDa}
         nome={nomeDi(creatoDa)}
         letture={lettureDi(id, creatoDa)}
+        citazioni={citazioniDi(id, creatoDa)}
         io={io}
         mio={mio}
         mioDesiderato={mio !== null && desiderati.has(mio.libro.id)}
@@ -141,6 +146,7 @@ export function PaginaLibro({ id }: { id: string }) {
   }
 
   const mie = lettureDi(id, io);
+  const mieCitazioni = citazioniDi(id, io);
   const etichetteNote = [
     ...new Set(tutte.filter((l) => l.utente === io).flatMap((l) => l.etichette)),
   ].sort((a, b) => a.localeCompare(b, 'it'));
@@ -150,7 +156,15 @@ export function PaginaLibro({ id }: { id: string }) {
       // Chi lo desidera soltanto non ce l'ha.
       if (!di || eMio(altro.libro, io) || desiderati.has(suo)) return [];
       const edizione = edizioneAConfronto(altro);
-      return [{ libro: altro.libro, nome: nomeDi(di), edizione, letture: lettureDi(suo, di) }];
+      return [
+        {
+          libro: altro.libro,
+          nome: nomeDi(di),
+          edizione,
+          letture: lettureDi(suo, di),
+          citazioni: citazioniDi(suo, di).length,
+        },
+      ];
     })
     .sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
   const altreMie = stessi.filter((altro) => eMio(altro.libro, io));
@@ -255,6 +269,11 @@ export function PaginaLibro({ id }: { id: string }) {
             prova={prova}
             togli={togli}
           />
+          <MieCitazioni
+            libroId={id}
+            citazioni={mieCitazioni}
+            aggiungi={io !== null && !desiderati.has(id)}
+          />
           <ChiAltro amici={amici} ioNo={desiderati.has(id)} />
           <AltreEdizioni altre={altreMie} desiderati={desiderati} doppione={doppione} />
           {modifica ? (
@@ -268,6 +287,7 @@ export function PaginaLibro({ id }: { id: string }) {
                 <CancellaLibro
                   titolo={libro.titolo}
                   conLettura={mie.length > 0}
+                  citazioni={mieCitazioni.length}
                   cancella={cancella}
                 />
               </div>

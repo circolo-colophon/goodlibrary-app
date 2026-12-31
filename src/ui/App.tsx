@@ -10,9 +10,11 @@ import { mettiCodice } from './inviti/codice';
 import { usePrimaApertura } from './inviti/primaApertura';
 import { Navigazione } from './Navigazione';
 import { Aggiungi } from './pagine/Aggiungi';
+import { AggiungiCitazione } from './pagine/AggiungiCitazione';
 import { Aiuto } from './pagine/Aiuto';
 import { Amici } from './pagine/Amici';
 import { Anno } from './pagine/Anno';
+import { Citazioni } from './pagine/Citazioni';
 import { Completa } from './pagine/Completa';
 import { Conflitti } from './pagine/Conflitti';
 import { Diario } from './pagine/Diario';
@@ -38,9 +40,9 @@ import { conservaJosefin } from './stile/josefin';
 import { AggiungiUnLibro, Testata } from './Testata';
 
 /** Queste mettono nel titolo il nome del libro o della persona. */
-type ConNome = 'libro' | 'completa' | 'amico';
+type ConNome = 'libro' | 'completa' | 'citazione' | 'amico';
 const conNome = (rotta: Rotta | null): rotta is ConNome =>
-  rotta === 'libro' || rotta === 'completa' || rotta === 'amico';
+  rotta === 'libro' || rotta === 'completa' || rotta === 'citazione' || rotta === 'amico';
 
 interface Voce {
   titolo: string;
@@ -53,6 +55,7 @@ const PAGINE: Record<Exclude<Rotta, ConNome | SoloInSviluppo>, Voce> = {
   diario: { titolo: 'Diario', Pagina: Diario },
   statistiche: { titolo: 'Statistiche', Pagina: Statistiche },
   anno: { titolo: 'Il tuo anno in libri', Pagina: Anno },
+  citazioni: { titolo: 'Citazioni', Pagina: Citazioni },
   impostazioni: { titolo: 'Impostazioni', Pagina: Impostazioni },
   // Non compaiono nella navigazione: ci si arriva dall'indicatore e da Impostazioni.
   conflitti: { titolo: 'Da decidere', Pagina: Conflitti },
@@ -153,6 +156,8 @@ export function App() {
           <PaginaLibro key={libroId} id={libroId} />
         ) : rotta === 'completa' && libroId ? (
           <Completa key={libroId} id={libroId} />
+        ) : rotta === 'citazione' && libroId ? (
+          <AggiungiCitazione key={libroId} id={libroId} />
         ) : rotta === 'amico' && utente ? (
           <PaginaAmico key={utente} utente={utente} />
         ) : rotta && CON_TESTATA.includes(rotta) ? (

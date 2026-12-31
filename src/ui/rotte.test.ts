@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { nuovoIdLibro } from '../dominio/id';
-import { indirizzoAmico, indirizzoAnno, indirizzoLibro, posizioneDaHash, ROTTE } from './rotte';
+import {
+  indirizzoAmico,
+  indirizzoAnno,
+  indirizzoCitazione,
+  indirizzoLibro,
+  posizioneDaHash,
+  ROTTE,
+} from './rotte';
 
 describe('posizioneDaHash', () => {
   it('senza percorso apre la libreria', () => {
@@ -38,10 +45,14 @@ describe('posizioneDaHash', () => {
     });
   });
 
-  it('riconosce la pagina per completare un libro, e solo quella', () => {
+  it('riconosce la pagina per completare un libro e quella per una citazione, e solo quelle', () => {
     const id = nuovoIdLibro({ titolo: 'Il faro di carta' });
     expect(posizioneDaHash(`${indirizzoLibro(id)}/completa`)).toMatchObject({
       rotta: 'completa',
+      libroId: id,
+    });
+    expect(posizioneDaHash(indirizzoCitazione(id))).toMatchObject({
+      rotta: 'citazione',
       libroId: id,
     });
     for (const dopo of ['/altro', '/completa/ancora', '//']) {

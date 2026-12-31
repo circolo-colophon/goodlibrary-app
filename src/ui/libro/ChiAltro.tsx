@@ -1,4 +1,5 @@
 import type { Lettura, Libro } from '../../dominio/schemi';
+import { quanteCitazioni } from '../citazioni/quante';
 import { indirizzoLibro } from '../rotte';
 import { RecensioneDi } from './Recensione';
 import { Etichette, riassunto } from './riassunto';
@@ -10,6 +11,8 @@ export interface DiAmico {
   /** Se è la mia stessa edizione. */
   edizione: string;
   letture: Lettura[];
+  /** Quante ne ha salvate: si leggono nella sua scheda. */
+  citazioni: number;
 }
 
 /** Chi altro ha questo libro e come gli è andata: si legge soltanto. */
@@ -18,13 +21,20 @@ export function ChiAltro({ amici, ioNo }: { amici: DiAmico[]; ioNo: boolean }) {
   return (
     <section aria-labelledby="chi-altro" className="letture-amici">
       <h2 id="chi-altro">{ioNo ? 'Chi ce l’ha' : 'Chi altro ce l’ha'}</h2>
-      {amici.map(({ libro, nome, edizione, letture }) => (
+      {amici.map(({ libro, nome, edizione, letture, citazioni }) => (
         <section key={libro.id} aria-label={nome}>
           <h3>
             <a href={indirizzoLibro(libro.id)}>{nome}</a>
           </h3>
           <p className="nota">{edizione}</p>
           <LettureDi nome={nome} letture={letture} />
+          {citazioni > 0 && (
+            <p>
+              <a href={indirizzoLibro(libro.id)}>
+                Leggi {quanteCitazioni(citazioni)} di {nome}
+              </a>
+            </p>
+          )}
         </section>
       ))}
     </section>

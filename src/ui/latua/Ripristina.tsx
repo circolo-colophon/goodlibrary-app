@@ -3,6 +3,7 @@ import type { Diverso } from '../../archivio/archivio';
 import type { EsitoImportazione } from '../../archivio/copia';
 import { Copertina, Immagine } from '../Copertina';
 import { nomeCampo, valoreCampo } from '../campi';
+import { quanteCitazioni } from '../citazioni/quante';
 import { archivio, ripristinaCopia, useSync } from '../dati';
 import { Finestra } from '../Finestra';
 
@@ -77,7 +78,7 @@ export function Ripristina() {
 }
 
 function Riassunto({
-  esito: { libri, letture, aggiunti, diversi, scartati },
+  esito: { libri, letture, citazioni, aggiunti, diversi, scartati },
   sostituiti,
   collegato,
 }: {
@@ -88,6 +89,7 @@ function Riassunto({
   const parti = [
     libri && quanti(libri, 'un libro', 'libri'),
     letture && quanti(letture, 'una lettura', 'letture'),
+    citazioni && quanteCitazioni(citazioni),
   ].filter(Boolean);
   const lasciati = diversi.length - sostituiti;
   return (
@@ -196,7 +198,12 @@ function Voce({
   scegli: (dallaCopia: boolean) => void;
 }) {
   const { tipo, mio, copia, campi } = voce;
-  const titolo = tipo === 'libri' ? `«${mio.titolo}»` : `La tua lettura di «${voce.titolo}»`;
+  const titolo =
+    tipo === 'libri'
+      ? `«${mio.titolo}»`
+      : tipo === 'letture'
+        ? `La tua lettura di «${voce.titolo}»`
+        : `Una tua citazione da «${voce.titolo}»`;
   const immagine = tipo === 'libri' ? voce.copertina : null;
   const righe = (dati: object) =>
     campi

@@ -9,6 +9,7 @@ export const ROTTE = [
   'diario',
   'statistiche',
   'anno',
+  'citazioni',
   'impostazioni',
   'conflitti',
   'doppioni',
@@ -29,10 +30,10 @@ export const soloInSviluppo = (rotta: string): rotta is SoloInSviluppo =>
   SOLO_IN_SVILUPPO.some((una) => una === rotta);
 /**
  * `libro` è la scheda di un libro solo, `#/libri/<id>`; `completa` le foto che gli mancano,
- * `#/libri/<id>/completa`; `amico` la pagina di uno, `#/amici/<login>`. `anno` è «Il tuo anno in
+ * `#/libri/<id>/completa`; `citazione` per aggiungerne una, `#/libri/<id>/citazione`; `amico` la pagina di uno, `#/amici/<login>`. `anno` è «Il tuo anno in
  * libri»: `#/anno` l'ultimo, `#/anno/2026` uno preciso.
  */
-export type Rotta = (typeof ROTTE)[number] | 'libro' | 'completa' | 'amico';
+export type Rotta = (typeof ROTTE)[number] | 'libro' | 'completa' | 'citazione' | 'amico';
 
 export interface Posizione {
   /** `null` se l'indirizzo non corrisponde a nessuna pagina. */
@@ -49,7 +50,7 @@ export function posizioneDaHash(hash: string, conProve = __PAGINE_DI_PROVA__): P
   const [prima, libroId, dopo, ...altro] = percorso.split('/');
   if (prima === 'libri' && libroId && ID_LIBRO.test(libroId) && !altro.length) {
     if (dopo === undefined) return { ...vuota, rotta: 'libro', libroId };
-    if (dopo === 'completa') return { ...vuota, rotta: 'completa', libroId };
+    if (dopo === 'completa' || dopo === 'citazione') return { ...vuota, rotta: dopo, libroId };
   }
   // Il codice lo ritira `inviti/codice.ts` prima che la pagina si disegni.
   if (percorso.startsWith('invito/')) return { ...vuota, rotta: 'invito' };
@@ -62,6 +63,7 @@ export function posizioneDaHash(hash: string, conProve = __PAGINE_DI_PROVA__): P
 }
 
 export const indirizzoLibro = (id: string): string => `#/libri/${id}`;
+export const indirizzoCitazione = (id: string): string => `#/libri/${id}/citazione`;
 export const indirizzoAnno = (anno: number): string => `#/anno/${anno}`;
 export const indirizzoAmico = (login: string): string => `#/amici/${login}`;
 

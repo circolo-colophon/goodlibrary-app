@@ -1,6 +1,7 @@
 import { memo, useRef } from 'react';
 import { inCorso, type VoceLibreria } from '../../dominio/libreria';
 import { useLargo } from '../aspetto';
+import { VaiACitazione } from '../citazioni/VaiACitazione';
 import { indirizzoLibro } from '../rotte';
 import { Copertina, Segnalibro } from './Copertina';
 import { type Fonte, useColori } from './colori';
@@ -46,6 +47,7 @@ export function InLettura({
               L’ho finito
             </button>
           )}
+          {finisci && <VaiACitazione libroId={libro.id} />}
           <a className="bottone secondario" href={indirizzoLibro(libro.id)}>
             Apri la scheda
           </a>

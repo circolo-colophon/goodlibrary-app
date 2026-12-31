@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import type { Lettura, Libro } from '../../dominio/schemi';
+import { quanteCitazioni } from '../citazioni/quante';
 import { archivio, servizio, useSync } from '../dati';
 import { Finestra } from '../Finestra';
 import { ricorda } from './cancellata';
@@ -8,7 +9,15 @@ import { SalvaCopia } from './SalvaCopia';
 const PAROLA = 'CANCELLA';
 
 /** Cancella tutti i propri libri. Si scrive una parola, perché un tocco solo non basti. */
-export function Cancella({ libri, letture }: { libri: Libro[]; letture: Lettura[] }) {
+export function Cancella({
+  libri,
+  letture,
+  citazioni,
+}: {
+  libri: Libro[];
+  letture: Lettura[];
+  citazioni: number;
+}) {
   const { login, conteggi } = useSync();
   const [aperta, setAperta] = useState(false);
   if (conteggi.conflitti) {
@@ -36,6 +45,7 @@ export function Cancella({ libri, letture }: { libri: Libro[]; letture: Lettura[
           libri={libri.length}
           letture={letture.length}
           recensioni={letture.filter(({ recensione }) => recensione.trim()).length}
+          citazioni={citazioni}
           chiudi={() => setAperta(false)}
         />
       )}
@@ -43,15 +53,21 @@ export function Cancella({ libri, letture }: { libri: Libro[]; letture: Lettura[
   );
 }
 
+/** `a, b e c`. */
+const elenca = (parti: string[]) =>
+  parti.length < 2 ? parti.join('') : `${parti.slice(0, -1).join(', ')} e ${parti.at(-1)}`;
+
 function Conferma({
   libri,
   letture,
   recensioni,
+  citazioni,
   chiudi,
 }: {
   libri: number;
   letture: number;
   recensioni: number;
+  citazioni: number;
   chiudi: () => void;
 }) {
   const { login, io } = useSync();
@@ -74,12 +90,13 @@ function Conferma({
   const altro = [
     letture && (letture === 1 ? 'una lettura' : `${letture} letture`),
     recensioni && (recensioni === 1 ? 'una recensione' : `${recensioni} recensioni`),
-  ].filter(Boolean);
+    citazioni && quanteCitazioni(citazioni),
+  ].filter((parte) => typeof parte === 'string');
   return (
     <Finestra titolo="Cancellare la tua libreria?" chiudi={chiudi}>
       <p>
         <strong>{libri === 1 ? 'È un libro' : `Sono ${libri} libri`}</strong>
-        {altro.length > 0 && `, con ${altro.join(' e ')}`}. Spariscono insieme alle copertine
+        {altro.length > 0 && `, con ${elenca(altro)}`}. Spariscono insieme alle copertine
         {login ? ', da tutti i tuoi dispositivi, e gli amici non li vedono più.' : '.'}
       </p>
       <p>

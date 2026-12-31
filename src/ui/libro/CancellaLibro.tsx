@@ -4,13 +4,26 @@ import { BottoneConferma } from '../BottoneConferma';
 export function CancellaLibro({
   titolo,
   conLettura,
+  citazioni,
   cancella,
 }: {
   titolo: string;
   conLettura: boolean;
+  /** Quante ne ho salvate da questo libro. */
+  citazioni: number;
   cancella: () => void;
 }) {
-  const compreso = conLettura ? ' Sparisce anche la tua lettura, con la recensione.' : '';
+  const cosi = [
+    conLettura && 'la tua lettura, con la recensione',
+    citazioni > 0 && (citazioni === 1 ? 'la tua citazione' : `le tue ${citazioni} citazioni`),
+  ].filter(Boolean);
+  const verbo =
+    conLettura && !citazioni
+      ? 'Sparisce'
+      : citazioni === 1 && !conLettura
+        ? 'Sparisce'
+        : 'Spariscono';
+  const compreso = cosi.length ? ` ${verbo} anche ${cosi.join(', e ')}.` : '';
   return (
     <BottoneConferma
       domanda={`Cancellare «${titolo}» dalla tua libreria?${compreso}`}

@@ -66,6 +66,9 @@ export function Navigazione({
     amico: 'amici',
     inviti: 'amici',
     anno: largo ? 'statistiche' : 'diario',
+    citazioni: 'diario',
+    // È sempre un libro mio; se non lo è si vede la sua scheda, con la sua voce.
+    citazione: 'libri',
     ...(!largo && { statistiche: 'diario' }),
   };
   const trovata = attuale === 'libro' ? madreDelLibro : attuale && (madri[attuale] ?? attuale);

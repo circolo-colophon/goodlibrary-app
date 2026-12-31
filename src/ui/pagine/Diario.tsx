@@ -22,22 +22,30 @@ import '../diario/diario.css';
 const PER_VOLTA = 60;
 
 export function Diario() {
-  const { finite, io } = useFinite();
+  const { finite, io, citazioni } = useFinite();
   const largo = useLargo();
   const [quante, setQuante] = useState(PER_VOLTA);
   if (!finite) return null;
   // Sul telefono è l'unica strada: serve anche a chi non ha finito nessun libro, per l'obiettivo.
-  const versoStatistiche = !largo && io && (
-    <p>
-      <a className="bottone secondario" href="#/statistiche">
-        Statistiche
-      </a>
-    </p>
+  const statistiche = !largo && io;
+  const altrePagine = (statistiche || citazioni) && (
+    <div className="azioni altre-pagine">
+      {statistiche && (
+        <a className="bottone secondario" href="#/statistiche">
+          Statistiche
+        </a>
+      )}
+      {citazioni && (
+        <a className="bottone secondario" href="#/citazioni">
+          Le tue citazioni
+        </a>
+      )}
+    </div>
   );
   if (!finite.length) {
     return (
       <>
-        {versoStatistiche}
+        {altrePagine}
         <SenzaLetture io={io} />
       </>
     );
@@ -45,7 +53,7 @@ export function Diario() {
   const conti = contaPerAnno(finite);
   return (
     <>
-      {versoStatistiche}
+      {altrePagine}
       {perAnnoEMese(finite.slice(0, quante)).map((anno) => (
         <Anno key={anno.anno} anno={anno} quanti={conti.get(anno.anno) ?? 0} />
       ))}

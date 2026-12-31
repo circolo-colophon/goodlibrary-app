@@ -20,6 +20,8 @@
   --velo: rgb(18 23 46 / 0.6);
   --maniglia: #ffffff;
   --su-maniglia: #000000;
+  /* Le righe scelte sulla foto di una pagina: la carta è chiara in tutti gli aspetti. */
+  --tocco: #c23a12;
   /* Molti lettori vogliono segni scuri su fondo chiaro, anche con il tema scuro. */
   --qr-fondo: #ffffff;
   --qr-segno: #000000;

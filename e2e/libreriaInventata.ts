@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { CONFIG } from '../src/config';
-import type { Amicizie, Lettura, Libro } from '../src/dominio/schemi';
+import type { Amicizie, Citazione, Lettura, Libro } from '../src/dominio/schemi';
 import type { Sito } from './sito';
 
 // Libri inventati scritti direttamente nell'archivio, come se ci fossero già da tempo.
@@ -13,6 +13,10 @@ export type LibroFinto = Partial<Libro> & {
   diBea?: Partial<Lettura>;
   /** Le letture di altri ancora, per login. */
   di?: Record<string, Partial<Lettura>>;
+  /** Le mie citazioni da questo libro, dalla più vecchia. */
+  citazioni?: Partial<Citazione>[];
+  /** Quelle di Bea, che ha lo stesso libro: serve anche `diBea`. */
+  citazioniDiBea?: Partial<Citazione>[];
   /** Colore della copertina; con due colori il secondo occupa la fascia in basso. */
   foto?: [string, string?];
   /** La copertina è solo su GitHub, con questo SHA: qui non è mai stata scaricata. */
@@ -161,45 +165,58 @@ export async function apriLibreria(
         copertine.set(id, new Uint8Array(await jpeg.arrayBuffer()));
       }
       const db = await attendi(indexedDB.open('goodlibrary'));
-      const t = db.transaction(['libri', 'letture', 'utenti', 'copertine', 'meta'], 'readwrite');
+      const t = db.transaction(
+        ['libri', 'letture', 'citazioni', 'utenti', 'copertine', 'meta'],
+        'readwrite',
+      );
       let quante = 0;
-      libri.forEach(({ lettura, diBea, di, foto, soloLi, ...libro }, i) => {
-        // Il primo dell'elenco è l'ultimo aggiunto.
-        const creatoIl = new Date(Date.UTC(2026, 0, 1) - i * 86_400_000)
-          .toISOString()
-          .replace('.000', '');
-        const dati = {
-          schema: 1,
-          creatoIl,
-          modificatoIl: creatoIl,
-          copertina: !!foto || !!soloLi,
-          creatoDa: collegato ? login : null,
-          ...libro,
-        };
-        t.objectStore('libri').put(voce(libro.id, dati));
-        if (soloLi) {
-          const base = { sha: soloLi };
-          t.objectStore('copertine').put({ ...voce(libro.id, null), base });
-        }
-        for (const [utente, campi] of Object.entries({
-          [login]: lettura,
-          bea: diBea,
-          ...di,
-        })) {
-          if (!campi) continue;
-          let libroId = libro.id;
-          if (utente !== (dati.creatoDa ?? login)) {
-            libroId = libro.id.slice(0, -6) + utente.slice(0, 6).padEnd(6, '0');
-            const copia = { ...dati, id: libroId, copiaDi: libro.id, creatoDa: utente };
-            t.objectStore('libri').put(voce(libroId, copia));
-            const immagine = copertine.get(libro.id);
-            if (immagine) copertine.set(libroId, immagine);
+      const cita = (utente: string, libroId: string, campi: Record<string, unknown>) => {
+        const id = `01${String(quante++).padStart(24, '0')}`;
+        const sua = { schema: 1, id, libroId, utente, testo: '', pagina: null, ...campi };
+        t.objectStore('citazioni').put(voce(id, sua));
+      };
+      libri.forEach(
+        ({ lettura, diBea, di, foto, soloLi, citazioni, citazioniDiBea, ...libro }, i) => {
+          for (const una of citazioni ?? []) cita(login, libro.id, una);
+          // Il primo dell'elenco è l'ultimo aggiunto.
+          const creatoIl = new Date(Date.UTC(2026, 0, 1) - i * 86_400_000)
+            .toISOString()
+            .replace('.000', '');
+          const dati = {
+            schema: 1,
+            creatoIl,
+            modificatoIl: creatoIl,
+            copertina: !!foto || !!soloLi,
+            creatoDa: collegato ? login : null,
+            ...libro,
+          };
+          t.objectStore('libri').put(voce(libro.id, dati));
+          if (soloLi) {
+            const base = { sha: soloLi };
+            t.objectStore('copertine').put({ ...voce(libro.id, null), base });
           }
-          const id = `01${String(quante++).padStart(24, '0')}`;
-          const sua = { schema: 1, id, libroId, utente, stato: 'letto', ...campi };
-          t.objectStore('letture').put(voce(sua.id, sua));
-        }
-      });
+          for (const [utente, campi] of Object.entries({
+            [login]: lettura,
+            bea: diBea,
+            ...di,
+          })) {
+            if (!campi) continue;
+            let libroId = libro.id;
+            if (utente !== (dati.creatoDa ?? login)) {
+              libroId = libro.id.slice(0, -6) + utente.slice(0, 6).padEnd(6, '0');
+              const copia = { ...dati, id: libroId, copiaDi: libro.id, creatoDa: utente };
+              t.objectStore('libri').put(voce(libroId, copia));
+              const immagine = copertine.get(libro.id);
+              if (immagine) copertine.set(libroId, immagine);
+            }
+            const id = `01${String(quante++).padStart(24, '0')}`;
+            const sua = { schema: 1, id, libroId, utente, stato: 'letto', ...campi };
+            t.objectStore('letture').put(voce(sua.id, sua));
+            if (utente === 'bea')
+              for (const una of citazioniDiBea ?? []) cita(utente, libroId, una);
+          }
+        },
+      );
       for (const [chi, nome] of Object.entries({ [login]: 'Anna', ...amici })) {
         const sue = amicizie[chi] ?? { diPrima: true, verso: {} };
         const emblema = emblemi[chi];

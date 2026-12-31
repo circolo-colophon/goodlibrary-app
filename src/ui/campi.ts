@@ -31,6 +31,8 @@ const CAMPI: Record<string, string> = {
   recensione: 'Recensione',
   spoiler: 'Contiene spoiler',
   etichette: 'Etichette',
+  testo: 'Testo',
+  pagina: 'Pagina',
   nome: 'Nome',
   emblema: 'Emblema',
   obiettivi: 'Obiettivi di lettura',

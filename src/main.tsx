@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { chiediPersistenza } from './archivio/persistenza';
 import { App } from './ui/App';
-import { servizio, sessione } from './ui/dati';
+import { citazione, servizio, sessione } from './ui/dati';
 import { segnaInstallata } from './ui/installa/ricordo';
 import { ascoltaInviti } from './ui/inviti/codice';
 import { ascoltaInstallazione } from './ui/inviti/dispositivo';
@@ -25,6 +25,8 @@ servizio.avvia();
 // Al tocco su «Aggiungi» si deve già sapere se c'è un libro a metà: dopo, il telefono non apre più la
 // fotocamera.
 void sessione.guarda();
+// E accanto al libro, se c'è una citazione da riprendere. La lettura non riparte finché non la si apre.
+void citazione.carica();
 
 createRoot(radice).render(
   <StrictMode>
