@@ -23,6 +23,7 @@ import { Invito } from './pagine/Invito';
 import { Libreria } from './pagine/Libreria';
 import { AvvisoLibriSpariti } from './pagine/LibriSpariti';
 import { NonTrovata } from './pagine/NonTrovata';
+import { NumeriPagina } from './pagine/NumeriPagina';
 import { PaginaAmico } from './pagine/PaginaAmico';
 import { PaginaLibro } from './pagine/PaginaLibro';
 import { ProvaLibreria } from './pagine/ProvaLibreria';
@@ -58,6 +59,7 @@ const PAGINE: Record<Exclude<Rotta, ConNome | SoloInSviluppo>, Voce> = {
   invito: { titolo: 'Il tuo invito', Pagina: Invito },
   inviti: { titolo: 'Inviti', Pagina: Inviti },
   raddrizza: { titolo: 'Raddrizza le copertine', Pagina: Raddrizza },
+  numeri: { titolo: 'Carica i numeri di pagina', Pagina: NumeriPagina },
   aiuto: { titolo: 'Aiuto', Pagina: Aiuto },
   'prova-ocr': { titolo: 'Prova OCR', Pagina: ProvaOcr },
 };

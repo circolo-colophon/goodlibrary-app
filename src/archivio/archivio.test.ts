@@ -174,6 +174,78 @@ describe('cambiare la copertina', () => {
   });
 });
 
+describe('numeri di pagina', () => {
+  const [faro, mare, cancellato, cambiato, pieno] = ['A', 'B', 'C', 'D', 'E'].map((titolo) =>
+    creaLibro({ titolo, isbn: '9788800000017' }, 'anna', new Date('2026-12-28T10:00:00Z')),
+  ) as [Libro, Libro, Libro, Libro, Libro];
+  const DOPO = new Date('2026-12-30T10:00:00Z');
+  const numero = ({ id, modificatoIl }: Libro, pagine = 120) => ({ id, modificatoIl, pagine });
+  const leggiLibro = ({ id }: Libro) => archivio.leggi('libri', id);
+  beforeEach(async () => {
+    for (const uno of [faro, mare, cancellato]) await archivio.salva('libri', uno);
+    await archivio.salva('libri', modificaLibro(cambiato, { titolo: 'D nuovo' }, 'anna', DOPO));
+    await archivio.salva('libri', { ...pieno, pagine: 7 });
+    await archivio.cancellaLibro(cancellato.id);
+    await arrivaDaBruno();
+  });
+
+  it('riempie solo i miei libri vuoti e non cambiati, e solo quel campo', async () => {
+    const altrui = await righeDiBruno();
+    const tutti = [faro, mare, cancellato, cambiato, pieno, diBruno];
+    const esito = await archivio.riempiPagine(
+      tutti.map((uno) => numero(uno)),
+      DOPO,
+    );
+    expect(esito.fatti.map(({ prima }) => prima)).toEqual([faro, mare]);
+    expect(esito.saltati).toEqual([
+      { id: cancellato.id, perche: 'assente' },
+      { id: cambiato.id, perche: 'cambiato' },
+      { id: pieno.id, perche: 'pieno' },
+      { id: diBruno.id, perche: 'assente' },
+    ]);
+    const scritto = { ...faro, pagine: 120, modificatoIl: '2026-12-30T10:00:00Z' };
+    expect(await leggiLibro(faro)).toEqual(scritto);
+    expect(await leggiLibro(cancellato)).toBeNull();
+    expect((await leggiLibro(cambiato))?.pagine).toBeNull();
+    expect((await leggiLibro(pieno))?.pagine).toBe(7);
+    expect(await righeDiBruno()).toEqual(altrui);
+  });
+
+  it('un numero non valido non ne scrive nessuno', async () => {
+    const riempi = archivio.riempiPagine([numero(faro), numero(mare, -1)]);
+    await expect(riempi).rejects.toThrow();
+    expect(await leggiLibro(faro)).toEqual(faro);
+  });
+
+  it('annullando tutto torna identico, e lo stesso file si può ricaricare', async () => {
+    await sincronizza('libri', faro.id);
+    const esito = await archivio.riempiPagine([numero(faro), numero(mare)], DOPO);
+    await sincronizza('libri', mare.id);
+    expect(await archivio.annullaPagine(esito)).toBe(2);
+    expect(await leggiLibro(faro)).toEqual(faro);
+    expect(await leggiLibro(mare)).toEqual(mare);
+    // Quello mai partito non ha più nulla da inviare; quello già su GitHub sì.
+    const righe = new Map((await archivio.voci('libri')).map((riga) => [riga.id, riga.modificato]));
+    expect([righe.get(faro.id), righe.get(mare.id)]).toEqual([false, true]);
+    expect((await archivio.riempiPagine([numero(faro)], DOPO)).fatti).toHaveLength(1);
+  });
+
+  it('annullando resta ciò che si è cambiato dopo', async () => {
+    const esito = await archivio.riempiPagine(
+      [faro, mare].map((uno) => numero(uno)),
+      DOPO,
+    );
+    const [a, b] = esito.fatti.map(({ dopo }) => dopo) as [Libro, Libro];
+    await archivio.salva('libri', modificaLibro(a, { titolo: 'A nuovo' }, 'anna'));
+    await archivio.salva('libri', modificaLibro(b, { pagine: 121 }, 'anna'));
+    expect(await archivio.annullaPagine(esito)).toBe(1);
+    expect(await leggiLibro(faro)).toMatchObject({ titolo: 'A nuovo', pagine: null });
+    expect(await leggiLibro(mare)).toMatchObject({ pagine: 121 });
+    await entra('bruno');
+    await expect(archivio.annullaPagine(esito)).rejects.toBeInstanceOf(ErroreNonTuo);
+  });
+});
+
 describe('cancellazione di un libro', () => {
   beforeEach(async () => {
     await archivio.salva('libri', libro);

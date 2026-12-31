@@ -1,0 +1,47 @@
+/* Carica i numeri di pagina: un libro per riga, con la casella del numero a destra. */
+
+.da-numerare {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.da-numerare li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5.5rem;
+  align-items: center;
+  gap: 0 1rem;
+  padding: 0.375rem 0;
+  border-bottom: 1px solid var(--superficie);
+}
+
+.da-numerare input[inputmode="numeric"] {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--testo-tenue);
+  border-radius: var(--raggio-campo);
+  background: var(--superficie);
+  text-align: right;
+}
+
+.da-numerare .alternative {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  /* Sotto il titolo, dopo la casella da spuntare. */
+  margin: 0 0 0.5rem 2rem;
+}
+
+.da-numerare .alternative p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.da-numerare-saltati ul {
+  margin: 0.25rem 0 1rem;
+  padding-left: 1.25rem;
+  overflow-wrap: anywhere;
+}

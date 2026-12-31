@@ -19,6 +19,7 @@ import {
 } from '../dominio/formato';
 import { senzaMetadati } from '../dominio/jpeg';
 import { destinazioneDi } from '../dominio/libreria';
+import { type Impedimento, impedimento } from '../dominio/numeriPagina';
 import { idDi, percorsoCopertina, percorsoDi } from '../dominio/percorsi';
 import type { Dati, Destinazione, Lettura, Libro, Tipo, Utente } from '../dominio/schemi';
 import { shaDiGit } from '../dominio/sha';
@@ -112,6 +113,20 @@ export interface CambioCopertina {
   id: string;
   da: Blob;
   a: Blob;
+}
+
+/** Un numero di pagine da scrivere, se il libro è ancora quello di `modificatoIl`. */
+export interface NumeroPagine {
+  id: string;
+  modificatoIl: string | null;
+  pagine: number;
+}
+
+/** Ciò che serve per annullare, e i libri che non si sono toccati. */
+export interface PagineRiempite {
+  io: string | null;
+  fatti: { prima: Libro; dopo: Libro }[];
+  saltati: { id: string; perche: Impedimento }[];
 }
 
 /** Dove sta, tra le impostazioni, il registro degli errori di lettura. */
@@ -585,6 +600,58 @@ export class Archivio {
         prima.push(libro);
       }
       return prima;
+    });
+  }
+
+  // Numeri di pagina
+
+  /**
+   * Scrive molti numeri di pagina insieme, solo dove mancano. Un libro che non è mio, che non c'è
+   * più o che intanto è cambiato resta com'è, e si dice.
+   */
+  async riempiPagine(numeri: NumeroPagine[], quando = new Date()): Promise<PagineRiempite> {
+    return this.#deposito.transazione('scrittura', async (t) => {
+      const io = await chiUsa(t);
+      const esito: PagineRiempite = { io, fatti: [], saltati: [] };
+      for (const { id, modificatoIl, pagine } of numeri) {
+        const riga = await t.libri.leggi(id);
+        const prima = riga && !riga.cancellato ? leggi('libri', riga.dati) : null;
+        // Con due versioni da scegliere, quale sia il libro lo si deve ancora decidere.
+        const perche =
+          impedimento(prima, { modificatoIl }, io) ?? (riga?.conflitto ? 'cambiato' : null);
+        if (!prima || perche) {
+          esito.saltati.push({ id, perche: perche ?? 'assente' });
+          continue;
+        }
+        const dopo = modificaLibro(prima, { pagine }, io, quando);
+        await scriviVoce(t, 'libri', daScrivere('libri', dopo));
+        esito.fatti.push({ prima, dopo });
+      }
+      return esito;
+    });
+  }
+
+  /**
+   * Toglie i numeri appena scritti, anche se sono già su GitHub. Ciò che si è cambiato dopo resta.
+   * Restituisce quanti libri sono tornati senza numero.
+   */
+  async annullaPagine({ io, fatti }: PagineRiempite, quando = new Date()): Promise<number> {
+    return this.#deposito.transazione('scrittura', async (t) => {
+      if ((await chiUsa(t)) !== io) throw new ErroreNonTuo();
+      let tolti = 0;
+      for (const { prima, dopo } of fatti) {
+        const riga = await t.libri.leggi(prima.id);
+        if (!riga || riga.cancellato) continue;
+        const attuale = leggi('libri', riga.dati);
+        if (!eMio(attuale, io) || attuale.pagine !== dopo.pagine) continue;
+        // Se nessuno l'ha toccato torna identico, data compresa: lo stesso file si può ricaricare.
+        const tornato = uguali('libri', attuale, dopo)
+          ? prima
+          : modificaLibro(attuale, { pagine: null }, io, quando);
+        await scriviVoce(t, 'libri', daScrivere('libri', tornato));
+        tolti++;
+      }
+      return tolti;
     });
   }
 

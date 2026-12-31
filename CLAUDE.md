@@ -77,9 +77,9 @@ library/
   public/ocr/          motore e modelli OCR serviti dal nostro sito
   public/licenze/      licenze di ciò che il sito ridistribuisce
   public/aspetto.js    sceglie l'aspetto prima del primo disegno; blocca la pagina, tenerlo minimo
-  scripts/             banco di prova e strumenti da riga di comando; `copia/` fa le copie di sicurezza dei dati
+  scripts/             banco di prova e strumenti da riga di comando; `copia/` fa le copie di sicurezza dei dati; `pagine/` cerca in SBN i numeri di pagina: `sbn.mjs` (protocollo Z39.50), `regole.mjs` (quale numero proporre)
   src/
-    dominio/           tipi, schemi Zod, normalizzazione. Codice puro. `stesso.ts`: di chi è un libro e da dove viene. `confronta.ts`: se due libri salvati sono la stessa edizione, un'altra o libri diversi. `unisci.ts`: due doppioni in uno. `parole.ts`: parole simili. `cerca.ts`: ricerca scritta, con un errore di battitura. `filtri.ts`: filtri oltre allo stato. `traAmici.ts`: «Chi ce l'ha?». `ritrova.ts`: se un libro appena fotografato c'è già, dal testo o dall'`impronta.ts` della copertina. `amicizie.ts`: chi è amico di chi. `anno.ts` e `mosaico.ts`: «Il tuo anno in libri», quali libri e quando proporlo, e dove va ogni copertina
+    dominio/           tipi, schemi Zod, normalizzazione. Codice puro. `stesso.ts`: di chi è un libro e da dove viene. `confronta.ts`: se due libri salvati sono la stessa edizione, un'altra o libri diversi. `unisci.ts`: due doppioni in uno. `parole.ts`: parole simili. `cerca.ts`: ricerca scritta, con un errore di battitura. `filtri.ts`: filtri oltre allo stato. `traAmici.ts`: «Chi ce l'ha?». `ritrova.ts`: se un libro appena fotografato c'è già, dal testo o dall'`impronta.ts` della copertina. `amicizie.ts`: chi è amico di chi. `anno.ts` e `mosaico.ts`: «Il tuo anno in libri», quali libri e quando proporlo, e dove va ogni copertina. `numeriPagina.ts`: il file dei numeri di pagina, e quando un numero non si può scrivere
     ocr/               adattatori OCR e preparazione delle immagini
     estrazione/        da righe OCR a campi candidati. Codice puro
     archivio/          Dexie; `identita.ts` dice chi usa il dispositivo, `visibili.ts` è l'unico filtro su ciò che è di altri, `copia.ts` esporta e ripristina, `svuotamento.ts` ricorda chi ha cancellato tutto
@@ -126,6 +126,9 @@ npm run icone        rigenera le icone in public/icone/
 npm run copia        copia completa dei dati in ~/GoodLibrary-copie; `-- --va-bene` se una «da controllare» è giusta
 npm run copia:prova  apre l'ultima copia e dice che cosa contiene, solo in numeri
 npm run copia:installa / copia:togli   copia automatica settimanale sul Mac: solo con l'ok dell'utente
+npm run pagine       cerca in SBN le pagine dei miei libri con ISBN che non le hanno, dall'ultima copia, e scrive
+                     `samples/pagine/da-caricare.json` per Impostazioni → «Carica i numeri di pagina»;
+                     `-- --riprova` richiede anche gli ISBN che SBN non conosceva
 npm run ocr:motori   mette motore e modelli OCR in public/ocr/ (esclusa da git)
 npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-latin/1600/zone0.4`
                      precisione dei campi estratti: `npm run ocr:bench -- --campi sviluppo`
@@ -230,6 +233,10 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - In «Cambia immagine» e «Raddrizza» i bordi si propongono con `proponi` di `ui/copertina/proponi.ts`, che mette in piedi i libri coricati leggendo il testo. In Aggiungi al verso pensa già la lettura della foto. Il motore OCR è uno solo per tutta l'app, `lettore` di `ui/dati.ts`.
 - Mentre si trascina un angolo in `EditorCopertina` non si aggiorna lo stato: `useMostra` sposta a mano maniglia, contorno e lente, una volta per fotogramma. Misure solo all'inizio, anteprima solo al rilascio: con il processore rallentato 4 volte si passa da 34 a 17 ms per fotogramma.
 - Un angolo spostato a mano resta dove lo si lascia: niente aggancio automatico al bordo, per scelta dell'utente.
+- I numeri di pagina si cercano solo dal Mac: SBN risponde in Z39.50, che un browser non può usare. Una richiesta al secondo, e parte solo l'ISBN. `sbn.json` conserva ciò che si è trovato, `verificati.json` i numeri letti sul libro vero, che valgono di più. Open Library trovava un libro su cinque, spesso con un altro numero: non si usa.
+- `scripts/pagine/` legge la copia e non scrive mai nei dati. Il formato del file è sia lì sia in `dominio/numeriPagina.ts`: `pagine.test.mjs` controlla che l'app lo accetti.
+- «Pagine» è l'ultima pagina numerata in cifre arabe: le romane non contano.
+- Molti numeri insieme si scrivono con `archivio.riempiPagine`, che salta i libri con un altro `modificatoIl`. `annullaPagine` rimette anche la data di prima, così lo stesso file si può ricaricare.
 - Safari non dà il fuoco ai pulsanti con un clic: nei test e2e sul ritorno del fuoco apri con `press('Enter')`.
 - I colori dei dorsi stanno solo in locale (tabella `meta`) e si ricalcolano quando cambia `modificatoIl` del libro: chi cambia una copertina deve aggiornarlo.
 - Anche le impronte delle copertine stanno solo in `meta` e seguono `modificatoIl`. Le righe elencate in `SILENZIOSE` (`depositoOsservato.ts`) non fanno ridisegnare la pagina.

@@ -41,6 +41,7 @@ export function Impostazioni() {
       <Collegamento />
       <PossibiliDoppioni />
       <DaRaddrizzare />
+      <NumeriDiPagina />
       <AnniInLibri />
       <LaTuaLibreria />
       <SceltaAspetto />
@@ -81,6 +82,21 @@ function DaRaddrizzare() {
       </p>
       <a className="bottone secondario" href="#/raddrizza">
         Raddrizza le copertine
+      </a>
+    </section>
+  );
+}
+
+/** Il file lo prepara un comando sul computer di chi gestisce: agli altri non servirebbe. */
+function NumeriDiPagina() {
+  const dati = useVisibili();
+  if (!dati?.io || dati.gestisce !== dati.io) return null;
+  return (
+    <section aria-labelledby="numeri-di-pagina">
+      <h2 id="numeri-di-pagina">Numeri di pagina</h2>
+      <p>Riempie il campo «Pagine» dei tuoi libri che non ce l’hanno, da un file.</p>
+      <a className="bottone secondario" href="#/numeri">
+        Carica i numeri di pagina
       </a>
     </section>
   );

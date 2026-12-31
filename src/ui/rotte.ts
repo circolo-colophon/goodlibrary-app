@@ -13,6 +13,7 @@ export const ROTTE = [
   'conflitti',
   'doppioni',
   'raddrizza',
+  'numeri',
   'invito',
   'inviti',
   'aiuto',
