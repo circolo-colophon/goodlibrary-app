@@ -37,7 +37,7 @@ Se un piano è già `in corso`, riprendi dalla prima casella vuota. Se il piano 
 - **OCR sul dispositivo.** Le foto non vanno mai inviate a terzi.
 - **L'ISBN non identifica un libro.** È un campo facoltativo: mai chiave, mai obbligatorio.
 - **Ognuno ha la sua libreria.** Un libro è di chi sta in `creatoDa`, che non cambia mai. L'app scrive solo libri, copertine, letture e profilo di chi la usa; quelli degli altri si guardano soltanto. Unica eccezione: chi invita crea il profilo `utenti/<id>.json` di una persona nuova, e può togliere quello di chi non è mai entrato. Non modifica mai un profilo esistente.
-- **Una libreria la vedono solo gli amici** (piano 6c), e chi amministra il circolo, che è amico di tutti: chi entra lo legge prima. Degli altri si vede solo il nome. L'app nasconde, non cifra: nei testi mai "privata", "segreta" o "protetta".
+- **Una libreria la vedono solo gli amici** (piano 6c), e chi amministra il circolo, che è amico di tutti: chi entra lo legge prima. Degli altri si vedono solo il nome e l'emblema. L'app nasconde, non cifra: nei testi mai "privata", "segreta" o "protetta".
 - **L'utente conferma sempre** i dati estratti prima del salvataggio.
 - **L'app funziona offline**; la sincronizzazione avviene quando c'è rete.
 
@@ -79,7 +79,7 @@ library/
   public/aspetto.js    sceglie l'aspetto prima del primo disegno; blocca la pagina, tenerlo minimo
   scripts/             banco di prova e strumenti da riga di comando; `copia/` fa le copie di sicurezza dei dati; `pagine/` cerca in SBN i numeri di pagina: `sbn.mjs` (protocollo Z39.50), `regole.mjs` (quale numero proporre)
   src/
-    dominio/           tipi, schemi Zod, normalizzazione. Codice puro. `stesso.ts`: di chi è un libro e da dove viene. `confronta.ts`: se due libri salvati sono la stessa edizione, un'altra o libri diversi. `unisci.ts`: due doppioni in uno. `parole.ts`: parole simili. `cerca.ts`: ricerca scritta, con un errore di battitura. `filtri.ts`: filtri oltre allo stato. `traAmici.ts`: «Chi ce l'ha?». `ritrova.ts`: se un libro appena fotografato c'è già, dal testo o dall'`impronta.ts` della copertina. `amicizie.ts`: chi è amico di chi. `anno.ts` e `mosaico.ts`: «Il tuo anno in libri», quali libri e quando proporlo, e dove va ogni copertina. `numeriPagina.ts`: il file dei numeri di pagina, e quando un numero non si può scrivere
+    dominio/           tipi, schemi Zod, normalizzazione. Codice puro. `stesso.ts`: di chi è un libro e da dove viene. `confronta.ts`: se due libri salvati sono la stessa edizione, un'altra o libri diversi. `unisci.ts`: due doppioni in uno. `parole.ts`: parole simili. `cerca.ts`: ricerca scritta, con un errore di battitura. `filtri.ts`: filtri oltre allo stato. `traAmici.ts`: «Chi ce l'ha?». `ritrova.ts`: se un libro appena fotografato c'è già, dal testo o dall'`impronta.ts` della copertina. `amicizie.ts`: chi è amico di chi. `anno.ts` e `mosaico.ts`: «Il tuo anno in libri», quali libri e quando proporlo, e dove va ogni copertina. `numeriPagina.ts`: il file dei numeri di pagina, e quando un numero non si può scrivere. `emblemi.ts`: simboli, colori e motivi del profilo, e quali opere si sono lette
     ocr/               adattatori OCR e preparazione delle immagini
     estrazione/        da righe OCR a campi candidati. Codice puro
     archivio/          Dexie; `identita.ts` dice chi usa il dispositivo, `visibili.ts` è l'unico filtro su ciò che è di altri, `copia.ts` esporta e ripristina, `svuotamento.ts` ricorda chi ha cancellato tutto
@@ -92,6 +92,7 @@ library/
       copertina/       editor degli angoli, anteprima; `gesto.ts` (dito lento, movimento fine); `elabora.ts` va dalla foto alla copertina da salvare; `proponi.ts` cerca i bordi e il verso
       diario/          ciò che Diario e Statistiche hanno in comune; i conti stanno in `dominio/diario.ts`
       doppioni/        unione di due doppioni; `unioni.ts` tiene in memoria quelle ancora annullabili
+      emblemi/         il medaglione accanto ai nomi: `Medaglione.tsx` lo disegna, `SceltaEmblema.tsx` lo fa scegliere in Impostazioni, `EmblemaAmico.tsx` dice l'opera al tocco
       inviti/          link, codice QR, chiave del circolo; `codice.ts` toglie l'invito dall'indirizzo
       latua/           «La tua libreria» in Impostazioni: copia, ripristino, cancellazione di tutto
       libreria/        Vetrina, Scaffale, copertine e colori dei dorsi
@@ -239,6 +240,9 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - `scripts/pagine/` legge la copia e non scrive mai nei dati. Il formato del file è sia lì sia in `dominio/numeriPagina.ts`: `pagine.test.mjs` controlla che l'app lo accetti.
 - «Pagine» è l'ultima pagina numerata in cifre arabe: le romane non contano.
 - Molti numeri insieme si scrivono con `archivio.riempiPagine`, che salta i libri con un altro `modificatoIl`. `annullaPagine` rimette anche la data di prima, così lo stesso file si può ricaricare.
+- `emblema` nel profilo per lo schema è un valore qualsiasi: uno sconosciuto non deve rendere illeggibile il profilo, che nasconderebbe la libreria di quella persona. Si legge solo con `emblemaDi` e si scrive con `archivio.cambiaEmblema`. Dagli elenchi di `dominio/emblemi.ts` non si toglie e non si rinomina nulla.
+- Una scelta fatta di tanti tocchi chiama `servizio.staScegliendo()`: finché non si chiama la funzione che restituisce non parte nulla. `staScrivendo` invece manda lo stesso dopo una pausa lunga.
+- Le iniziali del medaglione le scrive il CSS (`data-iniziali`): come testo finirebbero in ciò che si copia, e nei test in `toHaveText`.
 - Safari non dà il fuoco ai pulsanti con un clic: nei test e2e sul ritorno del fuoco apri con `press('Enter')`.
 - Le decorazioni dello Scaffale stanno tutte in `ui/stile/deco.css`, che si carica per ultimo, e ogni regola comincia con `[data-aspetto="scaffale"]`: la Vetrina non deve cambiare. `e2e/deco.spec.ts` controlla che non si leggano e non si tocchino.
 - In Scaffale i pulsanti sono targhe, tranne quelli elencati nel `:not()` di `deco.css`: un pulsante nuovo che è un'icona, un link o una copertina va aggiunto lì.

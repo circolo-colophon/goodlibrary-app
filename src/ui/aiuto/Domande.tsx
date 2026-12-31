@@ -208,8 +208,8 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
           </li>
           {!gestisce && (
             <li>
-              Nessun altro. Le altre persone vedono solo il tuo nome, e possono chiederti
-              l’amicizia. Decidi tu.
+              Nessun altro. Le altre persone vedono solo il tuo nome e il tuo emblema, e possono
+              chiederti l’amicizia. Decidi tu.
             </li>
           )}
         </ul>
@@ -218,6 +218,32 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
           Attenzione: l’app nasconde i libri, non li chiude in una cassaforte. Una persona esperta
           che fa parte del circolo potrebbe riuscire a leggerli, o anche a cambiarli o cancellarli:
           ogni tanto salva una copia. Non scrivere nulla che non diresti a tutti.
+        </p>
+      </Domanda>
+      <Domanda titolo="Che cos’è il disegno accanto ai nomi?">
+        <p>
+          È l’emblema: un simbolo preso da un libro, con un colore e uno sfondo. All’inizio ci sono
+          le iniziali. Per scegliere il tuo:
+        </p>
+        <ol>
+          <li>
+            In <Impostazioni /> tocca <S di="cambiaEmblema" />.
+          </li>
+          <li>
+            Scegli il disegno, poi il colore, poi lo sfondo. Oppure tocca <S di="aCaso" />.
+          </li>
+          <li>Chiudi. Ogni tocco si salva da solo.</li>
+        </ol>
+        <p>
+          Se hai letto l’opera da cui viene un disegno, lo trovi per primo, con scritto{' '}
+          <S di="haiLetto" />.
+        </p>
+        <p>
+          Ci hai ripensato? Scegli <S di="leIniziali" />.
+        </p>
+        <p>
+          Il tuo emblema lo vedono tutti gli iscritti, come il tuo nome. Per sapere da dove viene
+          quello di un amico, apri la sua pagina e toccalo.
         </p>
       </Domanda>
       <Domanda titolo="Ho aperto il mio link d’invito: devo cancellarlo?">

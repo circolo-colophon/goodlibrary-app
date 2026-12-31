@@ -107,6 +107,36 @@ Stile déco, con pochi segni che si ripetono. I disegni sono file `.svg` in `src
 - Niente maschere, filtri o trasparenze calcolate: lo scorrimento deve restare fluido.
 - Dove una decorazione disturba si toglie: nessuna cornice sulle copertine piccole o su uno schermo basso, nessun separatore subito sotto il titolo della pagina, nessuna targa su filtri e pulsanti con la sola icona.
 
+## Emblemi del profilo
+
+Un medaglione tondo accanto al nome di una persona: un simbolo, o le iniziali, con una tinta e un motivo di sfondo. Il nome resta sempre scritto accanto; per chi ascolta il medaglione non c'è. I 24 simboli sono in `src/ui/emblemi/disegni.tsx`, i motivi in `motivi.ts`, i colori in `variabili.css`.
+
+| | Vetrina | Scaffale |
+|---|---|---|
+| Segno (simbolo e iniziali) | `#FFFFFF` | `#F0D38F` |
+| Bordo | Nessuno; con il tema scuro un filo del testo secondario | Due fili d'oro con 48 tacche |
+| Notte | `#1F3A5F` | `#1F3A5F` |
+| Vino | `#B5452F` | `#7D2B25` |
+| Bosco | `#2F6B57` | `#0F2A22` |
+| Prugna | `#5B3A66` | `#4A2F57` |
+| Cuoio | `#8A4B1F` | `#8A4B1F` |
+| Mare | `#1D5C63` | `#1D5C63` |
+| Inchiostro | `#1A2142` | `#23262E` |
+| Oliva | `#4A5324` | `#4A5324` |
+
+- Motivi: raggi, squame, stelle, greca, o tinta unita. Sono la tinta schiarita: del 10% i raggi, del 17% gli altri, che sono più sottili.
+- Sotto le iniziali il motivo si interrompe: un testo sta sempre sulla tinta unita.
+- Contrasto: almeno 4,5 per le iniziali e 3 per i simboli, su ogni tinta e ogni motivo, e 3 tra il medaglione e la pagina. Lo controlla `contrasto.test.ts`, che legge i colori da `variabili.css`.
+- Simboli: cornice di 64 x 64, solo linee di 1,7 con le punte tonde e poche parti piene; niente testo, niente sfumature. Devono riconoscersi a 32 px.
+
+| Misura | Che cosa cambia |
+|---|---|
+| Da 64 px | Tutto |
+| Da 40 a 63 px | Senza tacche, simbolo un po' più grande e tratto più spesso |
+| Sotto 40 px | Solo tinta, un filo e simbolo: niente motivo né secondo filo |
+
+Per guardarli tutti insieme c'è `#/prova-emblemi`, che non esiste nel sito pubblicato.
+
 ## Segnalibro
 
 Indica un libro letto: nastro di 20 x 34 px in alto a destra, con un segno di spunta. In Vetrina è bianco con spunta blu, e sulle copertine chiare si inverte, altrimenti sparisce. In Scaffale è d'oro con spunta e contorno scuri, solo sulla copertina grande. Ha sempre un'alternativa testuale ("Letto").

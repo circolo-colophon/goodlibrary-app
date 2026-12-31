@@ -14,6 +14,11 @@ export const SCRITTE = {
   desideri: ['Lista dei desideri', 'libreria/testi.ts'],
   completa: ['Completa con le foto', 'libro/DaCompletare.tsx'],
   anchIo: ['Anch’io', 'amici/AnchIo.tsx'],
+  // L'emblema
+  cambiaEmblema: ['Cambia l’emblema', 'emblemi/SceltaEmblema.tsx'],
+  aCaso: ['A caso', 'emblemi/SceltaEmblema.tsx'],
+  leIniziali: ['Le iniziali', 'emblemi/SceltaEmblema.tsx'],
+  haiLetto: ['L’hai letto', 'emblemi/SceltaEmblema.tsx'],
   // Il tuo anno in libri
   annoInLibri: ['Il tuo anno in libri', 'anno/AnniInLibri.tsx'],
   nascondi: ['Nascondi', 'pagine/Anno.tsx'],
