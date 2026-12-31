@@ -59,7 +59,13 @@ const MODI = [
   { aspetto: 'vetrina', tema: 'dark' },
   { aspetto: 'scaffale', tema: 'light' },
   { aspetto: 'scaffale', tema: 'dark' },
-] as const;
+  { aspetto: 'vetrina', tema: 'light', tinta: 'salvia' },
+  { aspetto: 'vetrina', tema: 'dark', tinta: 'salvia' },
+  { aspetto: 'vetrina', tema: 'light', tinta: 'corallo' },
+  { aspetto: 'vetrina', tema: 'dark', tinta: 'corallo' },
+  { aspetto: 'scaffale', tema: 'dark', tinta: 'notte' },
+  { aspetto: 'scaffale', tema: 'dark', tinta: 'bordeaux' },
+] as const satisfies { aspetto: string; tema: string; tinta?: string }[];
 const SCHERMI = { telefono: { width: 390, height: 844 }, computer: { width: 1280, height: 900 } };
 
 /** Un cartoncino per ognuno dei sette colori, più i libri con la foto. */
@@ -132,10 +138,21 @@ const pocoLeggibili = (pagina: Page) =>
     return { provati, esiti };
   });
 
-for (const { aspetto, tema } of MODI) {
-  test(`contrasto di almeno 4,5:1: ${aspetto}, tema ${tema}`, async ({ page, sito }) => {
+for (const modo of MODI) {
+  const { aspetto, tema } = modo;
+  const tinta = 'tinta' in modo ? modo.tinta : null;
+  test(`contrasto di almeno 4,5:1: ${aspetto} ${tinta ?? ''}, tema ${tema}`, async ({
+    page,
+    sito,
+  }) => {
     await page.emulateMedia({ colorScheme: tema });
-    await page.addInitScript((a) => localStorage.setItem('aspetto', a), aspetto);
+    await page.addInitScript(
+      ([a, t]) => {
+        localStorage.setItem('aspetto', a);
+        if (t) localStorage.setItem(`colore-${a}`, t);
+      },
+      [aspetto, tinta] as const,
+    );
     await page.setViewportSize({ width: 390, height: 2400 });
     await apriLibreria(page, sito, TUTTI_I_COLORI, CIRCOLO);
     for (const [schermo, misure] of Object.entries(SCHERMI)) {

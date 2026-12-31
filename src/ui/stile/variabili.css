@@ -46,6 +46,35 @@
   --lente: min(7rem, 34vw);
 }
 
+/*
+ * Le tinte: `data-colore` lo scrive public/aspetto.js, e senza vale la prima di ogni aspetto. Il
+ * `--fondo` di ognuna è anche lì, per la barra del browser. Quelle chiare stanno prima del tema
+ * scuro, che le copre; le scure subito dopo.
+ */
+:root[data-colore="salvia"] {
+  --fondo: #e5eee6;
+  --testo: #17301f;
+  --testo-tenue: #44604d;
+  --pulsante: #17301f;
+  --evidenza: #a5d3a0;
+  --su-evidenza: #17301f;
+  --accento: #b5350f;
+  --su-nastro: #17301f;
+  --velo: rgb(17 35 26 / 0.6);
+}
+
+:root[data-colore="corallo"] {
+  --fondo: #f8ebe6;
+  --testo: #3a1a22;
+  --testo-tenue: #70474f;
+  --pulsante: #3a1a22;
+  --evidenza: #f5a184;
+  --su-evidenza: #3a1a22;
+  --accento: #b02a12;
+  --su-nastro: #3a1a22;
+  --velo: rgb(42 18 24 / 0.6);
+}
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-aspetto="scaffale"]) {
     color-scheme: dark;
@@ -58,6 +87,26 @@
     --accento: #ff9a76;
     /* Le tinte sono scure come la pagina: un filo le stacca. */
     --medaglione-bordo: var(--testo-tenue);
+  }
+
+  :root[data-colore="salvia"] {
+    --fondo: #11231a;
+    --superficie: #1f3b2b;
+    --testo: #ecf5ee;
+    --testo-tenue: #b2ccba;
+    --pulsante: #ecf5ee;
+    --su-pulsante: #11231a;
+    --accento: #ffa07c;
+  }
+
+  :root[data-colore="corallo"] {
+    --fondo: #2a1218;
+    --superficie: #47232b;
+    --testo: #f9efec;
+    --testo-tenue: #dfbfba;
+    --pulsante: #f9efec;
+    --su-pulsante: #2a1218;
+    --accento: #ffa07c;
   }
 }
 
@@ -77,6 +126,11 @@
   /* Solo per le decorazioni: vedi stile/deco.css. Il giallo resta a ciò che si tocca o è attivo. */
   --oro: #d9b566;
   --oro-tenue: color-mix(in srgb, var(--oro) 50%, var(--fondo));
+  /* Il vuoto lasciato da un libro, le sue ombre in volo e il taglio delle pagine. */
+  --vuoto: linear-gradient(90deg, rgb(0 0 0 / 0.42), rgb(0 0 0 / 0.22) 30% 70%, rgb(0 0 0 / 0.42));
+  --ombra: #000000;
+  --carta: #efe6d2;
+  --taglio-carta: #d9cdb2;
   --medaglione-segno: #f0d38f;
   --medaglione-bordo: var(--oro);
   --voce-attiva: var(--accento);
@@ -99,16 +153,60 @@
   --raggio-evidenza: 0.25rem;
 }
 
+:root[data-colore="notte"] {
+  --fondo: #16294a;
+  --superficie: #0e1c35;
+  --testo: #eaeff8;
+  --testo-tenue: #b7c6de;
+  --su-pulsante: #0e1c35;
+  --su-evidenza: #0e1c35;
+  --bordo: #3c5a8c;
+  --mensola: #3c5a8c;
+  --velo: rgb(8 15 30 / 0.7);
+}
+
+:root[data-colore="bordeaux"] {
+  --fondo: #45151f;
+  --superficie: #300d15;
+  --testo: #f8ecec;
+  --testo-tenue: #e2c0c0;
+  --su-pulsante: #300d15;
+  --su-evidenza: #300d15;
+  --bordo: #8a3f4c;
+  --mensola: #8a3f4c;
+  --velo: rgb(24 6 10 / 0.7);
+}
+
+/* I tondi con cui si sceglie una tinta, in Impostazioni: ognuna mostra il suo colore forte. */
+[data-campione] {
+  --campione: #f6c445;
+}
+[data-campione="salvia"] {
+  --campione: #a5d3a0;
+}
+[data-campione="corallo"] {
+  --campione: #f5a184;
+}
+[data-campione="bosco"] {
+  --campione: #17392f;
+}
+[data-campione="notte"] {
+  --campione: #16294a;
+}
+[data-campione="bordeaux"] {
+  --campione: #45151f;
+}
+
 @media (min-width: 56.25em) {
   :root {
     --raggio-evidenza: 1.75rem;
   }
 }
 
-/* Il riquadro giallo è uguale con il chiaro e con lo scuro. */
+/* Il riquadro colorato è uguale con il chiaro e con lo scuro. */
 .in-lettura {
   --testo: var(--su-evidenza);
-  --pulsante: #1a2142;
+  --pulsante: var(--su-evidenza);
   --su-pulsante: #ffffff;
   --accento: var(--su-evidenza);
 }

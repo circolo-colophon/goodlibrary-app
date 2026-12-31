@@ -4,6 +4,9 @@ import { expect, test } from './sito';
 
 // Le richieste a GitHub si bloccano con `route`: in WebKit un service worker attivo lo scavalcherebbe.
 // Senza movimento il cambio d'aspetto è immediato: durante la dissolvenza la pagina non si tocca.
+/** Il primo libro, che ha un nome anche quando sulla mensola c'è solo il suo vuoto. */
+const prima = (pagina: Page) => pagina.locator('.dorso, .tessera').first();
+
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
 
 const tessere = (pagina: Page) => pagina.locator('.tessera .didascalia strong');
@@ -73,9 +76,10 @@ for (const [vista, voci] of [
     await expect(filtro(page, 'Letti')).toHaveAttribute('aria-pressed', 'true');
     await expect(voci(page)).toHaveCount(2);
     await page.getByLabel('Ordina per').selectOption('Titolo');
-    await expect(voci(page).first()).toContainText('Precipitevolissimevolmente');
+    // Il nome, non il testo: in Scaffale il primo è in cornice, e sulla mensola c'è il suo vuoto.
+    await expect(prima(page)).toHaveAccessibleName(/Precipitevolissimevolmente/);
     await page.getByLabel('Ordina per').selectOption('Voto');
-    await expect(voci(page).first()).toContainText('Quello che');
+    await expect(prima(page)).toHaveAccessibleName(/Quello che/);
 
     await filtro(page, 'Tutti').click();
     await page.getByRole('button', { name: 'Cerca nella libreria' }).click();
@@ -244,7 +248,10 @@ test('Scaffale: un dorso si sceglie con il tocco e con la tastiera', async ({ pa
   await neve.tap();
   await expect(neve).toHaveAttribute('aria-pressed', 'true');
   await expect(evidenza(page).getByRole('heading')).toHaveText('Quello che resta della neve');
-  await expect(neve).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, -18)');
+  // Il libro non è più qui: resta il suo vuoto, che è ancora il suo pulsante.
+  await expect(neve).toHaveAttribute('data-via');
+  await expect(neve.locator('.dorso-titolo')).toHaveCount(0);
+  await expect(page.locator('.dorso[data-via]')).toHaveCount(1);
   expect(await neve.evaluate((n) => (n as HTMLElement).offsetTop)).toBe(fermo);
 
   // Un solo dorso per volta si raggiunge con Tab; dentro ci si muove con le frecce.
@@ -273,7 +280,8 @@ test('i colori dei dorsi vengono dalle copertine, restano qui e non si ricalcola
   sito,
 }) => {
   await page.setViewportSize({ width: 390, height: 1800 });
-  await apriLibreria(page, sito, LIBRI);
+  // Al rovescio, così il faro non è il primo: quello è in cornice, e il suo dorso non si vede.
+  await apriLibreria(page, sito, LIBRI.toReversed());
   await passaA(page, 'Scaffale');
   const faro = page.locator('.dorso[id*="faro-di-carta"]');
   const rosso = () =>
@@ -384,7 +392,8 @@ for (const [vista, voci] of [
     await expect(pannello).toHaveCount(0);
     await expect(apri).toBeFocused();
     await expect(apri).toHaveAccessibleName(/2 attivi/);
-    await expect(voci(page)).toHaveText([/Quello che/]);
+    await expect(voci(page)).toHaveCount(1);
+    await expect(prima(page)).toHaveAccessibleName(/Quello che/);
     // Il libro in lettura non c'entra: in evidenza non deve restare.
     await expect(page.getByRole('region', { name: 'In lettura', exact: true })).toHaveCount(0);
 

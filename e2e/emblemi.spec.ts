@@ -52,6 +52,21 @@ const anteprima = (pagina: Page) =>
     .locator('.emblema-anteprima .medaglione')
     .evaluate((n) => n.outerHTML);
 
+/** Il mio emblema, com'è scritto nell'archivio. */
+const conservato = (pagina: Page) =>
+  pagina.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((fatto) => {
+      const apertura = indexedDB.open('goodlibrary');
+      apertura.onsuccess = () => fatto(apertura.result);
+    });
+    const riga = await new Promise<{ dati: { emblema?: unknown } }>((fatto) => {
+      const lettura = db.transaction('utenti').objectStore('utenti').get('anna');
+      lettura.onsuccess = () => fatto(lettura.result);
+    });
+    db.close();
+    return riga.dati.emblema;
+  });
+
 async function apriScelta(pagina: Page) {
   await pagina.getByRole('button', { name: 'Cambia l’emblema' }).press('Enter');
   await expect(opzione(pagina, 'Le iniziali')).toBeVisible();
@@ -122,6 +137,8 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
 
     await pulsante(page, 'Fatto').press('Enter');
     await expect(page.getByRole('button', { name: 'Cambia l’emblema' })).toBeFocused();
+    // Il disegno cambia subito, l'archivio un attimo dopo: ricaricando prima si perderebbe.
+    await expect.poll(() => conservato(page)).toMatchObject({ sfondo: 'squame' });
     await page.reload();
     await expect(mio).toHaveAttribute('data-tinta', 'prugna');
     await expect(page.getByText('Da «Le avventure di Pinocchio»')).toBeVisible();

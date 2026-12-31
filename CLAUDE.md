@@ -76,8 +76,8 @@ library/
   samples/             foto di prova (esclusa da git)
   public/ocr/          motore e modelli OCR serviti dal nostro sito
   public/licenze/      licenze di ciò che il sito ridistribuisce
-  public/aspetto.js    sceglie l'aspetto prima del primo disegno; blocca la pagina, tenerlo minimo
-  scripts/             banco di prova e strumenti da riga di comando; `copia/` fa le copie di sicurezza dei dati; `pagine/` cerca in SBN i numeri di pagina: `sbn.mjs` (protocollo Z39.50), `regole.mjs` (quale numero proporre); `schermate/` rifà le immagini del README: `libri.ts` (libreria inventata), `copertine.ts` (copertine disegnate), `foto.ts` (pagine da far leggere all'app), `schermate.ts` (quali schermate)
+  public/aspetto.js    sceglie aspetto e tinta prima del primo disegno; blocca la pagina, tenerlo minimo
+  scripts/             banco di prova e strumenti da riga di comando; `copia/` fa le copie di sicurezza dei dati; `pagine/` cerca in SBN i numeri di pagina: `sbn.mjs` (protocollo Z39.50), `regole.mjs` (quale numero proporre); `fluidita/` misura i movimenti con 500 libri e il processore rallentato; `schermate/` rifà le immagini del README: `libri.ts` (libreria inventata), `copertine.ts` (copertine disegnate), `foto.ts` (pagine da far leggere all'app), `schermate.ts` (quali schermate)
   docs/schermate/      le immagini del README, fatte solo da `npm run schermate`
   src/
     dominio/           tipi, schemi Zod, normalizzazione. Codice puro. `stesso.ts`: di chi è un libro e da dove viene. `confronta.ts`: se due libri salvati sono la stessa edizione, un'altra o libri diversi. `unisci.ts`: due doppioni in uno. `parole.ts`: parole simili. `cerca.ts`: ricerca scritta, con un errore di battitura. `filtri.ts`: filtri oltre allo stato. `traAmici.ts`: «Chi ce l'ha?». `ritrova.ts`: se un libro appena fotografato c'è già, dal testo o dall'`impronta.ts` della copertina. `amicizie.ts`: chi è amico di chi. `anno.ts` e `mosaico.ts`: «Il tuo anno in libri», quali libri e quando proporlo, e dove va ogni copertina. `numeriPagina.ts`: il file dei numeri di pagina, e quando un numero non si può scrivere. `generi.ts`: l'elenco comune dei generi, in che ordine proporli, e quando uno scritto a mano c'è già. `emblemi.ts`: simboli, colori e motivi del profilo, e quali opere si sono lette. `obiettivo.ts`: quanti libri si vogliono leggere in un anno, come si scrive e come si fonde. `citazioni.ts`: ordine, elenco e ricerca delle citazioni, e come si scrive una pagina
@@ -85,7 +85,7 @@ library/
     estrazione/        da righe OCR a campi candidati, e in `citazione.ts` al testo di una citazione. Codice puro
     archivio/          Dexie; `identita.ts` dice chi usa il dispositivo, `visibili.ts` è l'unico filtro su ciò che è di altri, `copia.ts` esporta e ripristina, `svuotamento.ts` ricorda chi ha cancellato tutto
     sync/              client GitHub e fusione; `invito.ts` (codice dei link), `chiave.ts` (rinnovo cifrato), `circolo.ts` (`circolo.json`), `allarme.ts` (molti miei libri stanno per sparire: ci si ferma e si chiede), `ramo.ts` (di quale ramo sono i dati, e il passaggio da `prova` a `main`)
-    ui/                componenti e pagine
+    ui/                componenti e pagine. `movimento.ts`: quando non animare, copie di copertine, `quiete`; `passaggio.ts`: da una voce del menu all'altra; `tinte.ts`: le tinte dei due aspetti
       amici/           «Anch'io», richieste di amicizia, frase su chi gestisce; attività in `dominio/amici.ts`
       aiuto/           l'Aiuto; `pulsanti.ts` elenca le scritte dell'app che cita
       anno/            «Il tuo anno in libri»: `disegna.ts` fa l'immagine, `immagine.ts` la tiene pronta, `InvitoAnno.tsx` la propone, `ricordo.ts` conserva scelte e risposte
@@ -99,7 +99,7 @@ library/
       inviti/          link, codice QR, chiave del circolo; `codice.ts` toglie l'invito dall'indirizzo
       installa/        «Installa l'app»: `ComeInstallare.tsx` il pulsante o i passi, `Installa.tsx` in Impostazioni, `Promemoria.tsx` in Libreria, `ricordo.ts` ciò che si è già detto; browser e proposta di Chrome in `inviti/dispositivo.ts`
       latua/           «La tua libreria» in Impostazioni: copia, ripristino, cancellazione di tutto
-      libreria/        Vetrina, Scaffale, copertine e colori dei dorsi
+      libreria/        Vetrina, Scaffale, copertine e colori dei dorsi. `Volo.tsx`: il libro che esce dallo Scaffale; `crescita.ts`: la copertina che cresce nella scheda, in Vetrina; `Dorso.tsx`: ciò che un dorso ha in comune sulla mensola e in volo
       libro/           scheda di un libro: `LibroAmico.tsx` se è di un altro (sola lettura), per i miei i moduli di dati, lettura, copertina, cancellazione
       stile/           caratteri, variabili CSS dei due aspetti, regole comuni; `deco.css` e i disegni in `deco/` sono solo dello Scaffale
 ```
@@ -129,6 +129,7 @@ npm run check        tipi, lint e test: deve passare prima di ogni commit
 npm run format       corregge formattazione e lint
 npm run icone        rigenera le icone in public/icone/
 npm run schermate    rifà le immagini del README in docs/schermate/: da lanciare quando la grafica cambia, poi guardarle
+npm run fluidita     misura la fluidità dei movimenti, circa 40 secondi: con altri programmi pesanti aperti i numeri peggiorano
 npm run copia        copia completa dei dati in ~/GoodLibrary-copie; `-- --va-bene` se una «da controllare» è giusta
 npm run copia:prova  apre l'ultima copia e dice che cosa contiene, solo in numeri
 npm run copia:installa / copia:togli   copia automatica settimanale sul Mac: solo con l'ok dell'utente
@@ -257,6 +258,12 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - Una scelta fatta di tanti tocchi chiama `servizio.staScegliendo()`: finché non si chiama la funzione che restituisce non parte nulla. `staScrivendo` invece manda lo stesso dopo una pausa lunga.
 - Le iniziali del medaglione le scrive il CSS (`data-iniziali`): come testo finirebbero in ciò che si copia, e nei test in `toHaveText`.
 - Safari non dà il fuoco ai pulsanti con un clic: nei test e2e sul ritorno del fuoco apri con `press('Enter')`.
+- Una tinta è `data-colore` sulla pagina, da non confondere con `data-tinta`, che è dei medaglioni. Il suo `--fondo` è scritto sia in `variabili.css` sia in `public/aspetto.js`, per la barra del browser: `contrasto.test.ts` controlla che siano uguali. Un `.svg` usato come sfondo non legge le variabili: può contenere solo l'oro.
+- I movimenti usano `animate`, solo su `transform` e `opacity`, e chiedono prima a `fermo()`. Niente `startViewTransition` per pagine ed elenchi: blocca i tocchi e ferma `requestAnimationFrame`, che serve agli elenchi.
+- Nel volo dallo Scaffale il volume sta su pixel interi e la frazione va nella trasformazione (`disponi` in `Volo.tsx`): altrimenti all'arrivo il titolo si sposta. Lo misura `e2e/movimento.spec.ts`. In WebKit le fotografie di Playwright appiattiscono il 3D: il volo si guarda in un video.
+- Il segno della voce attiva del menu è il suo `::after`, in tutte e quattro le varianti: `spostaSegno` muove quello.
+- Un lavoro di fondo che blocca la pagina aspetta `quiete()`: il calcolo di un'impronta, su un telefono lento, dura un quinto di secondo.
+- Nei test e2e, prima di `page.reload()` dopo una scelta, si aspetta che sia nell'archivio: la pagina la mostra prima.
 - Le decorazioni dello Scaffale stanno tutte in `ui/stile/deco.css`, che si carica per ultimo, e ogni regola comincia con `[data-aspetto="scaffale"]`: la Vetrina non deve cambiare. `e2e/deco.spec.ts` controlla che non si leggano e non si tocchino.
 - In Scaffale i pulsanti sono targhe, tranne quelli elencati nel `:not()` di `deco.css`: un pulsante nuovo che è un'icona, un link o una copertina va aggiunto lì.
 - Il titolo di un libro vuole la classe `titolo-libro`, o `diLibro` in `Testata`: senza, in Scaffale finisce in Josefin Sans.

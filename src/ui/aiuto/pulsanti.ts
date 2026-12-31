@@ -32,6 +32,9 @@ export const SCRITTE = {
   aCaso: ['A caso', 'emblemi/SceltaEmblema.tsx'],
   leIniziali: ['Le iniziali', 'emblemi/SceltaEmblema.tsx'],
   haiLetto: ['L’hai letto', 'emblemi/SceltaEmblema.tsx'],
+  // L'aspetto
+  aspetto: ['Aspetto', 'pagine/Impostazioni.tsx'],
+  colore: ['Colore', 'pagine/Impostazioni.tsx'],
   // Il tuo anno in libri
   annoInLibri: ['Il tuo anno in libri', 'anno/AnniInLibri.tsx'],
   nascondi: ['Nascondi', 'pagine/Anno.tsx'],

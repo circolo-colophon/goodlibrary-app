@@ -12,5 +12,8 @@ interface Window {
   aspetto: {
     leggi(): 'vetrina' | 'scaffale';
     scegli(aspetto: 'vetrina' | 'scaffale'): void;
+    /** Il nome della tinta in uso: gli elenchi sono in `ui/aspetto.ts`. */
+    colore(): string;
+    scegliColore(colore: string): void;
   };
 }

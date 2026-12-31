@@ -22,6 +22,7 @@ import { DatiLibro } from '../libro/DatiLibro';
 import { LibroAmico } from '../libro/LibroAmico';
 import { MieLetture } from '../libro/MieLetture';
 import { ModuloLibro } from '../libro/ModuloLibro';
+import { RiquadroCopertina } from '../libro/RiquadroCopertina';
 import { Testata } from '../Testata';
 import { desideratiDi, useVisibili } from '../visibili';
 import '../libreria/libreria.css';
@@ -207,7 +208,7 @@ export function PaginaLibro({ id }: { id: string }) {
         </>
       )}
       <div className="pagina-libro">
-        <div className="pagina-libro-copertina">
+        <RiquadroCopertina id={libro.id}>
           <Copertina
             libro={libro}
             fonte={fonte}
@@ -237,7 +238,7 @@ export function PaginaLibro({ id }: { id: string }) {
             )}
           </div>
           <CambiaCopertina libro={libro} io={io} cambiata={setCopertina} />
-        </div>
+        </RiquadroCopertina>
         <div>
           <p className="pagina-libro-autore">{autoriDi(libro)}</p>
           {avviso}

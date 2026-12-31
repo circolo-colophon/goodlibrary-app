@@ -72,6 +72,21 @@ const comeInstallata = (pagina: Page) =>
       domanda.includes('display-mode: standalone') ? vera('all') : vera(domanda);
   });
 
+/** Se nell'archivio è scritto che l'app è installata. */
+const segnata = (pagina: Page) =>
+  pagina.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((fatto) => {
+      const apertura = indexedDB.open('goodlibrary');
+      apertura.onsuccess = () => fatto(apertura.result);
+    });
+    const riga = await new Promise<{ valore?: { installata?: boolean } } | undefined>((fatto) => {
+      const lettura = db.transaction('meta').objectStore('meta').get('installazione');
+      lettura.onsuccess = () => fatto(lettura.result);
+    });
+    db.close();
+    return riga?.valore?.installata;
+  });
+
 for (const agente of ['computer', 'android'] as const) {
   test(`${agente}: un pulsante solo, e una volta installata la sezione sparisce`, async ({
     browser,
@@ -94,6 +109,8 @@ for (const agente of ['computer', 'android'] as const) {
     await vai(pagina, '#/impostazioni');
     await expect(pagina.getByRole('heading', { name: 'Aspetto' })).toBeVisible();
     await expect(sezione(pagina)).toHaveCount(0);
+    // L'archivio si scrive un attimo dopo: ricaricando prima si perderebbe.
+    await expect.poll(() => segnata(pagina)).toBe(true);
     await pagina.reload();
     await expect(pagina.getByRole('heading', { name: 'Aspetto' })).toBeVisible();
     await expect(sezione(pagina)).toHaveCount(0);

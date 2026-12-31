@@ -1,10 +1,11 @@
-import { type ComponentProps, useCallback, useState } from 'react';
+import { type ComponentProps, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { NomeTabella } from '../archivio/deposito';
 import { eMio } from '../dominio/stesso';
 import { ApriAggiungi } from './ApriAggiungi';
 import { useLargo } from './aspetto';
 import { useDati, useSync, visibili } from './dati';
 import { Icona } from './Icona';
+import { spostaSegno } from './passaggio';
 import type { Rotta } from './rotte';
 import { useRichieste } from './visibili';
 
@@ -33,6 +34,13 @@ const SU_COMPUTER: Voce[] = [
   AMICI,
   { rotta: 'impostazioni', nome: 'Impostazioni', icona: 'impostazioni' },
 ];
+
+/** Che posto ha una pagina nel menu, o -1. Sul telefono l'ingranaggio sta in alto a destra: è l'ultimo. */
+export function postoNelMenu(rotta: Rotta | null, largo: boolean): number {
+  const voci = (largo ? SU_COMPUTER : SU_TELEFONO).map((voce) => voce.rotta);
+  if (!largo) voci.push('impostazioni');
+  return rotta ? voci.indexOf(rotta) : -1;
+}
 
 const TABELLE: NomeTabella[] = ['libri'];
 
@@ -75,8 +83,17 @@ export function Navigazione({
   // Finché non si sa di chi è il libro resta accesa quella di prima, senza lampeggiare.
   const [accesa, setAccesa] = useState<Rotta | null>(null);
   if (trovata !== undefined && trovata !== accesa) setAccesa(trovata);
+  const nodo = useRef<HTMLElement>(null);
+  const prima = useRef(accesa);
+  useLayoutEffect(() => {
+    const voceDi = (rotta: Rotta | null) =>
+      nodo.current?.querySelector<HTMLElement>(`a[href="#/${rotta}"]`);
+    const [da, a] = [voceDi(prima.current), voceDi(accesa)];
+    if (da && a && da !== a) spostaSegno(da, a);
+    prima.current = accesa;
+  }, [accesa]);
   return (
-    <nav className="navigazione" aria-label="Pagine">
+    <nav ref={nodo} className="navigazione" aria-label="Pagine">
       {voci.map(({ rotta, nome, icona }) => {
         const corrente = rotta === accesa ? 'page' : undefined;
         const contenuto = (

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import aspettoJs from '../../../public/aspetto.js?raw';
 import { contrasto } from '../../dominio/colori';
 import { type Colore, SIMBOLI, TUTTI_GLI_SFONDI, TUTTI_I_COLORI } from '../../dominio/emblemi';
 import css from '../stile/variabili.css?raw';
+import { TINTE } from '../tinte';
 import { DISEGNI } from './disegni';
 import { MOTIVI } from './motivi';
 
@@ -13,13 +15,15 @@ const TESTO = 4.5;
 
 type Variabili = Record<string, string>;
 
-/** Le variabili di un blocco, dato il suo selettore esatto. */
-function blocco(selettore: string, obbligatorio = true): Variabili {
+/** Le variabili di un blocco, dato il suo selettore esatto; `quale` se ce n'è più di uno. */
+function blocco(selettore: string, obbligatorio = true, quale = 0): Variabili {
   const pulito = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const letterale = selettore.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const corpo = new RegExp(`(?:^|\\})\\s*(?:@media[^{]*\\{\\s*)?${letterale} \\{([^}]*)\\}`).exec(
-    pulito,
-  )?.[1];
+  const blocchi = new RegExp(
+    `(?<=^|\\})\\s*(?:@media[^{]*\\{\\s*)?${letterale} \\{([^}]*)\\}`,
+    'g',
+  );
+  const corpo = [...pulito.matchAll(blocchi)][quale]?.[1];
   if (corpo === undefined && obbligatorio) throw new Error(`Manca ${selettore}`);
   return Object.fromEntries(
     [...(corpo ?? '').matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, nome = '', valore = '']) => [
@@ -51,24 +55,35 @@ function risolvi(valore: string | undefined, variabili: Variabili): string | nul
 }
 
 const base = blocco(':root');
-const ASPETTI = {
-  'Vetrina chiara': { ...base },
-  'Vetrina scura': { ...base, ...blocco(':root:not([data-aspetto="scaffale"])') },
-  Scaffale: { ...base, ...blocco(':root[data-aspetto="scaffale"]') },
+const scuro = blocco(':root:not([data-aspetto="scaffale"])');
+const scaffale = { ...base, ...blocco(':root[data-aspetto="scaffale"]') };
+const colore = (nome: string, quale = 0) => blocco(`:root[data-colore="${nome}"]`, true, quale);
+/** Ogni aspetto con ogni tinta. Con il tema scuro valgono prima le variabili della tinta chiara. */
+const ASPETTI: Record<string, Variabili> = {
+  'Vetrina chiara, limone': base,
+  'Vetrina chiara, salvia': { ...base, ...colore('salvia') },
+  'Vetrina chiara, corallo': { ...base, ...colore('corallo') },
+  'Vetrina scura, limone': { ...base, ...scuro },
+  'Vetrina scura, salvia': { ...base, ...colore('salvia'), ...scuro, ...colore('salvia', 1) },
+  'Vetrina scura, corallo': { ...base, ...colore('corallo'), ...scuro, ...colore('corallo', 1) },
+  'Scaffale, bosco': scaffale,
+  'Scaffale, notte': { ...scaffale, ...colore('notte') },
+  'Scaffale, bordeaux': { ...scaffale, ...colore('bordeaux') },
 };
+const inScaffale = (aspetto: string) => aspetto.startsWith('Scaffale');
 
-function tinta(aspetto: keyof typeof ASPETTI, colore: Colore): Variabili {
+function tinta(aspetto: string, colore: Colore): Variabili {
   return {
     ...ASPETTI[aspetto],
     ...blocco('[data-tinta]'),
     ...blocco(`[data-tinta="${colore}"]`, false),
-    ...(aspetto === 'Scaffale'
+    ...(inScaffale(aspetto)
       ? blocco(`[data-aspetto="scaffale"] [data-tinta="${colore}"]`, false)
       : {}),
   };
 }
 
-describe.each(Object.keys(ASPETTI) as (keyof typeof ASPETTI)[])('%s', (aspetto) => {
+describe.each(Object.keys(ASPETTI))('%s', (aspetto) => {
   const ognuna = TUTTI_I_COLORI.flatMap((colore) =>
     TUTTI_GLI_SFONDI.map((sfondo) => ({ colore, sfondo })),
   );
@@ -93,7 +108,7 @@ describe.each(Object.keys(ASPETTI) as (keyof typeof ASPETTI)[])('%s', (aspetto) 
     const pieno = risolvi(v['--tinta'], v) ?? '';
     const bordo = risolvi(v['--medaglione-bordo'], v);
     // In Vetrina il filo sta solo tra il tondo e la pagina; in Scaffale ce ne sono anche dentro.
-    if (aspetto === 'Scaffale') {
+    if (inScaffale(aspetto)) {
       expect(contrasto(bordo ?? '', pieno), 'filo').toBeGreaterThanOrEqual(DISEGNO);
     }
     for (const pagina of ['--fondo', '--superficie']) {
@@ -101,6 +116,42 @@ describe.each(Object.keys(ASPETTI) as (keyof typeof ASPETTI)[])('%s', (aspetto) 
       expect(contrasto(bordo ?? pieno, sotto), pagina).toBeGreaterThanOrEqual(DISEGNO);
     }
   });
+});
+
+describe.each(Object.keys(ASPETTI))('testi e pulsanti: %s', (aspetto) => {
+  it.each([
+    ['--testo', '--fondo'],
+    ['--testo', '--superficie'],
+    ['--testo-tenue', '--fondo'],
+    ['--testo-tenue', '--superficie'],
+    ['--accento', '--fondo'],
+    ['--accento', '--superficie'],
+    ['--su-pulsante', '--pulsante'],
+    ['--su-evidenza', '--evidenza'],
+  ])('%s su %s si legge', (sopra, sotto) => {
+    const v = ASPETTI[aspetto] ?? {};
+    const [a, b] = [sopra, sotto].map((nome) => risolvi(v[nome], v) ?? '');
+    expect(contrasto(a ?? '', b ?? '')).toBeGreaterThanOrEqual(TESTO);
+  });
+});
+
+it('la barra del browser ha il colore del fondo di ogni tinta', () => {
+  const colori = [...aspettoJs.matchAll(/(\w+): \['(#[0-9a-f]{6})', '(#[0-9a-f]{6})'\]/g)].map(
+    ([, nome, chiaro, scuro]) => [nome, chiaro, scuro],
+  );
+  const fondo = (aspetto: string) => ASPETTI[aspetto]?.['--fondo'];
+  expect(colori).toEqual([
+    ...Object.keys(TINTE.vetrina).map((t) => [
+      t,
+      fondo(`Vetrina chiara, ${t}`),
+      fondo(`Vetrina scura, ${t}`),
+    ]),
+    ...Object.keys(TINTE.scaffale).map((t) => [
+      t,
+      fondo(`Scaffale, ${t}`),
+      fondo(`Scaffale, ${t}`),
+    ]),
+  ]);
 });
 
 it('ogni simbolo ha il suo disegno', () => {

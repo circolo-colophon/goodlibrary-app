@@ -1,0 +1,24 @@
+/* La copertina che passa tra l'elenco e la scheda, in Vetrina. Le misure le dà `crescita.ts`. */
+.crescita {
+  position: fixed;
+  z-index: 1;
+  pointer-events: none;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.crescita > * {
+  position: absolute;
+  aspect-ratio: auto;
+  transform-origin: 0 0;
+}
+
+.crescita .tessera-copertina > .faccia {
+  height: 100%;
+  aspect-ratio: auto;
+}
+
+/* Il suo posto, finché non arriva. */
+[data-attesa] {
+  visibility: hidden;
+}

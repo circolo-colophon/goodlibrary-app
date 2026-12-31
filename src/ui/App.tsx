@@ -1,4 +1,4 @@
-import { type ComponentType, useEffect } from 'react';
+import { type ComponentType, useEffect, useLayoutEffect, useRef } from 'react';
 import { FotocameraPronta } from './ApriAggiungi';
 import { AvvisoAggiornamento } from './AvvisoAggiornamento';
 import { AvvisoSafari } from './aiuto/AvvisoSafari';
@@ -8,7 +8,7 @@ import { Icona } from './Icona';
 import { IndicatoreSync } from './IndicatoreSync';
 import { mettiCodice } from './inviti/codice';
 import { usePrimaApertura } from './inviti/primaApertura';
-import { Navigazione } from './Navigazione';
+import { Navigazione, postoNelMenu } from './Navigazione';
 import { Aggiungi } from './pagine/Aggiungi';
 import { AggiungiCitazione } from './pagine/AggiungiCitazione';
 import { Aiuto } from './pagine/Aiuto';
@@ -35,6 +35,7 @@ import { ProvaSync } from './pagine/ProvaSync';
 import { Raddrizza } from './pagine/Raddrizza';
 import { Statistiche } from './pagine/Statistiche';
 import { ChiediScadenza } from './pagine/TuoToken';
+import { scorri } from './passaggio';
 import { type Rotta, type SoloInSviluppo, soloInSviluppo, usePosizione } from './rotte';
 import { conservaJosefin } from './stile/josefin';
 import { AggiungiUnLibro, Testata } from './Testata';
@@ -113,6 +114,16 @@ export function App() {
     if (!rotta || !CON_TESTATA.includes(rotta)) window.scrollTo(0, 0);
   }, [rotta, libroId]);
 
+  const contenuto = useRef<HTMLElement>(null);
+  const prima = useRef(rotta);
+  useLayoutEffect(() => {
+    const [da, a] = [prima.current, rotta].map((r) => postoNelMenu(r, largo)) as [number, number];
+    prima.current = rotta;
+    if (da >= 0 && a >= 0 && da !== a && contenuto.current) {
+      scorri(contenuto.current, a > da ? 1 : -1);
+    }
+  }, [rotta, largo]);
+
   if (rotta === 'invito') {
     return (
       <main className="ingresso">
@@ -147,7 +158,7 @@ export function App() {
           </a>
         )}
       </div>
-      <main>
+      <main ref={contenuto}>
         {rotta !== 'conflitti' && <AvvisoLibriSpariti />}
         <AvvisoGestore />
         <ChiediScadenza />

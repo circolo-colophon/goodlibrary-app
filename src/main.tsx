@@ -6,6 +6,7 @@ import { citazione, servizio, sessione } from './ui/dati';
 import { segnaInstallata } from './ui/installa/ricordo';
 import { ascoltaInviti } from './ui/inviti/codice';
 import { ascoltaInstallazione } from './ui/inviti/dispositivo';
+import { ascoltaCopertine } from './ui/libreria/crescita';
 import './ui/stile/caratteri.css';
 import './ui/stile/variabili.css';
 import './ui/stile/base.css';
@@ -17,6 +18,7 @@ if (!radice) throw new Error('Manca l’elemento #radice in index.html');
 // Prima di tutto il resto: un invito non deve restare nell'indirizzo.
 ascoltaInviti();
 ascoltaInstallazione(segnaInstallata);
+ascoltaCopertine();
 
 // Dove tornare lo sa la libreria: il browser ci proverebbe prima che l'elenco sia disegnato.
 history.scrollRestoration = 'manual';

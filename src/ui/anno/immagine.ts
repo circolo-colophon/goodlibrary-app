@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import type { Formato } from '../../dominio/mosaico';
 import type { Libro } from '../../dominio/schemi';
 import { apriFoto } from '../../ocr/prepara';
-import { useAspetto } from '../aspetto';
+import { useAspetto, useTinta } from '../aspetto';
 import { colori, servizio, visibili } from '../dati';
 import type { Fonte } from '../libreria/colori';
 import { type Copertina, disegnaAnno, type Immagine, type Testi } from './disegna';
@@ -67,12 +67,14 @@ export function useImmagine(
   formato: Formato,
 ): { immagine: Pronta | null; aggiornata: boolean; errore: string | null } {
   const aspetto = useAspetto();
+  const tinta = useTinta();
   const temaScuro = useSyncExternalStore(osservaScuro, () => scuro.matches);
   const chiave = JSON.stringify([
     copertine?.map(({ libro: { id, modificatoIl }, foto }) => [id, modificatoIl, foto !== null]),
     testi,
     formato,
     aspetto,
+    tinta,
     temaScuro,
   ]);
   const [stato, setStato] = useState<{

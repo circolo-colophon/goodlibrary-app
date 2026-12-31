@@ -19,6 +19,16 @@ export function useAspetto(): Aspetto {
   return useSyncExternalStore(osserva, window.aspetto.leggi);
 }
 
+/** Anche questa vale solo qui, e ogni aspetto ha la sua. */
+export function useTinta(): string {
+  return useSyncExternalStore(osserva, window.aspetto.colore);
+}
+
+export function scegliTinta(tinta: string): void {
+  window.aspetto.scegliColore(tinta);
+  for (const avvisa of ascoltatori) avvisa();
+}
+
 /** Con `subito` niente dissolvenza: durante quella un pulsante radio tornerebbe indietro un attimo. */
 export function scegliAspetto(aspetto: Aspetto, { subito = false } = {}): void {
   if (aspetto === window.aspetto.leggi()) return;

@@ -4,9 +4,17 @@ import { giaDritta } from '../../dominio/crea';
 import { eMio } from '../../dominio/stesso';
 import { AvvisoSafari } from '../aiuto/AvvisoSafari';
 import { AnniInLibri } from '../anno/AnniInLibri';
-import { ASPETTI, type Aspetto, scegliAspetto, useAspetto } from '../aspetto';
+import {
+  ASPETTI,
+  type Aspetto,
+  scegliAspetto,
+  scegliTinta,
+  useAspetto,
+  useTinta,
+} from '../aspetto';
 import { Installa } from '../installa/Installa';
 import { LaTuaLibreria } from '../latua/LaTuaLibreria';
+import { TINTE } from '../tinte';
 import { useVisibili } from '../visibili';
 import { Collegamento } from './Collegamento';
 import { PossibiliDoppioni } from './Doppioni';
@@ -132,7 +140,33 @@ function SceltaAspetto() {
           </span>
         </label>
       ))}
-      <p className="nota">Vale solo su questo dispositivo.</p>
+      <Tinte aspetto={aspetto} />
+      <p className="nota">Aspetto e colore valgono solo su questo dispositivo.</p>
+    </fieldset>
+  );
+}
+
+/** Le tinte dell'aspetto in uso: l'altro si ricorda la sua. */
+function Tinte({ aspetto }: { aspetto: Aspetto }) {
+  const tinta = useTinta();
+  return (
+    <fieldset className="scelta-tinta">
+      <legend>Colore</legend>
+      <div>
+        {Object.entries(TINTE[aspetto]).map(([nome, scritta]) => (
+          <label key={nome}>
+            <input
+              type="radio"
+              // Non «colore»: è quello dell’emblema, che si sceglie nella stessa pagina.
+              name="tinta-app"
+              checked={nome === tinta}
+              onChange={() => scegliTinta(nome)}
+            />
+            <span className="campione" data-campione={nome} aria-hidden="true" />
+            {scritta}
+          </label>
+        ))}
+      </div>
     </fieldset>
   );
 }

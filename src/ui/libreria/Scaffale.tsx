@@ -1,21 +1,12 @@
-import {
-  type CSSProperties,
-  type KeyboardEvent,
-  memo,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import { inchiostroSu } from '../../dominio/colori';
-import { cartoncinoDi, type Dorso, disponi, dorsoDi } from '../../dominio/forme';
+import { type KeyboardEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type Dorso, disponi, dorsoDi } from '../../dominio/forme';
 import { statoDi, type VoceLibreria } from '../../dominio/libreria';
 import type { Destinazione } from '../../dominio/schemi';
 import { VaiACitazione } from '../citazioni/VaiACitazione';
 import { indirizzoLibro } from '../rotte';
 import { Copertina } from './Copertina';
 import { type Fonte, useColori, useCopertina } from './colori';
+import { coloriDorso, idDorso, TitoloDorso } from './Dorso';
 import { useMisura, useRigheVisibili } from './righe';
 import { autoriDi, edizioneDi, NOMI_FILTRI } from './testi';
 
@@ -31,8 +22,6 @@ interface Reparto {
   nome: string;
   mensole: Posto[][];
 }
-
-const idDorso = (id: string) => `dorso-${id}`;
 
 /**
  * Prima ciò che si sta leggendo, poi gli altri libri che si hanno, e quelli che si vorrebbero. In
@@ -52,18 +41,29 @@ export function InEvidenza({
   voce,
   fonte,
   mio,
+  vuota,
+  nuovo,
 }: {
   voce: VoceLibreria;
   fonte: Fonte;
   /** Di un amico si può solo aprire la scheda. */
   mio: boolean;
+  /** Il libro sta arrivando dalla mensola: finché non c'è si vede solo la cornice. */
+  vuota: boolean;
+  /** Si è appena scelto: le sue parole compaiono invece di cambiare di colpo. */
+  nuovo: boolean;
 }) {
   const { libro, letto } = voce;
   const cita = mio && statoDi(voce) === 'in-lettura';
   return (
-    <section className="in-evidenza" aria-live="polite" aria-label="Libro scelto">
+    <section
+      className="in-evidenza"
+      aria-live="polite"
+      aria-label="Libro scelto"
+      data-vuota={vuota || undefined}
+    >
       <Copertina key={libro.id} libro={libro} fonte={fonte} grande letto={letto} />
-      <div className="in-evidenza-testo">
+      <div key={`testo ${libro.id}`} className="in-evidenza-testo" data-nuovo={nuovo || undefined}>
         <h2 className="titolo-libro">{libro.titolo}</h2>
         <p>{autoriDi(libro)}</p>
         <p className="in-evidenza-edizione">{edizioneDi(libro)}</p>
@@ -90,11 +90,14 @@ export function Mensole({
   voci,
   fonte,
   scelto,
+  via,
   scegli,
 }: {
   voci: VoceLibreria[];
   fonte: Fonte;
   scelto: string;
+  /** I libri che non sono al loro posto: quello scelto, e chi è ancora in volo. */
+  via: ReadonlySet<string>;
   scegli: (id: string) => void;
 }) {
   const contenitore = useRef<HTMLDivElement>(null);
@@ -143,6 +146,7 @@ export function Mensole({
           reparto={reparto}
           fonte={fonte}
           scelto={scelto}
+          via={via}
           raggiungibile={raggiungibile}
           tocca={tocca}
         />
@@ -198,12 +202,14 @@ function RepartoMensole({
   reparto: { nome, mensole },
   fonte,
   scelto,
+  via,
   raggiungibile,
   tocca,
 }: {
   reparto: Reparto;
   fonte: Fonte;
   scelto: string;
+  via: ReadonlySet<string>;
   raggiungibile: string;
   tocca: (id: string) => void;
 }) {
@@ -235,6 +241,7 @@ function RepartoMensole({
                     dorso={dorso}
                     fonte={fonte}
                     scelto={voce.libro.id === scelto}
+                    via={via.has(voce.libro.id)}
                     raggiungibile={voce.libro.id === raggiungibile}
                     tocca={tocca}
                   />
@@ -253,6 +260,7 @@ const DorsoLibro = memo(function DorsoLibro({
   dorso,
   fonte,
   scelto,
+  via,
   raggiungibile,
   tocca,
 }: {
@@ -260,22 +268,14 @@ const DorsoLibro = memo(function DorsoLibro({
   dorso: Dorso;
   fonte: Fonte;
   scelto: boolean;
+  /** Il libro non è qui: resta il vuoto, che per chi non lo vede è ancora il suo pulsante. */
+  via: boolean;
   raggiungibile: boolean;
   tocca: (id: string) => void;
 }) {
   const colori = useColori(libro, fonte);
   // Serve l'immagine solo la prima volta, per ricavarne il colore.
   useCopertina(libro, fonte, { attiva: fonte.colori.daImparare(libro), attesa: 200 });
-  const stile = {
-    '--larghezza': `${dorso.larghezza}rem`,
-    '--altezza': `${dorso.altezza}rem`,
-    '--corpo': `${dorso.corpo}rem`,
-    ...(colori && {
-      '--copertina': colori.fondo,
-      '--inchiostro': inchiostroSu(colori.fondo),
-      '--fascia': colori.fascia,
-    }),
-  } as CSSProperties;
   return (
     <button
       type="button"
@@ -284,18 +284,11 @@ const DorsoLibro = memo(function DorsoLibro({
       aria-label={[libro.titolo, autoriDi(libro)].filter(Boolean).join(', ')}
       aria-pressed={scelto}
       tabIndex={raggiungibile ? 0 : -1}
-      data-cartoncino={colori ? undefined : cartoncinoDi(libro.id)}
-      style={stile}
+      data-via={via || undefined}
+      {...coloriDorso(libro, dorso, colori)}
       onClick={() => tocca(libro.id)}
     >
-      <span className="dorso-titolo">
-        {dorso.righe.map((riga, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: due righe possono essere uguali.
-          <span key={i} className="dorso-riga">
-            {riga}
-          </span>
-        ))}
-      </span>
+      {!via && <TitoloDorso dorso={dorso} />}
     </button>
   );
 });

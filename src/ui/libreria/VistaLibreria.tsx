@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ancoraValidi,
   conFiltri,
@@ -27,10 +27,12 @@ import { Icona } from '../Icona';
 import { Testata } from '../Testata';
 import { CampoCerca } from './CampoCerca';
 import type { Fonte } from './colori';
+import { useRientro } from './crescita';
 import { PannelloFiltri } from './PannelloFiltri';
 import { InEvidenza, Mensole } from './Scaffale';
 import { NOMI_FILTRI, NOMI_ORDINI, quantiLibri } from './testi';
 import { Griglia, InLettura } from './Vetrina';
+import { inArrivo, LibriInVolo, useVoli, viaDi } from './Volo';
 import './libreria.css';
 
 /** Come si era lasciata la libreria: aprire una scheda e tornare indietro non fa perdere il segno. */
@@ -92,6 +94,7 @@ export function VistaLibreria({
     Object.assign(memoria, { filtro: filtroScelto, filtri, ordine, cercato, recensioni, scelto });
   }, [memoria, filtroScelto, filtriScelti, ordine, cercato, recensioni, scelto]);
   useScorrimento(memoria);
+  useRientro();
 
   const conti = useMemo(() => conta(voci), [voci]);
   // Il gruppo che si guardava può svuotarsi, per esempio finendo l'unico libro in lettura.
@@ -110,6 +113,20 @@ export function VistaLibreria({
     () => cercaVoci(conFiltri(filtra(ordinate, filtro), filtri), cercato, nelleRecensioni),
     [ordinate, filtro, filtri, cercato, nelleRecensioni],
   );
+
+  const inVista = visibili.find(({ libro }) => libro.id === scelto) ?? visibili[0];
+  const voli = useVoli(visibili);
+  const { scambia } = voli;
+  const scegli = useCallback(
+    (id: string) => {
+      const dopo = visibili.find(({ libro }) => libro.id === id);
+      if (inVista && dopo && dopo !== inVista) scambia(inVista, dopo);
+      setScelto(id);
+    },
+    [visibili, inVista, scambia],
+  );
+  const idInVista = inVista?.libro.id ?? '';
+  const via = useMemo(() => viaDi(voli, idInVista), [voli, idInVista]);
 
   if (!voci.length) {
     return (
@@ -321,11 +338,18 @@ export function VistaLibreria({
     );
   }
 
-  const inVista = visibili.find(({ libro }) => libro.id === scelto) ?? visibili[0];
   const scaffale = (
     <div className="vista-scaffale">
       {!diAltri && <h1 className="nascosto">Libreria</h1>}
-      {inVista && <InEvidenza voce={inVista} fonte={fonte} mio={azioni !== undefined} />}
+      {inVista && (
+        <InEvidenza
+          voce={inVista}
+          fonte={fonte}
+          mio={azioni !== undefined}
+          vuota={inArrivo(voli, idInVista)}
+          nuovo={voli.elenco.length > 0}
+        />
+      )}
       <div className="lato-mensole">
         {avvisi}
         <div className="scelte">
@@ -340,9 +364,10 @@ export function VistaLibreria({
         {esito}
         {nessuno}
         {inVista && (
-          <Mensole voci={visibili} fonte={fonte} scelto={inVista.libro.id} scegli={setScelto} />
+          <Mensole voci={visibili} fonte={fonte} scelto={idInVista} via={via} scegli={scegli} />
         )}
       </div>
+      <LibriInVolo voli={voli} scelto={idInVista} fonte={fonte} />
     </div>
   );
   if (!diAltri) return scaffale;

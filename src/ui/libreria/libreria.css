@@ -9,7 +9,7 @@
   background: var(--copertina, var(--bordo));
 }
 
-.faccia img {
+.faccia :is(img, canvas) {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -18,7 +18,8 @@
   object-fit: contain;
 }
 
-.faccia img[data-piena] {
+/* I canvas sono le copie delle copertine in movimento: vedi `calco`. */
+.faccia :is(img, canvas)[data-piena] {
   object-fit: cover;
 }
 
@@ -557,11 +558,11 @@
   color: var(--inchiostro);
   /* Il fuoco non deve finire sotto il libro in evidenza né sotto la barra in basso. */
   scroll-margin: 20rem 0 7rem;
-  transition: transform 0.18s;
 }
 
-.dorso[aria-pressed="true"] {
-  transform: translateY(-1.125rem);
+/* Il libro è in cornice, o in volo: qui resta il suo vuoto. */
+.dorso[data-via] {
+  background: var(--vuoto);
 }
 
 .dorso-titolo {
@@ -592,13 +593,25 @@
   content: "";
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .segnalibro[data-scende] {
-    animation: none;
-  }
+.dorso[data-via]::after {
+  content: none;
+}
 
-  .dorso {
-    transition: none;
+.in-evidenza-testo[data-nuovo] {
+  animation: compare 0.45s 0.12s both;
+}
+
+@keyframes compare {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .segnalibro[data-scende],
+  .in-evidenza-testo[data-nuovo] {
+    animation: none;
   }
 }
 

@@ -9,6 +9,7 @@ import { indirizzoAmico } from '../rotte';
 import { Testata } from '../Testata';
 import { LettureDi } from './ChiAltro';
 import { DatiLibro } from './DatiLibro';
+import { RiquadroCopertina } from './RiquadroCopertina';
 
 /** Il libro di un'altra persona: si guarda, e con «Anch'io» se ne fa una copia propria. */
 export function LibroAmico({
@@ -44,14 +45,14 @@ export function LibroAmico({
     <div className="pagina">
       <Testata titolo={libro.titolo} aggiungi={false} diLibro />
       <div className="pagina-libro">
-        <div className="pagina-libro-copertina">
+        <RiquadroCopertina id={libro.id}>
           <Copertina
             libro={libro}
             fonte={fonte}
             grande
             letto={letture.some(({ stato }) => stato === 'letto')}
           />
-        </div>
+        </RiquadroCopertina>
         <div>
           <p className="pagina-libro-autore">{autoriDi(libro)}</p>
           <p>

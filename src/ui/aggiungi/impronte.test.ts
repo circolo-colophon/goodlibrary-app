@@ -15,7 +15,7 @@ const senza = creaLibro({ titolo: 'Mare' }, 'anna');
 let chieste: string[];
 let scritte: unknown;
 let mancante: string | null;
-const nuovo = (lette: unknown = null) =>
+const nuovo = (lette: unknown = null, quiete?: () => Promise<void>) =>
   new RegistroImpronte({
     leggi: async () => lette as null,
     scrivi: async (valore) => {
@@ -30,6 +30,7 @@ const nuovo = (lette: unknown = null) =>
       return id === mancante ? null : new Blob([id]);
     },
     calcola: async (copertina) => improntaDi(copertinaInventata((await copertina.text()).length)),
+    ...(quiete && { quiete }),
   });
 
 beforeEach(() => {
@@ -57,6 +58,27 @@ describe('impronte conservate', () => {
     await aggiorna(riaperto, [mio, suo]);
     expect(chieste).toHaveLength(2);
     expect(riaperto.di(mio)).toEqual(registro.di(mio));
+  });
+
+  it('aspetta che la pagina sia ferma prima di ogni calcolo', async () => {
+    let ferma = () => {};
+    const attese = vi.fn(
+      () =>
+        new Promise<void>((fatto) => {
+          ferma = fatto;
+        }),
+    );
+    const giro = nuovo(null, attese).aggiorna([mio, suo], 'anna');
+    await vi.runAllTimersAsync();
+    expect(chieste).toEqual([]);
+    ferma();
+    await vi.runAllTimersAsync();
+    expect(chieste).toEqual([`mia ${mio.id}`]);
+    ferma();
+    await vi.runAllTimersAsync();
+    await giro;
+    expect(chieste).toHaveLength(2);
+    expect(attese).toHaveBeenCalledTimes(2);
   });
 
   it('se la copertina cambia, quella vecchia non vale più', async () => {

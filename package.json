@@ -20,6 +20,7 @@
     "ocr:bench": "node scripts/ocr/banco.mjs",
     "icone": "node scripts/icone.mjs",
     "schermate": "npm run build && playwright test -c scripts/schermate",
+    "fluidita": "npm run build && playwright test -c scripts/fluidita",
     "copia": "node scripts/copia/copia.mjs",
     "copia:prova": "node scripts/copia/copia.mjs --prova",
     "copia:installa": "node scripts/copia/installa.mjs",

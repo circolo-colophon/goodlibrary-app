@@ -164,7 +164,7 @@
 }
 
 /* La fascetta con un filo sopra e uno sotto. */
-[data-aspetto="scaffale"] .dorso::after {
+[data-aspetto="scaffale"] .dorso:not([data-via])::after {
   height: 0.6875rem;
   background: linear-gradient(
     var(--fascia, var(--inchiostro)) 0.0625rem,
@@ -215,11 +215,15 @@
     .pagina-libro > div > section ~ :is(section:not(.mia-lettura), .dati-libro)
   )::before {
   position: absolute;
-  top: -0.4375rem;
-  left: calc(50% - 0.40625rem);
-  width: 0.8125rem;
-  height: 0.8125rem;
-  background: url("./deco/rombo.svg") center / contain no-repeat;
+  top: -0.28125rem;
+  left: calc(50% - 0.25rem);
+  width: 0.5rem;
+  height: 0.5rem;
+  /* Un quadrato girato, non un file: dentro ha il colore del fondo, che cambia con la tinta. */
+  border: 1px solid var(--oro);
+  background:
+    linear-gradient(var(--oro), var(--oro)) center / 0.1875rem 0.1875rem no-repeat var(--fondo);
+  transform: rotate(45deg);
   pointer-events: none;
   content: "";
 }

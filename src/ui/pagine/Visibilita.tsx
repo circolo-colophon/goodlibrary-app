@@ -28,8 +28,8 @@ export function Visibilita() {
         l’amicizia.
       </p>
       <p>
-        Restano solo su questo dispositivo il tuo accesso, l’aspetto scelto, il libro che stai
-        ancora aggiungendo e le foto di frontespizio e colophon.
+        Restano solo su questo dispositivo il tuo accesso, l’aspetto e il colore scelti, il libro
+        che stai ancora aggiungendo e le foto di frontespizio e colophon.
       </p>
     </section>
   );

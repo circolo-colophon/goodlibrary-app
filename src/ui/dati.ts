@@ -15,6 +15,7 @@ import { Sessione, type StatoSessione, type Strumenti } from './aggiungi/session
 import { SessioneCitazione, type StatoCitazione } from './citazioni/sessione';
 import { cercaBordi, improntaSalvata, preparaCopertina } from './copertina/elabora';
 import { type Fonte, RegistroColori, SCHEMA_COLORI } from './libreria/colori';
+import { quiete } from './movimento';
 
 const canale =
   typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('goodlibrary-dati');
@@ -96,6 +97,7 @@ export const impronte = new RegistroImpronte({
   mia: (id) => servizio.copertina(id),
   diAmico: (id) => visibili.immagine(id),
   calcola: improntaSalvata,
+  quiete,
 });
 
 export function useSessione(quale = sessione): StatoSessione {

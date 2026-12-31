@@ -21,6 +21,8 @@ interface Strumenti {
   /** Quella di un amico, solo se è già su questo dispositivo. */
   diAmico: Visibili['immagine'];
   calcola(copertina: Blob, dritta: boolean): Promise<Int8Array>;
+  /** Quando la pagina è ferma: su un telefono lento un calcolo la blocca per un quinto di secondo. */
+  quiete?(): Promise<void>;
 }
 
 const PAUSA_SCRITTURA = 1_000;
@@ -95,6 +97,7 @@ export class RegistroImpronte {
       if (!libro.copertina || this.di(libro)) continue;
       if (Date.now() - (this.#mancate.get(libro.id) ?? -RIPROVA_DOPO) < RIPROVA_DOPO) continue;
       await new Promise((avanti) => setTimeout(avanti, RESPIRO));
+      await this.#strumenti.quiete?.();
       if (giro !== this.#giro) return;
       const impronta = await this.#ricava(libro, io).catch(() => null);
       // Intanto l'amicizia può essere finita, o la copertina cambiata: ci pensa il giro nuovo.

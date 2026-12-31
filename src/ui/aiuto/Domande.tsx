@@ -356,6 +356,21 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
       </Domanda>
 
       <h2>Telefono e computer</h2>
+      <Domanda titolo="Posso cambiare i colori dell’app?">
+        <p>
+          Sì. In <Impostazioni />, sotto <S di="aspetto" />, scegli come vedere i libri: in Vetrina
+          di fronte, in Scaffale di costa. Più in basso, sotto <S di="colore" />, scegli una delle
+          tre tinte.
+        </p>
+        <p>
+          Ogni aspetto ricorda la sua tinta. La scelta vale solo su quel dispositivo, e gli amici
+          non la vedono.
+        </p>
+        <p>
+          Se i movimenti ti danno fastidio, attiva «Riduci movimento» nelle impostazioni del
+          telefono o del computer. L’app lo rispetta.
+        </p>
+      </Domanda>
       <Domanda titolo="Come installo l’app?">
         <p>
           In <Impostazioni /> guarda sotto <S di="installa" />. Trovi un pulsante, oppure i passi

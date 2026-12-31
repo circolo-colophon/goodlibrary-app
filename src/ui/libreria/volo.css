@@ -1,0 +1,98 @@
+/* Il libro in volo tra la mensola e la cornice. Le misure le dà `Volo.tsx`. */
+
+/* Sopra il libro scelto, sotto il menu. Non si tocca: sotto si può già scegliere un altro libro. */
+.voli {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.volo {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  perspective: 1500px;
+}
+
+/* Chi torna sulla mensola passa dietro a chi arriva. */
+.volo[data-torna] {
+  z-index: 0;
+}
+
+.scatola {
+  position: absolute;
+  top: var(--volo-y);
+  left: var(--volo-x);
+  width: var(--spessore);
+  height: var(--alto);
+  transform-origin: 100% 50%;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.scatola > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+  backface-visibility: hidden;
+}
+
+.volume-dorso {
+  width: var(--dorso-largo);
+  height: var(--dorso-alto);
+  transform: scale(var(--ingrandito));
+  transform-origin: 0 0;
+}
+
+.volume-dorso .dorso {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.volume-copertina {
+  left: 100%;
+  width: var(--largo);
+  height: var(--alto);
+  transform: rotateY(90deg);
+  transform-origin: left;
+}
+
+.volume-copertina .faccia {
+  width: 100%;
+}
+
+.volume-pagine {
+  width: 100%;
+  height: var(--largo);
+  background: repeating-linear-gradient(90deg, var(--carta) 0 2px, var(--taglio-carta) 2px 3px);
+  transform: rotateX(-90deg) rotateY(180deg);
+  transform-origin: top;
+}
+
+.ombra {
+  position: absolute;
+  inset: 0;
+  background: var(--ombra);
+  opacity: 0;
+}
+
+/* Senza un posto sulla mensola resta la sola copertina, ferma in cornice. */
+.volo[data-sfuma] .scatola {
+  transform: translate3d(calc(-1 * var(--largo)), 0, 0) rotateY(-90deg);
+}
+
+.volo[data-sfuma] :is(.volume-dorso, .volume-pagine, .ombra) {
+  display: none;
+}
+
+/* Resta la cornice, che è disegnata da `::before`. */
+.in-evidenza[data-vuota] > .faccia {
+  background: none;
+}
+
+.in-evidenza[data-vuota] > .faccia > * {
+  visibility: hidden;
+}

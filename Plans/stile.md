@@ -25,6 +25,17 @@ Due aspetti per la stessa app. Cambiano colori, caratteri e disposizione della L
 
 Segue il tema chiaro o scuro del sistema.
 
+Questa è la tinta **limone**, quella predefinita. Le altre due cambiano fondo, testi e colore forte:
+
+| Ruolo | Salvia, chiaro | Salvia, scuro | Corallo, chiaro | Corallo, scuro |
+|---|---|---|---|---|
+| Fondo | `#E5EEE6` | `#11231A` | `#F8EBE6` | `#2A1218` |
+| Superficie | `#FFFFFF` | `#1F3B2B` | `#FFFFFF` | `#47232B` |
+| Testo e pulsante | `#17301F` | `#ECF5EE` | `#3A1A22` | `#F9EFEC` |
+| Testo secondario | `#44604D` | `#B2CCBA` | `#70474F` | `#DFBFBA` |
+| Riquadro "in lettura" | `#A5D3A0` | `#A5D3A0` | `#F5A184` | `#F5A184` |
+| Accento | `#B5350F` | `#FFA07C` | `#B02A12` | `#FFA07C` |
+
 ### Scaffale
 
 | Ruolo | Valore |
@@ -39,7 +50,24 @@ Segue il tema chiaro o scuro del sistema.
 
 È sempre scuro, qualunque sia il tema del sistema.
 
+Questa è la tinta **verde bosco**, quella predefinita. Le altre due cambiano il legno; l'oro e il giallo restano gli stessi:
+
+| Ruolo | Blu notte | Bordeaux |
+|---|---|---|
+| Fondo | `#16294A` | `#45151F` |
+| Barra in basso e campi | `#0E1C35` | `#300D15` |
+| Mensola e bordi | `#3C5A8C` | `#8A3F4C` |
+| Testo | `#EAEFF8` | `#F8ECEC` |
+| Testo secondario | `#B7C6DE` | `#E2C0C0` |
+
 L'oro e il giallo non si scambiano: l'oro è di ciò che si guarda soltanto (cornici, righe, grafici, segnalibro), il giallo di ciò che si tocca o è attivo.
+
+### Come funzionano le tinte
+
+- Si scelgono in Impostazioni, sotto l'aspetto. Ogni aspetto ricorda la sua. Valgono per il dispositivo, non per la persona.
+- `public/aspetto.js` scrive `data-colore` prima del primo disegno. Il fondo di ogni tinta è anche lì, per la barra del browser: `contrasto.test.ts` controlla che sia lo stesso di `variabili.css`.
+- I contrasti sono controllati su tutte: 4,5 per i testi, con gli stessi test di prima.
+- Un disegno `.svg` non legge le variabili della pagina: può contenere solo l'oro, che non cambia. Ciò che ha il colore del fondo si disegna in CSS.
 
 ### Cartoncini
 
@@ -84,7 +112,7 @@ I campi di testo hanno sempre almeno 16 px: sotto, Safari su iPhone ingrandisce 
 - Generi: pulsanti piccoli ma alti 44 px. Sul telefono stanno su una riga che scorre fino al bordo dello schermo, dal computer in più righe. Quello scelto prende i colori del pulsante principale e non cambia misura: nulla si sposta.
 - Griglia della Vetrina: 2 colonne su telefono, poi quante ne stanno con almeno 136 px ciascuna. Spazio di 18-26 px in orizzontale e 24-32 in verticale.
 - Dorsi: alti 178-206 px, 2 px tra uno e l'altro. Se si sanno le pagine sono larghi da 32 px (fino a 80 pagine) a 92 px (da 980 in su), in proporzione; altrimenti da 32 a 74 px, secondo l'`id`. Titolo in verticale dall'alto in basso (`writing-mode: vertical-rl` con `text-orientation: sideways`, altrimenti gli apostrofi si staccano).
-- Il dorso scelto si solleva di 18 px.
+- Il libro scelto non è sulla mensola: è in cornice, e al suo posto resta il vuoto, largo e alto come lui. Il vuoto è ancora il suo pulsante, con il suo nome.
 
 ## Decorazioni dello Scaffale
 
@@ -97,7 +125,7 @@ Stile déco, con pochi segni che si ripetono. I disegni sono file `.svg` in `src
 | Titolo di una mensola | Una riga che finisce in un piccolo sole |
 | Mensola | Archi e due staffe |
 | Menu | Una barra con un rombo tra le voci; in basso, sul telefono, un segno giallo sulla voce attiva |
-| Tra le sezioni delle pagine lunghe | Una riga sottile con un rombo |
+| Tra le sezioni delle pagine lunghe | Una riga sottile con un rombo, disegnato in CSS perché è pieno del colore del fondo |
 | Copertina del libro scelto e della sua scheda, finestre | Cornice a gradini |
 | Riquadri | Un filo d'oro leggero |
 | Libreria vuota | Un sole su una mensola |
@@ -173,6 +201,20 @@ Indica un libro letto: nastro di 20 x 34 px in alto a destra, con un segno di sp
 
 ## Movimento
 
-Solo in risposta a un gesto: il dorso che si solleva, il cambio di aspetto, il segnalibro che scende quando si tocca "L'ho finito". Tra 150 e 250 ms. Con "riduci movimento" attivo, tutto è immediato.
+Solo in risposta a un gesto. I movimenti piccoli durano tra 150 e 250 ms: il cambio di aspetto, il segnalibro che scende quando si tocca "L'ho finito". Tre sono più ampi:
+
+| Quando | Che cosa succede | Durata |
+|---|---|---|
+| Scaffale, si tocca un dorso | Il libro si sfila, si gira e arriva in cornice; quello di prima torna sulla mensola. È un gesto solo, senza pause | Da 780 a 1050 ms, secondo la strada; il ritorno il 12% in meno |
+| Vetrina, si tocca una copertina | Cresce fino al suo posto nella scheda; tornando indietro rientra dov'era | 340 ms |
+| Si cambia voce nel menu | La pagina nuova entra di lato per 28 px, e il segno si sposta | 280 e 320 ms |
+
+- Si animano solo `transform` e `opacity`. Niente librerie.
+- La pagina nuova si può toccare subito: a muoversi è lei stessa, o una copia che non si tocca.
+- Chi cambia idea a metà volo non aspetta: i libri in aria cambiano direzione da dove sono.
+- Se la mensola o la cornice non si vede, il libro compare con una dissolvenza di 220 ms. Scorrendo durante il volo, tutto va subito a posto.
+- Con "riduci movimento" attivo, o se il browser non sa farlo, tutto è immediato.
+- I calcoli di fondo pesanti aspettano che non si muova più nulla (`quiete` in `ui/movimento.ts`).
+- Fluidità: si misura con `npm run fluidita`.
 
 In Scaffale, segnando un libro come letto, accanto al titolo si apre un piccolo sole: 450 ms in tutto, poi sparisce. Non occupa posto, e con "riduci movimento" non c'è.
