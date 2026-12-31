@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { cercaCitate, citateDa, preparaCitate } from '../../dominio/citazioni';
+import type { Citazione } from '../../dominio/schemi';
 import { eMio } from '../../dominio/stesso';
 import { MiaCitazione, useTolte } from '../citazioni/Citazioni';
 import { useSync } from '../dati';
@@ -10,21 +11,25 @@ import { useVisibili } from '../visibili';
 import '../libreria/libreria.css';
 
 const PER_VOLTA = 60;
+const NESSUNA: Citazione[] = [];
 
 /** Tutte le mie citazioni, dall'ultima aggiunta. */
 export function Citazioni() {
   const { io, fase } = useSync();
   const dati = useVisibili();
-  const tolte = useTolte();
+  // Quelle appena eliminate tengono il loro posto finché si può annullare.
+  const tolte = useTolte(dati?.citazioni ?? NESSUNA);
+  const { tutte } = tolte;
   const [cercato, setCercato] = useState('');
   const [quante, setQuante] = useState(PER_VOLTA);
   const citate = useMemo(() => {
     if (!dati) return [];
-    // Quelle appena eliminate tengono il loro posto finché si può annullare.
-    const mancano = tolte.tolte.filter((tolta) => dati.citazioni.every((c) => c.id !== tolta.id));
-    const libri = dati.libri.filter((libro) => eMio(libro, io));
-    return citateDa(libri, [...dati.citazioni, ...mancano], io);
-  }, [dati, io, tolte.tolte]);
+    return citateDa(
+      dati.libri.filter((libro) => eMio(libro, io)),
+      tutte,
+      io,
+    );
+  }, [dati, io, tutte]);
   const { voci, simili } = useMemo(() => cercaCitate(citate, cercato), [citate, cercato]);
   if (!dati || fase === 'avvio') return null;
   if (!citate.length) {

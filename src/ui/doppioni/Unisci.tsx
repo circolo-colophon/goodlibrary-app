@@ -14,12 +14,15 @@ export function Unisci({
   tieni,
   togli,
   letture,
+  conCitazioni,
   chiudi,
 }: {
   tieni: Libro;
   togli: Libro;
   /** Le mie, dell'uno e dell'altro. */
   letture: Lettura[];
+  /** Se ne ho salvate, dall'uno o dall'altro. */
+  conCitazioni: boolean;
   chiudi: (unito: boolean) => void;
 }) {
   const [scelte, setScelte] = useState<ScelteUnione>({});
@@ -144,6 +147,7 @@ export function Unisci({
             : `Le tue ${letture.length} letture restano tutte, con voti, recensioni ed etichette. Se una è ripetuta, puoi toglierla dalla scheda.`}
         </p>
       )}
+      {conCitazioni && <p>Le tue citazioni restano tutte.</p>}
       <p className="nota">Le copie che ne hanno fatto gli amici non cambiano.</p>
       {manca && daScegliere.length > 0 && (
         <p role="alert" className="errore">

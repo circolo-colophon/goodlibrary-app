@@ -158,6 +158,41 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
           puoi usare <S di="incollaTesto" />. Altrimenti scrivi i dati a mano, o lasciali vuoti.
         </p>
       </Domanda>
+      <Domanda titolo="Come salvo una frase che mi piace?">
+        <ol>
+          <li>
+            Accanto al libro che stai leggendo, o nella scheda di un tuo libro, tocca{' '}
+            <S di="aggiungiCitazione" />.
+          </li>
+          <li>
+            Fotografa la pagina dall’alto, con buona luce. Tienila ben aperta: vicino alla piega le
+            righe si incurvano.
+          </li>
+          <li>
+            Tocca la prima riga della frase e poi l’ultima. Puoi farlo anche mentre l’app legge.
+          </li>
+          <li>
+            Confronta il testo con le righe della foto, che stanno sopra. Correggi o accorcia, poi
+            salva.
+          </li>
+        </ol>
+        <p>
+          Se preferisci scrivere, o incollare, tocca <S di="scriviAMano" />. Hai scelto le righe
+          sbagliate? Tocca <S di="scegliAltreRighe" />.
+        </p>
+        <p>
+          L’app segnala le parole che ha letto male, ma non le corregge da sola. Se non riesce a
+          leggere la pagina te lo dice, e puoi rifare la foto.
+        </p>
+        <p>
+          La foto non lascia il tuo dispositivo, e si elimina quando salvi. Se ti interrompi, dopo
+          trovi <S di="riprendiCitazione" />.
+        </p>
+        <p>
+          Le citazioni stanno nella scheda del libro. Tutte insieme sono nel Diario, sotto{' '}
+          <S di="tueCitazioni" />. Le leggono anche i tuoi amici, aprendo il tuo libro.
+        </p>
+      </Domanda>
       <Domanda titolo="Come faccio un’immagine con i libri che ho letto quest’anno?">
         <ol>
           <li>
@@ -218,7 +253,7 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
       <Domanda titolo="Come salvo una copia dei miei libri?">
         <p>
           In <Impostazioni /> tocca <S di="salvaCopia" />. Trovi il file tra quelli scaricati.
-          Dentro ci sono solo i tuoi libri, con copertine, letture e recensioni.
+          Dentro ci sono solo i tuoi libri, con copertine, letture, recensioni e citazioni.
         </p>
         <p>Tienilo anche in un altro posto, per esempio su un computer.</p>
         <p>
@@ -228,8 +263,8 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
       </Domanda>
       <Domanda titolo="Che cosa succede se cancello la mia libreria?">
         <p>
-          Con <S di="cancella" /> spariscono i tuoi libri, le letture e le recensioni, da tutti i
-          tuoi dispositivi. Gli amici non li vedono più.
+          Con <S di="cancella" /> spariscono i tuoi libri, le letture, le recensioni e le citazioni,
+          da tutti i tuoi dispositivi. Gli amici non li vedono più.
         </p>
         <p>
           Restano le amicizie, e le copie che gli amici si sono fatti con <S di="anchIo" />.
@@ -247,7 +282,7 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
       <h2>Gli amici</h2>
       <Domanda titolo="Chi vede i miei libri?">
         <ul>
-          <li>I tuoi amici. Vedono libri, voti, date e recensioni, e tu vedi i loro.</li>
+          <li>I tuoi amici. Vedono libri, voti, date, recensioni e citazioni, e tu vedi i loro.</li>
           <li>
             {gestisce
               ? 'Gestisci tu il circolo: tutti vedono la tua libreria, e tu vedi quella di tutti.'

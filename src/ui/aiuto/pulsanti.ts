@@ -17,6 +17,12 @@ export const SCRITTE = {
   desideri: ['Lista dei desideri', 'libreria/testi.ts'],
   completa: ['Completa con le foto', 'libro/DaCompletare.tsx'],
   anchIo: ['Anch’io', 'amici/AnchIo.tsx'],
+  // Le citazioni
+  aggiungiCitazione: ['Aggiungi una citazione', 'citazioni/VaiACitazione.tsx'],
+  riprendiCitazione: ['Riprendi la citazione', 'citazioni/VaiACitazione.tsx'],
+  scriviAMano: ['Scrivi a mano', 'pagine/AggiungiCitazione.tsx'],
+  scegliAltreRighe: ['Scegli altre righe', 'pagine/AggiungiCitazione.tsx'],
+  tueCitazioni: ['Le tue citazioni', 'pagine/Diario.tsx'],
   // L'emblema
   cambiaEmblema: ['Cambia l’emblema', 'emblemi/SceltaEmblema.tsx'],
   aCaso: ['A caso', 'emblemi/SceltaEmblema.tsx'],

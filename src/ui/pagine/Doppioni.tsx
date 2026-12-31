@@ -68,6 +68,9 @@ export function Doppioni() {
         tieni={aperta[0]}
         togli={aperta[1]}
         letture={letture(...aperta)}
+        conCitazioni={dati.citazioni.some(
+          (c) => c.utente === dati.io && aperta.some(({ id }) => id === c.libroId),
+        )}
         chiudi={() => {
           setScelta(null);
           setEsclusa(null);

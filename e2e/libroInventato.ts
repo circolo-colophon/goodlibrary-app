@@ -1,7 +1,11 @@
 import type { Page } from '@playwright/test';
 import type { TipoFoto } from '../src/estrazione/tipi';
+import type { RigaOcr } from '../src/ocr/motore';
 
 // Un libro che non esiste, le sue "foto" disegnate e un motore OCR finto che sa cosa c'è scritto.
+
+/** Una riga come la restituisce il motore. */
+export type RigaLetta = Pick<RigaOcr, 'testo' | 'confidenza' | 'box' | 'altezza'>;
 
 type RigaDisegnata = [testo: string, x: number, y: number, corpo: number];
 
@@ -53,7 +57,7 @@ export const PAGINE: Record<TipoFoto, { fondo: string; righe: RigaDisegnata[] }>
  */
 export async function motoreFinto(
   pagina: Page,
-  opzioni: { ms?: number; rotto?: boolean; illeggibile?: boolean } = {},
+  opzioni: { ms?: number; rotto?: boolean; illeggibile?: boolean; righe?: RigaLetta[] } = {},
 ) {
   await pagina.addInitScript(
     ({ pagine, opzioni }) => {
@@ -61,6 +65,7 @@ export async function motoreFinto(
         ms: 0,
         rotto: false,
         illeggibile: false,
+        righe: null,
         creati: 0,
         chiusi: 0,
         letture: 0,
@@ -80,6 +85,8 @@ export async function motoreFinto(
           const box = { x: 0.2, y: 0.3, w: 0.6, h: 0.05 };
           return [{ testo: 'Xqzw Krt', confidenza: 0.5, box, altezza: 0.05 }];
         }
+        // Una pagina spianata non ha più né il segno né un fondo da riconoscere.
+        if (finto.righe) return finto.righe;
         const distanza = (altro: string) =>
           [1, 3, 5].reduce(
             (t, i, n) => t + Math.abs(Number.parseInt(altro.slice(i, i + 2), 16) - (fondo[n] ?? 0)),
@@ -125,6 +132,8 @@ export interface OcrFinto {
   rotto: boolean;
   /** Legge una riga senza senso al posto di quelle vere. */
   illeggibile: boolean;
+  /** Se ci sono, le legge in qualunque foto. */
+  righe: RigaLetta[] | null;
   creati: number;
   chiusi: number;
   letture: number;

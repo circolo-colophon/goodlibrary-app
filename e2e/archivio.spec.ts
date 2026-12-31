@@ -54,7 +54,8 @@ test('le regole dell’archivio valgono anche su IndexedDB', async ({ page, banc
   const raccolti = errori(page);
   await page.goto(banco.url);
   const esito = await page.evaluate(async () => {
-    const { apri, creaLettura, creaLibro, creaUtente, esporta, importa } = window.banco;
+    const { apri, creaCitazione, creaLettura, creaLibro, creaUtente, esporta, importa } =
+      window.banco;
     const archivio = apri('uno');
     // Il telefono passa da Bruno ad Anna: nell'archivio ci sono i dati di tutti e due.
     const foto = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 2, 5, 0xff, 0xd9])]);
@@ -70,6 +71,8 @@ test('le regole dell’archivio valgono anche su IndexedDB', async ({ page, banc
     const mia = creaLettura({ libroId: libro.id, utente: 'anna', stato: 'letto' });
     await archivio.salva('libri', libro);
     await archivio.salva('letture', mia);
+    const frase = { libroId: libro.id, utente: 'anna', testo: 'Il vento.', pagina: 7 };
+    await archivio.salva('citazioni', creaCitazione(frase));
     // Bruno è un amico, ma il suo profilo qui non si può scrivere: basta che sia lui a gestire.
     const gestisce = { circolo: { dati: { gestisce: 'bruno' } } };
     await archivio.scriviMeta('sync', gestisce);
@@ -89,16 +92,26 @@ test('le regole dell’archivio valgono anche su IndexedDB', async ({ page, banc
       copiata: (await altro.leggiCopertina(copia.libro.id))?.size,
       rimasti: (await archivio.elenca('libri')).dati.map((l) => `${l.titolo} ${l.creatoDa}`).sort(),
       letture: (await archivio.elenca('letture')).dati.length,
+      citazioni: (await archivio.elenca('citazioni')).dati.length,
       copie: (await archivio.leggi('utenti', 'anna'))?.copie,
     };
   });
   expect(esito).toEqual({
     rifiuto: 'ErroreNonTuo',
-    // Due libri, due letture, una copertina e il profilo: nulla di Bruno.
-    importati: { aggiunti: 6, libri: 2, letture: 2, uguali: 0, diversi: [], scartati: [] },
+    // Due libri, due letture, una citazione, una copertina e il profilo: nulla di Bruno.
+    importati: {
+      aggiunti: 7,
+      libri: 2,
+      letture: 2,
+      citazioni: 1,
+      uguali: 0,
+      diversi: [],
+      scartati: [],
+    },
     copiata: 9,
     rimasti: ['Mare anna', 'Mare bruno'],
     letture: 2,
+    citazioni: 0,
     copie: [],
   });
   expect(raccolti).toEqual([]);
@@ -213,5 +226,47 @@ test('la miniatura è piccola, dritta e senza la posizione GPS', async ({ page, 
     errata: 'Questa immagine non si può aprire.',
   });
   expect(esito.peso).toBeLessThan(100_000);
+  expect(raccolti).toEqual([]);
+});
+
+test('l’archivio di prima delle citazioni si aggiorna, e una versione vecchia non le perde', async ({
+  page,
+  banco,
+}) => {
+  const raccolti = errori(page);
+  await page.goto(banco.url);
+  const esito = await page.evaluate(async () => {
+    const { apri, apriDiPrima, creaCitazione, creaLibro } = window.banco;
+    const libro = creaLibro({ titolo: 'Il faro di carta' }, 'anna');
+    const riga = { id: libro.id, dati: libro, base: null, modificato: true, cancellato: false };
+    const prima = apriDiPrima('vecchio');
+    await prima.table('meta').put({ id: 'accesso', valore: { login: 'anna' } });
+    await prima.table('libri').put(riga);
+
+    // La scheda di prima è ancora aperta mentre un'altra ha già la versione nuova.
+    const nuovo = apri('vecchio');
+    const trovato = await nuovo.leggi('libri', libro.id);
+    const testo = 'Il vento sa la strada.';
+    const citazione = creaCitazione({ libroId: libro.id, utente: 'anna', testo, pagina: 7 });
+    await nuovo.salva('citazioni', citazione);
+    await prima.table('libri').put({ ...riga, dati: { ...libro, titolo: 'Il faro' } });
+
+    // E poi riapre l'app una versione vecchia, da capo.
+    const ancora = apriDiPrima('vecchio');
+    const visto = (await ancora.table('libri').get(libro.id)) as { dati: { titolo: string } };
+    await ancora.table('meta').put({ id: 'altro', valore: 1 });
+    ancora.close();
+    const { dati } = await apri('vecchio').elenca('citazioni');
+    return {
+      trovato: trovato?.titolo,
+      visto: visto.dati.titolo,
+      citazioni: dati.map((c) => c.testo),
+    };
+  });
+  expect(esito).toEqual({
+    trovato: 'Il faro di carta',
+    visto: 'Il faro',
+    citazioni: ['Il vento sa la strada.'],
+  });
   expect(raccolti).toEqual([]);
 });

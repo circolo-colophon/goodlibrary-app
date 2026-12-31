@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { paginaScritta, perPagina } from '../../dominio/citazioni';
 import type { Citazione } from '../../dominio/schemi';
 import { archivio, citazione as sessione } from '../dati';
@@ -17,13 +17,33 @@ export function Testo({ citazione }: { citazione: Citazione }) {
   );
 }
 
-/** Quelle eliminate da quando la pagina è aperta: ognuna lascia il suo posto ad «Annulla». */
-export function useTolte() {
-  const [tolte, setTolte] = useState<Citazione[]>([]);
+/**
+ * Le citazioni da mostrare, comprese quelle eliminate da quando la pagina è aperta: ognuna lascia il suo
+ * posto ad «Annulla». Una rimessa resta finché non torna dall'archivio: sparendo per un attimo
+ * porterebbe via il fuoco.
+ */
+export function useTolte(presenti: Citazione[]) {
+  const [voci, setVoci] = useState<{ citazione: Citazione; rimessa: boolean }[]>([]);
+  const { mancano, tutte } = useMemo(() => {
+    const mancano = voci.filter(({ citazione }) => presenti.every(({ id }) => id !== citazione.id));
+    return { mancano, tutte: [...presenti, ...mancano.map(({ citazione }) => citazione)] };
+  }, [presenti, voci]);
+  const tornate = voci.some((voce) => voce.rimessa && !mancano.includes(voce));
+  useEffect(() => {
+    if (tornate) setVoci((prima) => prima.filter(({ rimessa }) => !rimessa));
+  }, [tornate]);
   return {
-    tolte,
-    togli: (citazione: Citazione) => setTolte((prima) => [...prima, citazione]),
-    rimetti: (id: string) => setTolte((prima) => prima.filter((tolta) => tolta.id !== id)),
+    tutte,
+    eTolta: (id: string) => voci.some((voce) => voce.citazione.id === id && !voce.rimessa),
+    togli: (citazione: Citazione) =>
+      setVoci((prima) => [
+        ...prima.filter((voce) => voce.citazione.id !== citazione.id),
+        { citazione, rimessa: false },
+      ]),
+    rimetti: (id: string) =>
+      setVoci((prima) =>
+        prima.map((voce) => (voce.citazione.id === id ? { ...voce, rimessa: true } : voce)),
+      ),
   };
 }
 type Tolte = ReturnType<typeof useTolte>;
@@ -31,7 +51,7 @@ type Tolte = ReturnType<typeof useTolte>;
 /** Una mia citazione, da correggere, copiare o eliminare. Va dentro un elenco. */
 export function MiaCitazione({
   citazione,
-  tolte: { tolte, togli, rimetti },
+  tolte: { eTolta, togli, rimetti },
   children,
 }: {
   citazione: Citazione;
@@ -46,7 +66,7 @@ export function MiaCitazione({
   const annulla = useRef<HTMLButtonElement>(null);
   const daRimettere = useRef(false);
   const { id } = citazione;
-  const tolta = tolte.some((altra) => altra.id === id);
+  const tolta = eTolta(id);
 
   // I pulsanti toccati spariscono: chi usa la tastiera riparte da quello che ne prende il posto.
   // biome-ignore lint/correctness/useExhaustiveDependencies: conta quando si cambia, non il resto.
@@ -212,7 +232,7 @@ export function MieCitazioni({
   /** Falso per un libro della lista dei desideri, e per chi non ha ancora un nome. */
   aggiungi: boolean;
 }) {
-  const tolte = useTolte();
+  const tolte = useTolte(citazioni);
   const [salvata] = useState(() => sessione.leggiStato().salvata);
   const sezione = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -225,10 +245,7 @@ export function MieCitazioni({
     });
     return () => cancelAnimationFrame(attesa);
   }, [salvata]);
-  const tutte = perPagina([
-    ...citazioni,
-    ...tolte.tolte.filter((tolta) => citazioni.every(({ id }) => id !== tolta.id)),
-  ]);
+  const tutte = perPagina(tolte.tutte);
   const collegamento = aggiungi && (
     <div className="azioni">
       <VaiACitazione libroId={libroId} />

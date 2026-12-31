@@ -60,6 +60,13 @@ GoodLibrary è fatta per un circolo di tre o quattro amici che leggono libri in 
   <img src="docs/schermate/libro.webp" width="800" alt="La scheda di un libro inventato, «L'ultima estate del guardiafili», su computer: a sinistra la copertina, a destra la lettura con date e voto, l'etichetta «da rileggere», la recensione, l'amico che ha la stessa edizione e i dati del libro.">
 </p>
 
+### Citazioni
+
+- Si fotografa la pagina, anche a metà lettura, e si toccano la prima e l'ultima riga della frase. L'app spiana la pagina curva, legge il testo sul dispositivo e riunisce le parole spezzate a fine riga. Il numero di pagina lo propone, se lo trova.
+- Sopra il testo restano le righe della foto, per confrontarle. Dove la lettura è poco sicura l'app lo dice, e non corregge nulla da sola. Se la pagina non si legge propone di rifare la foto.
+- Si può sempre scrivere o incollare, senza foto.
+- Ogni citazione sta nella scheda del suo libro. Dal Diario si aprono tutte insieme, con una ricerca nel testo.
+
 ### Amici ed emblemi
 
 - La pagina Amici mostra che cosa gli amici iniziano, finiscono e recensiscono. «Chi ce l'ha?» cerca un libro nelle loro librerie.
@@ -104,13 +111,13 @@ L'ISBN è facoltativo: molti libri vecchi non lo hanno, quindi l'app riconosce u
 
 ## Dove stanno i dati e chi li vede
 
-Questa repository contiene solo il codice dell'app. Libri, letture, copertine e profili stanno sul dispositivo di chi li scrive e in una repository GitHub separata, non pubblica, che è l'archivio del circolo. Non c'è un server nostro: il browser parla direttamente con GitHub.
+Questa repository contiene solo il codice dell'app. Libri, letture, citazioni, copertine e profili stanno sul dispositivo di chi li scrive e in una repository GitHub separata, non pubblica, che è l'archivio del circolo. Non c'è un server nostro: il browser parla direttamente con GitHub.
 
 | Che cosa                                | Chi lo vede nell'app                     |
 | --------------------------------------- | ---------------------------------------- |
-| Libri, voti, date e recensioni          | Gli amici, e chi gestisce il circolo     |
+| Libri, voti, date, recensioni e citazioni | Gli amici, e chi gestisce il circolo   |
 | Nome ed emblema                         | Tutti gli iscritti                       |
-| Foto del frontespizio e del colophon    | Nessuno: non lasciano il dispositivo     |
+| Foto del frontespizio, del colophon e delle pagine | Nessuno: non lasciano il dispositivo |
 | Il segno «da completare» su un libro    | Solo chi l'ha aggiunto                   |
 | L'obiettivo di lettura dell'anno        | Solo chi l'ha fissato                    |
 
@@ -201,7 +208,7 @@ L'app si apre senza accesso, con una libreria vuota sul proprio computer. In svi
 ```
 npx playwright install chromium webkit   # solo la prima volta
 
-npm run check       # tipi, lint e oltre 1.300 test unitari
+npm run check       # tipi, lint e oltre 1.400 test unitari
 npm run test:e2e    # compila l'app e la prova in Chromium e WebKit
 ```
 

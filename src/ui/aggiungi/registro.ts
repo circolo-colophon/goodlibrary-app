@@ -39,7 +39,7 @@ export const SCHEMA_VOCE = z.object({
 export type VoceRegistro = z.infer<typeof SCHEMA_VOCE>;
 export const SCHEMA_REGISTRO = z.array(SCHEMA_VOCE);
 
-const mediana = (numeri: number[]): number | null => {
+export const mediana = (numeri: number[]): number | null => {
   const n = numeri.toSorted((a, b) => a - b);
   const [prima, dopo] = [n[(n.length - 1) >> 1], n[n.length >> 1]];
   return prima === undefined || dopo === undefined ? null : (prima + dopo) / 2;
