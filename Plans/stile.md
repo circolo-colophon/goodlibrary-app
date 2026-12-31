@@ -168,7 +168,7 @@ Per guardarli tutti insieme c'è `#/prova-emblemi`, che non esiste nel sito pubb
 
 ## La tua pagina
 
-È quella che un amico vede aprendo un nome: emblema, libri che rappresentano la persona, ex libris, libreria. La propria si apre da Impostazioni, sotto l'emblema, ed è identica: in più c'è solo un riquadro `--superficie` con i pulsanti per cambiarla, che dice di essere visibile solo a chi la possiede.
+È quella che un amico vede aprendo un nome: emblema, libri che rappresentano la persona, ex libris, libreria. La propria si apre dagli Amici, dalla scheda in cima, ed è identica: in più c'è solo un riquadro `--superficie` che dice di essere visibile solo a chi la possiede, con quattro pulsanti (emblema, nome, cinque libri, ex libris), due per riga sul telefono e quattro sul computer.
 
 - I libri in cima sono al massimo cinque, in cinque posti sempre uguali: con meno libri le copertine non si allargano. Stanno di fronte, appoggiati a un ripiano alto 12 px: in Scaffale la mensola con il filo d'oro, in Vetrina una barra `--evidenza` con gli angoli tondi.
 - Senza libri scelti e senza ex libris non c'è nulla: nessuna mensola vuota, nessun invito a riempirla.
@@ -219,7 +219,11 @@ Indica un libro letto: nastro di 20 x 34 px in alto a destra, con un segno di sp
 
 ## Navigazione
 
-- Telefono: barra in basso con Libreria, Aggiungi, Amici, Diario. Statistiche si apre dal Diario, Impostazioni dall'ingranaggio in alto.
+- Ciò che riguarda la persona e i suoi libri sta nelle pagine; ciò che riguarda l'app sta in Impostazioni. Prima di aggiungere qualcosa lì ci si chiede se non abbia un posto più vicino a dove serve.
+- Telefono: barra in basso con Libreria, Aggiungi, Amici, Diario. Impostazioni si apre dall'ingranaggio in alto.
+- Letture, Statistiche e Citazioni sono le tre schede del Diario: scritte in fila, quella aperta con una riga di 3 px sotto, in `--voce-attiva`. Ognuna è una pagina con il suo indirizzo. «Citazioni» c'è solo se ce n'è almeno una; sul computer «Statistiche» non c'è, perché sta nel menu. Con una scheda sola non se ne mostra nessuna.
+- In cima agli Amici c'è la propria scheda: emblema da 64 px, nome, «La tua pagina» e quanti libri. Ha un bordo di 2 px, che gli amici non hanno, e viene prima anche delle richieste.
+- Impostazioni ha quattro gruppi: «Aspetto e colori», «I tuoi dispositivi», «La tua libreria», «Chi vede che cosa». Chi gestisce ne ha un quinto, «Per chi gestisce». Le parti di un gruppo hanno un titolo di terzo livello. Ciò che va sistemato subito (un errore, una scelta, l'invito da incollare) sta prima di tutti, e «Cancella la mia libreria» è sempre l'ultima cosa del suo gruppo.
 - Da 900 px: in Vetrina a sinistra, in Scaffale in alto. Tutte le voci visibili.
 - Rispettare le aree sicure di iPhone (`env(safe-area-inset-*)`).
 

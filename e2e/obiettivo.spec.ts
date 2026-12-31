@@ -313,7 +313,9 @@ test('1° gennaio con zero libri: c’è il nuovo anno, e il vecchio si guarda s
     'Tutti gli anni',
   ]);
   await expect(page.getByText('Nel 2027 non hai ancora finito nessun libro.')).toBeVisible();
-  await expect(page.locator('.numeri, .barre, a[href^="#/anno"]')).toHaveCount(0);
+  await expect(page.locator('.numeri, .barre')).toHaveCount(0);
+  // L'anno appena finito si può rivedere da qui.
+  await expect(page.locator('a[href^="#/anno"]')).toHaveText('Il tuo 2026 in libri');
   await fissa(page, 2027).click();
   await pulsante(page, 'Salva').click();
   await expect(riga(page)).toContainText('0 di 12 libri');

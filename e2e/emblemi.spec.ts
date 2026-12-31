@@ -68,7 +68,7 @@ const conservato = (pagina: Page) =>
   });
 
 async function apriScelta(pagina: Page) {
-  await pagina.getByRole('button', { name: 'Cambia l’emblema' }).press('Enter');
+  await pagina.getByRole('button', { name: 'Emblema', exact: true }).press('Enter');
   await expect(opzione(pagina, 'Le iniziali')).toBeVisible();
 }
 
@@ -99,8 +99,8 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
         throw new Error(`CSP: ${e.violatedDirective}`);
       });
     }, aspetto);
-    await apriLibreria(page, sito, LIBRI, { ...CIRCOLO, rotta: '#/impostazioni' });
-    const mio = page.locator('.il-tuo-emblema > .medaglione');
+    await apriLibreria(page, sito, LIBRI, { ...CIRCOLO, rotta: '#/amici/anna' });
+    const mio = page.locator('.emblema-amico .medaglione');
     await expect(mio).toHaveAttribute('data-iniziali', 'A');
     await apriScelta(page);
     await expect(opzione(page, 'Le iniziali')).toBeChecked();
@@ -136,11 +136,12 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
     await expect(finestra(page).locator('.emblema-anteprima .medaglione-motivo')).toHaveCount(1);
 
     await pulsante(page, 'Fatto').press('Enter');
-    await expect(page.getByRole('button', { name: 'Cambia l’emblema' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Emblema', exact: true })).toBeFocused();
     // Il disegno cambia subito, l'archivio un attimo dopo: ricaricando prima si perderebbe.
     await expect.poll(() => conservato(page)).toMatchObject({ sfondo: 'squame' });
     await page.reload();
     await expect(mio).toHaveAttribute('data-tinta', 'prugna');
+    await page.locator('.tocca-emblema').click();
     await expect(page.getByText('Da «Le avventure di Pinocchio»')).toBeVisible();
 
     // Le iniziali tengono colore e sfondo.
@@ -156,7 +157,7 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
 }
 
 test('con la tastiera e con lo screen reader', async ({ page, sito }) => {
-  await apriLibreria(page, sito, LIBRI, { ...CIRCOLO, rotta: '#/impostazioni' });
+  await apriLibreria(page, sito, LIBRI, { ...CIRCOLO, rotta: '#/amici/anna' });
   await apriScelta(page);
   await expect(finestra(page).getByRole('heading', { name: 'Il tuo emblema' })).toBeFocused();
   await expect(pulsante(page, /Emblema$/)).toHaveAccessibleName('Passo 1 di 3: Emblema');
@@ -189,6 +190,7 @@ test('tanti tocchi, un invio solo, quando si è finito', async ({ context, page,
   finto.scriviAMano(profiliDiPrima('anna', 'bea'));
   await collegaRete(context, finto);
   await entra(page, sito, finto.invita({ login: 'anna' }));
+  await page.goto(`${sito.url}#/amici/anna`);
   const commit = finto.cronologia.length;
   await apriScelta(page);
   await opzione(page, /^Volpe/).check();
@@ -265,7 +267,7 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
         document.documentElement.style.fontSize = '200%';
       });
     }, aspetto);
-    await apriLibreria(page, sito, LIBRI, { ...CIRCOLO, rotta: '#/impostazioni' });
+    await apriLibreria(page, sito, LIBRI, { ...CIRCOLO, rotta: '#/amici/anna' });
     await apriScelta(page);
     expect(await difetti(page)).toEqual([]);
     await opzione(page, /^Libro aperto/).check();

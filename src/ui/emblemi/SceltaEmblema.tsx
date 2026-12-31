@@ -17,38 +17,14 @@ import {
 import type { Utente } from '../../dominio/schemi';
 import { archivio, servizio } from '../dati';
 import { Finestra } from '../Finestra';
-import { indirizzoAmico } from '../rotte';
 import { useVisibili } from '../visibili';
 import { Medaglione } from './Medaglione';
 
 const PASSI = ['Emblema', 'Colore', 'Sfondo'] as const;
 type Passo = (typeof PASSI)[number];
 
-/** Il mio medaglione, accanto al nome, e la finestra per cambiarlo. */
-export function IlTuoEmblema({ io }: { io: Utente }) {
-  const [aperto, setAperto] = useState(false);
-  const { simbolo } = emblemaDi(io);
-  return (
-    <div className="il-tuo-emblema">
-      <Medaglione persona={io} misura={96} />
-      <div>
-        <strong>{io.nome}</strong>
-        <p className="nota">{simbolo ? SIMBOLI[simbolo].racconto : 'Le tue iniziali.'}</p>
-        <div className="azioni">
-          <button type="button" className="secondario" onClick={() => setAperto(true)}>
-            Cambia l’emblema
-          </button>
-          <a className="bottone secondario" href={indirizzoAmico(io.login)}>
-            La tua pagina
-          </a>
-        </div>
-      </div>
-      {aperto && <SceltaEmblema io={io} chiudi={() => setAperto(false)} />}
-    </div>
-  );
-}
-
-function SceltaEmblema({ io, chiudi }: { io: Utente; chiudi: () => void }) {
+/** La finestra per cambiare il mio emblema, dalla propria pagina. */
+export function SceltaEmblema({ io, chiudi }: { io: Utente; chiudi: () => void }) {
   // Ciò che si vede cambia al tocco, senza aspettare l'archivio.
   const [mio, setMio] = useState(io);
   const [passo, setPasso] = useState<Passo>('Emblema');

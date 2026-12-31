@@ -81,7 +81,23 @@
   margin: 0.75rem 0;
 }
 
-.alle-impostazioni {
+/* Due per riga sul telefono: il riquadro resta piccolo, e la pagina comincia subito sotto. */
+.cambia {
+  --lato: 0.75rem;
+
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+  max-width: 34rem;
+}
+
+@media (width >= 56.25em) {
+  .cambia {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.torna-agli-amici {
   display: inline-block;
   padding: 0.75rem 0;
 }
@@ -263,7 +279,31 @@
   outline-offset: 1px;
 }
 
-/* Sotto l'emblema, in Impostazioni. */
-.il-tuo-emblema .azioni {
+/* In cima agli Amici, staccata dal loro elenco: più grande, e con un filo sotto. */
+.mia-scheda {
+  max-width: 40rem;
   margin: 0;
+  padding: 0.875rem 1.125rem;
+  border: 2px solid var(--bordo);
+  border-radius: var(--raggio-scheda);
+  background: var(--superficie);
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+.mia-scheda > :last-child {
+  display: grid;
+}
+
+.mia-scheda strong {
+  font-size: 1.25rem;
+}
+
+.mia-scheda small {
+  color: var(--testo-tenue);
+  font-size: 0.875rem;
+}
+
+.mia-scheda + * {
+  margin-top: 1.75rem;
 }

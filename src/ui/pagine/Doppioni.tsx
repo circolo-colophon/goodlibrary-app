@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import type { Unione } from '../../archivio/archivio';
+import type { Visibile } from '../../archivio/visibili';
 import { modificaLibro } from '../../dominio/crea';
 import { dataInParole, oggi } from '../../dominio/date';
 import type { Lettura, Libro } from '../../dominio/schemi';
@@ -19,7 +20,7 @@ const chiave = ([a, b]: [Libro, Libro]) => `${a.id} ${b.id}`;
 /** Libri miei che sembrano lo stesso: si uniscono, oppure si dice che non lo sono. */
 export function Doppioni() {
   const dati = useVisibili();
-  const doppioni = useDoppioni();
+  const doppioni = useDoppioni(dati);
   const unioni = useUnioni();
   const [scelta, setScelta] = useState<string | null>(null);
   const [esclusa, setEsclusa] = useState<[Libro, Libro] | null>(null);
@@ -165,14 +166,14 @@ function DiQuesto({ libro, letture }: { libro: Libro; letture: Lettura[] }) {
 }
 
 /** In Impostazioni, solo se c'è qualcosa da guardare o da annullare. */
-export function PossibiliDoppioni() {
-  const doppioni = useDoppioni();
+export function PossibiliDoppioni({ dati }: { dati: Visibile }) {
+  const doppioni = useDoppioni(dati);
   const unioni = useUnioni();
   const quanti = doppioni?.length ?? 0;
   if (!quanti && !unioni.length) return null;
   return (
     <section aria-labelledby="possibili-doppioni">
-      <h2 id="possibili-doppioni">Possibili doppioni</h2>
+      <h3 id="possibili-doppioni">Possibili doppioni</h3>
       <p>
         {quanti === 1
           ? 'Un libro sembra esserci due volte nella tua libreria.'

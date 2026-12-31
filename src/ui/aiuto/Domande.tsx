@@ -33,6 +33,7 @@ function Domanda({
 }
 
 const Impostazioni = () => <a href="#/impostazioni">Impostazioni</a>;
+const Amici = () => <a href="#/amici">Amici</a>;
 
 export interface ChiLegge {
   /** Gestisce il circolo: ha anche le sue domande. */
@@ -202,16 +203,17 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
           trovi <S di="riprendiCitazione" />.
         </p>
         <p>
-          Le citazioni stanno nella scheda del libro. Tutte insieme sono nel Diario, sotto{' '}
-          <S di="tueCitazioni" />. Le leggono anche i tuoi amici, aprendo il tuo libro.
+          Le citazioni stanno nella scheda del libro. Tutte insieme sono nel{' '}
+          <a href="#/diario">Diario</a>, sotto <S di="schedaCitazioni" />. Le leggono anche i tuoi
+          amici, aprendo il tuo libro.
         </p>
       </Domanda>
       <Domanda titolo="Come faccio un’immagine con i libri che ho letto quest’anno?">
         <ol>
           <li>
-            In <Impostazioni />, sotto <S di="annoInLibri" />, tocca l’anno. Ci arrivi anche dalle{' '}
-            <a href="#/statistiche">Statistiche</a>.
+            Apri le <a href="#/statistiche">Statistiche</a>. Sul telefono ci arrivi dal Diario.
           </li>
+          <li>Scegli l’anno, poi tocca il pulsante con il suo nome: «Il tuo 2026 in libri».</li>
           <li>Tocca la copertina del tuo libro preferito: diventa la più grande.</li>
           <li>
             Se un libro non ce lo vuoi, tocca <S di="nascondi" />. Resta nella tua libreria.
@@ -327,7 +329,8 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
         </p>
         <ol>
           <li>
-            In <Impostazioni /> tocca <S di="cambiaEmblema" />.
+            In <Amici /> tocca la prima scheda, <S di="laTuaPagina" />. Poi <S di="cambiaEmblema" />
+            .
           </li>
           <li>
             Scegli il disegno, poi il colore, poi lo sfondo. Oppure tocca <S di="aCaso" />.
@@ -348,8 +351,11 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
       </Domanda>
       <Domanda titolo="Che cosa vede un amico quando apre il mio nome?">
         <p>
-          La tua pagina, con i tuoi libri. Per vederla anche tu apri <Impostazioni /> e tocca{' '}
-          <S di="laTuaPagina" />.
+          La tua pagina, con i tuoi libri. Per vederla anche tu apri <Amici />: in cima c’è la tua
+          scheda, <S di="laTuaPagina" />.
+        </p>
+        <p>
+          Da lì tocca <S di="cambiaNome" /> se vuoi che gli altri ti leggano in un altro modo.
         </p>
         <p>
           In cima puoi mettere fino a cinque libri che ti rappresentano. Tocca{' '}

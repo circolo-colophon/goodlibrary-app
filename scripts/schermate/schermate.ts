@@ -230,7 +230,7 @@ test('la pagina di un’amica e il proprio ex libris', async ({ browser, sito, c
   await suComputer(browser, 'pagina', pagina);
   const mia = await apri({ browser, sito, copertine });
   await vai(mia, `#/amici/${IO}`);
-  await mia.getByRole('button', { name: 'Il tuo ex libris' }).click();
+  await mia.getByRole('button', { name: 'Ex libris' }).click();
   await expect(mia.getByRole('button', { name: 'Scarica', exact: true })).toBeEnabled();
   await suTelefono(browser, 'exlibris', mia);
 });
@@ -268,8 +268,8 @@ test('gli amici', async ({ browser, sito, copertine }) => {
 
 test('la scelta dell’emblema', async ({ browser, sito, copertine }) => {
   const pagina = await apri({ browser, sito, copertine }, { aspetto: 'scaffale' });
-  await vai(pagina, '#/impostazioni');
-  await pagina.getByRole('button', { name: 'Cambia l’emblema' }).click();
+  await vai(pagina, `#/amici/${IO}`);
+  await pagina.getByRole('button', { name: 'Emblema', exact: true }).click();
   await suTelefono(browser, 'emblema', pagina);
 });
 

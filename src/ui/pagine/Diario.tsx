@@ -7,9 +7,9 @@ import {
   perAnnoEMese,
   primeParole,
 } from '../../dominio/diario';
-import { useLargo } from '../aspetto';
 import { fonte } from '../dati';
 import { useFinite } from '../diario/letture';
+import { Schede } from '../diario/Schede';
 import { SenzaLetture } from '../diario/SenzaLetture';
 import { Copertina } from '../libreria/Copertina';
 import { autoriDi, quantiLibri, votoInTesto } from '../libreria/testi';
@@ -23,29 +23,14 @@ const PER_VOLTA = 60;
 
 export function Diario() {
   const { finite, io, citazioni } = useFinite();
-  const largo = useLargo();
   const [quante, setQuante] = useState(PER_VOLTA);
   if (!finite) return null;
-  // Sul telefono è l'unica strada: serve anche a chi non ha finito nessun libro, per l'obiettivo.
-  const statistiche = !largo && io;
-  const altrePagine = (statistiche || citazioni) && (
-    <div className="azioni altre-pagine">
-      {statistiche && (
-        <a className="bottone secondario" href="#/statistiche">
-          Statistiche
-        </a>
-      )}
-      {citazioni && (
-        <a className="bottone secondario" href="#/citazioni">
-          Le tue citazioni
-        </a>
-      )}
-    </div>
-  );
+  // Serve anche a chi non ha finito nessun libro, per l'obiettivo.
+  const schede = <Schede attuale="diario" io={io} citazioni={citazioni} />;
   if (!finite.length) {
     return (
       <>
-        {altrePagine}
+        {schede}
         <SenzaLetture io={io} />
       </>
     );
@@ -53,7 +38,7 @@ export function Diario() {
   const conti = contaPerAnno(finite);
   return (
     <>
-      {altrePagine}
+      {schede}
       {perAnnoEMese(finite.slice(0, quante)).map((anno) => (
         <Anno key={anno.anno} anno={anno} quanti={conti.get(anno.anno) ?? 0} />
       ))}

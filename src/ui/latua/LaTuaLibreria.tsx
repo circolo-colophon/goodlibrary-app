@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
+import type { Visibile } from '../../archivio/visibili';
 import { eMio } from '../../dominio/stesso';
 import { archivio } from '../dati';
-import { useVisibili } from '../visibili';
 import { Cancella } from './Cancella';
 import { ricorda, useCancellata } from './cancellata';
 import { Ripristina } from './Ripristina';
@@ -9,12 +9,20 @@ import { SalvaCopia } from './SalvaCopia';
 import '../libreria/libreria.css';
 import './latua.css';
 
-/** In Impostazioni: copie di sicurezza e cancellazione di tutto. */
-export function LaTuaLibreria() {
-  const dati = useVisibili();
+/**
+ * In Impostazioni: copie di sicurezza e cancellazione di tutto, che sta per ultima. `children` è ciò
+ * che c'è da mettere in ordine tra i propri libri.
+ */
+export function LaTuaLibreria({
+  dati,
+  children,
+}: {
+  /** Li legge la pagina, una volta per tutti: ciò che arrivasse dopo sposterebbe i pulsanti. */
+  dati: Visibile;
+  children?: ReactNode;
+}) {
   const cancellata = useCancellata();
   const [errore, setErrore] = useState<string | null>(null);
-  if (!dati) return null;
   const libri = dati.libri.filter((libro) => eMio(libro, dati.io));
   const letture = dati.letture.filter(({ utente }) => utente === dati.io);
   const citazioni = dati.citazioni.filter(({ utente }) => utente === dati.io);
@@ -31,7 +39,7 @@ export function LaTuaLibreria() {
   // Chi è entrato al posto di un altro non può rimettere i suoi libri.
   const daAnnullare = cancellata?.io === dati.io ? cancellata : null;
   return (
-    <section className="la-tua" aria-labelledby="la-tua-libreria">
+    <section className="la-tua gruppo" aria-labelledby="la-tua-libreria">
       <h2 id="la-tua-libreria">La tua libreria</h2>
       <div role="status">
         {daAnnullare && (
@@ -65,6 +73,7 @@ export function LaTuaLibreria() {
       <div className="azioni">
         <Ripristina />
       </div>
+      {children}
       {libri.length > 0 && (
         <div className="azioni">
           <Cancella libri={libri} letture={letture} citazioni={citazioni.length} />

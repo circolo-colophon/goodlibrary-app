@@ -1,5 +1,30 @@
 /* Diario e Statistiche. */
 
+/* Tre pagine sorelle: quella aperta ha una riga sotto. */
+.schede-diario {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  margin: 0 0 1.5rem;
+  border-bottom: 1px solid var(--bordo);
+}
+
+.schede-diario a {
+  display: grid;
+  align-items: center;
+  min-height: 2.75rem;
+  margin-bottom: -1px;
+  border-bottom: 3px solid transparent;
+  color: var(--testo-tenue);
+  font-weight: var(--peso-voci);
+  text-decoration: none;
+}
+
+.schede-diario a[aria-current] {
+  border-color: var(--voce-attiva);
+  color: var(--voce-attiva);
+}
+
 .diario-anno + .diario-anno {
   margin-top: 2.5rem;
 }

@@ -14,6 +14,7 @@ import { fonte, useSync } from '../dati';
 import { Medaglione, type Persona } from '../emblemi/Medaglione';
 import { Copertina } from '../libreria/Copertina';
 import { autoriDi, quantiLibri, votoInTesto } from '../libreria/testi';
+import { LaMiaScheda } from '../personale/LaMiaScheda';
 import { indirizzoAmico, indirizzoLibro } from '../rotte';
 import { Stelle } from '../Voto';
 import { desideratiDi, useVisibili } from '../visibili';
@@ -44,21 +45,27 @@ export function Amici() {
     }
     altri.sort((a, b) => a.nome.localeCompare(b.nome, 'it') || (a.login < b.login ? -1 : 1));
     const amici = utenti.filter((u) => relazioni.get(u.login) === 'amici');
+    const mieiLibri = libri.filter((libro) => eMio(libro, login));
+    const desiderati = desideratiDi(dati);
     return {
+      // Il profilo nasce con la prima sincronizzazione.
+      io: utenti.find((u) => u.login === login) ?? null,
+      quanti: mieiLibri.filter(({ id }) => !desiderati.has(id)).length,
       amici: amiciDi(libri, letture, amici, login),
       ricevute: altri.filter(({ relazione }) => relazione === 'ricevuta'),
       altri: altri.filter(({ relazione }) => relazione !== 'ricevuta'),
       notizie: attivita(libri, letture, login),
-      miei: cercaUguali(libri.filter((libro) => eMio(libro, login))),
-      desiderati: desideratiDi(dati),
+      miei: cercaUguali(mieiLibri),
+      desiderati,
     };
   }, [dati, login, circolo]);
   if (!pronti || fase === 'avvio') return null;
   if (!login) return <DaCollegare />;
-  const { amici, ricevute, altri, notizie, miei, desiderati } = pronti;
+  const { io, quanti, amici, ricevute, altri, notizie, miei, desiderati } = pronti;
   const solo = !amici.length && !ricevute.length && !altri.length;
   return (
     <>
+      {io && <LaMiaScheda io={io} quanti={quanti} />}
       {messaggio}
       {ricevute.length > 0 && <Richieste ricevute={ricevute} decidi={decidi} />}
       {solo ? (

@@ -92,16 +92,16 @@ library/
       aggiungi/        libro dalle foto: `sessione.ts` (bozza e letture), `scheda.ts` (campi, codice puro), `modulo.tsx` (campi e barra comuni ai passi), `GiaPresente.tsx` (avviso «ce l'hai già»), `QuantePagine.tsx` (le pagine di un libro già salvato), `impronte.ts` (impronte conservate)
       citazioni/       `sessione.ts` (bozza, lettura e righe scelte), `FotoPagina.tsx` (la pagina da toccare), `BordiPagina.tsx` (i suoi lati da trascinare), `Citazioni.tsx` (elenchi, correzione, eliminazione); la pagina è `pagine/AggiungiCitazione.tsx`
       copertina/       editor degli angoli, anteprima; `gesto.ts` (dito lento, movimento fine); `elabora.ts` va dalla foto alla copertina da salvare; `proponi.ts` cerca i bordi e il verso
-      diario/          ciò che Diario e Statistiche hanno in comune; i conti stanno in `dominio/diario.ts`. `Obiettivo.tsx` è l'obiettivo dell'anno, solo in Statistiche
+      diario/          ciò che Diario e Statistiche hanno in comune; i conti stanno in `dominio/diario.ts`. `Schede.tsx`: Letture, Statistiche e Citazioni, in cima alle tre pagine. `Obiettivo.tsx` è l'obiettivo dell'anno, solo in Statistiche
       doppioni/        unione di due doppioni; `unioni.ts` tiene in memoria quelle ancora annullabili
-      emblemi/         il medaglione accanto ai nomi: `Medaglione.tsx` lo disegna, `SceltaEmblema.tsx` lo fa scegliere in Impostazioni, `EmblemaAmico.tsx` dice l'opera al tocco
+      emblemi/         il medaglione accanto ai nomi: `Medaglione.tsx` lo disegna, `SceltaEmblema.tsx` lo fa scegliere dalla propria pagina, `EmblemaAmico.tsx` dice l'opera al tocco
       generi/          i pulsanti dei generi: `SceltaGeneri.tsx` li mostra, `GeneriLibro.tsx` li salva da soli dopo un salvataggio, `NuovoGenere.tsx` è la finestra per scriverne uno
       inviti/          link, codice QR, chiave del circolo; `codice.ts` toglie l'invito dall'indirizzo
       installa/        «Installa l'app»: `ComeInstallare.tsx` il pulsante o i passi, `Installa.tsx` in Impostazioni, `Promemoria.tsx` in Libreria, `ricordo.ts` ciò che si è già detto; browser e proposta di Chrome in `inviti/dispositivo.ts`
       latua/           «La tua libreria» in Impostazioni: copia, ripristino, cancellazione di tutto
       libreria/        Vetrina, Scaffale, copertine e colori dei dorsi. `Cornice.tsx`: la copertina del libro scelto in Scaffale, che si posa mentre quella di prima svanisce; `crescita.ts`: la copertina che cresce nella scheda, in Vetrina
       libro/           scheda di un libro: `LibroAmico.tsx` se è di un altro (sola lettura), per i miei i moduli di dati, lettura, copertina, cancellazione
-      personale/       la pagina di una persona: `Personale.tsx` ciò che vedono gli amici, `LaTuaPagina.tsx` i pulsanti che vede solo chi la possiede, `ExLibris.tsx` i tre disegni, `scritte.ts` dove va il testo (codice puro), `immagine.ts` il file per la stampa
+      personale/       la pagina di una persona: `Personale.tsx` ciò che vedono gli amici, `LaMiaScheda.tsx` la propria scheda in cima agli Amici, `LaTuaPagina.tsx` i pulsanti che vede solo chi la possiede, `SceltaNome.tsx` il proprio nome, `ExLibris.tsx` i tre disegni, `scritte.ts` dove va il testo (codice puro), `immagine.ts` il file per la stampa
       stile/           caratteri, variabili CSS dei due aspetti, regole comuni; `deco.css` e i disegni in `deco/` sono solo dello Scaffale
 ```
 
@@ -275,6 +275,7 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - I colori dei dorsi stanno solo in locale (tabella `meta`) e si ricalcolano quando cambia `modificatoIl` del libro: chi cambia una copertina deve aggiornarlo.
 - Anche le impronte delle copertine stanno solo in `meta` e seguono `modificatoIl`. Le righe elencate in `SILENZIOSE` (`depositoOsservato.ts`) non fanno ridisegnare la pagina.
 - `#/prova-libreria` mostra 2.000 libri inventati, solo in memoria: serve a provare la fluidità senza toccare l'archivio. Come `#/prova-sync` e `#/prova-emblemi` non esiste nel sito pubblicato (`__PAGINE_DI_PROVA__`): chi aggiunge una pagina di prova la mette in `SOLO_IN_SVILUPPO` di `ui/rotte.ts`.
+- Le strade che l'Aiuto descrive a parole («In Amici tocca…») le percorre `e2e/percorsi.spec.ts`: spostando qualcosa si corregge anche lì.
 - Nell'Aiuto il grassetto è solo per le scritte dell'app, prese da `ui/aiuto/pulsanti.ts`. Cambiando il nome di un pulsante citato, `aiuto.test.tsx` fallisce: si corregge lì e si rilegge la risposta. Niente parole tecniche, nemmeno per chi gestisce.
 - I test in WebKit si presentano come un iPhone: con dei libri, in Impostazioni c'è anche l'avviso «GoodLibrary non è sulla schermata Home». In Libreria `apriLibreria` lo dà per letto, a meno di `avvisoLetto: false`: spingerebbe in basso i libri.
 - Griglia e mensole disegnano solo ciò che è vicino allo schermo: nei test e2e che contano i libri serve uno schermo alto.

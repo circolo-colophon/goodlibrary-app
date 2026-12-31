@@ -514,7 +514,7 @@ test.describe('ritrovarle e gestirle', () => {
 
   test('tutte insieme dal Diario, con una ricerca nel testo', async ({ page, sito }) => {
     await apriLibreria(page, sito, CON, { rotta: '#/diario' });
-    await collegamento(page, 'Le tue citazioni').click();
+    await collegamento(page, 'Citazioni').click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Citazioni');
     await expect(testi(page)).toHaveCount(4);
     await expect(page.getByText('Una frase di Bea.')).toHaveCount(0);

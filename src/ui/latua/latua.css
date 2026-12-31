@@ -36,3 +36,8 @@
   max-width: 6rem;
   margin-top: 0.5rem;
 }
+
+/* Dopo ciò che c'è da sistemare, cancellare tutto si stacca. */
+.la-tua > section + .azioni {
+  margin-top: 1.75rem;
+}

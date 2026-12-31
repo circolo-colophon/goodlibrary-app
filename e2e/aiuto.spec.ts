@@ -104,29 +104,38 @@ test.describe('chi legge', () => {
     await apriLibreria(page, sito, [primo, ...altri], { rotta: '#/impostazioni', gestisce: 'bea' });
     await page.setViewportSize({ width: 390, height: 844 });
     const titoli = page.locator('main h2');
-    const SEMPRE = [
-      'Installa l’app',
-      'Collegamento con gli amici',
-      'Il tuo anno in libri',
+    const GRUPPI = [
+      'Aspetto e colori',
+      'I tuoi dispositivi',
       'La tua libreria',
-      'Aspetto',
       'Chi vede che cosa',
     ];
     const visibili = titoli.filter({ visible: true });
-    await expect(visibili).toHaveText(SEMPRE);
+    await expect(visibili).toHaveText(GRUPPI);
+    const minori = page.locator('main h3').filter({ visible: true });
+    const MINORI = ['Installa l’app', 'Il tuo token'];
+    await expect(minori).toHaveText(MINORI);
+    // Ciò che riguarda la persona sta nella sua pagina.
+    await expect(page.getByRole('button', { name: 'Emblema', exact: true })).toHaveCount(0);
+    await expect(page.getByLabel('Il tuo nome')).toHaveCount(0);
     const versione = page.getByText('Compilata il');
     await expect(versione).toBeHidden();
     await page.getByText('Informazioni tecniche').click();
     await expect(versione).toBeVisible();
     // Tempi ed errori di lettura non servono a chi non gestisce: stanno qui dentro.
-    await expect(visibili).toHaveText([...SEMPRE, 'Tempi ed errori di lettura']);
+    await expect(minori).toHaveText([...MINORI, 'Tempi ed errori di lettura']);
 
     // Con una copertina da raddrizzare compare anche la sua sezione.
     await apriLibreria(page, sito, [{ ...primo, copertinaDritta: false }, ...altri], {
       rotta: '#/impostazioni',
       gestisce: 'bea',
     });
-    await expect(visibili).toHaveText([...SEMPRE.slice(0, 2), 'Copertine', ...SEMPRE.slice(2)]);
+    await expect(visibili).toHaveText(GRUPPI);
+    await expect(minori).toHaveText([...MINORI, 'Copertine']);
+    // Cancellare tutto resta l'ultima cosa del suo gruppo.
+    await expect(
+      page.getByRole('region', { name: 'La tua libreria' }).getByRole('button').last(),
+    ).toHaveText('Cancella la mia libreria');
     await expect(page.getByRole('link', { name: 'Raddrizza le copertine' })).toBeVisible();
   });
 
@@ -137,15 +146,14 @@ test.describe('chi legge', () => {
     const libri = LIBRI.map((libro) => ({ ...libro, copertinaDritta: true }));
     await apriLibreria(page, sito, libri, { rotta: '#/impostazioni', gestisce: 'anna' });
     await expect(page.locator('main h2').filter({ visible: true })).toHaveText([
-      'Installa l’app',
-      'Collegamento con gli amici',
-      'Numeri di pagina',
-      'Il tuo anno in libri',
+      'Aspetto e colori',
+      'I tuoi dispositivi',
       'La tua libreria',
-      'Aspetto',
       'Chi vede che cosa',
-      'Tempi ed errori di lettura',
+      'Per chi gestisce',
     ]);
+    const suoi = page.getByRole('region', { name: 'Per chi gestisce' });
+    await expect(suoi.locator('h3')).toHaveText(['Numeri di pagina', 'Tempi ed errori di lettura']);
     await expect(page.getByText('Compilata il')).toBeHidden();
   });
 });

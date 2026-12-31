@@ -103,7 +103,7 @@ Sopra il testo restano le righe della foto, per confrontarle. Dove la lettura è
 
 Accanto al nome ognuno ha un **emblema**: uno di 24 simboli che vengono dai libri, come la balena di «Moby Dick», con un colore e uno sfondo.
 
-Chi apre il nome di un amico trova la sua **pagina**. In cima ci sono i libri che lo rappresentano, al massimo cinque, se ha voluto sceglierli.
+Chi apre il nome di un amico trova la sua **pagina**; la propria è la prima scheda tra gli Amici. In cima ci sono i libri che lo rappresentano, al massimo cinque, se ha voluto sceglierli.
 
 Dall'emblema e dal nome nasce un **ex libris**, l'etichetta da incollare dentro un libro per dire di chi è. I disegni sono tre. Si scarica come immagine da stampare, e compare nella pagina solo se lo si decide.
 

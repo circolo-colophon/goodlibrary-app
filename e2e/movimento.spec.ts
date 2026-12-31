@@ -274,11 +274,13 @@ test('le tinte: tre per aspetto, ognuno ricorda la sua, e ci sono già al primo 
   await expect(page.getByRole('radio', { name: 'Salvia' })).toBeChecked();
   await page.getByRole('radio', { name: /Scaffale/ }).check();
 
-  // Il colore dell'emblema si sceglie nella stessa pagina: i due non si disturbano.
-  await page.getByRole('button', { name: 'Cambia l’emblema' }).click();
+  // Anche l'emblema ha un colore: i due non si disturbano.
+  await page.goto(`${sito.url}#/amici/anna`);
+  await page.getByRole('button', { name: 'Emblema', exact: true }).click();
   await page.getByRole('button', { name: /Colore$/ }).click();
   await page.getByRole('dialog').getByRole('radio', { name: 'Oliva' }).check();
   await page.keyboard.press('Escape');
+  await page.goto(`${sito.url}#/impostazioni`);
   await expect(page.getByRole('radio', { name: 'Blu notte' })).toBeChecked();
 
   // L'app non arriva mai: resta solo ciò che si vede prima che parta.

@@ -40,18 +40,18 @@ const scelti = (pagina: Page) => pagina.locator('.cinque-scelti strong');
 const inCima = (pagina: Page) => pagina.locator('.cinque a');
 const finestra = (pagina: Page) => pagina.getByRole('dialog');
 
-test('si apre da Impostazioni; i libri si scelgono, si spostano e si tolgono dalla tastiera', async ({
+test('si apre dagli Amici; i libri si scelgono, si spostano e si tolgono dalla tastiera', async ({
   page,
   sito,
 }) => {
-  await apriLibreria(page, sito, LIBRI, { rotta: '#/impostazioni' });
+  await apriLibreria(page, sito, LIBRI, { rotta: '#/amici' });
   await page.getByRole('link', { name: 'La tua pagina' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'I libri di Anna' })).toBeVisible();
   await expect(page.getByText('6 libri, 1 nella lista dei desideri.')).toBeVisible();
   // Senza scelte non c'è nulla di vuoto.
   await expect(page.locator('.personale, .cinque, .ripiano')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Scegli i tuoi libri' }).press('Enter');
+  await page.getByRole('button', { name: 'Cinque libri' }).press('Enter');
   const tra = finestra(page).locator('.scegli-libro');
   await expect(tra).toHaveCount(6);
   await expect(tra.filter({ hasText: 'Vento' })).toHaveCount(0);
@@ -162,7 +162,7 @@ for (const disegno of ['La nicchia', 'L’alba', 'Il timbro']) {
       rotta: '#/amici/anna',
       emblemi: { anna: { simbolo: 'volpe', colore: 'vino', sfondo: 'raggi' } },
     });
-    await page.getByRole('button', { name: 'Il tuo ex libris' }).click();
+    await page.getByRole('button', { name: 'Ex libris' }).click();
     await expect(page.getByRole('radio', { name: 'La nicchia' })).toBeChecked();
     await expect(page.getByLabel('Mostralo nella tua pagina')).not.toBeChecked();
     await page.getByRole('radio', { name: disegno }).check();
@@ -234,12 +234,12 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
       });
     await expect(inCima(page)).toHaveCount(5);
     expect(await difetti()).toEqual([]);
-    await page.getByRole('button', { name: 'Scegli i tuoi libri' }).press('Enter');
+    await page.getByRole('button', { name: 'Cinque libri' }).press('Enter');
     await expect(scelti(page)).toHaveCount(5);
     expect(await difetti()).toEqual([]);
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('button', { name: 'Scegli i tuoi libri' })).toBeFocused();
-    await page.getByRole('button', { name: 'Il tuo ex libris' }).press('Enter');
+    await expect(page.getByRole('button', { name: 'Cinque libri' })).toBeFocused();
+    await page.getByRole('button', { name: 'Ex libris' }).press('Enter');
     await expect(finestra(page).getByRole('button', { name: 'Scarica' })).toBeEnabled({
       timeout: 15_000,
     });
@@ -262,7 +262,7 @@ test('l’ex libris si condivide nello stesso tocco, come immagine', async ({ pa
     });
   });
   await apriLibreria(page, sito, LIBRI, { rotta: '#/amici/anna' });
-  await page.getByRole('button', { name: 'Il tuo ex libris' }).click();
+  await page.getByRole('button', { name: 'Ex libris' }).click();
   const condividi = finestra(page).getByRole('button', { name: 'Condividi' });
   await expect(condividi).toBeEnabled({ timeout: 15_000 });
   await condividi.click();

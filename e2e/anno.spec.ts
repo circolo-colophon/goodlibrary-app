@@ -143,14 +143,16 @@ const sannoCondividere = (
 const condiviso = (pagina: Page) =>
   pagina.evaluate(() => (window as unknown as { condiviso: unknown }).condiviso);
 
-test('ci sono solo i miei libri finiti in quell’anno, e si arriva da due posti', async ({
+test('ci sono solo i miei libri finiti in quell’anno, e si arriva dalle Statistiche', async ({
   page,
   sito,
 }) => {
-  await apriLibreria(page, sito, [...LIBRI, ...ALTRI], { rotta: '#/impostazioni' });
-  const sezione = page.getByRole('region', { name: 'Il tuo anno in libri' });
-  await expect(sezione.getByRole('link')).toHaveText(['2026', '2024']);
-  await sezione.getByRole('link', { name: '2026' }).click();
+  await apriLibreria(page, sito, [...LIBRI, ...ALTRI], { rotta: '#/statistiche' });
+  // Ogni anno con dei libri si raggiunge da qui.
+  await page.getByLabel('Periodo').selectOption('2024');
+  await expect(page.getByRole('link', { name: 'Il tuo 2024 in libri' })).toBeVisible();
+  await page.getByLabel('Periodo').selectOption('2026');
+  await page.getByRole('link', { name: 'Il tuo 2026 in libri' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Il tuo anno in libri');
   await expect(page.locator('.libri-anno .libro-titolo')).toHaveText([
     'La neve',
@@ -503,10 +505,10 @@ test.describe('l’invito', () => {
     await expect(invito(page)).toHaveCount(0);
     await riapri('2027-01-10');
     await expect(invito(page)).toHaveCount(0);
-    // In Impostazioni c'è sempre.
-    await vai(page, '#/impostazioni');
-    const sezione = page.getByRole('region', { name: 'Il tuo anno in libri' });
-    await expect(sezione.getByRole('link', { name: '2026' })).toBeVisible();
+    // Nelle Statistiche c'è sempre, anche se l'anno in corso è ancora vuoto.
+    await vai(page, '#/statistiche');
+    await expect(page.getByText('Nel 2027 non hai ancora finito nessun libro.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Il tuo 2026 in libri' })).toBeVisible();
   });
 
   test('guardato in dicembre, in gennaio torna una volta sola e solo con altri libri', async ({

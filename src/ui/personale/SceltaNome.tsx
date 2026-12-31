@@ -1,19 +1,12 @@
 import { type FormEvent, useState } from 'react';
-import type { NomeTabella } from '../../archivio/deposito';
-import { archivio, useDati, visibili } from '../dati';
-import { IlTuoEmblema } from '../emblemi/SceltaEmblema';
+import type { Utente } from '../../dominio/schemi';
+import { archivio } from '../dati';
+import { Finestra } from '../Finestra';
 
-const TABELLE: NomeTabella[] = ['utenti'];
-
-const carica = () => visibili.mioProfilo();
-
-/** L'emblema e il nome con cui ci vedono tutti gli iscritti. L'id non cambia. */
-export function NomeVisibile() {
-  const io = useDati(carica, TABELLE);
+/** Il nome con cui mi vedono tutti gli iscritti. L'id non cambia. */
+export function SceltaNome({ io, chiudi }: { io: Utente; chiudi: () => void }) {
   const [scritto, setScritto] = useState<string | null>(null);
   const [esito, setEsito] = useState<{ testo: string; errore?: boolean } | null>(null);
-  // Il profilo nasce con la prima sincronizzazione.
-  if (!io) return null;
   const nome = (scritto ?? io.nome).trim();
 
   async function salva(evento: FormEvent) {
@@ -33,8 +26,7 @@ export function NomeVisibile() {
   }
 
   return (
-    <>
-      <IlTuoEmblema io={io} />
+    <Finestra titolo="Come ti chiami" chiudi={chiudi}>
       <form className="modulo" onSubmit={salva}>
         <label>
           Il tuo nome
@@ -59,12 +51,15 @@ export function NomeVisibile() {
             {esito.testo}
           </p>
         )}
-        <div className="azioni">
-          <button type="submit" className="secondario" disabled={nome === io.nome}>
+        <div className="azioni personale-fondo">
+          <button type="submit" disabled={nome === io.nome}>
             Salva il nome
+          </button>
+          <button type="button" className="secondario" onClick={chiudi}>
+            Chiudi
           </button>
         </div>
       </form>
-    </>
+    </Finestra>
   );
 }

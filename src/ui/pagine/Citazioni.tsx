@@ -4,6 +4,7 @@ import type { Citazione } from '../../dominio/schemi';
 import { eMio } from '../../dominio/stesso';
 import { MiaCitazione, useTolte } from '../citazioni/Citazioni';
 import { useSync } from '../dati';
+import { Schede } from '../diario/Schede';
 import { CampoCerca } from '../libreria/CampoCerca';
 import { autoriDi } from '../libreria/testi';
 import { indirizzoLibro } from '../rotte';
@@ -32,18 +33,23 @@ export function Citazioni() {
   }, [dati, io, tutte]);
   const { voci, simili } = useMemo(() => cercaCitate(citate, cercato), [citate, cercato]);
   if (!dati || fase === 'avvio') return null;
+  const schede = <Schede attuale="citazioni" io={io} citazioni={citate.length > 0} />;
   if (!citate.length) {
     return (
-      <p>
-        Non c’è ancora nessuna citazione. Si aggiungono dalla scheda di un libro.{' '}
-        <a href="#/libri">Vai alla libreria</a>
-      </p>
+      <>
+        {schede}
+        <p>
+          Non c’è ancora nessuna citazione. Si aggiungono dalla scheda di un libro.{' '}
+          <a href="#/libri">Vai alla libreria</a>
+        </p>
+      </>
     );
   }
   const cerco = cercato.trim();
   const trovate = voci.length === 1 ? 'una citazione' : `${voci.length} citazioni`;
   return (
     <div className="tutte-citazioni">
+      {schede}
       <CampoCerca
         nome="Cerca nelle citazioni"
         esempio="Una parola, un libro, un autore…"

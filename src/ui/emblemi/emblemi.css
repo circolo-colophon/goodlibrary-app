@@ -133,28 +133,9 @@
   margin-bottom: 1rem;
 }
 
-/* In Impostazioni. */
-.il-tuo-emblema {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1rem;
-  margin: 1rem 0;
-}
-
-.il-tuo-emblema > div {
-  flex: 1 1 10rem;
-  min-width: 0;
-}
-
-.il-tuo-emblema strong,
 .emblema-anteprima strong {
   font-size: 1.125rem;
   overflow-wrap: anywhere;
-}
-
-.il-tuo-emblema .nota {
-  margin: 0.125rem 0 0.625rem;
 }
 
 /*

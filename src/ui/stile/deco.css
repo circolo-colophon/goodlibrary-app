@@ -194,7 +194,8 @@
         .scheda,
         .doppione,
         .testata + .esito + *,
-        .testata + *
+        .testata + *,
+        .schede-diario + *
       ),
     .aiuto > * + h2,
     .resoconto-scelte > h2,
@@ -214,7 +215,8 @@
         .scheda,
         .doppione,
         .testata + .esito + *,
-        .testata + *
+        .testata + *,
+        .schede-diario + *
       ),
     .aiuto > * + h2,
     .resoconto-scelte > h2,

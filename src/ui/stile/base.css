@@ -506,6 +506,15 @@ button:is(:disabled, [aria-disabled="true"]) {
   margin: 0;
 }
 
+/* In Impostazioni ogni gruppo ha le sue parti, con un titolo più piccolo. */
+.gruppo > :is(section, h3) {
+  margin-top: 1.75rem;
+}
+
+.gruppo > h2 + section {
+  margin-top: 0.75rem;
+}
+
 /* Riquadri e moduli */
 
 .scheda {
@@ -518,6 +527,10 @@ button:is(:disabled, [aria-disabled="true"]) {
 .scheda h2 {
   margin-top: 0;
   overflow-wrap: anywhere;
+}
+
+.scelta-aspetto {
+  margin-top: 1.25rem;
 }
 
 .scelta-aspetto h2 {

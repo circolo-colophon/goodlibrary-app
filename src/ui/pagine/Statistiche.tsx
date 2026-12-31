@@ -1,4 +1,5 @@
 import { type CSSProperties, type ReactNode, useId, useRef, useState } from 'react';
+import { anniConLibri } from '../../dominio/anno';
 import { MESI } from '../../dominio/date';
 import {
   anniDaGuardare,
@@ -10,8 +11,10 @@ import {
 } from '../../dominio/diario';
 import { anniConObiettivo } from '../../dominio/obiettivo';
 import { useOggi } from '../anno/ricordo';
+import { useLargo } from '../aspetto';
 import { useFinite } from '../diario/letture';
 import { Obiettivo } from '../diario/Obiettivo';
+import { Schede } from '../diario/Schede';
 import { SenzaLetture } from '../diario/SenzaLetture';
 import { indirizzoAnno } from '../rotte';
 import { Stelle } from '../Voto';
@@ -23,7 +26,8 @@ const decimale = new Intl.NumberFormat('it', { maximumFractionDigits: 1 });
 const SEMPRE = 'sempre';
 
 export function Statistiche() {
-  const { finite, io, profilo } = useFinite();
+  const { finite, io, profilo, citazioni } = useFinite();
+  const largo = useLargo();
   const oggi = useOggi();
   const corrente = Number(oggi.slice(0, 4));
   /** `volta` cambia solo scegliendo dall'elenco: chi scrive un obiettivo riparte da capo. */
@@ -44,16 +48,29 @@ export function Statistiche() {
   const sue = anno === null ? finite : finite.filter((f) => annoDi(f) === anno);
   /** Un anno non ancora cominciato: c'è solo il suo obiettivo. */
   const futuro = anno !== null && anno > corrente && !sue.length;
-  /** L'anno che si guarda, o l'ultimo con dei libri se si guardano tutti. */
-  const conLibri = sue.length ? (anno ?? sue.map(annoDi).find((uno) => uno !== null)) : undefined;
-  const inLibri = conLibri !== undefined && (
-    <a className="bottone secondario" href={indirizzoAnno(conLibri)}>
-      Il tuo {conLibri} in libri
-    </a>
-  );
+  /**
+   * L'anno che si guarda, o l'ultimo con dei libri: se si guardano tutti, e in gennaio, quando
+   * quello in corso è ancora vuoto e si vuole rivedere quello appena finito.
+   */
+  const conLibri = anno !== null && sue.length ? anno : anniConLibri(finite)[0];
+  const daMostrare = sue.length > 0 || anno === corrente;
+  const inLibri =
+    daMostrare &&
+    (conLibri !== undefined ? (
+      <a className="bottone secondario" href={indirizzoAnno(conLibri)}>
+        Il tuo {conLibri} in libri
+      </a>
+    ) : (
+      finite.length > 0 && (
+        <a className="bottone secondario" href="#/anno">
+          Aggiungi le date
+        </a>
+      )
+    ));
   const scegli = (nuovo: string) => setScelta({ scelto: nuovo, volta: volta + 1 });
   return (
     <>
+      <Schede attuale="statistiche" io={io} citazioni={citazioni} />
       <div className="scelte">
         <label className="ordine">
           <span className="nascosto">Periodo</span>
@@ -101,7 +118,7 @@ export function Statistiche() {
         inLibri && <div className="azioni">{inLibri}</div>
       )}
       {sue.length > 0 && <Dettagli finite={sue} anno={anno} />}
-      {finite.length > 0 && !futuro && (
+      {largo && finite.length > 0 && !futuro && (
         <p>
           <a href="#/diario">Vai al diario</a>
         </p>

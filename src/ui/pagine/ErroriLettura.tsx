@@ -44,7 +44,7 @@ export function ErroriLettura() {
   const attesa = mediana(attese);
   return (
     <section aria-labelledby="errori-lettura">
-      <h2 id="errori-lettura">Tempi ed errori di lettura</h2>
+      <h3 id="errori-lettura">Tempi ed errori di lettura</h3>
       {libri === 0 && attesa === null ? (
         <p>
           Quando aggiungi un libro dalle foto, qui trovi quanto ci è voluto e che cosa hai dovuto
