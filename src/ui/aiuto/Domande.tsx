@@ -166,7 +166,8 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
           </li>
           <li>
             Fotografa la pagina dall’alto, con buona luce. Tienila ben aperta: vicino alla piega le
-            righe si incurvano.
+            righe si incurvano. Inquadrane una sola: se si vede anche quella accanto, nel testo
+            possono finire pezzi delle sue righe.
           </li>
           <li>
             Tocca la prima riga della frase e poi l’ultima. Puoi farlo anche mentre l’app legge.
