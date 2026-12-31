@@ -39,6 +39,7 @@ export const SCRITTE = {
   nonQuestAnno: ['Non quest’anno', 'anno/InvitoAnno.tsx'],
   // L'obiettivo dell'anno
   fissaObiettivo: ['Fissa un obiettivo per il', 'diario/Obiettivo.tsx'],
+  apriAnno: ['Apri il', 'diario/Obiettivo.tsx'],
   cambiaObiettivo: ['Cambia', 'diario/Obiettivo.tsx'],
   togliObiettivo: ['Togli l’obiettivo', 'diario/Obiettivo.tsx'],
   // Copie e cancellazione

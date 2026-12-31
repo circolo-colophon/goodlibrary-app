@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useId, useState } from 'react';
+import { type CSSProperties, type ReactNode, useId, useRef, useState } from 'react';
 import { MESI } from '../../dominio/date';
 import {
   anniDaGuardare,
@@ -31,6 +31,7 @@ export function Statistiche() {
     scelto: null,
     volta: 0,
   });
+  const periodo = useRef<HTMLSelectElement>(null);
   if (!finite) return null;
   if (!io) return <SenzaLetture io={io} />;
   const anni = anniDaGuardare(finite, corrente, profilo ? anniConObiettivo(profilo) : []);
@@ -50,14 +51,16 @@ export function Statistiche() {
       Il tuo {conLibri} in libri
     </a>
   );
+  const scegli = (nuovo: string) => setScelta({ scelto: nuovo, volta: volta + 1 });
   return (
     <>
       <div className="scelte">
         <label className="ordine">
           <span className="nascosto">Periodo</span>
           <select
+            ref={periodo}
             value={anno ?? SEMPRE}
-            onChange={(evento) => setScelta({ scelto: evento.target.value, volta: volta + 1 })}
+            onChange={(evento) => scegli(evento.target.value)}
           >
             {anni.map((uno) => (
               <option key={uno} value={uno}>
@@ -80,7 +83,18 @@ export function Statistiche() {
         <SenzaLetture io={io} />
       )}
       {anno !== null && profilo ? (
-        <Obiettivo key={volta} profilo={profilo} anno={anno} oggi={oggi} letti={sue.length}>
+        <Obiettivo
+          key={volta}
+          profilo={profilo}
+          anno={anno}
+          oggi={oggi}
+          letti={sue.length}
+          apriAnno={(uno) => {
+            scegli(String(uno));
+            // Il pulsante toccato sparisce: il fuoco va all'elenco, che dice quale anno si guarda.
+            periodo.current?.focus();
+          }}
+        >
           {inLibri}
         </Obiettivo>
       ) : (

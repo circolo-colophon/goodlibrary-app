@@ -256,7 +256,8 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
         </p>
         <p>
           Dal 15 al 31 dicembre il pulsante propone l’anno dopo. Quando l’hai fissato, per rivederlo
-          o cambiarlo scegli quell’anno nell’elenco in cima alle Statistiche.
+          o cambiarlo tocca <S di="apriAnno" /> e l’anno. Più tardi lo trovi nell’elenco in cima
+          alle Statistiche.
         </p>
         <p>
           È facoltativo, e l’app non te lo ricorda mai. Gli obiettivi degli anni passati restano, ma

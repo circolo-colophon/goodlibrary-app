@@ -159,12 +159,24 @@ for (const obiettivi of [{}, { anna: { 2026: 24 } }]) {
       await expect(page.locator('.obiettivo > [role=status]')).toHaveText(
         'Salvato. Obiettivo per il 2027: 30 libri.',
       );
-      await expect(page.locator('.obiettivo')).toBeFocused();
       await expect(anniInElenco(page)).toHaveText(['2027', '2026', '2025', 'Tutti gli anni']);
       await expect(periodo(page)).toHaveValue('2026');
-      await delCorrente();
+      // Lo si vede confermato, e da lì si apre il suo anno.
+      await expect(riga(page)).toHaveText([
+        ...(con ? ['Obiettivo per il 2026: 7 di 24 libri'] : []),
+        'Obiettivo per il 2027: 30 libri',
+      ]);
+      await expect(riga(page).last()).toBeInViewport();
+      await expect(pulsante(page, 'Apri il 2027')).toBeFocused();
+      await pulsante(page, 'Apri il 2027').press('Enter');
+      await expect(periodo(page)).toHaveValue('2027');
+      await expect(periodo(page)).toBeFocused();
+      await expect(riga(page)).toHaveText('Obiettivo per il 2027: 30 libri');
+      await expect(cambia(page)).toBeVisible();
+      await expect(pulsante(page, 'Apri il 2027')).toHaveCount(0);
 
       await page.reload();
+      await delCorrente();
       await expect(periodo(page)).toHaveValue('2026');
       await expect(fissa(page, 2027)).toHaveCount(0);
       await periodo(page).selectOption('2027');

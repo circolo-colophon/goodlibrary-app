@@ -33,6 +33,7 @@ export function Obiettivo({
   anno,
   oggi,
   letti,
+  apriAnno,
   children,
 }: {
   profilo: Utente;
@@ -40,6 +41,8 @@ export function Obiettivo({
   oggi: string;
   /** Lo stesso numero di «Libri letti». */
   letti: number;
+  /** Per guardare un altro anno. */
+  apriAnno: (anno: number) => void;
   /** Il pulsante che sta accanto a «Fissa un obiettivo», se c'è. */
   children?: ReactNode;
 }) {
@@ -48,11 +51,15 @@ export function Obiettivo({
   /** L'anno di cui si sta scrivendo l'obiettivo. */
   const [aperto, setAperto] = useState<number | null>(null);
   const [detto, setDetto] = useState('');
+  /** L'anno, diverso da quello che si guarda, di cui si è appena fissato l'obiettivo. */
+  const [fissato, setFissato] = useState<number | null>(null);
   // Ciò che si è appena salvato si vede subito, senza aspettare che il profilo si rilegga.
   const [salvato, setSalvato] = useState<{ prima: Utente; dopo: Utente } | null>(null);
   const attuale = salvato?.prima === profilo ? salvato.dopo : profilo;
   const quanti = obiettivoDi(attuale, anno);
   const cambiabile = anno === corrente || anno === prossimo;
+  // A Capodanno, con l'app aperta, diventa l'anno che si guarda: la sua riga c'è già.
+  const appenaFissato = fissato === null || fissato === anno ? null : obiettivoDi(attuale, fissato);
   const daFissare = anno === corrente && obiettivoDi(attuale, prossimo) === null;
 
   // Chiudendo, il pulsante che aveva il fuoco non c'è più: va a quello che ha preso il suo posto, o
@@ -60,10 +67,14 @@ export function Obiettivo({
   const riquadro = useRef<HTMLDivElement>(null);
   const cambia = useRef<HTMLButtonElement>(null);
   const fissa = useRef<HTMLButtonElement>(null);
+  const vai = useRef<HTMLButtonElement>(null);
   const eraAperto = useRef<number | null>(null);
   useLayoutEffect(() => {
     if (eraAperto.current !== null && aperto === null) {
-      const suo = eraAperto.current === anno ? (cambia.current ?? fissa.current) : fissa.current;
+      const suo =
+        eraAperto.current === anno
+          ? (cambia.current ?? fissa.current)
+          : (fissa.current ?? vai.current);
       (suo ?? riquadro.current)?.focus();
     }
     eraAperto.current = aperto;
@@ -71,6 +82,7 @@ export function Obiettivo({
 
   const apri = (quale: number) => {
     setDetto('');
+    setFissato(null);
     setAperto(quale);
   };
   async function salva(quale: number, nuovo: number | null) {
@@ -83,6 +95,7 @@ export function Obiettivo({
           ? `Salvato. Obiettivo per il ${quale}: ${quantiLibri(nuovo)}.`
           : `Salvato. ${aChePunto(letti, nuovo)}.`,
     );
+    setFissato(nuovo !== null && quale !== anno ? quale : null);
     setAperto(null);
   }
   const modulo = (quale: number) => (
@@ -138,6 +151,16 @@ export function Obiettivo({
         </>
       )}
       {fissaAperto && modulo(prossimo)}
+      {fissato !== null && appenaFissato !== null && (
+        <div className="obiettivo-riga">
+          <p>
+            Obiettivo per il {fissato}: {quantiLibri(appenaFissato)}
+          </p>
+          <button ref={vai} type="button" className="come-link" onClick={() => apriAnno(fissato)}>
+            Apri il {fissato}
+          </button>
+        </div>
+      )}
       {((daFissare && !fissaAperto) || children) && (
         <div className="azioni">
           {daFissare && !fissaAperto && (
