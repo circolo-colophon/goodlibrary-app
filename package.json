@@ -22,7 +22,8 @@
     "copia": "node scripts/copia/copia.mjs",
     "copia:prova": "node scripts/copia/copia.mjs --prova",
     "copia:installa": "node scripts/copia/installa.mjs",
-    "copia:togli": "node scripts/copia/installa.mjs --togli"
+    "copia:togli": "node scripts/copia/installa.mjs --togli",
+    "pagine": "node scripts/pagine/pagine.mjs"
   },
   "dependencies": {
     "@paddleocr/paddleocr-js": "^0.4.2",
