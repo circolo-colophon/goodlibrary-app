@@ -1,8 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { TIPI_FOTO } from '../aggiungi/bozza';
+import { DoveLoMetto, type Risposta } from '../aggiungi/DoveLoMetto';
 import { GiaPresente } from '../aggiungi/GiaPresente';
 import { IndirizziFoto, useIndirizzi } from '../aggiungi/immagini';
-import { MiaLettura } from '../aggiungi/MiaLettura';
 import { useLettura } from '../aggiungi/modulo';
 import { PassoCopia } from '../aggiungi/PassoCopia';
 import { PassoFoto } from '../aggiungi/PassoFoto';
@@ -13,7 +13,7 @@ import { SchedaLibro } from '../aggiungi/SchedaLibro';
 import type { Salvato } from '../aggiungi/sessione';
 import { PAGINE } from '../aggiungi/testi';
 import { BottoneConferma } from '../BottoneConferma';
-import { sessione, useSessione } from '../dati';
+import { sessione, useSessione, useSync } from '../dati';
 import { conFotocamera, PrendiFoto } from '../PrendiFoto';
 import { desideratiDi, useVisibili } from '../visibili';
 import '../aggiungi/aggiungi.css';
@@ -100,30 +100,48 @@ function Fatto({ salvato, errore }: { salvato: Salvato; errore: string | null })
   const { titolo, daCompletare, secondi, secondiFoto, secondiControllo, avvioMs, foto } = salvato;
   const { correzioni, proposti } = salvato;
   const dal = useRef<number>(undefined);
+  const { io } = useSync();
+  const [risposta, setRisposta] = useState<Risposta | null>(null);
+  const unAltro = (
+    <div className="azioni un-altro">
+      {/* Si apre subito la fotocamera. La pagina cambia solo quando la foto c'è. */}
+      <PrendiFoto
+        nome="Copertina"
+        fotocamera={conFotocamera()}
+        inizia={() => {
+          dal.current = Date.now();
+        }}
+        prendi={(file) => void sessione.aggiungiFoto('copertina', file, dal.current)}
+        secondario={io !== null && risposta === null}
+      >
+        Aggiungi un altro
+      </PrendiFoto>
+    </div>
+  );
   return (
     <section aria-labelledby="fatto">
-      <h2 id="fatto">«{titolo}» è in libreria</h2>
-      {daCompletare ? (
-        <p>È tra i libri da completare: dalla sua scheda potrai aggiungere il resto con le foto.</p>
-      ) : (
-        foto.some((f) => f.tipo !== 'copertina') && (
-          <p>Le foto delle pagine interne sono state eliminate.</p>
-        )
+      <h2 id="fatto" className="fatto">
+        «{titolo}» è in libreria
+      </h2>
+      {errore && (
+        <p role="alert" className="errore">
+          {errore}
+        </p>
       )}
-      <MiaLettura salvato={salvato} errore={errore} />
+      {io ? (
+        <DoveLoMetto risposta={risposta} rispondi={setRisposta} io={io}>
+          {unAltro}
+        </DoveLoMetto>
+      ) : (
+        <>
+          {unAltro}
+          <p>
+            Per indicare a che punto sei e dare un voto, <a href="#/invito">usa il tuo invito</a>:
+            poi lo scrivi nella scheda del libro.
+          </p>
+        </>
+      )}
       <div className="azioni">
-        {/* Si apre subito la fotocamera. La pagina cambia solo quando la foto c'è. */}
-        <PrendiFoto
-          nome="Copertina"
-          fotocamera={conFotocamera()}
-          inizia={() => {
-            dal.current = Date.now();
-          }}
-          prendi={(file) => void sessione.aggiungiFoto('copertina', file, dal.current)}
-          secondario={false}
-        >
-          Aggiungi un altro
-        </PrendiFoto>
         <button type="button" className="secondario" onClick={() => sessione.prosegui()}>
           Dalla galleria o a mano
         </button>
@@ -131,50 +149,60 @@ function Fatto({ salvato, errore }: { salvato: Salvato; errore: string | null })
           Vai alla libreria
         </a>
       </div>
-      <dl className="tempi">
-        {secondi !== null && (
-          <div>
-            <dt>Tempo per il libro</dt>
-            <dd>{secondi} s</dd>
-          </div>
-        )}
-        {secondiFoto !== null && secondiControllo !== null && (
-          <>
+      {daCompletare ? (
+        <p>È tra i libri da completare: dalla sua scheda potrai aggiungere il resto con le foto.</p>
+      ) : (
+        foto.some((f) => f.tipo !== 'copertina') && (
+          <p>Le foto delle pagine interne sono state eliminate.</p>
+        )
+      )}
+      <details>
+        <summary>Tempi di lettura</summary>
+        <dl className="tempi">
+          {secondi !== null && (
             <div>
-              <dt>di cui per le foto</dt>
-              <dd>{secondiFoto} s</dd>
+              <dt>Tempo per il libro</dt>
+              <dd>{secondi} s</dd>
             </div>
+          )}
+          {secondiFoto !== null && secondiControllo !== null && (
+            <>
+              <div>
+                <dt>di cui per le foto</dt>
+                <dd>{secondiFoto} s</dd>
+              </div>
+              <div>
+                <dt>di cui per il controllo</dt>
+                <dd>{secondiControllo} s</dd>
+              </div>
+            </>
+          )}
+          {TIPI_FOTO.map((tipo) => {
+            const sua = foto.find((f) => f.tipo === tipo);
+            if (!sua || sua.ms === null) return null;
+            return (
+              <div key={tipo}>
+                <dt>Lettura {PAGINE[tipo].della}</dt>
+                <dd>
+                  {inSecondi(sua.ms)} s{sua.tentativi > 1 && `, ${sua.tentativi} tentativi`}
+                </dd>
+              </div>
+            );
+          })}
+          {avvioMs !== null && (
             <div>
-              <dt>di cui per il controllo</dt>
-              <dd>{secondiControllo} s</dd>
+              <dt>Preparazione del motore</dt>
+              <dd>{inSecondi(avvioMs)} s</dd>
             </div>
-          </>
-        )}
-        {TIPI_FOTO.map((tipo) => {
-          const sua = foto.find((f) => f.tipo === tipo);
-          if (!sua || sua.ms === null) return null;
-          return (
-            <div key={tipo}>
-              <dt>Lettura {PAGINE[tipo].della}</dt>
-              <dd>
-                {inSecondi(sua.ms)} s{sua.tentativi > 1 && `, ${sua.tentativi} tentativi`}
-              </dd>
+          )}
+          {proposti > 0 && (
+            <div>
+              <dt>Campi corretti a mano</dt>
+              <dd>{correzioni.length}</dd>
             </div>
-          );
-        })}
-        {avvioMs !== null && (
-          <div>
-            <dt>Preparazione del motore</dt>
-            <dd>{inSecondi(avvioMs)} s</dd>
-          </div>
-        )}
-        {proposti > 0 && (
-          <div>
-            <dt>Campi corretti a mano</dt>
-            <dd>{correzioni.length}</dd>
-          </div>
-        )}
-      </dl>
+          )}
+        </dl>
+      </details>
     </section>
   );
 }

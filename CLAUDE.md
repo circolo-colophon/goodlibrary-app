@@ -182,6 +182,7 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - Due edizioni diverse sono due libri: `archivio.copiaLibro` rifiuta solo la stessa edizione.
 - `daCompletare` di un amico esce da `visibili` sempre falso. `ristampa` e `annoStampa` non si copiano mai da un altro libro.
 - Un link ad «Aggiungi» è sempre `ui/ApriAggiungi.tsx`: sul telefono apre la fotocamera nello stesso tocco. La casella sta in `App`, fuori dalle pagine, perché quella che sparisce perde la foto. Se c'è un libro a metà lo dice `sessione.guarda()`, chiamata all'avvio: dopo un'attesa il telefono non aprirebbe più la fotocamera. Nei test, prima di toccarlo, `waitForEvent('filechooser')`.
+- Dove mettere un libro si chiede una volta sola, dopo il salvataggio, in `ui/aggiungi/DoveLoMetto.tsx`: mai prima, e mai con una risposta già scelta. La scrive `sessione.colloca`.
 - Dopo il salvataggio `PrendiFoto` non deve chiamare `sessione.inizia()` al tocco: la pagina cambierebbe e la foto andrebbe persa. L'ora del tocco si passa ad `aggiungiFoto`.
 - I test e2e di Aggiungi usano il motore finto di `e2e/libroInventato.ts`. Prima di un `page.evaluate` che cerca un elemento, aspettalo: `evaluate` non attende che la pagina sia disegnata.
 - I test di sincronizzazione usano `sync/githubFinto.ts`. Per cercare più a fondo: `VITE_DAL=1000 VITE_SEMI=2000 npx vitest run casuale`.

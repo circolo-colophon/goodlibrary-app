@@ -126,4 +126,8 @@ test('fotografando un libro che desideravo, l’app propone di spostarlo', async
   const letture = await righe(page, 'letture');
   expect(letture).toMatchObject([{ libroId: NEVE.id, stato: 'da-leggere' }]);
   expect(letture[0]).not.toHaveProperty('desiderato');
+  await pulsante(page, 'In lettura').click();
+  await expect
+    .poll(() => righe(page, 'letture'))
+    .toMatchObject([{ libroId: NEVE.id, stato: 'in-lettura' }]);
 });

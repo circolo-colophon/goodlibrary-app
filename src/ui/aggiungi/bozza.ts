@@ -1,4 +1,3 @@
-import { DESTINAZIONI } from '../../dominio/schemi';
 import { z } from '../../dominio/zod';
 import { estrai } from '../../estrazione/estrai';
 import type { Estrazione, Noti, Pagine, TipoFoto } from '../../estrazione/tipi';
@@ -65,10 +64,6 @@ export const SCHEMA_BOZZA = z.object({
   libroId: z.string().nullable().default(null),
   /** All'avviso «sembra che tu ce l'abbia già» si è risposto: non torna. */
   risposto: z.boolean().default(false),
-  /** A che punto si è, se lo si dice prima di salvare. */
-  lettura: z
-    .object({ stato: z.enum(DESTINAZIONI).nullable(), voto: z.number().nullable() })
-    .default({ stato: null, voto: null }),
   foto: z.partialRecord(z.enum(TIPI_FOTO), foto),
   /** Il testo del colophon incollato: se c'è, vale al posto della foto. */
   testo: z.string(),
@@ -102,7 +97,6 @@ export const BOZZA_VUOTA: Bozza = {
   passo: 'foto',
   libroId: null,
   risposto: false,
-  lettura: { stato: null, voto: null },
   foto: {},
   testo: '',
   scelte: {},

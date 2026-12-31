@@ -380,6 +380,67 @@
   gap: 0 0.75rem;
 }
 
+/* Una conferma, non un titolo: la prima cosa da guardare è la domanda che segue. */
+.fatto {
+  margin: 0 0 0.5rem;
+  font: inherit;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Il libro è salvato: resta una domanda, con un pulsante grande per ogni risposta. */
+
+.dove {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.5rem;
+  max-width: 40rem;
+}
+
+.dove h2 {
+  grid-column: 1 / -1;
+  margin: 0.25rem 0;
+}
+
+.dove button {
+  min-height: 3.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid transparent;
+  background: var(--superficie);
+  color: var(--testo);
+}
+
+/* Non pieno: quello in evidenza è «Aggiungi un altro». */
+.dove button[aria-pressed="true"] {
+  border-color: var(--testo);
+}
+
+.dove button[aria-pressed="true"]::before {
+  content: "✓ " / "";
+}
+
+.dove-esito {
+  margin: 0.5rem 0;
+}
+
+.un-altro {
+  max-width: 40rem;
+  margin: 0.75rem 0;
+}
+
+.un-altro button {
+  flex: 1;
+  min-height: 3.25rem;
+}
+
+.dove-letto {
+  max-width: 24rem;
+}
+
+.dove-letto input[type="text"] {
+  max-width: 8rem;
+}
+
 .tempi {
   max-width: 26rem;
 }
@@ -519,16 +580,7 @@
 /* Aggiunta veloce */
 
 .veloce-resto {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 0 1rem;
   margin-top: 0.75rem;
-}
-
-.veloce-resto .modulo {
-  flex: 1 1 12rem;
-  margin-top: 0;
 }
 
 /* Due valori per lo stesso campo */

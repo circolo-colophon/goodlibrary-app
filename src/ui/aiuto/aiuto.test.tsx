@@ -4,7 +4,7 @@ import { posizioneDaHash } from '../rotte';
 import { type ChiLegge, Domande } from './Domande';
 import { SCRITTE } from './pulsanti';
 
-const SORGENTI = import.meta.glob<string>('../**/*.tsx', {
+const SORGENTI = import.meta.glob<string>(['../**/*.ts', '../**/*.tsx'], {
   query: '?raw',
   import: 'default',
   eager: true,

@@ -6,7 +6,6 @@ import { testiDellaFonte } from './bozza';
 import { idCampo } from './Campo';
 import { useSessioneAttuale } from './contesto';
 import { BarraSalva, type Lettura, Riga, useCampi } from './modulo';
-import { SceltaLettura } from './SceltaLettura';
 import { type CampoScheda, componi, correzioni, interpreta, raggruppa } from './scheda';
 import type { StatoSessione } from './sessione';
 
@@ -66,25 +65,16 @@ export function PassoVeloce({ stato, lettura }: { stato: StatoSessione; lettura:
           </Riga>
         ))}
       </section>
-      <div className="veloce-resto">
-        {immagini.copertina && (
+      {immagini.copertina && (
+        <div className="veloce-resto">
           <CopertinaPronta
             foto={immagini.copertina}
             ritocco={bozza.ritocco ?? RITOCCO_INIZIALE}
             altezza={7}
             alt="La copertina come sarà salvata"
           />
-        )}
-        {io && (
-          <div className="modulo">
-            <SceltaLettura
-              stato={bozza.lettura.stato}
-              voto={bozza.lettura.voto}
-              scegli={(punto, voto) => sessione.imposta({ lettura: { stato: punto, voto } })}
-            />
-          </div>
-        )}
-      </div>
+        </div>
+      )}
       {bozza.ritocco?.dubbi && <p className="avviso-foto">{BORDI_DUBBI}</p>}
       {errore && (
         <p role="alert" className="errore">

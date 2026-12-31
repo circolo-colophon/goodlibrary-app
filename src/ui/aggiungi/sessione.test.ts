@@ -3,6 +3,7 @@ import { Archivio, REGISTRO } from '../../archivio/archivio';
 import { DepositoMemoria } from '../../archivio/depositoMemoria';
 import { ACCESSO } from '../../archivio/identita';
 import { creaLettura, creaLibro } from '../../dominio/crea';
+import { oggi } from '../../dominio/date';
 import { type Angoli, giraAngoli, RIENTRATI, sposta } from '../../dominio/prospettiva';
 import type { TipoFoto } from '../../estrazione/tipi';
 import { Lettore } from '../../ocr/lettore';
@@ -327,33 +328,39 @@ describe('salvataggio', () => {
     expect(riassumi(registro ?? [])).toMatchObject({ libri: 1, letturaMassima: 4200 });
   });
 
-  it('stato e voto si scelgono dopo, si correggono e si possono togliere', async () => {
+  it('dove metterlo si sceglie dopo, si corregge e si può togliere', async () => {
     const s = await nuova();
     const letture = async () => (await archivio.elenca('letture')).dati;
     await s.salva({ titolo: 'Il faro' }, 'Anna', esito);
     expect(await letture()).toEqual([]);
     const { libroId } = s.leggiStato().salvato ?? {};
     // Due scelte senza aspettare la prima: resta una lettura sola, con l'ultimo valore.
-    void s.valuta('in-lettura', null, 'Anna');
-    await s.valuta('letto', 4.5, 'Anna');
-    expect(await letture()).toMatchObject([{ libroId, stato: 'letto', voto: 4.5, utente: 'anna' }]);
+    void s.colloca('in-lettura', 'Anna');
+    expect(s.leggiStato().salvato?.lettura).toMatchObject({ inizio: oggi(), fine: null });
+    await s.colloca('letto', 'Anna', { voto: 4.5, fine: '2019' });
+    // Dell'inizio di oggi, toccato per sbaglio, non resta nulla.
+    expect(await letture()).toMatchObject([
+      { libroId, stato: 'letto', voto: 4.5, inizio: null, fine: '2019', utente: 'anna' },
+    ]);
     expect(await letture()).toEqual([s.leggiStato().salvato?.lettura]);
-    await s.valuta(null, null, 'Anna');
+    await s.colloca('desiderato', 'Anna');
+    expect(await letture()).toMatchObject([{ stato: 'da-leggere', desiderato: true, voto: null }]);
+    await s.colloca(null, 'Anna');
     expect(await letture()).toEqual([]);
-    await s.valuta('da-leggere', null, 'Anna');
+    await s.colloca('da-leggere', 'Anna');
     expect(await letture()).toMatchObject([{ stato: 'da-leggere', voto: null }]);
     s.prosegui();
-    await s.valuta('letto', 1, 'Anna');
+    await s.colloca('letto', 'Anna', { voto: 1 });
     expect(await letture()).toMatchObject([{ stato: 'da-leggere' }]);
   });
 
-  it('se stato e voto non si salvano lo dice, senza toccare il libro', async () => {
+  it('se la scelta non si salva lo dice, senza toccare il libro', async () => {
     const s = await nuova();
     await s.salva({ titolo: 'Il faro' }, 'anna', esito);
     vi.spyOn(archivio, 'salva').mockRejectedValueOnce(new Error('Spazio finito.'));
-    await s.valuta('letto', null, 'anna');
-    expect(s.leggiStato().errore).toBe('Stato e voto non salvati. Spazio finito.');
-    await s.valuta('letto', 3, 'anna');
+    await s.colloca('letto', 'anna');
+    expect(s.leggiStato().errore).toBe('La scelta non è salvata. Spazio finito.');
+    await s.colloca('letto', 'anna', { voto: 3 });
     expect(s.leggiStato().errore).toBeNull();
     expect((await archivio.elenca('letture')).dati).toMatchObject([{ voto: 3 }]);
   });
@@ -434,20 +441,24 @@ describe('in fretta', () => {
     'bea',
   );
 
-  it('salva un libro da completare, con stato e voto già detti', async () => {
+  it('salva un libro da completare, e non riprende ciò che una versione di prima chiedeva prima', async () => {
     const s = await nuova();
     await scatta(s, 'copertina');
     letture[0]?.finisci('Il faro');
     await letta(s, 'copertina');
     s.imposta({ passo: 'veloce' });
-    s.imposta({ lettura: { stato: 'letto', voto: 4 } });
-    await s.salva({ titolo: 'Il faro' }, 'anna', { proposti: 1, correzioni: [] }, true);
-    const { salvato } = s.leggiStato();
-    expect(salvato).toMatchObject({ modo: 'veloce', lettura: { stato: 'letto', voto: 4 } });
+    await s.conservata();
+    const vecchia = { ...s.leggiStato().bozza, lettura: { stato: 'letto', voto: 4 } };
+    await archivio.aggiornaBozze({ nuovo: vecchia }, []);
+    const dopo = await nuova();
+    expect(dopo.leggiStato()).toMatchObject({ ripresa: true, bozza: { passo: 'veloce' } });
+    await dopo.salva({ titolo: 'Il faro' }, 'anna', { proposti: 1, correzioni: [] }, true);
+    const { salvato } = dopo.leggiStato();
+    expect(salvato).toMatchObject({ modo: 'veloce', lettura: null, daCompletare: true });
     expect((await archivio.elenca('libri')).dati).toMatchObject([
       { titolo: 'Il faro', daCompletare: true, copertina: true },
     ]);
-    expect((await archivio.elenca('letture')).dati).toMatchObject([{ stato: 'letto', voto: 4 }]);
+    expect((await archivio.elenca('letture')).dati).toEqual([]);
   });
 
   it('un libro della lista dei desideri si sposta: nessun doppione, e la foto fa da copertina', async () => {
@@ -462,7 +473,10 @@ describe('in fretta', () => {
       fase: 'salvato',
       salvato: { modo: 'spostato', libroId: mio.id, daCompletare: true },
     });
-    await s.valuta('in-lettura', null, 'anna');
+    // «Decido dopo» non lo rimette tra i desideri, e non lo lascia senza un posto.
+    await s.colloca(null, 'anna');
+    expect((await archivio.elenca('letture')).dati).toMatchObject([{ stato: 'da-leggere' }]);
+    await s.colloca('in-lettura', 'anna');
     const letture = (await archivio.elenca('letture')).dati;
     expect(letture).toMatchObject([{ libroId: mio.id, stato: 'in-lettura' }]);
     expect(letture[0]).not.toHaveProperty('desiderato');

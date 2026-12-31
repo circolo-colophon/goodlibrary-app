@@ -294,7 +294,7 @@ export class Sessione {
   }
 
   imposta(
-    parte: Partial<Pick<Bozza, 'passo' | 'testo' | 'ritocco' | 'libroId' | 'risposto' | 'lettura'>>,
+    parte: Partial<Pick<Bozza, 'passo' | 'testo' | 'ritocco' | 'libroId' | 'risposto'>>,
   ): void {
     this.inizia();
     // Con un altro testo le righe scelte prima indicherebbero punti sbagliati.
@@ -565,17 +565,14 @@ export class Sessione {
         },
         login,
       );
-      const detta = this.#letturaDetta();
-      const lettura =
-        detta && login ? creaLettura({ ...detta, libroId: libro.id, utente: login }) : null;
       const voce = registro(libro.titolo);
       // Senza foto né testo non c'è nulla da imparare.
       const usato = voce.foto.length > 0 || this.#stato.bozza.testo.trim() !== '';
       await this.#strumenti.archivio.conferma(
-        { libro, copertina: copertina?.jpeg, lettura, ...(usato && { registro: voce }) },
+        { libro, copertina: copertina?.jpeg, ...(usato && { registro: voce }) },
         this.#chiavi,
       );
-      return { ...voce, libroId: libro.id, lettura, daCompletare: veloce };
+      return { ...voce, libroId: libro.id, lettura: null, daCompletare: veloce };
     });
   }
 
@@ -583,16 +580,16 @@ export class Sessione {
   copia(id: string, copertina: 'mia' | 'sua'): Promise<void> {
     return this.#concludi('copia', NESSUN_ESITO, async (registro) => {
       const mia = copertina === 'mia' ? await this.#copertinaMia() : null;
-      const { libro, lettura } = await this.#strumenti.archivio.confermaCopia(
+      const libro = await this.#strumenti.archivio.confermaCopia(
         id,
         {
           copertina: mia ?? 'sua',
-          lettura: this.#letturaDetta(),
           registro: ({ titolo }) => registro(titolo),
         },
         this.#chiavi,
       );
-      return { ...registro(libro.titolo), libroId: libro.id, lettura, daCompletare: false };
+      const voce = registro(libro.titolo);
+      return { ...voce, libroId: libro.id, lettura: null, daCompletare: false };
     });
   }
 
@@ -622,13 +619,6 @@ export class Sessione {
     const ritocco = bozza.ritocco ?? RITOCCO_INIZIALE;
     const jpeg = await this.#strumenti.preparaCopertina(immagini.copertina, ritocco);
     return { jpeg, dritta: ritocco.angoli !== null };
-  }
-
-  #letturaDetta(): Pick<Lettura, 'stato' | 'desiderato' | 'voto' | 'inizio'> | null {
-    const { stato, voto } = this.#stato.bozza.lettura;
-    return (
-      stato && { ...conDestinazione(stato), voto, inizio: stato === 'in-lettura' ? oggi() : null }
-    );
   }
 
   /** Salva e svuota la bozza; se non riesce, tutto resta com'era. */
@@ -672,18 +662,26 @@ export class Sessione {
   }
 
   /**
-   * Stato della lettura e voto, chiesti quando il libro è già in libreria. Si salvano a ogni
-   * scelta; senza stato la lettura si toglie.
+   * Dove sta il libro appena salvato, per chi usa l'app. Si salva a ogni scelta, e chi inizia un
+   * libro lo inizia oggi. `null`, «Decido dopo», toglie ciò che si era detto; un libro che era nella
+   * lista dei desideri resta tra quelli da leggere, altrimenti tornerebbe a mancare.
    */
-  valuta(stato: Destinazione | null, voto: number | null, login: string): Promise<void> {
+  colloca(
+    dove: Destinazione | null,
+    login: string,
+    { voto = null, fine = null }: { voto?: number | null; fine?: string | null } = {},
+  ): Promise<void> {
     const { salvato } = this.#stato;
     if (!salvato) return Promise.resolve();
-    const { libroId, lettura: prima } = salvato;
+    const { libroId, lettura: prima, modo } = salvato;
+    const posto = dove ?? (modo === 'spostato' ? 'da-leggere' : null);
     let lettura: Lettura | null = null;
-    if (stato) {
+    if (posto) {
+      const inizio = posto === 'in-lettura' ? oggi() : null;
+      const campi = { ...conDestinazione(posto), inizio, fine, voto };
       lettura = prima
-        ? modificaLettura(prima, { ...conDestinazione(stato), voto })
-        : creaLettura({ libroId, utente: login, ...conDestinazione(stato), voto });
+        ? modificaLettura(prima, campi)
+        : creaLettura({ ...campi, libroId, utente: login });
     }
     this.#cambia({ salvato: { ...salvato, lettura }, errore: null });
     const { archivio } = this.#strumenti;
@@ -695,7 +693,7 @@ export class Sessione {
       })
       .catch((errore) => {
         if (this.#stato.salvato?.libroId !== libroId) return;
-        this.#cambia({ errore: `Stato e voto non salvati. ${messaggio(errore)}` });
+        this.#cambia({ errore: `La scelta non è salvata. ${messaggio(errore)}` });
       });
     return this.#valutazione;
   }

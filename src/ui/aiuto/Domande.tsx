@@ -88,6 +88,10 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
           <li>
             Tocca <S di="salvaDopo" />, controlla e salva.
           </li>
+          <li>
+            Alla domanda <S di="doveLoMetto" /> rispondi con un tocco. Poi <S di="unAltro" /> riapre
+            la fotocamera.
+          </li>
         </ol>
         <p>
           Se quel pulsante non c’è, l’app non ha letto tutto: tocca <S di="continua" /> e scrivi tu
@@ -95,6 +99,10 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
         </p>
         <p>
           Quando hai tempo, apri il libro e tocca <S di="completa" />.
+        </p>
+        <p>
+          In <S di="desideri" /> vanno i libri che vorresti ma non hai ancora. Quando ne avrai uno,
+          fotografalo: l’app ti propone di spostarlo.
         </p>
         <p>
           Un amico ha lo stesso libro? Aprilo nella sua libreria e tocca <S di="anchIo" />: ne hai

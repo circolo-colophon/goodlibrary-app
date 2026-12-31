@@ -96,10 +96,11 @@ test('ce l’ha un’amica: una foto, e i suoi dati diventano i miei', async ({ 
 
   await pulsante(page, 'Sì, è questa').click();
   await expect(page.getByRole('radio', { name: 'La tua foto' })).toBeChecked();
-  await page.getByLabel('A che punto sei').selectOption({ label: 'Letto' });
-  await page.getByRole('radio', { name: '4 su 5', exact: true }).check();
+  await expect(pulsante(page, 'Letto')).toHaveCount(0);
   await pulsante(page, 'Salva in libreria').click();
   await expect(page.getByRole('heading', { name: /è in libreria$/ })).toBeVisible();
+  await pulsante(page, 'Letto').click();
+  await page.getByRole('radio', { name: '4 su 5', exact: true }).check();
   expect(await mieiLibri(page)).toMatchObject([
     {
       titolo: 'Quello che resta della neve',
@@ -111,9 +112,9 @@ test('ce l’ha un’amica: una foto, e i suoi dati diventano i miei', async ({ 
       daCompletare: false,
     },
   ]);
-  expect((await righe(page, 'letture')).map((r) => r.dati)).toMatchObject([
-    { stato: 'letto', voto: 4, utente: 'anna' },
-  ]);
+  await expect
+    .poll(async () => (await righe(page, 'letture')).map((r) => r.dati))
+    .toMatchObject([{ stato: 'letto', voto: 4, utente: 'anna' }]);
   expect((await righe(page, 'libri')).find((r) => r.id === DI_BEA.id)?.dati).toMatchObject({
     ristampa: 4,
   });
@@ -232,8 +233,9 @@ test('in fretta dalla copertina, e il resto dopo con le altre foto', async ({ pa
   await pulsante(page, 'Salva e completa dopo').click();
   await expect(page.getByRole('textbox')).toHaveCount(2);
   await page.getByRole('textbox', { name: 'Titolo' }).fill('Quel che resta della neve');
-  await page.getByLabel('A che punto sei').selectOption({ label: 'Da leggere' });
+  await expect(pulsante(page, 'Da leggere')).toHaveCount(0);
   await pulsante(page, 'Salva in libreria').click();
+  await pulsante(page, 'Da leggere').click();
   await expect(page.getByText('È tra i libri da completare')).toBeVisible();
 
   await page.getByRole('link', { name: 'Vai alla libreria' }).click();

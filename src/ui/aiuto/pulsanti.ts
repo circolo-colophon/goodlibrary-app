@@ -8,6 +8,9 @@ export const SCRITTE = {
   continua: ['Continua', 'aggiungi/PassoFoto.tsx'],
   rifai: ['Rifai', 'aggiungi/PassoFoto.tsx'],
   incollaTesto: ['Incolla il testo del colophon', 'aggiungi/PassoFoto.tsx'],
+  doveLoMetto: ['Dove lo metto?', 'aggiungi/DoveLoMetto.tsx'],
+  unAltro: ['Aggiungi un altro', 'pagine/Aggiungi.tsx'],
+  desideri: ['Lista dei desideri', 'libreria/testi.ts'],
   completa: ['Completa con le foto', 'libro/DaCompletare.tsx'],
   anchIo: ['Anch’io', 'amici/AnchIo.tsx'],
   // Copie e cancellazione

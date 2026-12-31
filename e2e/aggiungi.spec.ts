@@ -146,16 +146,19 @@ for (const larghezza of [375, 1280]) {
     await page.getByRole('button', { name: 'Usa «13» per Numero di ristampa' }).click();
     await expect(campo(page, 'ristampa')).toContainText('Inserito da te');
 
-    // Stato e voto non si chiedono qui, ma a libro già salvato.
-    await expect(page.getByLabel('A che punto sei')).toHaveCount(0);
+    // Dove metterlo non si chiede qui, ma a libro già salvato.
+    await expect(page.getByRole('group', { name: 'Dove lo metto?' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Salva in libreria' }).click();
     await expect(page.getByRole('heading', { name: /è in libreria$/ })).toBeVisible();
     expect((await archivio(page)).letture?.righe).toEqual([]);
-    await page.getByLabel('A che punto sei').selectOption({ label: 'Letto' });
+    await page.getByRole('button', { name: 'Letto', exact: true }).click();
     await page.getByRole('radio', { name: '4,5 su 5' }).check();
     await expect
       .poll(async () => (await archivio(page)).letture?.righe)
       .toMatchObject([{ dati: { stato: 'letto', voto: 4.5, utente: 'anna' } }]);
+    await expect(page.locator('.tempi')).toBeHidden();
+    await page.getByText('Tempi di lettura').click();
+    await expect(page.locator('.tempi')).toBeVisible();
     await expect(page.locator('.tempi')).toContainText(/di cui per le foto\d+ s/);
     await expect(page.locator('.tempi')).toContainText(/di cui per il controllo\d+ s/);
     await expect(page.locator('.tempi')).toContainText(/Lettura del colophon\d+,\d s/);

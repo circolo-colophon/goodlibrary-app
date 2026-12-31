@@ -103,8 +103,6 @@ export interface Unione {
 export interface Nuovo {
   libro: Dati['libri'];
   copertina?: Blob | null | undefined;
-  /** A che punto è chi lo aggiunge, se l'ha già detto. */
-  lettura?: Dati['letture'] | null | undefined;
   /** Da aggiungere al registro degli errori di lettura, che resta su questo dispositivo. */
   registro?: unknown;
 }
@@ -750,14 +748,13 @@ export class Archivio {
    * Salva un libro nuovo ed elimina le bozze da cui viene, tutto insieme o niente: se l'app si
    * chiude a metà non restano né un libro doppio né le foto delle pagine interne.
    */
-  async conferma({ libro, copertina, lettura, registro }: Nuovo, bozze: string[]): Promise<void> {
+  async conferma({ libro, copertina, registro }: Nuovo, bozze: string[]): Promise<void> {
     const valido = daScrivere('libri', libro);
     const jpeg = copertina && senzaMetadati(new Uint8Array(await copertina.arrayBuffer()));
     await this.#deposito.transazione('scrittura', async (t) => {
       await assicuraMio(t, 'libri', valido);
       await scriviVoce(t, 'libri', valido);
       if (jpeg) await scriviCopertina(t, valido.id, jpeg);
-      if (lettura) await scriviVoce(t, 'letture', daScrivere('letture', lettura));
       await chiudiBozze(t, registro, bozze);
     });
   }
@@ -771,16 +768,14 @@ export class Archivio {
     id: string,
     {
       copertina,
-      lettura,
       registro,
     }: {
       copertina: { jpeg: Blob; dritta: boolean } | 'sua';
-      lettura: Pick<Lettura, 'stato' | 'desiderato' | 'inizio' | 'voto'> | null;
       registro: (libro: Libro) => unknown;
     },
     bozze: string[],
     quando = new Date(),
-  ): Promise<{ libro: Libro; lettura: Lettura | null }> {
+  ): Promise<Libro> {
     const mia = copertina !== 'sua' && {
       dati: senzaMetadati(new Uint8Array(await copertina.jpeg.arrayBuffer())),
       dritta: copertina.dritta,
@@ -791,10 +786,8 @@ export class Archivio {
         throw new Error(GIA_MIO);
       }
       const libro = await scriviCopia(t, originale, io, quando, mia || null);
-      const sua = lettura && creaLettura({ ...lettura, libroId: libro.id, utente: io }, quando);
-      if (sua) await scriviVoce(t, 'letture', sua);
       await chiudiBozze(t, registro(libro), bozze);
-      return { libro, lettura: sua };
+      return libro;
     });
   }
 

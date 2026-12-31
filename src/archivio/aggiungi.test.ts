@@ -67,7 +67,6 @@ const copia = (copertina: { jpeg: Blob; dritta: boolean } | 'sua' = 'sua') =>
     suo.id,
     {
       copertina,
-      lettura: { stato: 'letto', inizio: null, voto: 4 },
       registro: ({ titolo }) => ({ titolo }),
     },
     BOZZE,
@@ -75,7 +74,7 @@ const copia = (copertina: { jpeg: Blob; dritta: boolean } | 'sua' = 'sua') =>
 
 describe('copiare il libro di un amico dalla propria foto', () => {
   it('prende i suoi dati, tranne ciò che è della sua copia di carta', async () => {
-    const { libro, lettura } = await copia({ jpeg: foto(), dritta: true });
+    const libro = await copia({ jpeg: foto(), dritta: true });
     expect(libro).toMatchObject({
       titolo: 'Mare interno',
       ristampa: null,
@@ -86,13 +85,14 @@ describe('copiare il libro di un amico dalla propria foto', () => {
       copertinaDritta: true,
       daCompletare: false,
     });
-    expect(lettura).toMatchObject({ libroId: libro.id, utente: 'anna', stato: 'letto', voto: 4 });
+    // Dove metterlo si chiede dopo.
+    expect((await archivio.elenca('letture')).dati).toEqual([]);
     expect(await archivio.elencaBozze()).toEqual([]);
     expect(await archivio.leggi('libri', suo.id)).toEqual(suo);
   });
 
   it('può tenere la copertina dell’amico', async () => {
-    const { libro } = await copia();
+    const libro = await copia();
     expect(libro.copertina).toBe(true);
     expect(await (await archivio.leggiCopertina(libro.id))?.arrayBuffer()).toEqual(JPEG.buffer);
   });

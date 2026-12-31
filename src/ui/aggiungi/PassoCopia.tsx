@@ -8,10 +8,9 @@ import { daLeggere } from './bozza';
 import { useSessioneAttuale } from './contesto';
 import { DatiEdizione } from './GiaPresente';
 import { BarraSalva } from './modulo';
-import { SceltaLettura } from './SceltaLettura';
 import type { StatoSessione } from './sessione';
 
-/** È lo stesso libro di un amico: restano da scegliere la copertina e a che punto si è. */
+/** È lo stesso libro di un amico: resta da scegliere la copertina. */
 export function PassoCopia({
   stato,
   nomeDi,
@@ -46,7 +45,6 @@ export function PassoCopia({
   const nome = nomeDi(libro.creatoDa);
   const mia = immagini.copertina;
   const usaSua = !mia || (sua && libro.copertina);
-  const { stato: punto, voto } = bozza.lettura;
   return (
     <section aria-labelledby="copia" className="passo-copia">
       <h2 id="copia">Come il libro di {nome}</h2>
@@ -91,13 +89,6 @@ export function PassoCopia({
         )
       )}
       {!usaSua && bozza.ritocco?.dubbi && <p className="avviso-foto">{BORDI_DUBBI}</p>}
-      <div className="modulo">
-        <SceltaLettura
-          stato={punto}
-          voto={voto}
-          scegli={(nuovo, suo) => sessione.imposta({ lettura: { stato: nuovo, voto: suo } })}
-        />
-      </div>
       {errore && (
         <p role="alert" className="errore">
           {errore}
