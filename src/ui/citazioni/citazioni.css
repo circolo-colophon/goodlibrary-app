@@ -222,6 +222,11 @@
   font-size: 1.25rem;
 }
 
+/* Prende il fuoco dopo «Continua lo stesso», ma non è un pulsante. */
+.passo-citazione .modulo:focus {
+  outline: none;
+}
+
 .dubbi {
   display: flex;
   flex-wrap: wrap;

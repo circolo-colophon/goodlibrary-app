@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { Libro } from '../../dominio/schemi';
 import { eMio } from '../../dominio/stesso';
+import { fotoPocoLeggibile } from '../../estrazione/citazione';
 import type { Bordi } from '../../ocr/spiana';
 import { BottoneConferma } from '../BottoneConferma';
 import {
@@ -166,12 +167,12 @@ function Butta({ libroId, conTesto }: { libroId: string; conTesto: boolean }) {
 
 const prendi = (file: File) => void sessione.aggiungiFoto(file);
 
-function Scatta({ rifai = false }: { rifai?: boolean }) {
+function Scatta({ rifai = false, principale = !rifai }: { rifai?: boolean; principale?: boolean }) {
   const telefono = conFotocamera();
   const nome = 'la pagina del libro';
   return (
     <>
-      <PrendiFoto nome={nome} fotocamera={telefono} prendi={prendi} secondario={rifai}>
+      <PrendiFoto nome={nome} fotocamera={telefono} prendi={prendi} secondario={!principale}>
         {rifai ? 'Rifai la foto' : telefono ? 'Fotografa la pagina' : 'Scegli la foto della pagina'}
       </PrendiFoto>
       {telefono && !rifai && (
@@ -371,8 +372,18 @@ function Controllo({ stato, bozza, io }: { stato: StatoCitazione; bozza: Bozza; 
     campo.current?.setSelectionRange(da, da + pezzo.length);
   };
   const restano = daFoto ? dubbi.filter((dubbio) => testo.includes(dubbio)) : [];
-  const mescolate =
-    daFoto && (foto?.righe.slice(prima, ultima + 1).some(({ sospetta }) => sospetta) ?? false);
+  const tutte = (daFoto && foto?.righe) || [];
+  const scelte = tutte.slice(prima, ultima + 1);
+  const mescolate = scelte.some(({ sospetta }) => sospetta);
+  const pocoLeggibile = fotoPocoLeggibile(scelte, tutte);
+  // Prima di correggere un testo pieno di errori si sceglie. Chi ha già corretto ha già scelto.
+  const [continua, setContinua] = useState(false);
+  const chiede = pocoLeggibile && !continua && !corretto;
+  const modulo = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    // Al modulo e non alla casella: sul telefono si aprirebbe la tastiera.
+    if (continua) modulo.current?.focus();
+  }, [continua]);
   return (
     <>
       <h2>{daFoto ? 'Controlla il testo' : 'Scrivi la citazione'}</h2>
@@ -397,82 +408,106 @@ function Controllo({ stato, bozza, io }: { stato: StatoCitazione; bozza: Bozza; 
           )}
         </>
       )}
-      <form
-        className="modulo"
-        onSubmit={async (evento) => {
-          evento.preventDefault();
-          if (await sessione.salva(io)) window.location.replace(indirizzoLibro(libroId));
-        }}
-      >
-        <CampiCitazione
-          nodo={campo}
-          testo={testo}
-          pagina={paginaDi(bozza)}
-          scrivi={(nuovo) => sessione.scrivi(nuovo)}
-          scriviPagina={(nuova) => sessione.scriviPagina(nuova)}
-          subito={!daFoto && !testo}
-          notaPagina={
-            pagina === null && paginaLetta !== null
-              ? 'È quella letta nella foto: controllala.'
-              : undefined
-          }
-        >
-          {restano.length > 0 && (
-            <div>
-              <p>
-                {mescolate
-                  ? 'Qui possono esserci parole della pagina accanto, o mancarne. Guarda sul libro, o tocca «Scegli altre righe» e sposta i bordi:'
-                  : 'Qui la lettura è poco sicura. Guarda sul libro:'}
-              </p>
-              <ul className="dubbi">
-                {restano.map((dubbio) => (
-                  <li key={dubbio}>
-                    <button type="button" className="secondario" onClick={() => mostra(dubbio)}>
-                      {dubbio}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </CampiCitazione>
-        <p className="nota">La leggono anche i tuoi amici, nella scheda del libro.</p>
-        {errore && (
-          <p role="alert" className="errore">
-            {errore}
+      {chiede ? (
+        <>
+          <p role="alert">
+            La foto è poco leggibile. Nel testo ci sono probabilmente degli errori, anche dove non
+            li segnalo. Conviene rifarla, con la pagina ben aperta e a fuoco vicino alla piega.
           </p>
-        )}
-        <div className="azioni">
-          <button type="submit" disabled={fase === 'salvo'}>
-            Salva la citazione
-          </button>
-          {daFoto ? (
-            <>
-              {corretto ? (
-                <BottoneConferma
-                  domanda="Scegliere altre righe? Le correzioni che hai fatto al testo si perdono."
-                  conferma="Sì, scegli altre righe"
-                  esegui={() => sessione.cambiaRighe()}
-                >
-                  Scegli altre righe
-                </BottoneConferma>
-              ) : (
-                <button type="button" className="secondario" onClick={() => sessione.cambiaRighe()}>
-                  Scegli altre righe
-                </button>
-              )}
-              <AMano />
-            </>
-          ) : (
-            <button type="button" className="secondario" onClick={() => sessione.passaA('foto')}>
-              {immagine || stato.preparo ? 'Torna alla foto' : 'Usa una foto'}
+          <div className="azioni">
+            <Scatta rifai principale />
+            <button type="button" className="secondario" onClick={() => setContinua(true)}>
+              Continua lo stesso
             </button>
+          </div>
+        </>
+      ) : (
+        <form
+          ref={modulo}
+          tabIndex={-1}
+          aria-label={daFoto ? 'Testo da controllare' : undefined}
+          className="modulo"
+          onSubmit={async (evento) => {
+            evento.preventDefault();
+            if (await sessione.salva(io)) window.location.replace(indirizzoLibro(libroId));
+          }}
+        >
+          <CampiCitazione
+            nodo={campo}
+            testo={testo}
+            pagina={paginaDi(bozza)}
+            scrivi={(nuovo) => sessione.scrivi(nuovo)}
+            scriviPagina={(nuova) => sessione.scriviPagina(nuova)}
+            subito={!daFoto && !testo}
+            notaPagina={
+              pagina === null && paginaLetta !== null
+                ? 'È quella letta nella foto: controllala.'
+                : undefined
+            }
+          >
+            {restano.length > 0 && (
+              <div>
+                <p>
+                  {mescolate
+                    ? 'Qui possono esserci parole della pagina accanto, o mancarne. Guarda sul libro, o tocca «Scegli altre righe» e sposta i bordi:'
+                    : pocoLeggibile
+                      ? 'La foto è poco leggibile: possono esserci errori anche altrove. Guarda sul libro, soprattutto qui:'
+                      : 'Qui la lettura è poco sicura. Guarda sul libro:'}
+                </p>
+                <ul className="dubbi">
+                  {restano.map((dubbio) => (
+                    <li key={dubbio}>
+                      <button type="button" className="secondario" onClick={() => mostra(dubbio)}>
+                        {dubbio}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </CampiCitazione>
+          <p className="nota">La leggono anche i tuoi amici, nella scheda del libro.</p>
+          {errore && (
+            <p role="alert" className="errore">
+              {errore}
+            </p>
           )}
-        </div>
-        {!daFoto && (stato.preparo || inLettura(foto)) && (
-          <p className="nota">Intanto la pagina si legge: tornando alla foto la ritrovi.</p>
-        )}
-      </form>
+          <div className="azioni">
+            <button type="submit" disabled={fase === 'salvo'}>
+              Salva la citazione
+            </button>
+            {daFoto ? (
+              <>
+                {corretto ? (
+                  <BottoneConferma
+                    domanda="Scegliere altre righe? Le correzioni che hai fatto al testo si perdono."
+                    conferma="Sì, scegli altre righe"
+                    esegui={() => sessione.cambiaRighe()}
+                  >
+                    Scegli altre righe
+                  </BottoneConferma>
+                ) : (
+                  <button
+                    type="button"
+                    className="secondario"
+                    onClick={() => sessione.cambiaRighe()}
+                  >
+                    Scegli altre righe
+                  </button>
+                )}
+                <AMano />
+              </>
+            ) : (
+              <button type="button" className="secondario" onClick={() => sessione.passaA('foto')}>
+                {immagine || stato.preparo ? 'Torna alla foto' : 'Usa una foto'}
+              </button>
+            )}
+          </div>
+          {!daFoto && (stato.preparo || inLettura(foto)) && (
+            <p className="nota">Intanto la pagina si legge: tornando alla foto la ritrovi.</p>
+          )}
+        </form>
+      )}
     </>
   );
 }

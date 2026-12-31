@@ -246,6 +246,50 @@ test.describe('con un motore finto', () => {
     expect(scelto).toContain('b1anca');
   });
 
+  test('se la foto è poco leggibile si sceglie: rifarla, o continuare lo stesso', async ({
+    page,
+    sito,
+  }) => {
+    const male = LETTE.map((riga) => ({ ...riga, confidenza: 0.95 }));
+    await motoreFinto(page, { righe: male });
+    await apri(page, sito);
+    await fotografa(page, await fotoPagina(page));
+    await expect(righe(page)).toHaveCount(LETTE.length - 1);
+    await righe(page).nth(0).press('Enter');
+    await righe(page).nth(2).press('Enter');
+    await expect(page.getByRole('alert')).toContainText('La foto è poco leggibile.');
+    await expect(page.locator('.righe-scelte img')).toBeVisible();
+    await expect(campo(page)).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+
+    await pulsante(page, 'Continua lo stesso').press('Enter');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.getByRole('form', { name: 'Testo da controllare' })).toBeFocused();
+    await expect(campo(page)).toHaveValue(PRIMA);
+    await expect(page.getByText(/^La foto è poco leggibile: possono esserci/)).toBeVisible();
+    // Chi ha già corretto ha già scelto: riaprendo non glielo si chiede più.
+    await campo(page).fill('La lanterna girava piano.');
+    await expect
+      .poll(async () => JSON.stringify(await tabella(page, 'bozze')))
+      .toContain('La lanterna girava piano.');
+    await page.reload();
+    await expect(campo(page)).toHaveValue('La lanterna girava piano.');
+
+    // Rifatta bene, non c'è più nulla da scegliere.
+    await pulsante(page, 'Scegli altre righe').click();
+    await pulsante(page, 'Sì, scegli altre righe').click();
+    await righe(page).nth(0).press('Enter');
+    await righe(page).nth(2).press('Enter');
+    await expect(pulsante(page, 'Continua lo stesso')).toBeVisible();
+    await page.evaluate((buone) => Object.assign(window.ocrFinto, { righe: buone }), LETTE);
+    await fotografa(page, await fotoPagina(page));
+    await expect(righe(page)).toHaveCount(LETTE.length - 1);
+    await righe(page).nth(0).press('Enter');
+    await righe(page).nth(2).press('Enter');
+    await expect(campo(page)).toHaveValue(PRIMA);
+    await expect(pulsante(page, 'Continua lo stesso')).toHaveCount(0);
+  });
+
   for (const aspetto of ['vetrina', 'scaffale']) {
     test(`${aspetto}: da tastiera, e nulla esce dallo schermo`, async ({ page, sito }) => {
       const largo = () => page.evaluate(() => document.documentElement.scrollWidth);

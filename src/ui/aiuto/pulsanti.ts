@@ -22,6 +22,8 @@ export const SCRITTE = {
   riprendiCitazione: ['Riprendi la citazione', 'citazioni/VaiACitazione.tsx'],
   scriviAMano: ['Scrivi a mano', 'pagine/AggiungiCitazione.tsx'],
   scegliAltreRighe: ['Scegli altre righe', 'pagine/AggiungiCitazione.tsx'],
+  rifaiPagina: ['Rifai la foto', 'pagine/AggiungiCitazione.tsx'],
+  continuaLoStesso: ['Continua lo stesso', 'pagine/AggiungiCitazione.tsx'],
   spostaBordi: ['Sposta i bordi', 'pagine/AggiungiCitazione.tsx'],
   rileggiTraLinee: ['Rileggi tra queste linee', 'pagine/AggiungiCitazione.tsx'],
   tueCitazioni: ['Le tue citazioni', 'pagine/Diario.tsx'],

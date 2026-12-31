@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { RigaOcr } from '../ocr/motore';
-import { type Contorno, componi, leggiPagina, paginaLeggibile, sceltaLeggibile } from './citazione';
+import {
+  type Contorno,
+  componi,
+  fotoPocoLeggibile,
+  leggiPagina,
+  paginaLeggibile,
+  sceltaLeggibile,
+} from './citazione';
 
 // Una pagina inventata, come la restituisce il motore.
 
@@ -196,4 +203,37 @@ it('a inizio riga una lineetta attaccata alla parola è di un dialogo', () => {
 it('un segno letto male sotto la pagina non è il suo numero', () => {
   const pagina = [...PAGINA.slice(2), riga('49', 0.8), { ...riga('2', 0.95), confidenza: 0.55 }];
   expect(leggiPagina(pagina).pagina).toBe(49);
+});
+
+describe('una foto venuta male', () => {
+  /** Venti righe, di cui poco sicure quelle indicate. */
+  const pagina = (incerte: number[], testo = 'e la sera il vento girava intorno') =>
+    leggiPagina(
+      Array.from({ length: 20 }, (_, i) => ({
+        ...riga(testo, 0.1 + i * 0.03),
+        confidenza: incerte.includes(i) ? 0.95 : 0.99,
+      })),
+    ).righe;
+  const male = (righe: ReturnType<typeof pagina>, da: number, a: number) =>
+    fotoPocoLeggibile(righe.slice(da, a), righe);
+
+  it('lo è se più di metà delle righe scelte è poco sicura, e sono almeno quattro', () => {
+    const righe = pagina([2, 3, 4, 5]);
+    expect(male(righe, 2, 9)).toBe(true);
+    expect(male(righe, 2, 10)).toBe(false);
+    expect(male(righe, 2, 5)).toBe(false);
+  });
+
+  it('per poche righe conta anche il resto della pagina', () => {
+    const righe = pagina([1, 2, 4, 6, 8, 10, 12]);
+    expect(male(righe, 1, 2)).toBe(true);
+    expect(male(righe, 1, 3)).toBe(true);
+    expect(male(righe, 13, 16)).toBe(false);
+  });
+
+  it('non lo è per i nomi stranieri, che si segnalano anche se letti bene', () => {
+    const righe = pagina([], 'e la sera Zòrimov girava intorno');
+    expect(componi(righe).dubbi).not.toEqual([]);
+    expect(male(righe, 0, 20)).toBe(false);
+  });
 });

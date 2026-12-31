@@ -278,6 +278,7 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - Il verso di una foto si sceglie da quanto le zone vicine sono d'accordo, a parità di misura (`accordo`): la sola forza coricava le foto larghe.
 - La foto di partenza di una citazione sta in `bozze` finché non si salva: serve a leggere l'altra pagina, o con altri bordi.
 - L'app non corregge mai una parola di una citazione: segnala le righe con confidenza bassa (`dubbi`), e se una pagina o una scelta non è leggibile non mostra il testo.
+- Quando una foto è «poco leggibile» lo dice `fotoPocoLeggibile` di `estrazione/citazione.ts`. Conta solo la confidenza: i nomi stranieri si segnalano anche quando sono letti bene. Chi cambia la soglia rifà `samples/citazioni/soglia-conf.mjs`: zero falsi allarmi nelle pagine buone.
 - Annullare la lettura di una pagina spegne il worker (`interrompi` in `ocr/lettore.ts`, `ferma` in `ocr/paddle.ts`, che passa da un campo fuori dai tipi della libreria: lo controlla `paddle.test.ts`). Chromium lo toglie comunque fino a 2 secondi dopo.
 - Un tocco sulla foto può arrivare mentre la foto cambia da curva a spianata: a `sessione.tocca` si passa sempre l'immagine che si vede.
 - I tempi di lettura delle citazioni stanno in `meta` (`tempi-citazioni`), senza testo né libro.

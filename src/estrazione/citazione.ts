@@ -43,6 +43,12 @@ const ILLEGGIBILE = 0.9;
 const PAGINA_ILLEGGIBILE = 0.12;
 /** In poche righe una sola letta male pesa molto: lì basta segnalarla. */
 const SCELTA_ILLEGGIBILE = 0.34;
+/**
+ * Una foto venuta male: più di metà delle righe scelte è poco sicura, e non è un caso, perché sono
+ * almeno quattro o perché lo è un terzo della pagina. Nelle pagine buone non succede mai.
+ */
+const MOLTE = 4;
+const PARTE_DI_PAGINA = 1 / 3;
 
 const mediana = (valori: number[]): number =>
   valori.toSorted((a, b) => a - b)[valori.length >> 1] ?? 0;
@@ -212,6 +218,20 @@ export function paginaLeggibile({ righe }: PaginaLetta): boolean {
 /** Come `paginaLeggibile`, per le sole righe scelte. */
 export const sceltaLeggibile = (righe: RigaPagina[]): boolean =>
   righe.length > 0 && quotaIlleggibile(righe) < SCELTA_ILLEGGIBILE;
+
+/**
+ * Se le righe scelte vengono da una foto poco leggibile: lì gli errori sono anche dove non si
+ * segnalano. Conta solo quanto è sicura la lettura: un nome straniero si segnala, ma non è letto male.
+ */
+export function fotoPocoLeggibile(scelte: RigaPagina[], pagina: RigaPagina[]): boolean {
+  const incerte = (righe: RigaPagina[]) =>
+    righe.filter(({ confidenza }) => confidenza < POCO_SICURA).length;
+  const quante = incerte(scelte);
+  return (
+    quante > scelte.length / 2 &&
+    (quante >= MOLTE || incerte(pagina) > pagina.length * PARTE_DI_PAGINA)
+  );
+}
 
 /** Parole fatte come in italiano non se ne trovano: conviene guardarle sul libro. */
 const STRANE = [

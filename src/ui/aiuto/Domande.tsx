@@ -167,8 +167,9 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
             <S di="aggiungiCitazione" />.
           </li>
           <li>
-            Fotografa la pagina dall’alto, con buona luce. Tienila ben aperta: vicino alla piega le
-            righe si incurvano.
+            Fotografa la pagina dall’alto, con buona luce. Tienila ben aperta, e prima di scattare
+            guarda che sia a fuoco anche vicino alla piega: lì le righe si incurvano, e le parole si
+            leggono male.
           </li>
           <li>
             Tocca la prima riga della frase e poi l’ultima. Puoi farlo anche mentre l’app legge.
@@ -190,6 +191,11 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
         <p>
           L’app segnala le parole che ha letto male, ma non le corregge da sola. Se non riesce a
           leggere la pagina te lo dice, e puoi rifare la foto.
+        </p>
+        <p>
+          Se la foto è poco leggibile, gli errori possono essere anche dove non li segnala. Conviene
+          toccare <S di="rifaiPagina" />. Con <S di="continuaLoStesso" /> correggi il testo tu,
+          guardando il libro.
         </p>
         <p>
           La foto non lascia il tuo dispositivo, e si elimina quando salvi. Se ti interrompi, dopo
