@@ -6,6 +6,7 @@ import { NOME_MASSIMO } from '../../sync/invito';
 import type { StatoServizio } from '../../sync/servizio';
 import { BottoneConferma } from '../BottoneConferma';
 import { servizio, useSync } from '../dati';
+import { Medaglione } from '../emblemi/Medaglione';
 import { PREAVVISO } from '../IndicatoreSync';
 import { MandaLink } from '../inviti/MandaLink';
 import { Esterno, ModuloChiave } from '../inviti/ModuloChiave';
@@ -177,7 +178,7 @@ function NuovaPersona({
           />
         </label>
         <p id="nota-cognome" className="nota">
-          Meglio anche il cognome: gli altri vedono solo questo, e devono capire chi è.
+          Meglio anche il cognome: è il nome che vedono gli altri, e devono capire chi è.
         </p>
         {avviso}
         <div className="azioni">
@@ -303,8 +304,13 @@ function Persona({
       : 'Usa un proprio account GitHub.';
   return (
     <li>
-      <h3>{nome}</h3>
-      <p className="nota">{stato}</p>
+      <div className="con-emblema">
+        <Medaglione persona={utente} misura={40} />
+        <div>
+          <h3>{nome}</h3>
+          <p className="nota">{stato}</p>
+        </div>
+      </div>
       {aperto === 'link' && <MandaLink id={id} nome={nome} />}
       {avviso}
       {aperto === 'rimuovi' ? (
@@ -377,9 +383,12 @@ function Usciti({ persone }: { persone: Utente[] }) {
     <section aria-labelledby="usciti">
       <h2 id="usciti">Non più nel circolo</h2>
       <ul className="persone">
-        {persone.map(({ login, nome }) => (
+        {persone.map(({ login, nome, emblema }) => (
           <li key={login}>
-            <h3>{nome}</h3>
+            <div className="con-emblema">
+              <Medaglione persona={{ login, nome, emblema }} misura={40} />
+              <h3>{nome}</h3>
+            </div>
             <div className="azioni">
               <button
                 type="button"
@@ -443,9 +452,12 @@ function DopoIlCambio({
         <>
           <h3>A chi mandare un link nuovo</h3>
           <ul className="persone">
-            {conLink.map(({ login, nome }) => (
+            {conLink.map(({ login, nome, emblema }) => (
               <li key={login}>
-                <h4>{nome}</h4>
+                <div className="con-emblema">
+                  <Medaglione persona={{ login, nome, emblema }} misura={40} />
+                  <h4>{nome}</h4>
+                </div>
                 <MandaLink id={login} nome={nome} />
               </li>
             ))}

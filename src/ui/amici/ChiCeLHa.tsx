@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Amico } from '../../dominio/amici';
 import { abbastanza, cercaTraAmici, type Posseduto, type TraAmici } from '../../dominio/traAmici';
 import { fonte } from '../dati';
+import { Medaglione } from '../emblemi/Medaglione';
 import { CampoCerca } from '../libreria/CampoCerca';
 import { Copertina } from '../libreria/Copertina';
 import { autoriDi, dettaglioEdizione, edizioneDi, quantiLibri } from '../libreria/testi';
@@ -25,7 +26,7 @@ export function ChiCeLHa({ amici }: { amici: Amico[] }) {
     [amici],
   );
   const trovati = useMemo(() => cerca(cercato, quanti), [cerca, cercato, quanti]);
-  const nomi = new Map(amici.map(({ login, nome }) => [login, nome]));
+  const persone = new Map(amici.map((amico) => [amico.login, amico]));
   // Se nessuno ha ancora un libro non c'è dove cercare.
   if (!amici.some(({ posseduti }) => posseduti.length)) return null;
   return (
@@ -47,7 +48,7 @@ export function ChiCeLHa({ amici }: { amici: Amico[] }) {
       {trovati.libri.length > 0 && (
         <ul className="diario">
           {trovati.libri.map((uno) => (
-            <Trovato key={uno.libro.id} uno={uno} nomi={nomi} />
+            <Trovato key={uno.libro.id} uno={uno} persone={persone} />
           ))}
         </ul>
       )}
@@ -73,10 +74,10 @@ function esito({ libri, altri, simili }: TraAmici, cercato: string): string {
 
 function Trovato({
   uno: { libro, copie },
-  nomi,
+  persone,
 }: {
   uno: Posseduto;
-  nomi: ReadonlyMap<string, string>;
+  persone: ReadonlyMap<string, Amico>;
 }) {
   return (
     <li className="trovato">
@@ -87,15 +88,17 @@ function Trovato({
         <small>{edizioneDi(libro)}</small>
         <ul className="chi-copie" aria-label="Chi ce l’ha">
           {copie.map((copia) => {
-            const nome = nomi.get(copia.libro.creatoDa ?? '') ?? copia.libro.creatoDa;
+            const login = copia.libro.creatoDa ?? '';
+            const chi = persone.get(login) ?? { login, nome: login };
             return (
               <li key={copia.libro.id} className="chi-copia">
                 <a
                   className="chi-nome"
                   href={indirizzoLibro(copia.libro.id)}
-                  aria-label={`${nome}: ${copia.libro.titolo}`}
+                  aria-label={`${chi.nome}: ${copia.libro.titolo}`}
                 >
-                  {nome}
+                  <Medaglione persona={chi} misura={32} />
+                  {chi.nome}
                 </a>
                 {copia.altraEdizione && (
                   <small>

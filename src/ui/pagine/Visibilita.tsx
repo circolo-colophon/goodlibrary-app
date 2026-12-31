@@ -11,9 +11,9 @@ export function Visibilita() {
         basta un tocco per leggerla. Nell’app i tuoi libri li modifichi solo tu.
       </p>
       <p>
-        <strong>Gli altri iscritti</strong> non vedono la tua libreria: vedono solo il tuo nome, per
-        poterti chiedere l’amicizia. Finché non accetti non cambia nulla, e puoi togliere
-        un’amicizia quando vuoi.
+        <strong>Gli altri iscritti</strong> non vedono la tua libreria: vedono solo il tuo nome e il
+        tuo emblema, per poterti chiedere l’amicizia. Finché non accetti non cambia nulla, e puoi
+        togliere un’amicizia quando vuoi.
       </p>
       <ChiGestisce />
       <p>

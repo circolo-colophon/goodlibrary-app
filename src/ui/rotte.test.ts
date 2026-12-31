@@ -24,6 +24,7 @@ describe('posizioneDaHash', () => {
     expect(ROTTE.filter((rotta) => !pubblicate.includes(rotta))).toEqual([
       'prova-sync',
       'prova-libreria',
+      'prova-emblemi',
     ]);
   });
 

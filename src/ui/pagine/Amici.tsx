@@ -11,6 +11,7 @@ import { ChiCeLHa } from '../amici/ChiCeLHa';
 import { ChiGestisce } from '../amici/ChiGestisce';
 import { type Decidi, Legame, useDecidi } from '../amici/Legame';
 import { fonte, useSync } from '../dati';
+import { Medaglione, type Persona } from '../emblemi/Medaglione';
 import { Copertina } from '../libreria/Copertina';
 import { autoriDi, quantiLibri, votoInTesto } from '../libreria/testi';
 import { indirizzoAmico, indirizzoLibro } from '../rotte';
@@ -23,10 +24,8 @@ import '../amici/amici.css';
 /** Quante attività si mostrano per volta: ognuna ha la sua copertina da caricare. */
 const PER_VOLTA = 30;
 
-/** Una persona del circolo che non è un amico: se ne sa solo il nome. */
-interface Altro {
-  login: string;
-  nome: string;
+/** Una persona del circolo che non è un amico: se ne sanno solo il nome e l'emblema. */
+interface Altro extends Persona {
   relazione: Exclude<Relazione, 'amici'>;
 }
 
@@ -38,10 +37,10 @@ export function Amici() {
     if (!dati) return null;
     const { libri, letture, utenti, relazioni } = dati;
     const altri: Altro[] = [];
-    for (const { login, nome } of utenti) {
+    for (const { login, nome, emblema } of utenti) {
       const relazione = relazioni.get(login);
       if (!relazione || relazione === 'amici') continue;
-      if (!circolo?.usciti.includes(login)) altri.push({ login, nome, relazione });
+      if (!circolo?.usciti.includes(login)) altri.push({ login, nome, emblema, relazione });
     }
     altri.sort((a, b) => a.nome.localeCompare(b.nome, 'it') || (a.login < b.login ? -1 : 1));
     const amici = utenti.filter((u) => relazioni.get(u.login) === 'amici');
@@ -71,10 +70,13 @@ export function Amici() {
           <ul className="amici">
             {amici.map((amico) => (
               <li key={amico.login}>
-                <a href={indirizzoAmico(amico.login)}>
-                  <strong>{amico.nome}</strong>
-                  <span>{quantiInComune(amico)}</span>
-                  {circolo?.usciti.includes(amico.login) && <small>Non è più nel circolo</small>}
+                <a className="con-emblema" href={indirizzoAmico(amico.login)}>
+                  <Medaglione persona={amico} misura={48} />
+                  <span>
+                    <strong>{amico.nome}</strong>
+                    <span>{quantiInComune(amico)}</span>
+                    {circolo?.usciti.includes(amico.login) && <small>Non è più nel circolo</small>}
+                  </span>
                 </a>
               </li>
             ))}
@@ -113,7 +115,7 @@ function AltrePersone({ altri, decidi }: { altri: Altro[]; decidi: Decidi }) {
   return (
     <section aria-labelledby="altre-persone" className="altre-persone">
       <h2 id="altre-persone">Altre persone</h2>
-      <p>Di loro vedi solo il nome, e loro solo il tuo.</p>
+      <p>Di loro vedi solo il nome e l’emblema, e loro solo i tuoi.</p>
       <Persone persone={altri} decidi={decidi} />
     </section>
   );
@@ -124,7 +126,10 @@ function Persone({ persone, decidi }: { persone: Altro[]; decidi: Decidi }) {
     <ul className="legami">
       {persone.map(({ relazione, ...persona }) => (
         <li key={persona.login}>
-          <strong>{persona.nome}</strong>
+          <span className="con-emblema">
+            <Medaglione persona={persona} misura={40} />
+            <strong>{persona.nome}</strong>
+          </span>
           <Legame persona={persona} relazione={relazione} decidi={decidi} />
         </li>
       ))}
@@ -191,7 +196,7 @@ function Notizie({
   desiderati: ReadonlySet<string>;
 }) {
   const [quante, setQuante] = useState(PER_VOLTA);
-  const nomi = new Map(amici.map((amico) => [amico.login, amico.nome]));
+  const persone = new Map(amici.map((amico) => [amico.login, amico]));
   return (
     <section aria-labelledby="attivita">
       <h2 id="attivita">Ultime attività</h2>
@@ -201,9 +206,10 @@ function Notizie({
       <ul className="diario">
         {notizie.slice(0, quante).map((una) => {
           const mio = miei(una.libro)[0] ?? null;
+          const login = una.lettura.utente;
           return (
             <li key={una.id}>
-              <Notizia una={una} nome={nomi.get(una.lettura.utente) ?? una.lettura.utente} />
+              <Notizia una={una} chi={persone.get(login) ?? { login, nome: login }} />
               <AnchIo
                 libro={una.libro}
                 mio={mio}
@@ -231,10 +237,10 @@ const FATTI = {
 
 function Notizia({
   una: { fatto, libro, lettura, data, conRecensione },
-  nome,
+  chi,
 }: {
   una: Attivita;
-  nome: string;
+  chi: Persona;
 }) {
   const conclusa = fatto === 'finito' || fatto === 'abbandonato';
   const voto = fatto === 'iniziato' ? null : lettura.voto;
@@ -242,9 +248,12 @@ function Notizia({
     <a href={indirizzoLibro(libro.id)}>
       <Copertina libro={libro} fonte={fonte} />
       <span className="diario-testo">
-        <span>
-          {nome} {FATTI[fatto]}
-          {conclusa && conRecensione && ' e recensito'}
+        <span className="con-emblema">
+          <Medaglione persona={chi} misura={32} />
+          <span>
+            {chi.nome} {FATTI[fatto]}
+            {conclusa && conRecensione && ' e recensito'}
+          </span>
         </span>
         <strong>{libro.titolo}</strong>
         <span>{autoriDi(libro)}</span>

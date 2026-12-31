@@ -20,9 +20,10 @@ export const ROTTE = [
   'prova-ocr',
   'prova-sync',
   'prova-libreria',
+  'prova-emblemi',
 ] as const;
 /** Non esistono nel sito pubblicato. `prova-ocr` ci resta fino alla prova su iPhone. */
-export const SOLO_IN_SVILUPPO = ['prova-sync', 'prova-libreria'] as const;
+export const SOLO_IN_SVILUPPO = ['prova-sync', 'prova-libreria', 'prova-emblemi'] as const;
 export type SoloInSviluppo = (typeof SOLO_IN_SVILUPPO)[number];
 export const soloInSviluppo = (rotta: string): rotta is SoloInSviluppo =>
   SOLO_IN_SVILUPPO.some((una) => una === rotta);

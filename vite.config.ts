@@ -133,6 +133,11 @@ export default defineConfig(({ command, mode }) => ({
       },
     }),
   ],
+  // `variabili.css` lo legge il test dei contrasti; gli altri fogli di stile restano vuoti.
   // Con i 5 secondi predefiniti un test pesante fallirebbe solo perché la macchina di GitHub è lenta.
-  test: { include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs'], testTimeout: 30_000 },
+  test: {
+    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs'],
+    testTimeout: 30_000,
+    css: { include: /variabili\.css/ },
+  },
 }));

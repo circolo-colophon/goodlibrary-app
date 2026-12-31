@@ -4,6 +4,7 @@ import { componiLibreria } from '../../dominio/libreria';
 import { Legame, useDecidi } from '../amici/Legame';
 import { BottoneConferma } from '../BottoneConferma';
 import { fonte, useSync } from '../dati';
+import { EmblemaAmico } from '../emblemi/EmblemaAmico';
 import { type Memoria, nuovaMemoria, VistaLibreria } from '../libreria/VistaLibreria';
 import { Testata } from '../Testata';
 import { useVisibili } from '../visibili';
@@ -17,7 +18,7 @@ const memoriaDi = (login: string) => {
   return sua;
 };
 
-/** I libri di un amico, nell'aspetto scelto da chi guarda. Di chi non lo è, solo il nome. */
+/** I libri di un amico, nell'aspetto scelto da chi guarda. Di chi non lo è, solo nome ed emblema. */
 export function PaginaAmico({ utente }: { utente: string }) {
   const { login, fase, circolo } = useSync();
   const dati = useVisibili();
@@ -34,7 +35,8 @@ export function PaginaAmico({ utente }: { utente: string }) {
     () => (dati && amico ? componiLibreria(amico.libri, dati.letture, utente) : []),
     [dati, amico, utente],
   );
-  const nome = dati?.utenti.find((u) => u.login === utente)?.nome ?? amico?.nome;
+  const persona = dati?.utenti.find((u) => u.login === utente) ?? amico;
+  const nome = persona?.nome;
   useEffect(() => {
     document.title = `${nome ?? 'Amici'} - GoodLibrary`;
   }, [nome]);
@@ -42,22 +44,24 @@ export function PaginaAmico({ utente }: { utente: string }) {
 
   const indietro = <a href="#/amici">Torna agli amici</a>;
   const uscito = circolo?.usciti.includes(utente) ?? false;
-  if (login && nome && !amico && relazione && relazione !== 'amici') {
+  if (login && persona && nome && !amico && relazione && relazione !== 'amici') {
     return (
       <div className="pagina">
         <Testata titolo={nome} aggiungi={false} />
         {messaggio}
-        {uscito ? (
-          <p>Non è più nel circolo.</p>
-        ) : (
-          <>
+        <EmblemaAmico persona={persona}>
+          {uscito ? (
+            <p>Non è più nel circolo.</p>
+          ) : (
             <p>
               {relazione === 'ricevuta'
                 ? `${nome} ti ha chiesto l’amicizia. Se accetti, vi vedete a vicenda: libri, voti, recensioni e attività.`
                 : 'Non siete amici, quindi non vedete l’uno i libri dell’altro. Con l’amicizia vi vedete a vicenda.'}
             </p>
-            <Legame persona={{ login: utente, nome }} relazione={relazione} decidi={decidi} />
-          </>
+          )}
+        </EmblemaAmico>
+        {!uscito && (
+          <Legame persona={{ login: utente, nome }} relazione={relazione} decidi={decidi} />
         )}
         <p>{indietro}</p>
       </div>
@@ -83,9 +87,11 @@ export function PaginaAmico({ utente }: { utente: string }) {
   const sotto = (
     <div className="sotto-amico">
       {messaggio}
-      <p>
-        {quantiInComune(amico)}.{uscito && ' Non è più nel circolo.'} {indietro}
-      </p>
+      <EmblemaAmico persona={amico}>
+        <p>
+          {quantiInComune(amico)}.{uscito && ' Non è più nel circolo.'} {indietro}
+        </p>
+      </EmblemaAmico>
       {dati.gestisce === utente ? (
         <p>Gestisce il circolo, quindi vede tutte le librerie e tutti vedono la sua.</p>
       ) : dati.gestisce === login ? (

@@ -26,6 +26,7 @@ import { NonTrovata } from './pagine/NonTrovata';
 import { NumeriPagina } from './pagine/NumeriPagina';
 import { PaginaAmico } from './pagine/PaginaAmico';
 import { PaginaLibro } from './pagine/PaginaLibro';
+import { ProvaEmblemi } from './pagine/ProvaEmblemi';
 import { ProvaLibreria } from './pagine/ProvaLibreria';
 import { ProvaOcr } from './pagine/ProvaOcr';
 import { ProvaSync } from './pagine/ProvaSync';
@@ -69,6 +70,7 @@ const DI_PROVA: Record<SoloInSviluppo, Voce> | null = __PAGINE_DI_PROVA__
   ? {
       'prova-sync': { titolo: 'Prova sincronizzazione', Pagina: ProvaSync },
       'prova-libreria': { titolo: 'Libreria', Pagina: ProvaLibreria },
+      'prova-emblemi': { titolo: 'Prova emblemi', Pagina: ProvaEmblemi },
     }
   : null;
 const NESSUNA: Voce = { titolo: 'Pagina non trovata', Pagina: NonTrovata };

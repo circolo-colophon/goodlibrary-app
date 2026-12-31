@@ -23,6 +23,9 @@
   /* Molti lettori vogliono segni scuri su fondo chiaro, anche con il tema scuro. */
   --qr-fondo: #ffffff;
   --qr-segno: #000000;
+  /* Medaglioni: in Vetrina piatti, con il segno bianco. */
+  --medaglione-segno: #ffffff;
+  --medaglione-bordo: transparent;
 
   --carattere-titoli: "Bricolage Grotesque", system-ui, sans-serif;
   --carattere-testo: "Instrument Sans", system-ui, sans-serif;
@@ -51,6 +54,8 @@
     --pulsante: #eef1f8;
     --su-pulsante: #12172e;
     --accento: #ff9a76;
+    /* Le tinte sono scure come la pagina: un filo le stacca. */
+    --medaglione-bordo: var(--testo-tenue);
   }
 }
 
@@ -70,6 +75,8 @@
   /* Solo per le decorazioni: vedi stile/deco.css. Il giallo resta a ciò che si tocca o è attivo. */
   --oro: #d9b566;
   --oro-tenue: color-mix(in srgb, var(--oro) 50%, var(--fondo));
+  --medaglione-segno: #f0d38f;
+  --medaglione-bordo: var(--oro);
   --voce-attiva: var(--accento);
   --voce-attiva-fondo: transparent;
   --velo: rgb(8 22 18 / 0.7);
@@ -129,4 +136,48 @@
 [data-cartoncino="6"] {
   --copertina: #f6c445;
   --inchiostro: #1a2142;
+}
+
+/*
+ * Le tinte dei medaglioni. In Vetrina notte, vino, bosco e prugna sono quelle dei cartoncini, e
+ * inchiostro è il colore del testo; in Scaffale sono più cupe, perché il segno è d'oro. Il contrasto di ogni combinazione lo controlla `emblemi/contrasto.test.ts`.
+ */
+[data-tinta] {
+  --tinta: #1f3a5f;
+  --tinta-motivo: color-mix(in srgb, var(--tinta) 90%, #ffffff);
+  /* Le linee e le stelle sono sottili: con la forza dei raggi non si vedrebbero. */
+  --tinta-motivo-fine: color-mix(in srgb, var(--tinta) 83%, #ffffff);
+}
+[data-tinta="vino"] {
+  --tinta: #b5452f;
+}
+[data-tinta="bosco"] {
+  --tinta: #2f6b57;
+}
+[data-tinta="prugna"] {
+  --tinta: #5b3a66;
+}
+[data-tinta="cuoio"] {
+  --tinta: #8a4b1f;
+}
+[data-tinta="mare"] {
+  --tinta: #1d5c63;
+}
+[data-tinta="inchiostro"] {
+  --tinta: #1a2142;
+}
+[data-tinta="oliva"] {
+  --tinta: #4a5324;
+}
+[data-aspetto="scaffale"] [data-tinta="vino"] {
+  --tinta: #7d2b25;
+}
+[data-aspetto="scaffale"] [data-tinta="bosco"] {
+  --tinta: #0f2a22;
+}
+[data-aspetto="scaffale"] [data-tinta="prugna"] {
+  --tinta: #4a2f57;
+}
+[data-aspetto="scaffale"] [data-tinta="inchiostro"] {
+  --tinta: #23262e;
 }
