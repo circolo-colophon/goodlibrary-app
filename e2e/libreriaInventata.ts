@@ -73,6 +73,7 @@ export async function apriLibreria(
     collegato = true,
     amici = { bea: 'Bea' },
     amicizie = {},
+    emblemi = {},
     gestisce = null,
     scadenza = null,
     avvisoLetto = true,
@@ -84,6 +85,8 @@ export async function apriLibreria(
     amici?: Record<string, string>;
     /** Che cosa ha deciso ognuno, per login. Chi non c'è è amico di tutti quelli come lui. */
     amicizie?: Record<string, Amicizie>;
+    /** L'emblema di ognuno, per login, com'è scritto nel profilo. */
+    emblemi?: Record<string, unknown>;
     /** Chi amministra il circolo. */
     gestisce?: string | null;
     /** Quando scade il token; `undefined` non si può: vedi `scadenza.spec.ts`. */
@@ -115,6 +118,7 @@ export async function apriLibreria(
       login,
       amici,
       amicizie,
+      emblemi,
       gestisce,
       scadenza,
       avvisoLetto,
@@ -190,7 +194,8 @@ export async function apriLibreria(
       });
       for (const [chi, nome] of Object.entries({ [login]: 'Anna', ...amici })) {
         const sue = amicizie[chi] ?? { diPrima: true, verso: {} };
-        const utente = { schema: 1, login: chi, nome, copie: [], amicizie: sue };
+        const emblema = emblemi[chi];
+        const utente = { schema: 1, login: chi, nome, copie: [], amicizie: sue, emblema };
         t.objectStore('utenti').put(voce(chi, utente));
       }
       for (const [id, dati] of copertine) t.objectStore('copertine').put(voce(id, dati));
@@ -231,6 +236,7 @@ export async function apriLibreria(
       login: LOGIN,
       amici,
       amicizie,
+      emblemi,
       gestisce,
       scadenza,
       avvisoLetto,
