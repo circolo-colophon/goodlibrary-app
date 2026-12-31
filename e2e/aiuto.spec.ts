@@ -110,20 +110,40 @@ test.describe('chi legge', () => {
       'La tua libreria',
       'Aspetto',
       'Chi vede che cosa',
-      'Tempi ed errori di lettura',
     ];
-    await expect(titoli).toHaveText(SEMPRE);
+    const visibili = titoli.filter({ visible: true });
+    await expect(visibili).toHaveText(SEMPRE);
     const versione = page.getByText('Compilata il');
     await expect(versione).toBeHidden();
     await page.getByText('Informazioni tecniche').click();
     await expect(versione).toBeVisible();
+    // Tempi ed errori di lettura non servono a chi non gestisce: stanno qui dentro.
+    await expect(visibili).toHaveText([...SEMPRE, 'Tempi ed errori di lettura']);
 
     // Con una copertina da raddrizzare compare anche la sua sezione.
     await apriLibreria(page, sito, [{ ...primo, copertinaDritta: false }, ...altri], {
       rotta: '#/impostazioni',
       gestisce: 'bea',
     });
-    await expect(titoli).toHaveText([SEMPRE[0] ?? '', 'Copertine', ...SEMPRE.slice(1)]);
+    await expect(visibili).toHaveText([SEMPRE[0] ?? '', 'Copertine', ...SEMPRE.slice(1)]);
     await expect(page.getByRole('link', { name: 'Raddrizza le copertine' })).toBeVisible();
+  });
+
+  test('Impostazioni: chi gestisce ha in vista anche tempi ed errori di lettura', async ({
+    page,
+    sito,
+  }) => {
+    const libri = LIBRI.map((libro) => ({ ...libro, copertinaDritta: true }));
+    await apriLibreria(page, sito, libri, { rotta: '#/impostazioni', gestisce: 'anna' });
+    await expect(page.locator('main h2').filter({ visible: true })).toHaveText([
+      'Collegamento con gli amici',
+      'Numeri di pagina',
+      'Il tuo anno in libri',
+      'La tua libreria',
+      'Aspetto',
+      'Chi vede che cosa',
+      'Tempi ed errori di lettura',
+    ]);
+    await expect(page.getByText('Compilata il')).toBeHidden();
   });
 });

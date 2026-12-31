@@ -26,6 +26,7 @@ const compilatoIl = new Intl.DateTimeFormat('it-IT', {
 
 export function Impostazioni() {
   const [esito, setEsito] = useState<EsitoPersistenza | null>(null);
+  const gestisco = useGestisco();
 
   useEffect(() => {
     chiediPersistenza().then(setEsito);
@@ -46,7 +47,7 @@ export function Impostazioni() {
       <LaTuaLibreria />
       <SceltaAspetto />
       <Visibilita />
-      <ErroriLettura />
+      {gestisco && <ErroriLettura />}
       <details>
         <summary>Informazioni tecniche</summary>
         <dl className="dati">
@@ -59,6 +60,7 @@ export function Impostazioni() {
           <dt>Archivio protetto</dt>
           <dd>{esito ? TESTI[esito] : 'Controllo in corso…'}</dd>
         </dl>
+        {gestisco === false && <ErroriLettura />}
       </details>
     </>
   );
@@ -87,10 +89,15 @@ function DaRaddrizzare() {
   );
 }
 
+/** Se il circolo lo gestisce chi usa l'app; `undefined` finché non si sa. */
+function useGestisco(): boolean | undefined {
+  const dati = useVisibili();
+  return dati && dati.io !== null && dati.gestisce === dati.io;
+}
+
 /** Il file lo prepara un comando sul computer di chi gestisce: agli altri non servirebbe. */
 function NumeriDiPagina() {
-  const dati = useVisibili();
-  if (!dati?.io || dati.gestisce !== dati.io) return null;
+  if (!useGestisco()) return null;
   return (
     <section aria-labelledby="numeri-di-pagina">
       <h2 id="numeri-di-pagina">Numeri di pagina</h2>

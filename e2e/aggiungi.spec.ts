@@ -567,6 +567,7 @@ test('Impostazioni riassume ed esporta gli errori di lettura', async ({ page, si
   await page.getByRole('button', { name: 'Salva in libreria' }).click();
   await expect(page.getByRole('heading', { name: /è in libreria$/ })).toBeVisible();
   await page.goto(`${sito.url}#/impostazioni`);
+  await page.getByText('Informazioni tecniche').click();
   await expect(page.getByRole('region', { name: 'Errori di lettura' })).toContainText(
     /Libri aggiunti dalle foto\s*1/,
   );

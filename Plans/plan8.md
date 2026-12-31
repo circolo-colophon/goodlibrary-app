@@ -279,4 +279,4 @@ Come si rimedia: chi gestisce elimina subito la chiave su GitHub, così nessuno 
 
 **Pagine di prova.** `#/prova-sync` e `#/prova-libreria`, con il loro codice, non ci sono nel sito compilato con `DATI_VERI`; restano in sviluppo e nei test (`__PAGINE_DI_PROVA__`). `#/prova-ocr` resta fino alla prova su iPhone.
 
-**Impostazioni.** Nell'ordine: link all'Aiuto, collegamento con gli amici, possibili doppioni e copertine da raddrizzare (solo se ce ne sono), la tua libreria, aspetto, chi vede che cosa, tempi ed errori di lettura, informazioni tecniche chiuse. «Copertine» resta anche dopo averle raddrizzate tutte, finché si può annullare.
+**Impostazioni.** Nell'ordine: link all'Aiuto, collegamento con gli amici, possibili doppioni e copertine da raddrizzare (solo se ce ne sono), la tua libreria, aspetto, chi vede che cosa, tempi ed errori di lettura, informazioni tecniche chiuse. «Copertine» resta anche dopo averle raddrizzate tutte, finché si può annullare. Dal 31/12/2026 tempi ed errori di lettura restano in vista solo per chi gestisce: gli altri li trovano dentro «Informazioni tecniche».
