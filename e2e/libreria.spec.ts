@@ -141,6 +141,92 @@ test('Vetrina: il libro in lettura si finisce con un tocco, e si può annullare'
   await expect(page.getByText('Edizioni del Molo')).toBeVisible();
 });
 
+for (const [larghezza, altezza] of [
+  [360, 640],
+  [1280, 800],
+] as const) {
+  test(`Scaffale: più pagine, dorso più spesso, e tutto resta al suo posto: ${larghezza} px`, async ({
+    page,
+    sito,
+  }, info) => {
+    await page.setViewportSize({ width: larghezza, height: altezza });
+    await page.addInitScript(() => localStorage.setItem('aspetto', 'scaffale'));
+    const pagine = [40, 80, 230, 530, 755, 980, 1600];
+    const titoli = [
+      'Il faro',
+      'Storia vera e verosimile di un faro costruito interamente con la carta',
+      'Precipitevolissimevolmente',
+    ];
+    const libri = Array.from({ length: 42 }, (_, i) => ({
+      id: `moro-libro-${i}-${String(i).padStart(6, 'a')}`,
+      titolo: `${titoli[i % 3]} ${i}`,
+      autori: ['Ada Moro'],
+      pagine: pagine[i % 7] ?? null,
+      lettura: { stato: 'letto' } as const,
+    }));
+    await apriLibreria(page, sito, libri);
+    await expect(dorsi(page).first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await info.attach('mensole', { body: await page.screenshot(), contentType: 'image/png' });
+
+    // Le frecce passano da tutti, uno per uno, nell'ordine in cui si vedono.
+    const visti: { x: number; y: number; largo: number; titolo: string }[] = [];
+    await dorsi(page).first().press('Home');
+    for (let i = 0; i < libri.length; i++) {
+      const uno = await page.evaluate(() => {
+        const dorso = document.activeElement as HTMLElement;
+        const mensola = dorso.closest('.mensola')?.getBoundingClientRect();
+        const { left, right, top, bottom, width } = dorso.getBoundingClientRect();
+        const fuori = [...dorso.querySelectorAll('.dorso-riga')].filter((riga) => {
+          // La riga è alta quanto il dorso: conta il testo, che non deve toccare la fascetta.
+          const testo = document.createRange();
+          testo.selectNodeContents(riga);
+          const r = testo.getBoundingClientRect();
+          return r.left < left - 1 || r.right > right + 1 || r.top < top || r.bottom > bottom - 23;
+        });
+        return {
+          x: left,
+          y: mensola?.top ?? 0,
+          largo: width,
+          titolo: dorso.getAttribute('aria-label') ?? '',
+          fuori: fuori.length,
+          dentro: !!mensola && left >= mensola.left - 1 && right <= mensola.right + 1,
+        };
+      });
+      expect(uno, uno.titolo).toMatchObject({ fuori: 0, dentro: true });
+      visti.push({ ...uno, y: uno.y + (await page.evaluate(() => window.scrollY)) });
+      if (i < libri.length - 1) await page.keyboard.press('ArrowRight');
+    }
+    expect(new Set(visti.map((v) => v.titolo)).size).toBe(libri.length);
+    const attese = [32, 32, 42, 62, 77, 92, 92];
+    for (const { titolo, largo } of visti) {
+      expect(largo, titolo).toBeCloseTo(attese[Number(/ (\d+),/.exec(titolo)?.[1]) % 7] ?? 0, 0);
+    }
+    for (const [i, dopo] of visti.slice(1).entries()) {
+      const prima = visti[i];
+      if (!prima) continue;
+      if (Math.abs(prima.y - dopo.y) < 2) expect(dopo.x).toBeCloseTo(prima.x + prima.largo + 2, 0);
+      else expect(dopo.y).toBeGreaterThan(prima.y);
+    }
+    // Su e giù si va al dorso più vicino, qualunque sia lo spessore.
+    const centro = (v: { x: number; largo: number }) => v.x + v.largo / 2;
+    const ultimo = visti.at(-1);
+    const sopra = visti.filter(
+      (v) => v.y === Math.max(...visti.map((w) => w.y).filter((y) => y < (ultimo?.y ?? 0) - 2)),
+    );
+    await page.keyboard.press('ArrowUp');
+    const arrivo = await page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+    const distanza = (v: { x: number; largo: number }) =>
+      Math.abs(centro(v) - centro(ultimo ?? { x: 0, largo: 0 }));
+    const vicino = Math.min(...sopra.map(distanza));
+    expect(distanza(sopra.find((v) => v.titolo === arrivo) ?? { x: 9e9, largo: 0 })).toBeCloseTo(
+      vicino,
+      0,
+    );
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(larghezza);
+  });
+}
+
 test('Scaffale: un dorso si sceglie con il tocco e con la tastiera', async ({ page, sito }) => {
   await page.setViewportSize({ width: 390, height: 1800 });
   await apriLibreria(page, sito, LIBRI);

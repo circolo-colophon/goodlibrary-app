@@ -29,10 +29,19 @@ describe('dorsoDi', () => {
   });
 
   it('più pagine, dorso più spesso, entro i limiti', () => {
-    const spessori = [1, 100, 300, 600, 900, 3000].map((p) => dorsoDi(libro('x', p)).larghezza);
-    expect(spessori).toEqual([...spessori].sort((a, b) => a - b));
-    expect(spessori[0]).toBe(2);
-    expect(spessori.at(-1)).toBe(74 / 16);
+    const spessori = [1, 80, 230, 530, 755, 980, 3000].map(
+      (p) => dorsoDi(libro('x', p)).larghezza * 16,
+    );
+    expect(spessori).toEqual([32, 32, 42, 62, 77, 92, 92]);
+  });
+
+  it('le pagine cambiano solo lo spessore, non l’altezza', () => {
+    for (const id of ID.slice(0, 60)) {
+      const { altezza } = dorsoDi(libro(id));
+      for (const pagine of [40, 500, 2000]) {
+        expect(dorsoDi(libro(id, pagine)).altezza).toBe(altezza);
+      }
+    }
   });
 
   it('un titolo corto resta intero, nel corpo più grande', () => {
@@ -50,8 +59,10 @@ describe('dorsoDi', () => {
 
   it('le righe stanno sempre nel dorso, anche con una parola interminabile', () => {
     for (const titolo of ['a'.repeat(200), 'Un po’ di tutto '.repeat(20), 'M', '罪と罰']) {
-      for (const id of ID.slice(0, 60)) {
-        const { righe, corpo, larghezza, altezza } = dorsoDi(libro(id, null, titolo));
+      for (const [i, id] of ID.slice(0, 60).entries()) {
+        // Metà senza pagine, metà con spessori diversi fino al più largo.
+        const pagine = i % 2 ? i * 20 : null;
+        const { righe, corpo, larghezza, altezza } = dorsoDi(libro(id, pagine, titolo));
         expect(righe.length * corpo * 1.02).toBeLessThanOrEqual(larghezza);
         for (const riga of righe) {
           expect(ingombro(riga, 'condensato') * corpo).toBeLessThanOrEqual(altezza - 38 / 16);

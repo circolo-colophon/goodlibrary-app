@@ -7,6 +7,9 @@ export const CARTONCINI = 7;
 
 const PX = 16;
 const DORSO = { stretto: 32, largo: 74, basso: 178, alto: 206 };
+/** Lo spessore di un libro di cui si sanno le pagine: tra i due estremi cresce in proporzione. */
+const SOTTILE = { pagine: 80, larghezza: 32 };
+const SPESSO = { pagine: 980, larghezza: 92 };
 /** Margini in alto e in basso, fascetta colorata e spazio prima di lei. */
 const OCCUPATO = 38;
 /** Dal corpo della bozza al più piccolo ammesso. */
@@ -43,12 +46,18 @@ export function dorsoDi({
   pagine: number | null;
 }): Dorso {
   const { stretto, largo, basso, alto } = DORSO;
-  // Da 100 a 900 pagine si passa dal dorso più sottile al più spesso.
-  const spessore = pagine ? Math.min(1, Math.max(0, (pagine - 100) / 800)) : sorte(id);
-  const larghezza = Math.round(stretto + spessore * (largo - stretto));
+  const larghezza = Math.round(
+    pagine ? spessoreDi(pagine) : stretto + sorte(id) * (largo - stretto),
+  );
   const altezza = Math.round(basso + sorte(`altezza ${id}`) * (alto - basso));
   const { corpo, righe } = titoloSulDorso(titolo, larghezza, altezza - OCCUPATO);
   return { larghezza: larghezza / PX, altezza: altezza / PX, corpo: corpo / PX, righe };
+}
+
+function spessoreDi(pagine: number): number {
+  const quanto = (pagine - SOTTILE.pagine) / (SPESSO.pagine - SOTTILE.pagine);
+  const larghezza = SOTTILE.larghezza + quanto * (SPESSO.larghezza - SOTTILE.larghezza);
+  return Math.min(SPESSO.larghezza, Math.max(SOTTILE.larghezza, larghezza));
 }
 
 function titoloSulDorso(titolo: string, larghezza: number, lunghezza: number) {
