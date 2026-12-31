@@ -439,10 +439,22 @@
   background: var(--fondo);
 }
 
-.in-evidenza > .faccia {
+.in-evidenza > .cornice {
   flex: none;
   /* I limiti in vw servono con il testo ingrandito: su schermi normali non cambiano nulla. */
   width: min(8rem, 34vw);
+  position: relative;
+  aspect-ratio: 2 / 3;
+}
+
+/* La copertina che arriva e quella che va via stanno una sull'altra: vedi `Cornice.tsx`. */
+.strato {
+  position: absolute;
+  inset: 0;
+}
+
+.strato[data-attende] {
+  visibility: hidden;
 }
 
 .in-evidenza-testo {
@@ -486,7 +498,7 @@
     padding-block: 0.5rem;
   }
 
-  .in-evidenza > .faccia {
+  .in-evidenza > .cornice {
     width: 3.5rem;
   }
 
@@ -558,11 +570,11 @@
   color: var(--inchiostro);
   /* Il fuoco non deve finire sotto il libro in evidenza né sotto la barra in basso. */
   scroll-margin: 20rem 0 7rem;
+  transition: transform 0.38s cubic-bezier(0.2, 0.75, 0.25, 1);
 }
 
-/* Il libro è in cornice, o in volo: qui resta il suo vuoto. */
-.dorso[data-via] {
-  background: var(--vuoto);
+.dorso[aria-pressed="true"] {
+  transform: translateY(-1.125rem);
 }
 
 .dorso-titolo {
@@ -593,10 +605,6 @@
   content: "";
 }
 
-.dorso[data-via]::after {
-  content: none;
-}
-
 .in-evidenza-testo[data-nuovo] {
   animation: compare 0.45s 0.12s both;
 }
@@ -612,6 +620,10 @@
   .segnalibro[data-scende],
   .in-evidenza-testo[data-nuovo] {
     animation: none;
+  }
+
+  .dorso {
+    transition: none;
   }
 }
 
@@ -729,7 +741,7 @@
     padding: 0;
   }
 
-  .in-evidenza > .faccia {
+  .in-evidenza > .cornice {
     width: min(16.25rem, 100%);
   }
 
@@ -777,7 +789,7 @@
     justify-items: start;
   }
 
-  .in-evidenza > .faccia {
+  .in-evidenza > .cornice {
     width: 10rem;
   }
 

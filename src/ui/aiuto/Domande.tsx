@@ -391,6 +391,7 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
           di fronte, in Scaffale di costa. Più in basso, sotto <S di="colore" />, scegli una delle
           tre tinte.
         </p>
+        <p>In Scaffale tocca un libro: si alza, e di lato o in alto ne vedi la copertina.</p>
         <p>
           Ogni aspetto ricorda la sua tinta. La scelta vale solo su quel dispositivo, e gli amici
           non la vedono.

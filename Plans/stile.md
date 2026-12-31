@@ -112,7 +112,7 @@ I campi di testo hanno sempre almeno 16 px: sotto, Safari su iPhone ingrandisce 
 - Generi: pulsanti piccoli ma alti 44 px. Sul telefono stanno su una riga che scorre fino al bordo dello schermo, dal computer in più righe. Quello scelto prende i colori del pulsante principale e non cambia misura: nulla si sposta.
 - Griglia della Vetrina: 2 colonne su telefono, poi quante ne stanno con almeno 136 px ciascuna. Spazio di 18-26 px in orizzontale e 24-32 in verticale.
 - Dorsi: alti 178-206 px, 2 px tra uno e l'altro. Se si sanno le pagine sono larghi da 32 px (fino a 80 pagine) a 92 px (da 980 in su), in proporzione; altrimenti da 32 a 74 px, secondo l'`id`. Titolo in verticale dall'alto in basso (`writing-mode: vertical-rl` con `text-orientation: sideways`, altrimenti gli apostrofi si staccano).
-- Il libro scelto non è sulla mensola: è in cornice, e al suo posto resta il vuoto, largo e alto come lui. Il vuoto è ancora il suo pulsante, con il suo nome.
+- Il libro scelto resta sulla mensola, alzato di 18 px, e la sua copertina è in cornice.
 
 ## Decorazioni dello Scaffale
 
@@ -229,14 +229,14 @@ Solo in risposta a un gesto. I movimenti piccoli durano tra 150 e 250 ms: il cam
 
 | Quando | Che cosa succede | Durata |
 |---|---|---|
-| Scaffale, si tocca un dorso | Il libro si sfila, si gira e arriva in cornice; quello di prima torna sulla mensola. È un gesto solo, senza pause | Da 780 a 1050 ms, secondo la strada; il ritorno il 12% in meno |
+| Scaffale, si tocca un dorso | «Si posa»: il dorso si alza di 18 px e resta al suo posto, quello di prima si riabbassa. Nella cornice, ferma, la copertina nuova appare salendo di 18 px mentre la vecchia svanisce | 380 ms, `cubic-bezier(.2, .75, .25, 1)`; la vecchia 220 ms, `ease-out` |
 | Vetrina, si tocca una copertina | Cresce fino al suo posto nella scheda; tornando indietro rientra dov'era | 340 ms |
 | Si cambia voce nel menu | La pagina nuova entra di lato per 28 px, e il segno si sposta | 280 e 320 ms |
 
 - Si animano solo `transform` e `opacity`. Niente librerie.
 - La pagina nuova si può toccare subito: a muoversi è lei stessa, o una copia che non si tocca.
-- Chi cambia idea a metà volo non aspetta: i libri in aria cambiano direzione da dove sono.
-- Se la mensola o la cornice non si vede, il libro compare con una dissolvenza di 220 ms. Scorrendo durante il volo, tutto va subito a posto.
+- Toccando libri in fretta nessuno aspetta: ogni cambio parte da ciò che si vede in quel momento, e resta l'ultimo toccato.
+- Se la copertina nuova non è ancora caricata, nella cornice resta quella di prima, al massimo per 250 ms. Poi compare il suo colore.
 - Con "riduci movimento" attivo, o se il browser non sa farlo, tutto è immediato.
 - I calcoli di fondo pesanti aspettano che non si muova più nulla (`quiete` in `ui/movimento.ts`).
 - Fluidità: si misura con `npm run fluidita`.

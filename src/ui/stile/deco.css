@@ -171,7 +171,7 @@
 }
 
 /* La fascetta con un filo sopra e uno sotto. */
-[data-aspetto="scaffale"] .dorso:not([data-via])::after {
+[data-aspetto="scaffale"] .dorso::after {
   height: 0.6875rem;
   background: linear-gradient(
     var(--fascia, var(--inchiostro)) 0.0625rem,
@@ -276,16 +276,19 @@
 
 /* La copertina del libro scelto e della sua scheda, in cornice. */
 
-[data-aspetto="scaffale"] :is(.in-evidenza, .pagina-libro-copertina) > .faccia {
+[data-aspetto="scaffale"] .in-evidenza > .cornice,
+[data-aspetto="scaffale"] .pagina-libro-copertina > .faccia {
   position: relative;
   overflow: visible;
 }
 
-[data-aspetto="scaffale"] :is(.in-evidenza, .pagina-libro-copertina) > .faccia img {
+[data-aspetto="scaffale"] .in-evidenza > .cornice img,
+[data-aspetto="scaffale"] .pagina-libro-copertina > .faccia img {
   border-radius: inherit;
 }
 
-[data-aspetto="scaffale"] :is(.in-evidenza, .pagina-libro-copertina) > .faccia::before {
+[data-aspetto="scaffale"] .in-evidenza > .cornice::before,
+[data-aspetto="scaffale"] .pagina-libro-copertina > .faccia::before {
   position: absolute;
   inset: -9px;
   border: 15px solid transparent;
@@ -306,7 +309,7 @@
 }
 
 @media (width >= 56.25em) {
-  [data-aspetto="scaffale"] .in-evidenza > .faccia {
+  [data-aspetto="scaffale"] .in-evidenza > .cornice {
     max-width: calc(100% - 18px);
     margin: 9px;
   }
@@ -322,7 +325,7 @@
     padding-top: 0.5rem;
   }
 
-  [data-aspetto="scaffale"] .in-evidenza > .faccia::before {
+  [data-aspetto="scaffale"] .in-evidenza > .cornice::before {
     content: none;
   }
 }

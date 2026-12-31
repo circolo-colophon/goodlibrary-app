@@ -139,7 +139,7 @@ const preparaGesti = (page: Page) =>
     Object.assign(window, {
       gesti: {
         scegliUnAltro: () => {
-          const liberi = visibili('.dorso:not([data-via])');
+          const liberi = visibili('.dorso[aria-pressed="false"]');
           liberi[(giro++ * 3) % liberi.length]?.click();
         },
         apriScheda: () => visibili('.tessera')[giro++ % 2]?.click(),
@@ -172,7 +172,7 @@ test('movimenti con 500 libri e il processore rallentato', async ({ page, sito }
       const [primo, secondo, terzo, quarto] = [vuota(), vuota(), vuota(), vuota()];
       for (let i = 0; i < GIRI; i++) {
         if (aspetto === 'scaffale') {
-          await misura(page, primo, 1_100, 'scegliUnAltro');
+          await misura(page, primo, 700, 'scegliUnAltro');
           await riposo();
           continue;
         }
@@ -188,7 +188,7 @@ test('movimenti con 500 libri e il processore rallentato', async ({ page, sito }
         await riposo();
       }
       await rallenta(page, 1);
-      if (aspetto === 'scaffale') racconta('Scaffale, il libro esce', lentezza, primo);
+      if (aspetto === 'scaffale') racconta('Scaffale, la copertina si posa', lentezza, primo);
       else {
         racconta('Vetrina, la copertina cresce', lentezza, primo);
         racconta('Vetrina, la copertina rientra', lentezza, secondo);

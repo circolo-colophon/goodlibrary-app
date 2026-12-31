@@ -24,9 +24,6 @@ export function scorri(contenuto: HTMLElement, verso: 1 | -1): void {
   );
 }
 
-/** Prima di misurare dove stanno le cose nella pagina. */
-export const finisciScorrimento = (): void => scorrimento?.finish();
-
 const SEGNO: KeyframeAnimationOptions = {
   duration: 320,
   easing: 'cubic-bezier(0.3, 0, 0.1, 1)',

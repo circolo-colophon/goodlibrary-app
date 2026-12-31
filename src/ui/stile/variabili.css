@@ -126,11 +126,6 @@
   /* Solo per le decorazioni: vedi stile/deco.css. Il giallo resta a ciò che si tocca o è attivo. */
   --oro: #d9b566;
   --oro-tenue: color-mix(in srgb, var(--oro) 50%, var(--fondo));
-  /* Il vuoto lasciato da un libro, le sue ombre in volo e il taglio delle pagine. */
-  --vuoto: linear-gradient(90deg, rgb(0 0 0 / 0.42), rgb(0 0 0 / 0.22) 30% 70%, rgb(0 0 0 / 0.42));
-  --ombra: #000000;
-  --carta: #efe6d2;
-  --taglio-carta: #d9cdb2;
   --medaglione-segno: #f0d38f;
   --medaglione-bordo: var(--oro);
   --voce-attiva: var(--accento);

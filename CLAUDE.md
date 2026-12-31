@@ -99,7 +99,7 @@ library/
       inviti/          link, codice QR, chiave del circolo; `codice.ts` toglie l'invito dall'indirizzo
       installa/        «Installa l'app»: `ComeInstallare.tsx` il pulsante o i passi, `Installa.tsx` in Impostazioni, `Promemoria.tsx` in Libreria, `ricordo.ts` ciò che si è già detto; browser e proposta di Chrome in `inviti/dispositivo.ts`
       latua/           «La tua libreria» in Impostazioni: copia, ripristino, cancellazione di tutto
-      libreria/        Vetrina, Scaffale, copertine e colori dei dorsi. `Volo.tsx`: il libro che esce dallo Scaffale; `crescita.ts`: la copertina che cresce nella scheda, in Vetrina; `Dorso.tsx`: ciò che un dorso ha in comune sulla mensola e in volo
+      libreria/        Vetrina, Scaffale, copertine e colori dei dorsi. `Cornice.tsx`: la copertina del libro scelto in Scaffale, che si posa mentre quella di prima svanisce; `crescita.ts`: la copertina che cresce nella scheda, in Vetrina
       libro/           scheda di un libro: `LibroAmico.tsx` se è di un altro (sola lettura), per i miei i moduli di dati, lettura, copertina, cancellazione
       personale/       la pagina di una persona: `Personale.tsx` ciò che vedono gli amici, `LaTuaPagina.tsx` i pulsanti che vede solo chi la possiede, `ExLibris.tsx` i tre disegni, `scritte.ts` dove va il testo (codice puro), `immagine.ts` il file per la stampa
       stile/           caratteri, variabili CSS dei due aspetti, regole comuni; `deco.css` e i disegni in `deco/` sono solo dello Scaffale
@@ -264,7 +264,7 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - Safari non dà il fuoco ai pulsanti con un clic: nei test e2e sul ritorno del fuoco apri con `press('Enter')`.
 - Una tinta è `data-colore` sulla pagina, da non confondere con `data-tinta`, che è dei medaglioni. Il suo `--fondo` è scritto sia in `variabili.css` sia in `public/aspetto.js`, per la barra del browser: `contrasto.test.ts` controlla che siano uguali. Un `.svg` usato come sfondo non legge le variabili: può contenere solo l'oro.
 - I movimenti usano `animate`, solo su `transform` e `opacity`, e chiedono prima a `fermo()`. Niente `startViewTransition` per pagine ed elenchi: blocca i tocchi e ferma `requestAnimationFrame`, che serve agli elenchi.
-- Nel volo dallo Scaffale il volume sta su pixel interi e la frazione va nella trasformazione (`disponi` in `Volo.tsx`): altrimenti all'arrivo il titolo si sposta. Lo misura `e2e/movimento.spec.ts`. In WebKit le fotografie di Playwright appiattiscono il 3D: il volo si guarda in un video.
+- In `Cornice.tsx` le copertine sono strati, e a muoversi è lo strato: la cornice, che è il `::before` del contenitore, resta ferma. Uno strato con `data-attende` c'è ma non si vede ancora.
 - Il segno della voce attiva del menu è il suo `::after`, in tutte e quattro le varianti: `spostaSegno` muove quello.
 - Un lavoro di fondo che blocca la pagina aspetta `quiete()`: il calcolo di un'impronta, su un telefono lento, dura un quinto di secondo.
 - Nei test e2e, prima di `page.reload()` dopo una scelta, si aspetta che sia nell'archivio: la pagina la mostra prima.

@@ -2,8 +2,8 @@ import type { Page } from '@playwright/test';
 import { apriLibreria, type LibroFinto } from './libreriaInventata';
 import { expect, test } from './sito';
 
-// Il libro che esce dallo Scaffale, la copertina che cresce in Vetrina e il passaggio tra le pagine
-// del menu. WebKit nelle fotografie appiattisce il 3D: lì il volo si guarda solo nei video.
+// La copertina che si posa nella cornice dello Scaffale, quella che cresce in Vetrina e il passaggio
+// tra le pagine del menu.
 
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
 
@@ -21,7 +21,11 @@ const LIBRI = Array.from(
   }),
 );
 const dorso = (pagina: Page, i: number) => pagina.locator(`#dorso-${LIBRI[i]?.id}`);
-const inVolo = (pagina: Page) => pagina.locator('.volo');
+const idDorso = (i: number) => `dorso-${LIBRI[i]?.id}`;
+const cornice = (pagina: Page) => pagina.locator('.in-evidenza .cornice');
+const strati = (pagina: Page) => pagina.locator('.strato');
+/** Di quanto si alza il dorso scelto. */
+const ALZATO = 'matrix(1, 0, 0, 1, 0, -18)';
 const titolo = (pagina: Page) =>
   pagina.getByRole('region', { name: 'Libro scelto' }).getByRole('heading');
 
@@ -32,40 +36,39 @@ async function apriScaffale(pagina: Page, sito: Parameters<typeof apriLibreria>[
   await pagina.evaluate(() => document.fonts.ready);
 }
 
-test('Scaffale: il libro si sfila e arriva in cornice, quello di prima torna a posto', async ({
+test('Scaffale: il dorso si alza e resta, la copertina nuova si posa nella cornice ferma', async ({
   page,
   sito,
 }) => {
   await apriScaffale(page, sito);
-  await expect(page.locator('.dorso[data-via]')).toHaveCount(1);
-  await dorso(page, 2).click();
-  await expect(inVolo(page)).toHaveCount(2);
-  await expect(titolo(page)).toHaveText('Mare 2');
-  // Via tutti e due, ma i pulsanti ci sono ancora, con il loro nome.
-  await expect(page.locator('.dorso[data-via]')).toHaveCount(2);
-  await expect(page.getByRole('button', { name: 'Mare 2, Ada Moro' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  const { durate, proprieta } = await page.evaluate(() => {
-    const moti = [...document.querySelectorAll('.voli')].flatMap((n) =>
-      n.getAnimations({ subtree: true }),
-    );
+  const fermo = await cornice(page).boundingBox();
+  await expect(dorso(page, 0)).toHaveCSS('transform', ALZATO);
+  const durante = await page.evaluate(async (id) => {
+    const quadro = document.querySelector('.in-evidenza .cornice');
+    document.getElementById(id)?.click();
+    // Si aspetta che la copertina nuova sia pronta: allora partono tutti e due i movimenti.
+    while (!document.querySelector('.strato:not(:only-child):last-child:not([data-attende])'))
+      await new Promise((f) => requestAnimationFrame(f));
+    const moti = quadro?.getAnimations({ subtree: true }) ?? [];
+    const dati = moti.map((m) => m.effect as KeyframeEffect);
     return {
-      durate: moti.map((m) => Number(m.effect?.getTiming().duration)),
+      cornice: quadro?.getBoundingClientRect().toJSON() as DOMRect,
+      tempi: dati.map((d) => [d.getTiming().duration, d.getTiming().easing]),
+      da: dati.at(-1)?.getKeyframes()[0]?.transform,
       proprieta: [
-        ...new Set(
-          moti.flatMap((m) =>
-            (m.effect as KeyframeEffect).getKeyframes().flatMap((k) => Object.keys(k)),
-          ),
-        ),
+        ...new Set(dati.flatMap((d) => d.getKeyframes().flatMap((k) => Object.keys(k)))),
       ].sort(),
     };
-  });
-  expect(Math.max(...durate)).toBeLessThanOrEqual(1_050);
-  expect(Math.min(...durate)).toBeGreaterThan(600);
+  }, idDorso(2));
+  expect(durante.cornice.y).toBeCloseTo(fermo?.y ?? 0, 0);
+  expect(durante.cornice.height).toBeCloseTo(fermo?.height ?? 0, 0);
+  expect(durante.tempi).toEqual([
+    [220, 'ease-out'],
+    [380, 'cubic-bezier(0.2, 0.75, 0.25, 1)'],
+  ]);
+  expect(durante.da).toBe('translateY(18px) scale(0.965)');
   // Solo ciò che il browser muove da sé, senza rifare i conti della pagina.
-  expect(proprieta).toEqual([
+  expect(durante.proprieta).toEqual([
     'composite',
     'computedOffset',
     'easing',
@@ -73,125 +76,91 @@ test('Scaffale: il libro si sfila e arriva in cornice, quello di prima torna a p
     'opacity',
     'transform',
   ]);
-  await expect(inVolo(page)).toHaveCount(0, { timeout: 3_000 });
-  await expect(page.locator('.dorso[data-via]')).toHaveCount(1);
-  await expect(dorso(page, 0).locator('.dorso-titolo')).toHaveCount(1);
-  await expect(page.locator('.in-evidenza')).not.toHaveAttribute('data-vuota');
+  await expect(strati(page)).toHaveCount(1);
+  await expect(titolo(page)).toHaveText('Mare 2');
+  await expect(dorso(page, 2)).toHaveCSS('transform', ALZATO);
+  await expect(dorso(page, 0)).toHaveCSS('transform', 'none');
+  // Sulla mensola non manca nessuno.
+  for (const i of [0, 2]) await expect(dorso(page, i).locator('.dorso-titolo')).toBeVisible();
 });
 
-test('Scaffale: scegliendo un altro libro a metà strada nessuno salta', async ({ page, sito }) => {
+test('Scaffale: toccando in fretta la cornice non si svuota, e resta l’ultimo', async ({
+  page,
+  sito,
+}) => {
   await apriScaffale(page, sito);
-  await dorso(page, 2).click();
-  await page.waitForTimeout(350);
-  const salto = async (i: number) =>
-    page.evaluate(async (id) => {
-      const dove = () =>
-        [...document.querySelectorAll('.scatola')].map((n) => n.getBoundingClientRect());
-      // Fermi un istante, altrimenti si misurerebbe anche la strada fatta nel frattempo.
-      const moti = document.querySelector('.voli')?.getAnimations({ subtree: true }) ?? [];
-      const prima = dove();
-      const quando = moti.map((m) => m.currentTime);
-      document.getElementById(id)?.click();
-      moti.forEach((m, k) => {
-        m.currentTime = quando[k] ?? 0;
-      });
-      const dopo = dove();
-      return Math.max(
-        ...prima.map((r, k) => Math.hypot(r.x - (dopo[k]?.x ?? 1e4), r.y - (dopo[k]?.y ?? 1e4))),
+  const { salti, vuota, massimo } = await page.evaluate(async (ids) => {
+    const fotogramma = () => new Promise((f) => requestAnimationFrame(f));
+    const visti = () =>
+      [...document.querySelectorAll('.strato:not([data-attende])')].map((n) =>
+        Number(getComputedStyle(n).opacity),
       );
-    }, `dorso-${LIBRI[i]?.id}`);
-  expect(await salto(0)).toBeLessThan(3);
-  await expect(titolo(page)).toHaveText('Il faro di carta 0');
-  await page.waitForTimeout(150);
-  expect(await salto(4)).toBeLessThan(3);
-  await expect(inVolo(page)).toHaveCount(0, { timeout: 4_000 });
-  await expect(titolo(page)).toHaveText('Il faro di carta 4');
-  await expect(page.locator('.dorso[data-via]')).toHaveCount(1);
-  await expect(dorso(page, 4)).toHaveAttribute('data-via');
-});
-
-test('Scaffale: all’arrivo la copertina in volo e quella ferma sono uguali', async ({
-  page,
-  sito,
-  browserName,
-}) => {
-  test.skip(browserName === 'webkit', 'nelle fotografie il 3D è appiattito');
-  await apriScaffale(page, sito);
-  for (const i of [2, 5]) {
-    await dorso(page, i).click();
-    await page.waitForTimeout(400);
-    await page.evaluate(() => {
-      for (const moto of document.getAnimations()) {
-        moto.pause();
-        moto.currentTime = Number(moto.effect?.getComputedTiming().endTime) - 0.01;
+    const esito = { salti: 0, vuota: 0, massimo: 0 };
+    for (const id of ids) {
+      const prima = visti();
+      document.getElementById(id)?.click();
+      const dopo = visti();
+      // Al tocco ciò che si vede resta com'è: niente scatti.
+      prima.forEach((o, k) => {
+        if (Math.abs(o - (dopo[k] ?? 0)) > 0.02) esito.salti++;
+      });
+      for (let k = 0; k < 6; k++) {
+        await fotogramma();
+        const ora = visti();
+        if (!ora.length) esito.vuota++;
+        esito.massimo = Math.max(esito.massimo, ora.length);
       }
+    }
+    return esito;
+  }, [2, 1, 4, 3, 0, 5, 2, 3, 1].map(idDorso));
+  expect({ salti, vuota }).toEqual({ salti: 0, vuota: 0 });
+  expect(massimo).toBeLessThan(8);
+  await expect(titolo(page)).toHaveText('Quello che resta della neve 1');
+  await expect(strati(page)).toHaveCount(1);
+  await expect(page.locator('.dorso[aria-pressed="true"]')).toHaveCount(1);
+  await expect(dorso(page, 1)).toHaveAttribute('aria-pressed', 'true');
+  // La copertina è quella del suo libro.
+  const colore = await cornice(page)
+    .locator('img')
+    .evaluate(async (foto: HTMLImageElement) => {
+      await foto.decode();
+      const tela = new OffscreenCanvas(1, 1).getContext('2d');
+      tela?.drawImage(foto, 0, 0, 1, 1, 0, 0, 1, 1);
+      return [...(tela?.getImageData(0, 0, 1, 1).data ?? [])].slice(0, 3);
     });
-    const clip = await page.locator('.in-evidenza > .faccia').boundingBox();
-    if (!clip) throw new Error('cornice');
-    const prima = await page.screenshot({ clip });
-    await page.evaluate(() => {
-      for (const moto of document.getAnimations()) moto.finish();
-    });
-    await expect(inVolo(page)).toHaveCount(0);
-    const dopo = await page.screenshot({ clip });
-    const diversi = await page.evaluate(
-      async (due) => {
-        const [a, b] = await Promise.all(
-          due.map(async (base64) => {
-            const byte = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-            const foto = await createImageBitmap(new Blob([byte], { type: 'image/png' }));
-            // A misura di pixel CSS: mezzo pixel del telefono sull'orlo delle lettere non si nota.
-            const [largo, alto] = [foto.width, foto.height].map((n) =>
-              Math.round(n / devicePixelRatio),
-            ) as [number, number];
-            const disegno = new OffscreenCanvas(largo, alto).getContext('2d');
-            if (!disegno) return [];
-            disegno.imageSmoothingQuality = 'high';
-            disegno.drawImage(foto, 0, 0, largo, alto);
-            return disegno.getImageData(0, 0, largo, alto).data;
-          }),
-        );
-        let quanti = 0;
-        for (let k = 0; k < (a?.length ?? 0); k++) {
-          if (Math.abs((a?.[k] ?? 0) - (b?.[k] ?? 0)) > 48) quanti++;
-        }
-        return quanti / (a?.length || 1);
-      },
-      [prima, dopo].map((p) => p.toString('base64')),
-    );
-    expect(diversi, `libro ${i}`).toBeLessThan(0.005);
-  }
+  [0x1d, 0x5c, 0x63].forEach((atteso, k) => {
+    expect(Math.abs((colore[k] ?? 0) - atteso)).toBeLessThan(12);
+  });
 });
 
-test('Scaffale: se la mensola non si vede basta una dissolvenza, e scorrendo si finisce subito', async ({
+test('Scaffale: se la copertina tarda resta quella di prima, ma solo per un istante', async ({
   page,
   sito,
 }) => {
   await apriScaffale(page, sito);
-  await page.evaluate(() => scrollTo(0, 1_400));
-  await page.waitForTimeout(300);
-  const visibile = await page.evaluate(() => {
-    const fine = document.querySelector('.in-evidenza')?.getBoundingClientRect().bottom ?? 0;
-    return [...document.querySelectorAll('.dorso')].find((n) => {
-      const { top, bottom } = n.getBoundingClientRect();
-      return top > fine && bottom < innerHeight - 80;
-    })?.id;
+  await expect(cornice(page).locator('.cartoncino')).toBeVisible();
+  // Da qui in poi nessuna foto finisce di caricarsi.
+  await page.evaluate(() => {
+    HTMLImageElement.prototype.decode = () => new Promise(() => {});
   });
-  // Tutto nella pagina: la dissolvenza dura un quinto di secondo.
-  const dopo = await page.evaluate(async (id) => {
-    const quanti = (selettore: string) => document.querySelectorAll(selettore).length;
-    document.getElementById(id ?? '')?.click();
-    await new Promise((f) => requestAnimationFrame(f));
-    const subito = {
-      sfumano: quanti('.volo[data-sfuma]'),
-      volano: quanti('.volo:not([data-sfuma])'),
+  const { prima, dopo } = await page.evaluate(async (id) => {
+    const inizio = performance.now();
+    document.getElementById(id)?.click();
+    const vecchia = document.querySelector('.strato:first-child');
+    await new Promise((f) => setTimeout(f, 100));
+    const prima = {
+      vecchia: Number(vecchia && getComputedStyle(vecchia).opacity),
+      nuova: document.querySelectorAll('.strato[data-attende]').length,
     };
-    scrollBy(0, 40);
-    await new Promise((f) => setTimeout(f, 300));
-    return { ...subito, restano: quanti('.volo') };
-  }, visibile);
-  expect(dopo).toEqual({ sfumano: 1, volano: 1, restano: 0 });
-  await expect(page.locator(`#${visibile}`)).toHaveAttribute('data-via');
+    while (document.querySelector('.strato[data-attende]'))
+      await new Promise((f) => requestAnimationFrame(f));
+    return { prima, dopo: performance.now() - inizio };
+  }, idDorso(2));
+  expect(prima).toEqual({ vecchia: 1, nuova: 1 });
+  expect(dopo).toBeGreaterThan(200);
+  expect(dopo).toBeLessThan(600);
+  await expect(strati(page)).toHaveCount(1);
+  await expect(titolo(page)).toHaveText('Mare 2');
 });
 
 test('Vetrina: la copertina cresce nella scheda e rientra dov’era', async ({ page, sito }) => {
@@ -263,14 +232,15 @@ test.describe('con «riduci movimento»', () => {
         document.querySelector<HTMLElement>(s)?.click();
         await new Promise((f) => requestAnimationFrame(f));
         return {
-          strati: document.querySelectorAll('.voli, .crescita').length,
+          strati: document.querySelectorAll('.strato:not(:only-child), .crescita').length,
           moti: document.getAnimations().length,
         };
       }, selettore);
     const niente = { strati: 0, moti: 0 };
     expect(await quanti(`#dorso-${LIBRI[2]?.id}`)).toEqual(niente);
     await expect(titolo(page)).toHaveText('Mare 2');
-    await expect(page.locator('.in-evidenza')).not.toHaveAttribute('data-vuota');
+    await expect(dorso(page, 2)).toHaveCSS('transform', ALZATO);
+    await expect(strati(page)).toHaveCount(1);
     await page.getByRole('button', { name: 'Passa a Vetrina' }).click();
     await expect(page.locator('.griglia')).toBeVisible();
     expect(await quanti('.tessera')).toEqual(niente);
