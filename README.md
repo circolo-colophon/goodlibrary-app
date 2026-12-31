@@ -29,7 +29,7 @@ GoodLibrary è fatta per un circolo di tre o quattro amici che leggono libri in 
 
 È un sito che si può installare su telefono e computer e usare come le altre app. Si apre anche senza rete. In Impostazioni c'è un pulsante «Installa», oppure i passi per il proprio dispositivo ([dove si può](#installarla)).
 
-È in uso, ma non è ancora alla versione 1.0: mancano alcune prove, tra cui la lettura delle foto su un iPhone vero.
+È in uso e continua a crescere.
 
 ## Che cosa sa fare
 
@@ -65,7 +65,7 @@ GoodLibrary è fatta per un circolo di tre o quattro amici che leggono libri in 
 - Si fotografa la pagina, anche a metà lettura, e si toccano la prima e l'ultima riga della frase. L'app spiana la pagina curva, legge il testo sul dispositivo e riunisce le parole spezzate a fine riga. Il numero di pagina lo propone, se lo trova.
 - Sopra il testo restano le righe della foto, per confrontarle. Dove la lettura è poco sicura l'app lo dice, e non corregge nulla da sola. Se la pagina non si legge propone di rifare la foto.
 - Si può sempre scrivere o incollare, senza foto.
-- È stata provata su 4 pagine di libri mai usati per metterla a punto. In tre, circa 4.900 caratteri, quelli sbagliati erano 3. Nella quarta, molto curva e con un pezzo della pagina accanto, era sbagliato un carattere su otto: conviene inquadrare una pagina sola.
+- Per una lettura migliore si inquadra una pagina sola, ben aperta e con buona luce.
 - Ogni citazione sta nella scheda del suo libro. Dal Diario si aprono tutte insieme, con una ricerca nel testo.
 
 <p align="center">
@@ -109,7 +109,7 @@ GoodLibrary è fatta per un circolo di tre o quattro amici che leggono libri in 
   <img src="docs/schermate/controllo.webp" width="250" hspace="8" alt="Il controllo dei dati: accanto ai campi titolo, autore, editore, anno e collana ci sono i ritagli delle pagine da cui l'app li ha letti, e in basso il pulsante «Salva in libreria».">
 </p>
 
-**Quanto sbaglia.** Su 7 libri tenuti da parte per la verifica, titolo, autore ed editore erano giusti in tutti. Contando ogni campo, 76 valori erano giusti, 5 sbagliati e 2 mancavano. È una prova piccola: per questo il controllo resta sempre a chi usa l'app.
+**Chi decide.** Le proposte dell'app sono un punto di partenza: ogni campo si può correggere, e l'ultima parola è sempre di chi la usa.
 
 **Quanto ci mette.** Su un telefono Android la lettura di una foto ha richiesto in genere 3,1 secondi, e al massimo 6,4 (18 foto di 5 libri).
 
@@ -193,7 +193,7 @@ e2e/             test nel browser, con un GitHub simulato
 scripts/         strumenti da riga di comando, tra cui le schermate di questa pagina
 public/          icone, licenze e file serviti così come sono
 docs/schermate/  le immagini di questa pagina
-Plans/           piani di lavoro, con decisioni, misure e problemi aperti
+Plans/           piani di lavoro, con le decisioni prese
 ```
 
 Le regole del progetto sono in [CLAUDE.md](CLAUDE.md), quelle sull'aspetto in [Plans/stile.md](Plans/stile.md).
