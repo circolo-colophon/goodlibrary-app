@@ -80,6 +80,8 @@ test('il diario raccoglie le letture finite per anno e mese', async ({ page, sit
 });
 
 test('le statistiche di un anno e di tutti, con ciò che manca', async ({ page, sito }) => {
+  // Si aprono sull'anno in corso: senza una data fissata il test cambierebbe esito a gennaio.
+  await page.clock.setFixedTime(new Date('2026-12-31T12:00:00'));
   await apriLibreria(page, sito, LIBRI, { rotta: '#/diario' });
   await page.getByRole('main').getByRole('link', { name: 'Statistiche' }).click();
   await expect(page.getByLabel('Periodo')).toHaveValue('2026');

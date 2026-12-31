@@ -22,6 +22,7 @@ import { conGeneri } from '../dominio/generi';
 import { senzaMetadati } from '../dominio/jpeg';
 import { destinazioneDi } from '../dominio/libreria';
 import { type Impedimento, impedimento } from '../dominio/numeriPagina';
+import { conObiettivo } from '../dominio/obiettivo';
 import { idDi, percorsoCopertina, percorsoDi } from '../dominio/percorsi';
 import type { Dati, Destinazione, Lettura, Libro, Tipo, Utente } from '../dominio/schemi';
 import { shaDiGit } from '../dominio/sha';
@@ -372,6 +373,15 @@ export class Archivio {
     await this.#deposito.transazione('scrittura', async (t) => {
       const utente = await mioProfilo(t, await chiUsa(t));
       const nuovo = daScrivere('utenti', conEmblema(utente, parte));
+      if (!uguali('utenti', utente, nuovo)) await scriviVoce(t, 'utenti', nuovo);
+    });
+  }
+
+  /** Quanti libri vorrei finire in un anno; `null` toglie l'obiettivo. */
+  async cambiaObiettivo(anno: number, quanti: number | null): Promise<void> {
+    await this.#deposito.transazione('scrittura', async (t) => {
+      const utente = await mioProfilo(t, await chiUsa(t));
+      const nuovo = daScrivere('utenti', conObiettivo(utente, anno, quanti));
       if (!uguali('utenti', utente, nuovo)) await scriviVoce(t, 'utenti', nuovo);
     });
   }

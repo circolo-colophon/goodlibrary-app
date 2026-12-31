@@ -9,6 +9,7 @@ import {
   solaLettura,
   stessoValore,
 } from '../dominio/formato';
+import { fondiObiettivi } from '../dominio/obiettivo';
 import type { Dati, Tipo, Utente } from '../dominio/schemi';
 
 // Fusione a tre: `base` è l'ultima versione che questo dispositivo ha visto su GitHub, `locale`
@@ -58,6 +59,9 @@ export function fondi<T extends Tipo>(
     if (tipo === 'utenti' && campo === 'amicizie') {
       const [prima, mie, sue] = [base, locale, remoto] as [Utente | null, Utente, Utente];
       dati[campo] = fondiAmicizie(prima, mie.amicizie, sue.amicizie);
+    } else if (tipo === 'utenti' && campo === 'obiettivi') {
+      const obiettivi = fondiObiettivi(b[campo], l[campo], r[campo]);
+      metti(campo, obiettivi === undefined ? {} : { obiettivi });
     } else if (INSIEMI[tipo].includes(campo))
       dati[campo] = fondiInsieme(b[campo], l[campo], r[campo]);
     else if (stessoValore(l[campo], r[campo]) || invariato(b[campo], r[campo])) metti(campo, l);

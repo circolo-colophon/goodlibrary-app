@@ -205,6 +205,11 @@ const utente = z.looseObject({
    * deve rendere illeggibile il profilo, e va conservato. Si legge con `emblemaDi`.
    */
   emblema: z.unknown().optional(),
+  /**
+   * Quanti libri si vorrebbero finire, per anno. Come per l'emblema il contenuto non si controlla
+   * qui: si legge con `obiettivoDi`, si scrive con `conObiettivo`. Lo vede solo chi l'ha scritto.
+   */
+  obiettivi: z.unknown().optional(),
 });
 
 /** Toglie la firma `[campo: string]: unknown` di looseObject: nasconderebbe i refusi nei nomi. */

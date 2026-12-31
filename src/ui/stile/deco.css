@@ -464,6 +464,10 @@
   background: var(--oro);
 }
 
+[data-aspetto="scaffale"] .obiettivo-barra {
+  border-radius: 0;
+}
+
 [data-aspetto="scaffale"] .disegno .testo {
   stroke: var(--oro);
 }

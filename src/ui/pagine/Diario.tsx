@@ -26,17 +26,26 @@ export function Diario() {
   const largo = useLargo();
   const [quante, setQuante] = useState(PER_VOLTA);
   if (!finite) return null;
-  if (!finite.length) return <SenzaLetture io={io} />;
+  // Sul telefono è l'unica strada: serve anche a chi non ha finito nessun libro, per l'obiettivo.
+  const versoStatistiche = !largo && io && (
+    <p>
+      <a className="bottone secondario" href="#/statistiche">
+        Statistiche
+      </a>
+    </p>
+  );
+  if (!finite.length) {
+    return (
+      <>
+        {versoStatistiche}
+        <SenzaLetture io={io} />
+      </>
+    );
+  }
   const conti = contaPerAnno(finite);
   return (
     <>
-      {!largo && (
-        <p>
-          <a className="bottone secondario" href="#/statistiche">
-            Statistiche
-          </a>
-        </p>
-      )}
+      {versoStatistiche}
       {perAnnoEMese(finite.slice(0, quante)).map((anno) => (
         <Anno key={anno.anno} anno={anno} quanti={conti.get(anno.anno) ?? 0} />
       ))}

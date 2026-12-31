@@ -33,6 +33,7 @@ const CAMPI: Record<string, string> = {
   etichette: 'Etichette',
   nome: 'Nome',
   emblema: 'Emblema',
+  obiettivi: 'Obiettivi di lettura',
 };
 
 export const nomeCampo = (campo: string): string => CAMPI[campo] ?? campo;

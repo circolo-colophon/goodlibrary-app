@@ -1,5 +1,5 @@
 import type { Browser, Page } from '@playwright/test';
-import { collegaRete, indicatore } from '../../e2e/rete';
+import { collegaRete, entraConInvito, indicatore } from '../../e2e/rete';
 import { test as base, expect, type Sito } from '../../e2e/sito';
 import { impronta } from '../../src/sync/chiave';
 import { FILE_CIRCOLO } from '../../src/sync/circolo';
@@ -82,7 +82,7 @@ async function apri(
   await pagina.addInitScript((scelto) => localStorage.setItem('aspetto', scelto), aspetto);
   const invito = { token: chiave, id: IO, nome: PERSONE[IO].nome, gestore: PERSONE[GESTORE].nome };
   await pagina.goto(`${sito.url}#/invito/${scriviInvito(invito)}`);
-  await pagina.getByRole('button', { name: 'Entra', exact: true }).click();
+  await entraConInvito(pagina);
   await expect(indicatore(pagina)).toHaveText('Aggiornato');
   // Alla prima apertura alcuni libri si disegnano prima che si sappia dov'è la loro copertina.
   await pagina.reload();

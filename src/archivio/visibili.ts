@@ -37,6 +37,16 @@ async function gestoreNoto(t: Tabelle): Promise<string | null> {
   return statoSync.safeParse(riga?.valore).data?.circolo.dati.gestisce ?? null;
 }
 
+/**
+ * L'obiettivo di lettura non lo vede nessun altro, nemmeno un amico o chi amministra. `copie` parla
+ * di libri: di chi non è un amico non deve uscire da qui.
+ */
+function personaDaMostrare(utente: Utente, io: string | null, amico: boolean): Utente {
+  if (utente.login === io) return utente;
+  const { obiettivi: _, ...suo } = utente;
+  return amico ? suo : { ...suo, copie: [] };
+}
+
 /** Che un libro sia da completare riguarda solo chi ce l'ha. */
 const daMostrare = (libro: Libro, io: string | null): Libro =>
   libro.daCompletare && !eMio(libro, io) ? { ...libro, daCompletare: false } : libro;
@@ -144,8 +154,7 @@ export class Visibili {
         gestisce,
         libri: dati.libri.flatMap((voce) => (voce.dati ? daMostrare(voce.dati, io) : [])),
         letture: dati.letture.flatMap((voce) => voce.dati ?? []),
-        // `copie` parla di libri: di chi non è un amico non deve uscire da qui.
-        utenti: utenti.map((u) => (cerchia.vede(u.login) ? u : { ...u, copie: [] })),
+        utenti: utenti.map((u) => personaDaMostrare(u, io, cerchia.vede(u.login))),
         relazioni,
         maiEntrati: new Set(
           utenti.filter((u) => maiEntrato(u, presenti)).map(({ login }) => login),

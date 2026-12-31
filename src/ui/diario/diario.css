@@ -118,3 +118,79 @@
   border-radius: 0 0.25rem 0.25rem 0;
   background: var(--pulsante);
 }
+
+/* L'obiettivo dell'anno: una riga e una barra sottile. */
+
+.obiettivo {
+  max-width: 36rem;
+  margin: 0 0 2rem;
+}
+
+/* Vicino ai tre numeri, che di solito tengono lontano ciò che segue. */
+.numeri:has(+ .obiettivo) {
+  margin-bottom: 0.75rem;
+}
+
+.obiettivo .come-link {
+  min-height: 2.75rem;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.obiettivo-riga {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 1rem;
+  min-height: 2.75rem;
+}
+
+.obiettivo-riga p {
+  margin: 0;
+}
+
+.obiettivo-barra {
+  height: 0.375rem;
+  border-radius: 0.1875rem;
+  background: var(--bordo);
+  overflow: hidden;
+}
+
+.obiettivo-barra .barra {
+  display: block;
+  width: calc(100% * var(--parte));
+  height: 100%;
+}
+
+/* Con il testo molto ingrandito si stringe la casella, non esce il tasto più. */
+.obiettivo-modulo {
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 1.5rem;
+}
+
+.obiettivo-modulo:focus {
+  outline: none;
+}
+
+.obiettivo-quanti {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.modulo .obiettivo-quanti input {
+  width: 5rem;
+  min-width: 0;
+  min-height: 3rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.obiettivo-quanti .tondo {
+  font-size: 1.5rem;
+}
+
+.obiettivo-modulo .azioni {
+  margin: 0.25rem 0 0;
+}

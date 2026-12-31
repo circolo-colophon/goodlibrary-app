@@ -16,7 +16,11 @@ const CIRCOLO = {
     elio: { diPrima: false, verso: {} },
   },
   gestisce: 'bea',
+  obiettivi: { anna: { 2026: 24 } },
 };
+
+// Le Statistiche si aprono sull'anno in corso, e COMPLETI ha un libro finito nel 2026.
+test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-12-31T12:00:00')));
 
 /** La scheda del primo libro con tutto ciò che può contenere. */
 const COMPLETI: LibroFinto[] = LIBRI.map((libro, i) => {
@@ -76,6 +80,9 @@ async function vai(pagina: Page, rotta: string) {
   await expect(pagina.locator('h1')).toBeAttached();
   // Le letture dall'archivio e i colori arrivano poco dopo il titolo.
   await pagina.waitForTimeout(250);
+  // Nelle Statistiche conta anche il modulo dell'obiettivo; la riga la prova `obiettivo.spec.ts`.
+  const obiettivo = pagina.getByRole('button', { name: 'Cambia l’obiettivo' });
+  if (rotta === '#/statistiche' && (await obiettivo.count())) await obiettivo.click();
   await expect(pagina.getByText('Cerco i bordi…')).toHaveCount(0);
 }
 

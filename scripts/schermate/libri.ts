@@ -550,6 +550,7 @@ export function fileDelCircolo(
       dispositivi: ['0'.repeat(16)],
       amicizie: amicoDi(verso),
       emblema,
+      ...(login === IO && { obiettivi: { 2026: 18 } }),
     });
     file[percorsoDi('utenti', utente)] = scriviJson('utenti', utente);
   }

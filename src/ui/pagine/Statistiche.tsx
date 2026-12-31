@@ -1,7 +1,17 @@
 import { type CSSProperties, type ReactNode, useId, useState } from 'react';
 import { MESI } from '../../dominio/date';
-import { annoDi, type Classifica, contaPerAnno, statistiche } from '../../dominio/diario';
+import {
+  anniDaGuardare,
+  annoDi,
+  type Classifica,
+  contaPerAnno,
+  type Finita,
+  statistiche,
+} from '../../dominio/diario';
+import { anniConObiettivo } from '../../dominio/obiettivo';
+import { useOggi } from '../anno/ricordo';
 import { useFinite } from '../diario/letture';
+import { Obiettivo } from '../diario/Obiettivo';
 import { SenzaLetture } from '../diario/SenzaLetture';
 import { indirizzoAnno } from '../rotte';
 import { Stelle } from '../Voto';
@@ -13,65 +23,102 @@ const decimale = new Intl.NumberFormat('it', { maximumFractionDigits: 1 });
 const SEMPRE = 'sempre';
 
 export function Statistiche() {
-  const { finite, io } = useFinite();
+  const { finite, io, profilo } = useFinite();
+  const corrente = Number(useOggi().slice(0, 4));
   const [scelto, setScelto] = useState<string | null>(null);
   if (!finite) return null;
-  if (!finite.length) return <SenzaLetture io={io} />;
-  const conti = contaPerAnno(finite);
-  const anni = [...conti.keys()].filter((anno) => anno !== null);
-  // L'anno che si guardava può svuotarsi, se intanto cambia una data.
-  const periodo =
-    scelto === SEMPRE || anni.some((anno) => String(anno) === scelto)
-      ? scelto
-      : String(anni[0] ?? SEMPRE);
-  const sempre = periodo === SEMPRE;
-  const s = statistiche(sempre ? finite : finite.filter((f) => String(annoDi(f)) === periodo));
-  const senzaData = conti.get(null) ?? 0;
-  /** L'anno che si guarda, o l'ultimo se si guardano tutti. */
-  const ultimo = sempre ? anni[0] : Number(periodo);
+  if (!io) return <SenzaLetture io={io} />;
+  const anni = anniDaGuardare(finite, corrente, profilo ? anniConObiettivo(profilo) : []);
+  // Si apre su quello in corso. L'anno che si guardava può svuotarsi, se intanto cambia una data.
+  const anno = scelto === SEMPRE ? null : (anni.find((uno) => String(uno) === scelto) ?? corrente);
+  const sue = anno === null ? finite : finite.filter((f) => annoDi(f) === anno);
   return (
     <>
       <div className="scelte">
         <label className="ordine">
           <span className="nascosto">Periodo</span>
-          <select value={periodo ?? SEMPRE} onChange={(evento) => setScelto(evento.target.value)}>
-            {anni.map((anno) => (
-              <option key={anno} value={anno}>
-                {anno}
+          <select value={anno ?? SEMPRE} onChange={(evento) => setScelto(evento.target.value)}>
+            {anni.map((uno) => (
+              <option key={uno} value={uno}>
+                {uno}
               </option>
             ))}
             <option value={SEMPRE}>Tutti gli anni</option>
           </select>
         </label>
       </div>
-      <dl className="numeri">
-        <Numero
-          nome={s.letti === 1 ? 'Libro letto' : 'Libri letti'}
-          valore={intero.format(s.letti)}
-        >
-          {s.riletture > 0 &&
-            (s.riletture === 1 ? 'di cui 1 rilettura' : `di cui ${s.riletture} riletture`)}
-        </Numero>
-        <Numero
-          nome="Pagine"
-          valore={s.senzaPagine < s.letti ? intero.format(s.pagine) : 'Non si sa'}
-        >
-          {s.senzaPagine > 0 &&
-            (s.senzaPagine === 1
-              ? 'manca il numero di 1 libro'
-              : `manca il numero di ${s.senzaPagine} libri`)}
-        </Numero>
-        <Numero
-          nome="Voto medio"
-          valore={s.votoMedio === null ? 'Nessuno' : decimale.format(s.votoMedio)}
-        >
-          {s.votoMedio !== null && (
-            <>
-              <Stelle voto={s.votoMedio} /> {s.conVoto === 1 ? 'da 1 voto' : `da ${s.conVoto} voti`}
-            </>
-          )}
-        </Numero>
-      </dl>
+      {sue.length ? (
+        <Numeri finite={sue} />
+      ) : finite.length ? (
+        <p>
+          {anno === corrente
+            ? `Nel ${anno} non hai ancora finito nessun libro.`
+            : `Nel ${anno} non hai finito nessun libro.`}
+        </p>
+      ) : (
+        <SenzaLetture io={io} />
+      )}
+      {anno !== null && profilo && (
+        <Obiettivo
+          key={anno}
+          profilo={profilo}
+          anno={anno}
+          letti={sue.length}
+          corrente={anno === corrente}
+        />
+      )}
+      {sue.length > 0 && <Dettagli finite={sue} anno={anno} />}
+      {finite.length > 0 && (
+        <p>
+          <a href="#/diario">Vai al diario</a>
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Libri, pagine e voto medio. Senza libri sarebbero tre zeri: al loro posto c'è una frase. */
+function Numeri({ finite }: { finite: Finita[] }) {
+  const s = statistiche(finite);
+  return (
+    <dl className="numeri">
+      <Numero nome={s.letti === 1 ? 'Libro letto' : 'Libri letti'} valore={intero.format(s.letti)}>
+        {s.riletture > 0 &&
+          (s.riletture === 1 ? 'di cui 1 rilettura' : `di cui ${s.riletture} riletture`)}
+      </Numero>
+      <Numero
+        nome="Pagine"
+        valore={s.senzaPagine < s.letti ? intero.format(s.pagine) : 'Non si sa'}
+      >
+        {s.senzaPagine > 0 &&
+          (s.senzaPagine === 1
+            ? 'manca il numero di 1 libro'
+            : `manca il numero di ${s.senzaPagine} libri`)}
+      </Numero>
+      <Numero
+        nome="Voto medio"
+        valore={s.votoMedio === null ? 'Nessuno' : decimale.format(s.votoMedio)}
+      >
+        {s.votoMedio !== null && (
+          <>
+            <Stelle voto={s.votoMedio} /> {s.conVoto === 1 ? 'da 1 voto' : `da ${s.conVoto} voti`}
+          </>
+        )}
+      </Numero>
+    </dl>
+  );
+}
+
+/** Grafici e classifiche di un anno, o di tutti se `anno` è `null`. */
+function Dettagli({ finite, anno }: { finite: Finita[]; anno: number | null }) {
+  const s = statistiche(finite);
+  const conti = contaPerAnno(finite);
+  const anni = [...conti.keys()].filter((uno) => uno !== null);
+  const senzaData = conti.get(null) ?? 0;
+  /** L'anno che si guarda, o l'ultimo con dei libri se si guardano tutti. */
+  const ultimo = anno ?? anni[0];
+  return (
+    <>
       {ultimo !== undefined && (
         <p>
           <a className="bottone secondario" href={indirizzoAnno(ultimo)}>
@@ -79,10 +126,10 @@ export function Statistiche() {
           </a>
         </p>
       )}
-      {sempre ? (
+      {anno === null ? (
         <Barre
           titolo="Libri per anno"
-          voci={anni.map((anno) => ({ nome: String(anno), quanti: conti.get(anno) ?? 0 }))}
+          voci={anni.map((uno) => ({ nome: String(uno), quanti: conti.get(uno) ?? 0 }))}
           nota={
             senzaData > 0 &&
             (senzaData === 1 ? '1 libro è senza data.' : `${senzaData} libri sono senza data.`)
@@ -109,9 +156,6 @@ export function Statistiche() {
       />
       <p className="nota">
         Contano i libri finiti, non quelli abbandonati. Un libro riletto conta ogni volta.
-      </p>
-      <p>
-        <a href="#/diario">Vai al diario</a>
       </p>
     </>
   );

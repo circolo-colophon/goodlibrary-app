@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { creaLettura, creaLibro } from './crea';
 import {
+  anniDaGuardare,
   contaPerAnno,
   type Finita,
   lettureFinite,
@@ -83,6 +84,12 @@ it('perAnnoEMese mette in fondo all’anno chi non ha il mese, e a parte chi non
     [2024, 1],
     [null, 1],
   ]);
+});
+
+it('anniDaGuardare: quello in corso c’è sempre, e gli altri una volta sola', () => {
+  expect(anniDaGuardare([], 2027)).toEqual([2027]);
+  expect(anniDaGuardare(finite, 2027)).toEqual([2027, 2026, 2024]);
+  expect(anniDaGuardare(finite, 2026, [2025, 2026])).toEqual([2026, 2025, 2024]);
 });
 
 describe('statistiche', () => {

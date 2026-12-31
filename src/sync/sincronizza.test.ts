@@ -112,6 +112,21 @@ describe('due dispositivi', () => {
     expect(await computer.conteggi()).toEqual({ daInviare: 0, conflitti: 0, soloQui: 0 });
   });
 
+  it('fissano l’obiettivo di anni diversi: restano entrambi, senza domande', async () => {
+    await condiviso();
+    await telefono.archivio.cambiaObiettivo(2026, 24);
+    await computer.archivio.cambiaObiettivo(2027, 12);
+    for (const d of [telefono, computer, telefono]) await d.sincronizza();
+    const suoi = async (d: Dispositivo) => (await d.archivio.leggi('utenti', 'anna'))?.obiettivi;
+    for (const d of [telefono, computer]) expect(await suoi(d)).toEqual({ 2026: 24, 2027: 12 });
+    // Tolto da una parte e cambiato un altro anno dall'altra.
+    await telefono.archivio.cambiaObiettivo(2026, null);
+    await computer.archivio.cambiaObiettivo(2027, 15);
+    for (const d of [computer, telefono, computer]) await d.sincronizza();
+    for (const d of [telefono, computer]) expect(await suoi(d)).toEqual({ 2027: 15 });
+    expect(await telefono.contenuto()).toEqual(datiRemoti());
+  });
+
   it('un conflitto si chiude da solo se una modifica successiva lo scioglie', async () => {
     await condiviso();
     await telefono.archivio.salva('libri', modificaLibro(libro, { titolo: 'Uguale' }, 'anna'));

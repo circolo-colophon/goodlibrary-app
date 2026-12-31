@@ -75,11 +75,12 @@ GoodLibrary è fatta per un circolo di tre o quattro amici che leggono libri in 
 ### Diario, statistiche e anno in libri
 
 - Il Diario elenca le letture finite, mese per mese. Le Statistiche contano libri e pagine e danno il voto medio, per ogni anno.
+- Chi vuole fissa quanti libri leggere nell'anno, e nelle Statistiche vede a che punto è. È facoltativo, senza avvisi né promemoria, e nell'app lo vede solo chi l'ha scritto.
 - «Il tuo anno in libri» compone un'immagine con le copertine dell'anno, da scaricare o condividere. Dentro non ci sono il nome di chi la crea né le recensioni.
 
 <p align="center">
   <img src="docs/schermate/diario.webp" width="250" hspace="8" alt="Il Diario in Scaffale: le letture di novembre 2026, con copertina, data, voto e l'inizio della recensione.">
-  <img src="docs/schermate/statistiche.webp" width="250" hspace="8" alt="Le Statistiche del 2026: 15 libri letti, 3.751 pagine, voto medio 4,1 e un grafico a barre dei libri letti ogni mese.">
+  <img src="docs/schermate/statistiche.webp" width="250" hspace="8" alt="Le Statistiche del 2026: 15 libri letti, 3.751 pagine, voto medio 4,1, l'obiettivo dell'anno con la scritta «15 di 18 libri» e una barra sottile, e un grafico a barre dei libri letti ogni mese.">
   <img src="docs/schermate/anno.webp" width="250" hspace="8" alt="«Il tuo anno in libri»: l'immagine da condividere, con la scritta «Il mio 2026 in libri», una copertina grande e quattordici più piccole in una cornice déco.">
 </p>
 
@@ -111,6 +112,7 @@ Questa repository contiene solo il codice dell'app. Libri, letture, copertine e 
 | Nome ed emblema                         | Tutti gli iscritti                       |
 | Foto del frontespizio e del colophon    | Nessuno: non lasciano il dispositivo     |
 | Il segno «da completare» su un libro    | Solo chi l'ha aggiunto                   |
+| L'obiettivo di lettura dell'anno        | Solo chi l'ha fissato                    |
 
 Un'amicizia vale solo se entrambi hanno detto di sì. Chi gestisce il circolo vede la libreria di tutti, e chi entra lo legge prima di farlo.
 

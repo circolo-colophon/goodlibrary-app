@@ -143,6 +143,28 @@ describe('fusione campo per campo', () => {
     expect(nome.conflitti.map(({ campo }) => campo)).toEqual(['nome']);
   });
 
+  it('gli obiettivi si fondono anno per anno, e non sono mai una domanda', () => {
+    const con = (altro: object) =>
+      leggi('utenti', { schema: 1, login: 'anna', nome: 'Anna', ...altro });
+    const base = con({ obiettivi: { 2025: 10 } });
+    const anni = fondi(
+      'utenti',
+      base,
+      con({ obiettivi: { 2025: 10, 2026: 24 } }),
+      con({ obiettivi: { 2025: 10, 2027: 12 } }),
+    );
+    expect(anni).toEqual({
+      conflitti: [],
+      dati: con({ obiettivi: { 2025: 10, 2026: 24, 2027: 12 } }),
+    });
+    const tolti = fondi('utenti', base, con({}), base);
+    expect(tolti.dati).not.toHaveProperty('obiettivi');
+    // Un nome diverso si chiede ancora, e intanto gli obiettivi non si perdono.
+    const nome = fondi('utenti', con({}), con({ nome: 'A' }), { ...base, nome: 'B' });
+    expect(nome.conflitti.map(({ campo }) => campo)).toEqual(['nome']);
+    expect(nome.dati.obiettivi).toEqual({ 2025: 10 });
+  });
+
   it('autore e data dell’ultima modifica seguono la più recente, senza conflitti', () => {
     const locale = cambia({
       pagine: 1,

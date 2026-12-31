@@ -316,6 +316,20 @@ describe('cancellazione di un libro', () => {
     await expect(archivio.cambiaEmblema({ simbolo: null })).rejects.toThrow('sincronizzazione');
   });
 
+  it('cambiaObiettivo tocca solo quell’anno; lo stesso numero non è una modifica', async () => {
+    const prima = await archivio.leggi('utenti', 'anna');
+    await archivio.cambiaObiettivo(2026, 24);
+    await archivio.cambiaObiettivo(2027, 12);
+    const obiettivi = { 2026: 24, 2027: 12 };
+    expect(await archivio.leggi('utenti', 'anna')).toEqual({ ...prima, obiettivi });
+    await expect(archivio.cambiaObiettivo(2027, 400)).rejects.toThrow('da 1 a 365');
+    await archivio.cambiaObiettivo(2026, null);
+    await archivio.cambiaObiettivo(2027, null);
+    expect(await archivio.leggi('utenti', 'anna')).toEqual(prima);
+    await entra('bea');
+    await expect(archivio.cambiaObiettivo(2027, 1)).rejects.toThrow('sincronizzazione');
+  });
+
   it('porta con sé le proprie letture, la propria copia e la copertina', async () => {
     await archivio.cancellaLibro(libro.id);
     expect(await archivio.leggi('libri', libro.id)).toBeNull();

@@ -73,6 +73,15 @@ export function contaPerAnno(finite: Finita[]): Map<number | null, number> {
   return conti;
 }
 
+/**
+ * Gli anni che si possono guardare, dal più recente: quelli con letture finite, quello in corso anche
+ * se è ancora vuoto, e quelli in `altri`.
+ */
+export function anniDaGuardare(finite: Finita[], corrente: number, altri: number[] = []): number[] {
+  const conLetture = finite.map(annoDi).filter((anno) => anno !== null);
+  return [...new Set([corrente, ...conLetture, ...altri])].sort((a, b) => b - a);
+}
+
 export interface Classifica {
   primi: { nome: string; quanti: number }[];
   /** Quanti nomi restano fuori. */

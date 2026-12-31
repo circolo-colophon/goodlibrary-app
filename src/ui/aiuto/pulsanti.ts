@@ -27,6 +27,10 @@ export const SCRITTE = {
   nascondi: ['Nascondi', 'pagine/Anno.tsx'],
   scarica: ['Scarica', 'pagine/Anno.tsx'],
   nonQuestAnno: ['Non quest’anno', 'anno/InvitoAnno.tsx'],
+  // L'obiettivo dell'anno
+  fissaObiettivo: ['Fissa un obiettivo per il', 'diario/Obiettivo.tsx'],
+  cambiaObiettivo: ['Cambia', 'diario/Obiettivo.tsx'],
+  togliObiettivo: ['Togli l’obiettivo', 'diario/Obiettivo.tsx'],
   // Copie e cancellazione
   salvaCopia: ['Salva una copia (.zip)', 'latua/SalvaCopia.tsx'],
   ripristina: ['Ripristina da una copia', 'latua/Ripristina.tsx'],

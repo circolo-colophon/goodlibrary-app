@@ -175,7 +175,7 @@ Non realizzarle ora; ognuna richiede un piano a parte.
 
 - Accorciare ancora il controllo dei dati, in base ai tempi raccolti.
 - Importare una libreria dall'esportazione CSV di Goodreads.
-- Obiettivo di lettura annuale e riepilogo di fine anno.
+- ~~Obiettivo di lettura annuale e riepilogo di fine anno.~~ Fatti prima della 1.0, su richiesta dell'utente: «Il tuo anno in libri», e l'obiettivo nelle Statistiche (31/12/2026).
 - Prestiti tra amici.
 
 ## Note di chiusura

@@ -192,6 +192,29 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
           te.
         </p>
       </Domanda>
+      <Domanda titolo="Posso fissare quanti libri leggere quest’anno?">
+        <ol>
+          <li>
+            Apri le <a href="#/statistiche">Statistiche</a>. Sul telefono ci arrivi dal Diario.
+          </li>
+          <li>
+            Sotto i numeri tocca <S di="fissaObiettivo" /> {new Date().getFullYear()}.
+          </li>
+          <li>Scegli quanti libri con i tasti meno e più, o scrivi il numero. Poi salva.</li>
+        </ol>
+        <p>
+          Contano i libri che hai finito, anche quelli riletti. Per ripensarci tocca{' '}
+          <S di="cambiaObiettivo" />, poi scrivi un altro numero o scegli <S di="togliObiettivo" />.
+        </p>
+        <p>
+          È facoltativo, e l’app non te lo ricorda mai. Gli obiettivi degli anni passati restano, ma
+          non si cambiano più.
+        </p>
+        <p>
+          Nell’app lo vedi solo tu: né gli amici né chi gestisce il circolo. Come per i libri, una
+          persona esperta del circolo potrebbe riuscire a leggerlo.
+        </p>
+      </Domanda>
       <Domanda titolo="Come salvo una copia dei miei libri?">
         <p>
           In <Impostazioni /> tocca <S di="salvaCopia" />. Trovi il file tra quelli scaricati.

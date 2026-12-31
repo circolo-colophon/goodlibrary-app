@@ -79,6 +79,22 @@ describe('due compagnie e chi gestisce', () => {
     expect(await bice.visibili.libro(suo?.id ?? '')).toEqual(suo);
   });
 
+  it('l’obiettivo di lettura lo vede solo chi l’ha scritto: né un amico né chi gestisce', async () => {
+    const [bea, bice] = [await entra('Bea'), await entra('Bice')];
+    await diventanoAmici(bea, bice);
+    await bea.archivio.cambiaObiettivo(2027, 24);
+    await giro(bea, bice, anna);
+    expect(profilo('bea').obiettivi).toEqual({ '2027': 24 });
+    const diBea = async (chi: Telefono) =>
+      (await chi.visibili.tutto()).utenti.find(({ login }) => login === 'bea');
+    expect((await diBea(bea))?.obiettivi).toEqual({ '2027': 24 });
+    for (const altro of [bice, anna]) {
+      expect(await altro.amici()).toContain('bea');
+      expect((await diBea(altro))?.nome).toBe('Bea');
+      expect(await diBea(altro)).not.toHaveProperty('obiettivi');
+    }
+  });
+
   it('con chi gestisce l’amicizia non si toglie né si rifiuta', async () => {
     const bea = await entra('Bea');
     await bea.archivio.decidiAmicizia('anna', false);
