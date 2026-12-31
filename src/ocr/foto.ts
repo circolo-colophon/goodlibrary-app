@@ -1,6 +1,6 @@
 import { inJpeg } from '../archivio/miniatura';
 import type { Riquadro } from '../dominio/riquadro';
-import { percentile, sfocatura } from './pixel';
+import { type Grigi, percentile, sfocatura } from './pixel';
 import { apriFoto, inTela, leggiGrigi, libera, type Rotazione } from './prepara';
 
 export type Avviso = 'sfocata' | 'scura';
@@ -38,13 +38,16 @@ export async function normalizza(file: Blob): Promise<Foto & { avvisi: Avviso[] 
     immagine.src = '';
     const grigi = leggiGrigi(piccola);
     libera(piccola);
-    const avvisi: Avviso[] = [];
-    if (percentile(grigi, 0.98) < TROPPO_SCURA) avvisi.push('scura');
-    else if (sfocatura(grigi) > TROPPO_SFOCATA) avvisi.push('sfocata');
-    return { ...(await inFoto(tela)), avvisi };
+    return { ...(await inFoto(tela)), avvisi: avvisiDi(grigi) };
   } finally {
     libera(tela);
   }
+}
+
+/** Che cosa non va in una foto, dai suoi grigi a 1600 px. */
+export function avvisiDi(grigi: Grigi): Avviso[] {
+  if (percentile(grigi, 0.98) < TROPPO_SCURA) return ['scura'];
+  return sfocatura(grigi) > TROPPO_SFOCATA ? ['sfocata'] : [];
 }
 
 export async function giraFoto(foto: Blob, rotazione: Rotazione): Promise<Foto> {
@@ -75,7 +78,7 @@ export async function ritagliaFoto(foto: Blob, { x, y, w, h }: Riquadro): Promis
   }
 }
 
-async function inFoto(tela: HTMLCanvasElement): Promise<Foto> {
+export async function inFoto(tela: HTMLCanvasElement): Promise<Foto> {
   const { width: larghezza, height: altezza } = tela;
   return { jpeg: await inJpeg(tela, QUALITA), larghezza, altezza };
 }

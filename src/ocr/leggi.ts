@@ -25,6 +25,8 @@ export function testoCredibile(righe: RigaOcr[]): number {
 export interface ComeLeggere {
   /** Il verso scelto dall'utente: si prova solo quello. */
   verso?: Rotazione | undefined;
+  /** I versi da provare, in ordine, se si sa già che la pagina non è coricata. */
+  versi?: Rotazione[] | undefined;
   /** Ferma la lettura prima del prossimo tentativo: quello in corso non si può interrompere. */
   segnale?: AbortSignal | undefined;
 }
@@ -47,11 +49,11 @@ export async function leggiFoto(
   motore: MotoreOcr,
   foto: HTMLImageElement,
   opzioni: Omit<Preparazione, 'rotazione'> = PREPARAZIONE,
-  { verso, segnale }: ComeLeggere = {},
+  { verso, versi: soli, segnale }: ComeLeggere = {},
 ): Promise<Lettura> {
   const larga = foto.naturalWidth > foto.naturalHeight;
   const versi: Rotazione[] =
-    verso !== undefined ? [verso] : larga ? [270, 90, 0, 180] : [0, 180, 270, 90];
+    verso !== undefined ? [verso] : (soli ?? (larga ? [270, 90, 0, 180] : [0, 180, 270, 90]));
   const tentativi: Lettura['tentativi'] = [];
   let migliore: { righe: RigaOcr[]; rotazione: Rotazione; credibile: number } | undefined;
   for (const rotazione of versi) {

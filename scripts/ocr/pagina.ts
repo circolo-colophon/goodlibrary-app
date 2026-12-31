@@ -1,8 +1,9 @@
 import { trovaBordi } from '../../src/dominio/bordi';
 import { giraFoto, normalizza } from '../../src/ocr/foto';
-import { leggiFoto } from '../../src/ocr/leggi';
+import { leggiFoto, PREPARAZIONE } from '../../src/ocr/leggi';
 import type { MotoreOcr } from '../../src/ocr/motore';
 import { creaPaddle, type ModelloPaddle } from '../../src/ocr/paddle';
+import { spianaFoto } from '../../src/ocr/pagina';
 import { apriFoto, type Rotazione } from '../../src/ocr/prepara';
 import { cercaBordi, pixelDaFoto, pixelPerBordi } from '../../src/ui/copertina/elabora';
 import { RITOCCO_INIZIALE } from '../../src/ui/copertina/ritocco';
@@ -16,7 +17,10 @@ import { rifotografa, type Variante } from './rifotografa';
 async function crea(prova: string): Promise<{ motore: MotoreOcr; resto: string[] }> {
   const [, modello, ...resto] = prova.split('/');
   const soglia = resto.find((parte) => parte.startsWith('zone'))?.slice(4);
-  const motore = await creaPaddle(modello as ModelloPaddle, soglia ? Number(soglia) : undefined);
+  const motore = await creaPaddle({
+    modello: modello as ModelloPaddle,
+    sogliaZone: soglia ? Number(soglia) : undefined,
+  });
   return { motore, resto };
 }
 
@@ -55,6 +59,22 @@ const ocr = {
       raddrizza: ritocchi.includes('raddrizza'),
     });
     return { ...letto, ms: Math.round(performance.now() - inizio) };
+  },
+  /** Come la legge «Aggiungi una citazione»: la pagina spianata, e quanto ci si mette. */
+  async spianata(indirizzo: string) {
+    if (!attuale) throw new Error('Motore non avviato.');
+    const { daLeggere, jpeg, ms, testo, avvisi } = await spianaFoto(
+      await (await fetch(indirizzo)).blob(),
+    );
+    const inizio = performance.now();
+    const letto = await leggiFoto(attuale.motore, await apriFoto(daLeggere), PREPARAZIONE, {
+      versi: [0, 180],
+    });
+    const lettura = Math.round(performance.now() - inizio);
+    const byte = new Uint8Array(await jpeg.arrayBuffer());
+    let foto = '';
+    for (const b of byte) foto += String.fromCharCode(b);
+    return { ...letto, ms: lettura, msSpiana: Math.round(ms), testo, avvisi, foto: btoa(foto) };
   },
   /** I bordi del libro, e quanto tempo serve solo per cercarli. */
   async bordi(indirizzo: string) {

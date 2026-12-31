@@ -18,13 +18,34 @@ export type ModelloPaddle = keyof typeof MODELLI_PADDLE;
  */
 const SOGLIA_ZONE = 0.4;
 
-export async function creaPaddle(
-  modello: ModelloPaddle = CONFIG.modelloOcr,
+/**
+ * Ferma il worker subito. `dispose` da solo gli manda un messaggio, che legge soltanto finita la pagina:
+ * sul telefono anche dieci secondi dopo. Il canale con il worker non è tra i tipi della libreria:
+ * `paddle.test.ts` controlla che ci sia ancora.
+ */
+export function ferma(ocr: object): boolean {
+  const { transportClient: canale } = ocr as { transportClient?: { dispose?: () => void } };
+  if (typeof canale?.dispose !== 'function') return false;
+  canale.dispose();
+  return true;
+}
+
+export async function creaPaddle({
+  modello = CONFIG.modelloOcr,
   sogliaZone = SOGLIA_ZONE,
-): Promise<MotoreOcr> {
+  spento,
+}: {
+  modello?: ModelloPaddle;
+  sogliaZone?: number | undefined;
+  /** Interrompe la preparazione, scaricamento compreso. */
+  spento?: AbortSignal;
+} = {}): Promise<MotoreOcr> {
   const [rileva, riconosci] = MODELLI_PADDLE[modello];
   const cartella = new URL(`${CARTELLA_OCR}paddle/`, location.href).href;
+  spento?.throwIfAborted();
   const ocr = await PaddleOCR.create({
+    // Prima il motore, poi la preparazione: così la si può interrompere.
+    initialize: false,
     textDetectionModelName: rileva,
     textDetectionModelAsset: { url: `${cartella}${rileva}_onnx_infer.tar` },
     textRecognitionModelName: riconosci,
@@ -37,6 +58,11 @@ export async function creaPaddle(
       numThreads: 1,
     },
   });
+  const chiudi = async () => {
+    if (!ferma(ocr)) await ocr.dispose();
+  };
+  spento?.addEventListener('abort', () => void chiudi(), { once: true });
+  await ocr.initialize();
   return {
     nome: `paddle ${modello}`,
     async leggi(img) {
@@ -65,6 +91,6 @@ export async function creaPaddle(
           };
         });
     },
-    chiudi: () => ocr.dispose(),
+    chiudi,
   };
 }
