@@ -19,6 +19,7 @@
     "ocr:motori": "node scripts/ocr/motori.mjs",
     "ocr:bench": "node scripts/ocr/banco.mjs",
     "icone": "node scripts/icone.mjs",
+    "schermate": "npm run build && playwright test -c scripts/schermate",
     "copia": "node scripts/copia/copia.mjs",
     "copia:prova": "node scripts/copia/copia.mjs --prova",
     "copia:installa": "node scripts/copia/installa.mjs",

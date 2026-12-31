@@ -77,7 +77,8 @@ library/
   public/ocr/          motore e modelli OCR serviti dal nostro sito
   public/licenze/      licenze di ciò che il sito ridistribuisce
   public/aspetto.js    sceglie l'aspetto prima del primo disegno; blocca la pagina, tenerlo minimo
-  scripts/             banco di prova e strumenti da riga di comando; `copia/` fa le copie di sicurezza dei dati; `pagine/` cerca in SBN i numeri di pagina: `sbn.mjs` (protocollo Z39.50), `regole.mjs` (quale numero proporre)
+  scripts/             banco di prova e strumenti da riga di comando; `copia/` fa le copie di sicurezza dei dati; `pagine/` cerca in SBN i numeri di pagina: `sbn.mjs` (protocollo Z39.50), `regole.mjs` (quale numero proporre); `schermate/` rifà le immagini del README: `libri.ts` (libreria inventata), `copertine.ts` (copertine disegnate), `foto.ts` (pagine da far leggere all'app), `schermate.ts` (quali schermate)
+  docs/schermate/      le immagini del README, fatte solo da `npm run schermate`
   src/
     dominio/           tipi, schemi Zod, normalizzazione. Codice puro. `stesso.ts`: di chi è un libro e da dove viene. `confronta.ts`: se due libri salvati sono la stessa edizione, un'altra o libri diversi. `unisci.ts`: due doppioni in uno. `parole.ts`: parole simili. `cerca.ts`: ricerca scritta, con un errore di battitura. `filtri.ts`: filtri oltre allo stato. `traAmici.ts`: «Chi ce l'ha?». `ritrova.ts`: se un libro appena fotografato c'è già, dal testo o dall'`impronta.ts` della copertina. `amicizie.ts`: chi è amico di chi. `anno.ts` e `mosaico.ts`: «Il tuo anno in libri», quali libri e quando proporlo, e dove va ogni copertina. `numeriPagina.ts`: il file dei numeri di pagina, e quando un numero non si può scrivere. `emblemi.ts`: simboli, colori e motivi del profilo, e quali opere si sono lette
     ocr/               adattatori OCR e preparazione delle immagini
@@ -124,6 +125,7 @@ npm run test:e2e     test nel browser
 npm run check        tipi, lint e test: deve passare prima di ogni commit
 npm run format       corregge formattazione e lint
 npm run icone        rigenera le icone in public/icone/
+npm run schermate    rifà le immagini del README in docs/schermate/: da lanciare quando la grafica cambia, poi guardarle
 npm run copia        copia completa dei dati in ~/GoodLibrary-copie; `-- --va-bene` se una «da controllare» è giusta
 npm run copia:prova  apre l'ultima copia e dice che cosa contiene, solo in numeri
 npm run copia:installa / copia:togli   copia automatica settimanale sul Mac: solo con l'ok dell'utente
@@ -255,4 +257,5 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - I test in WebKit si presentano come un iPhone: con dei libri, in Impostazioni c'è anche l'avviso «GoodLibrary non è sulla schermata Home». In Libreria `apriLibreria` lo dà per letto, a meno di `avvisoLetto: false`: spingerebbe in basso i libri.
 - Griglia e mensole disegnano solo ciò che è vicino allo schermo: nei test e2e che contano i libri serve uno schermo alto.
 - `test.use({ serviceWorkers: 'block' })` fa scrivere all'app "Service worker non registrato": nei test non è un errore.
+- In `scripts/schermate/` titoli, autori, editori e persone sono inventati e cercati uno per uno in SBN e nei dati veri: chi ne aggiunge rifà la ricerca. Le copertine usano i caratteri di macOS, quindi le immagini si rifanno su un Mac. Il README dice solo cose verificate: se cambia una funzione o una misura, si corregge anche lì.
 - Safari ignora `min-height` sui `<select>` finché li disegna lui: serve `appearance: none`, già messo per `.modulo select`.
