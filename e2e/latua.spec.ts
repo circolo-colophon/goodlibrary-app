@@ -35,6 +35,12 @@ async function ripristina(pagina: Page, copia: Buffer) {
   await (await attesa).setFiles(file);
 }
 
+/**
+ * Quanto aspettare un invio. Una modifica fatta mentre un aggiornamento sta finendo parte dopo 15
+ * secondi (`DOPO_UN_INVIO`), non dopo 3.
+ */
+const INVIO = 25_000;
+
 async function cancella(pagina: Page, quanti: number) {
   await pulsante(pagina, 'Cancella la mia libreria').click();
   const finestra = pagina.getByRole('dialog', { name: 'Cancellare la tua libreria?' });
@@ -174,6 +180,7 @@ test('un dispositivo rimasto offline chiede, e non fa tornare i libri di nascost
   browser,
   sito,
 }) => {
+  test.setTimeout(90_000);
   const finto = new GitHubFinto();
   finto.scriviAMano({
     ...profiliDiPrima('anna'),
@@ -200,8 +207,8 @@ test('un dispositivo rimasto offline chiede, e non fa tornare i libri di nascost
 
   const commit = finto.cronologia.length;
   await cancella(telefono, 2);
-  await expect(indicatore(telefono)).toHaveText('Aggiornato', { timeout: 15_000 });
-  await expect.poll(libri, { timeout: 15_000 }).toEqual([]);
+  await expect(indicatore(telefono)).toHaveText('Aggiornato', { timeout: INVIO });
+  await expect.poll(libri, { timeout: INVIO }).toEqual([]);
   expect(finto.cronologia.length).toBe(commit + 1);
 
   rete.attiva = true;
@@ -212,11 +219,11 @@ test('un dispositivo rimasto offline chiede, e non fa tornare i libri di nascost
   await expect(computer.getByText('modifiche non ancora inviate a questo libro')).toBeVisible();
   await pulsante(computer, 'Tieni «Il faro di carta»').click();
   await expect(computer.getByText('Non c’è nulla da decidere.')).toBeVisible();
-  await expect.poll(libri, { timeout: 15_000 }).toEqual(['libri/libro-0aaaaa.json']);
+  await expect.poll(libri, { timeout: INVIO }).toEqual(['libri/libro-0aaaaa.json']);
 
   // L'annullamento dal telefono riporta anche l'altro, senza doppioni.
   await vai(telefono, IMPOSTAZIONI);
   await pulsante(telefono, 'Annulla la cancellazione').click();
-  await expect.poll(() => libri().length, { timeout: 15_000 }).toBe(2);
-  await expect(indicatore(telefono)).toHaveText('Aggiornato', { timeout: 15_000 });
+  await expect.poll(() => libri().length, { timeout: INVIO }).toBe(2);
+  await expect(indicatore(telefono)).toHaveText('Aggiornato', { timeout: INVIO });
 });

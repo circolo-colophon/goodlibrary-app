@@ -122,10 +122,16 @@ describe('file cancellati da altri', () => {
   });
 
   it('conta anche chi perde solo le letture o la copertina', async () => {
-    cancellano([...miei('letture/').slice(0, 2), ...miei('copertine/').slice(3, 5)]);
+    // Quattro libri diversi: scelti a caso potevano essere due soli, meno della soglia.
+    const scelti = [...letture.slice(0, 2), ...libri.slice(3, 5)].map(({ id }) => id);
+    cancellano(
+      [...miei('letture/'), ...miei('copertine/')].filter((percorso) =>
+        scelti.some((id) => percorso.includes(id)),
+      ),
+    );
     const allarme = await siFerma(telefono);
     expect(allarme?.libri).toEqual([]);
-    expect(allarme?.toccati.length).toBeGreaterThanOrEqual(SOGLIA);
+    expect(allarme?.toccati).toHaveLength(4);
   });
 
   it('chiede anche se nel profilo c’è il segno di una libreria cancellata', async () => {
