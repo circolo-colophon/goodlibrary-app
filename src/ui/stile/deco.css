@@ -1,0 +1,512 @@
+/*
+ * Lo Scaffale in stile déco: regole e misure in Plans/stile.md, disegni in `deco/`.
+ *
+ * Ogni regola comincia con `[data-aspetto="scaffale"]`: la Vetrina non ne prende nessuna. Le
+ * decorazioni sono sfondi e bordi, mai elementi della pagina: non si leggono, non si toccano e non
+ * occupano posto. Il loro oro è `--oro`; il giallo `--accento` è solo di ciò che si tocca o è attivo.
+ */
+
+/* Titoli di pagine e sezioni. Quelli dei libri (`titolo-libro`) restano in Barlow Condensed. */
+
+[data-aspetto="scaffale"] :is(h1, h2, h3, .marchio):not(.titolo-libro, .fatto) {
+  font-family: var(--carattere-pagine);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  /* Josefin Sans è larga: si va a capo tra le parole, e non «trova-ta». */
+  text-wrap: balance;
+  hyphens: manual;
+  overflow-wrap: anywhere;
+}
+
+/* Le lettere di Josefin Sans stanno in alto nella riga: lo spazio sopra le rimette in centro. */
+[data-aspetto="scaffale"] h1 {
+  padding-top: 0.12em;
+  line-height: 1.05;
+}
+
+[data-aspetto="scaffale"] .marchio {
+  color: var(--oro);
+}
+
+[data-aspetto="scaffale"] .testata:has(h1) {
+  margin-bottom: 1.5rem;
+}
+
+[data-aspetto="scaffale"] :is(.testata, .ingresso) h1::after {
+  display: block;
+  width: min(8.5rem, 100%);
+  height: 0.5625rem;
+  margin-top: 0.3rem;
+  background:
+    linear-gradient(var(--oro), var(--oro)) 0 0 / 100% 1.5px no-repeat,
+    linear-gradient(var(--oro), var(--oro)) 0 50% / 66% 1.5px no-repeat,
+    linear-gradient(var(--oro), var(--oro)) 0 100% / 33% 1.5px no-repeat;
+  content: "";
+}
+
+/* Squame in cima alla pagina: sfumano con un velo del colore del fondo, senza maschere. */
+[data-aspetto="scaffale"] body::before {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 11rem;
+  background:
+    linear-gradient(transparent, var(--fondo)),
+    url("./deco/squame.svg") top center / 3rem 1.5rem;
+  pointer-events: none;
+  content: "";
+}
+
+/* Menu */
+
+@media (width < 56.25em) {
+  [data-aspetto="scaffale"] .navigazione {
+    box-shadow:
+      inset 0 1px var(--oro),
+      inset 0 3px var(--barra-fondo),
+      inset 0 4px var(--oro-tenue);
+  }
+
+  [data-aspetto="scaffale"] .navigazione a {
+    border-radius: 0;
+  }
+
+  [data-aspetto="scaffale"] .navigazione a + a::before {
+    position: absolute;
+    top: calc(50% - 1.25rem);
+    left: -0.21875rem;
+    width: 0.4375rem;
+    height: 2.5rem;
+    background: url("./deco/separatore.svg") center / contain no-repeat;
+    pointer-events: none;
+    content: "";
+  }
+
+  [data-aspetto="scaffale"] .navigazione a[aria-current]::after {
+    position: absolute;
+    top: -0.5rem;
+    left: calc(50% - 1.125rem);
+    width: 2.25rem;
+    height: 0.5625rem;
+    background: url("./deco/voce-attiva.svg") center / contain no-repeat;
+    pointer-events: none;
+    content: "";
+  }
+}
+
+@media (width >= 56.25em) {
+  [data-aspetto="scaffale"] .navigazione {
+    gap: 0.25rem 2.25rem;
+  }
+
+  [data-aspetto="scaffale"] .navigazione a {
+    position: relative;
+  }
+
+  [data-aspetto="scaffale"] .navigazione a + a::before {
+    position: absolute;
+    top: calc(50% - 0.9375rem);
+    left: -1.34375rem;
+    width: 0.4375rem;
+    height: 1.875rem;
+    background: url("./deco/separatore.svg") center / 100% 100% no-repeat;
+    pointer-events: none;
+    content: "";
+  }
+}
+
+/* Mensole */
+
+[data-aspetto="scaffale"] .scaffale h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+[data-aspetto="scaffale"] .scaffale h2::after {
+  flex: 1;
+  min-width: 2rem;
+  height: 1rem;
+  background:
+    url("./deco/sole.svg") right bottom / 2rem 1rem no-repeat,
+    linear-gradient(var(--oro), var(--oro)) left bottom / calc(100% - 2rem) 1px no-repeat;
+  content: "";
+}
+
+/* Lascia il posto alle staffe dell'ultima mensola. */
+[data-aspetto="scaffale"] .scaffale section + section {
+  margin-top: 2.75rem;
+}
+
+[data-aspetto="scaffale"] .mensola {
+  border-bottom-color: var(--superficie);
+}
+
+[data-aspetto="scaffale"] .mensola::after {
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 0.75rem;
+  border-bottom: 1.5px solid var(--oro);
+  background: url("./deco/mensola.svg") center top / 1.75rem 0.75rem round;
+  pointer-events: none;
+  content: "";
+}
+
+[data-aspetto="scaffale"] .mensola::before {
+  position: absolute;
+  inset: calc(100% + 0.75rem) 0.625rem auto;
+  height: 1.5rem;
+  background:
+    url("./deco/staffa-sinistra.svg") left top / 1.625rem 1.5rem no-repeat,
+    url("./deco/staffa-destra.svg") right top / 1.625rem 1.5rem no-repeat;
+  pointer-events: none;
+  content: "";
+}
+
+/* La fascetta con un filo sopra e uno sotto. */
+[data-aspetto="scaffale"] .dorso::after {
+  height: 0.6875rem;
+  background: linear-gradient(
+    var(--fascia, var(--inchiostro)) 0.0625rem,
+    transparent 0.0625rem 0.1875rem,
+    var(--fascia, var(--inchiostro)) 0.1875rem 0.5rem,
+    transparent 0.5rem 0.625rem,
+    var(--fascia, var(--inchiostro)) 0.625rem
+  );
+}
+
+/*
+ * Sezioni delle pagine lunghe: una riga con un rombo tra l'una e l'altra. I riquadri hanno già un
+ * loro contorno; la prima sezione sta subito sotto il titolo, che ha le sue righe.
+ */
+
+[data-aspetto="scaffale"]
+  :is(
+    .pagina
+      > :is(section, fieldset, details, h2):not(
+        .scheda,
+        .doppione,
+        .testata + .esito + *,
+        .testata + *
+      ),
+    .aiuto > * + h2,
+    .resoconto-scelte > h2,
+    .scheda-libro > section ~ section,
+    .pagina-libro > div > section ~ :is(section:not(.mia-lettura), .dati-libro)
+  ) {
+  position: relative;
+  margin-top: 2.25rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--oro-tenue);
+}
+
+[data-aspetto="scaffale"]
+  :is(
+    .pagina
+      > :is(section, fieldset, details, h2):not(
+        .scheda,
+        .doppione,
+        .testata + .esito + *,
+        .testata + *
+      ),
+    .aiuto > * + h2,
+    .resoconto-scelte > h2,
+    .scheda-libro > section ~ section,
+    .pagina-libro > div > section ~ :is(section:not(.mia-lettura), .dati-libro)
+  )::before {
+  position: absolute;
+  top: -0.4375rem;
+  left: calc(50% - 0.40625rem);
+  width: 0.8125rem;
+  height: 0.8125rem;
+  background: url("./deco/rombo.svg") center / contain no-repeat;
+  pointer-events: none;
+  content: "";
+}
+
+/* Lo spazio sopra il titolo lo dà già la riga. */
+[data-aspetto="scaffale"]
+  :is(
+    .pagina > section,
+    .scheda-libro > section ~ section,
+    .pagina-libro > div > section ~ :is(section:not(.mia-lettura), .dati-libro)
+  )
+  > h2:first-child {
+  margin-top: 0;
+}
+
+/* L'ultima domanda di un gruppo ha già sotto la riga della sezione. */
+[data-aspetto="scaffale"] .aiuto details:has(+ h2) {
+  border-bottom: 0;
+}
+
+/* Una `legend` starebbe a cavallo della riga: così è un titolo come gli altri. */
+[data-aspetto="scaffale"] .scelta-aspetto legend {
+  float: left;
+  width: 100%;
+}
+
+[data-aspetto="scaffale"] .scelta-aspetto legend + * {
+  clear: both;
+}
+
+/* Sul computer le scelte dell'anno stanno in una colonna loro, che comincia dal titolo. */
+@media (width >= 56.25em) {
+  [data-aspetto="scaffale"] .resoconto-scelte > h2:first-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  [data-aspetto="scaffale"] .resoconto-scelte > h2:first-child::before {
+    content: none;
+  }
+}
+
+/* La copertina del libro scelto e della sua scheda, in cornice. */
+
+[data-aspetto="scaffale"] :is(.in-evidenza, .pagina-libro-copertina) > .faccia {
+  position: relative;
+  overflow: visible;
+}
+
+[data-aspetto="scaffale"] :is(.in-evidenza, .pagina-libro-copertina) > .faccia img {
+  border-radius: inherit;
+}
+
+[data-aspetto="scaffale"] :is(.in-evidenza, .pagina-libro-copertina) > .faccia::before {
+  position: absolute;
+  inset: -9px;
+  border: 15px solid transparent;
+  border-image: url("./deco/cornice.svg") 15 stretch;
+  pointer-events: none;
+  content: "";
+}
+
+[data-aspetto="scaffale"] .pagina-libro-copertina > .faccia {
+  width: min(100% - 18px, 11rem);
+  margin: 9px;
+}
+
+@media (width < 56.25em) {
+  [data-aspetto="scaffale"] .in-evidenza {
+    padding-top: calc(env(safe-area-inset-top) + 0.75rem);
+  }
+}
+
+@media (width >= 56.25em) {
+  [data-aspetto="scaffale"] .in-evidenza > .faccia {
+    max-width: calc(100% - 18px);
+    margin: 9px;
+  }
+
+  [data-aspetto="scaffale"] .pagina-libro-copertina > .faccia {
+    width: calc(100% - 18px);
+  }
+}
+
+/* Su uno schermo basso la copertina è un francobollo: la cornice toglierebbe posto ai libri. */
+@media (width < 56.25em) and (max-height: 38em) {
+  [data-aspetto="scaffale"] .in-evidenza {
+    padding-top: 0.5rem;
+  }
+
+  [data-aspetto="scaffale"] .in-evidenza > .faccia::before {
+    content: none;
+  }
+}
+
+/* Il segnalibro dei letti è d'oro; il contorno scuro lo stacca anche dalle copertine chiare. */
+[data-aspetto="scaffale"] .segnalibro {
+  right: 5cqw;
+  width: clamp(0.875rem, 13cqw, 1.75rem);
+  height: auto;
+  aspect-ratio: 20 / 34;
+}
+
+[data-aspetto="scaffale"] .segnalibro .nastro {
+  fill: var(--oro);
+  stroke: var(--fondo);
+}
+
+[data-aspetto="scaffale"] .segnalibro .spunta {
+  stroke: var(--fondo);
+}
+
+/*
+ * Pulsanti come targhe con gli angoli scavati. Il bordo è vero, quindi il contorno del fuoco lo
+ * segue, e il colore sotto il testo resta quello di `background`. `--lato` è lo spazio ai lati.
+ */
+
+[data-aspetto="scaffale"]
+  :is(
+    .bottone,
+    button:not(
+      .tondo,
+      .come-link,
+      .dorso,
+      .angolo,
+      .ritaglio,
+      .spoiler,
+      .confronto,
+      .scegli-preferito,
+      .apri-filtri,
+      .filtri *,
+      .righe-lette *,
+      .dove *
+    )
+  ) {
+  padding: 0.125rem calc(var(--lato, 1.25rem) - 7px);
+  border: 7px solid transparent;
+  border-image: url("./deco/targa-piena.svg") 10 / 10px stretch;
+  border-radius: 0;
+  background-clip: padding-box;
+}
+
+[data-aspetto="scaffale"] :is(.bottone, button).secondario:not([aria-pressed="true"]) {
+  border-image-source: url("./deco/targa.svg");
+}
+
+[data-aspetto="scaffale"]
+  :is(
+    .riquadro .azioni,
+    .comandi .azioni,
+    .campo-data,
+    .suggerimenti,
+    .altri-candidati,
+    .etichette-note
+  ) {
+  --lato: 0.75rem;
+}
+
+@media (width < 56.25em) {
+  [data-aspetto="scaffale"] .in-evidenza {
+    --lato: min(1.25rem, 5vw);
+  }
+}
+
+/* Ciò che si è risposto è attivo, quindi giallo. */
+[data-aspetto="scaffale"] .dove button[aria-pressed="true"] {
+  border-color: var(--accento);
+}
+
+/* Riquadri: un filo d'oro, disegnato all'interno per non spostare nulla. */
+
+[data-aspetto="scaffale"]
+  :is(.scheda, .riquadro, .doppione, .da-completare, .scelta-copia, .amici a, .confronto) {
+  box-shadow: inset 0 0 0 1px var(--oro-tenue);
+}
+
+[data-aspetto="scaffale"] .comandi {
+  outline: 1px solid var(--oro-tenue);
+  outline-offset: -1px;
+}
+
+[data-aspetto="scaffale"] .etichette li {
+  border-radius: var(--raggio-scheda);
+  box-shadow: inset 0 0 0 1px var(--oro-tenue);
+}
+
+/* L'avviso in basso è scuro come la barra, con le sue stesse due righe. */
+[data-aspetto="scaffale"] .avviso {
+  background: var(--superficie);
+  box-shadow:
+    inset 0 0 0 1px var(--oro),
+    inset 0 0 0 3px var(--superficie),
+    inset 0 0 0 4px var(--oro-tenue),
+    0 0 0 4px var(--fondo);
+  color: var(--testo);
+}
+
+[data-aspetto="scaffale"] .avviso button {
+  background-color: var(--pulsante);
+  color: var(--su-pulsante);
+}
+
+/* Finestre: la cornice sta nel bordo, così ciò che scorre non le passa sotto. */
+[data-aspetto="scaffale"] .finestra {
+  padding: 0.5rem calc(1rem - 8px) calc(1rem - 8px);
+  border: 8px solid transparent;
+  border-image: url("./deco/cornice.svg") 15 / 15px stretch;
+  border-radius: 0;
+  /* Gli stessi gradini della cornice: fuori non resta un angolo del fondo. */
+  clip-path: polygon(
+    11px 0,
+    calc(100% - 11px) 0,
+    calc(100% - 11px) 5px,
+    calc(100% - 5px) 5px,
+    calc(100% - 5px) 11px,
+    100% 11px,
+    100% calc(100% - 11px),
+    calc(100% - 5px) calc(100% - 11px),
+    calc(100% - 5px) calc(100% - 5px),
+    calc(100% - 11px) calc(100% - 5px),
+    calc(100% - 11px) 100%,
+    11px 100%,
+    11px calc(100% - 5px),
+    5px calc(100% - 5px),
+    5px calc(100% - 11px),
+    0 calc(100% - 11px),
+    0 11px,
+    5px 11px,
+    5px 5px,
+    11px 5px
+  );
+}
+
+/* Grafici e disegni non si toccano: oro, non giallo. */
+
+[data-aspetto="scaffale"] .barra {
+  border-radius: 0;
+  background: var(--oro);
+}
+
+[data-aspetto="scaffale"] .disegno .testo {
+  stroke: var(--oro);
+}
+
+.mensola-vuota {
+  width: min(20rem, 100%);
+  margin: 2.5rem auto 0;
+  aspect-ratio: 320 / 176;
+  background: url("./deco/mensola-vuota.svg") center / contain no-repeat;
+}
+
+/*
+ * Il sole che si apre segnando un libro come letto. Sta accanto al titolo della sezione, fuori dal
+ * flusso: compare e sparisce senza spostare nulla.
+ */
+.sole {
+  position: absolute;
+  width: 3rem;
+  height: 1.5rem;
+  margin-left: 0.75rem;
+  fill: none;
+  stroke: var(--oro);
+  stroke-width: 1.2;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+  animation: sorge 0.45s ease-out both;
+}
+
+@keyframes sorge {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  45%,
+  70% {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sole {
+    display: none;
+  }
+}

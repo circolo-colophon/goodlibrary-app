@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { creaLettura, modificaLettura } from '../../dominio/crea';
 import type { Lettura, Libro } from '../../dominio/schemi';
 import { archivio, visibili } from '../dati';
+import { Sole } from '../Sole';
 import { ModuloLettura, type SceltaLettura } from './ModuloLettura';
 import { MiaRecensione } from './Recensione';
 import { Etichette, riassunto } from './riassunto';
@@ -26,6 +27,8 @@ export function MieLetture({
   /** L'id della lettura che si sta modificando, oppure `nuova`. */
   const [aperta, setAperta] = useState<string | null>(null);
   const titolo = useRef<HTMLHeadingElement>(null);
+  /** Quante volte, da quando la pagina è aperta, il libro è diventato letto. */
+  const [finiti, setFiniti] = useState(0);
   const passaA = (quale: string | null) => {
     setAperta(quale);
     // Il pulsante toccato sparisce: senza questo la tastiera ripartirebbe dall'inizio della pagina.
@@ -44,13 +47,16 @@ export function MieLetture({
       if (!attuale) throw new Error('Nel frattempo questa lettura è stata tolta.');
       await archivio.salva('letture', modificaLettura(attuale, scelta));
     });
-    if (riuscito) passaA(null);
+    if (!riuscito) return;
+    passaA(null);
+    if (scelta.stato === 'letto' && lettura?.stato !== 'letto') setFiniti((n) => n + 1);
   };
 
   return (
     <section aria-labelledby="mia-lettura" className="mia-lettura">
       <h2 id="mia-lettura" ref={titolo} tabIndex={-1}>
         La tua lettura
+        {finiti > 0 && <Sole key={finiti} />}
       </h2>
       {!io ? (
         <p>

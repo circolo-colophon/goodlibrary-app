@@ -1,6 +1,7 @@
-import { type CSSProperties, useState } from 'react';
+import { type CSSProperties, type ReactNode, useState } from 'react';
 import { cartoncinoDi, corpoCartoncino } from '../../dominio/forme';
 import type { Libro } from '../../dominio/schemi';
+import { useAspetto } from '../aspetto';
 import { useBlob } from '../useBlob';
 import { type Fonte, useColori, useCopertina } from './colori';
 
@@ -12,15 +13,26 @@ export function Copertina({
   libro,
   fonte,
   grande = false,
+  letto = false,
 }: {
   libro: Libro;
   fonte: Fonte;
   /** In evidenza il titolo del cartoncino è più grande, e non c'è il segnalibro a cui far posto. */
   grande?: boolean;
+  /** In Scaffale mette il segnalibro anche sulla copertina grande. Va detto anche a parole, accanto. */
+  letto?: boolean;
 }) {
+  const conSegno = useAspetto() === 'scaffale' && letto;
+  const segno = conSegno && <Segnalibro scuro={false} scende={false} />;
   const immagine = useCopertina(libro, fonte);
   const colori = useColori(libro, fonte);
-  if (immagine === null) return <Cartoncino libro={libro} grande={grande} />;
+  if (immagine === null) {
+    return (
+      <Cartoncino libro={libro} grande={grande && !conSegno}>
+        {segno}
+      </Cartoncino>
+    );
+  }
   // Mentre si carica c'è già il suo colore.
   return (
     <div
@@ -29,6 +41,7 @@ export function Copertina({
       style={colori ? ({ '--copertina': colori.fondo } as CSSProperties) : undefined}
     >
       {immagine && <Foto blob={immagine} />}
+      {segno}
     </div>
   );
 }
@@ -54,7 +67,15 @@ function Foto({ blob }: { blob: Blob }) {
   );
 }
 
-function Cartoncino({ libro, grande }: { libro: Libro; grande: boolean }) {
+function Cartoncino({
+  libro,
+  grande,
+  children,
+}: {
+  libro: Libro;
+  grande: boolean;
+  children: ReactNode;
+}) {
   const corpo = grande
     ? corpoCartoncino(libro.titolo, 14.5, 82)
     : corpoCartoncino(libro.titolo, 11.2, 70);
@@ -68,6 +89,7 @@ function Cartoncino({ libro, grande }: { libro: Libro; grande: boolean }) {
     >
       <span className="cartoncino-titolo">{libro.titolo}</span>
       <span className="cartoncino-autore">{libro.autori.join(', ')}</span>
+      {children}
     </div>
   );
 }

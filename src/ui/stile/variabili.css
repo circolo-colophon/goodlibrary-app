@@ -67,11 +67,16 @@
   --accento: #f2c14e;
   --bordo: #3b6f5d;
   --mensola: #3b6f5d;
+  /* Solo per le decorazioni: vedi stile/deco.css. Il giallo resta a ciò che si tocca o è attivo. */
+  --oro: #d9b566;
+  --oro-tenue: color-mix(in srgb, var(--oro) 50%, var(--fondo));
   --voce-attiva: var(--accento);
   --voce-attiva-fondo: transparent;
   --velo: rgb(8 22 18 / 0.7);
 
   --carattere-titoli: "Barlow Condensed", system-ui, sans-serif;
+  /* Titoli di pagine e sezioni, non dei libri. */
+  --carattere-pagine: "Josefin Sans", "Barlow Condensed", system-ui, sans-serif;
   --carattere-testo: "Barlow", system-ui, sans-serif;
   --peso-titolo: 700;
   --peso-sottotitolo: 600;

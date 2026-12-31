@@ -6,10 +6,13 @@ import { useAspetto, useLargo } from './aspetto';
 export function Testata({
   titolo,
   aggiungi = true,
+  diLibro = false,
   children,
 }: {
   titolo: string;
   aggiungi?: boolean;
+  /** Il titolo è quello di un libro: in Scaffale ha un altro carattere. */
+  diLibro?: boolean;
   children?: ReactNode;
 }) {
   // In Scaffale «Aggiungi un libro» sta già nella barra in alto, su telefono in quella in basso.
@@ -17,7 +20,7 @@ export function Testata({
   const conPulsante = useLargo() && aspetto === 'vetrina' && aggiungi;
   return (
     <header className="testata">
-      <h1>{titolo}</h1>
+      <h1 className={diLibro ? 'titolo-libro' : undefined}>{titolo}</h1>
       {(children || conPulsante) && (
         <div className="strumenti">
           {children}

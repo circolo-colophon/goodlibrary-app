@@ -126,7 +126,7 @@ function Scheda({ conflitto }: { conflitto: ConflittoAperto }) {
   };
   return (
     <section className="scheda">
-      <h2>
+      <h2 className="titolo-libro">
         {TIPI[conflitto.tipo]} {conflitto.tipo === 'utenti' ? '' : `«${conflitto.titolo}»`}
       </h2>
       {conflitto.tipo === 'copertine' ? (

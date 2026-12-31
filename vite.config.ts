@@ -89,12 +89,19 @@ export default defineConfig(({ command, mode }) => ({
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
         // Il motore OCR è grande: si scarica al primo uso e poi resta, anche senza rete.
-        globIgnores: ['ocr/**', 'assets/worker-entry-*'],
+        // Josefin Sans serve solo in Scaffale: chi usa la Vetrina non deve scaricarlo.
+        globIgnores: ['ocr/**', 'assets/worker-entry-*', 'assets/josefin-*'],
         runtimeCaching: [
           {
             urlPattern: /\/(ocr\/.+|assets\/worker-entry-[^/]+)$/,
             handler: 'CacheFirst',
             options: { cacheName: 'ocr', cacheableResponse: { statuses: [200] } },
+          },
+          {
+            urlPattern: /\/assets\/josefin-[^/]+\.woff2$/,
+            handler: 'CacheFirst',
+            // Lo stesso nome è in src/ui/stile/josefin.ts.
+            options: { cacheName: 'caratteri', cacheableResponse: { statuses: [200] } },
           },
         ],
         // Già alla prima visita, così il motore OCR scaricato subito dopo resta conservato.

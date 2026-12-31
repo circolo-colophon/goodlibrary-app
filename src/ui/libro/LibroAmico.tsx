@@ -38,10 +38,15 @@ export function LibroAmico({
 }) {
   return (
     <div className="pagina">
-      <Testata titolo={libro.titolo} aggiungi={false} />
+      <Testata titolo={libro.titolo} aggiungi={false} diLibro />
       <div className="pagina-libro">
         <div className="pagina-libro-copertina">
-          <Copertina libro={libro} fonte={fonte} grande />
+          <Copertina
+            libro={libro}
+            fonte={fonte}
+            grande
+            letto={letture.some(({ stato }) => stato === 'letto')}
+          />
         </div>
         <div>
           <p className="pagina-libro-autore">{autoriDi(libro)}</p>

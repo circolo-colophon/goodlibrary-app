@@ -47,14 +47,21 @@ const REPARTI: (Destinazione | null)[] = [
 ];
 
 /** Il libro scelto, con la copertina in vista. */
-export function InEvidenza({ voce: { libro }, fonte }: { voce: VoceLibreria; fonte: Fonte }) {
+export function InEvidenza({
+  voce: { libro, letto },
+  fonte,
+}: {
+  voce: VoceLibreria;
+  fonte: Fonte;
+}) {
   return (
     <section className="in-evidenza" aria-live="polite" aria-label="Libro scelto">
-      <Copertina key={libro.id} libro={libro} fonte={fonte} grande />
+      <Copertina key={libro.id} libro={libro} fonte={fonte} grande letto={letto} />
       <div className="in-evidenza-testo">
-        <h2>{libro.titolo}</h2>
+        <h2 className="titolo-libro">{libro.titolo}</h2>
         <p>{autoriDi(libro)}</p>
         <p className="in-evidenza-edizione">{edizioneDi(libro)}</p>
+        {letto && <p className="nascosto">Letto</p>}
         <a className="bottone secondario" href={indirizzoLibro(libro.id)}>
           Apri la scheda
         </a>

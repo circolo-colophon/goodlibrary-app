@@ -33,6 +33,7 @@ import { Raddrizza } from './pagine/Raddrizza';
 import { Statistiche } from './pagine/Statistiche';
 import { ChiediScadenza } from './pagine/TuoToken';
 import { type Rotta, type SoloInSviluppo, soloInSviluppo, usePosizione } from './rotte';
+import { conservaJosefin } from './stile/josefin';
 import { AggiungiUnLibro, Testata } from './Testata';
 
 /** Queste mettono nel titolo il nome del libro o della persona. */
@@ -90,6 +91,11 @@ export function App() {
   useEffect(() => {
     if (!conNome(rotta)) document.title = `${titolo} - GoodLibrary`;
   }, [titolo, rotta]);
+
+  useEffect(() => {
+    // Senza spazio, o senza rete, i titoli usano il carattere di riserva.
+    if (aspetto === 'scaffale') conservaJosefin().catch(() => {});
+  }, [aspetto]);
 
   // Un invito usato o lasciato perdere non resta nemmeno in memoria.
   useEffect(() => {

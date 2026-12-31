@@ -8,6 +8,7 @@ import { ascoltaInstallazione } from './ui/inviti/dispositivo';
 import './ui/stile/caratteri.css';
 import './ui/stile/variabili.css';
 import './ui/stile/base.css';
+import './ui/stile/deco.css';
 
 const radice = document.getElementById('radice');
 if (!radice) throw new Error('Manca l’elemento #radice in index.html');

@@ -3,6 +3,7 @@ import { ANNO_MINIMO } from '../../dominio/date';
 import { DESTINAZIONI, type Destinazione } from '../../dominio/schemi';
 import { sessione } from '../dati';
 import { NOMI_STATI } from '../libreria/testi';
+import { Sole } from '../Sole';
 import { SceltaVoto } from '../Voto';
 
 /** `dopo`: ha detto «Decido dopo». */
@@ -67,7 +68,10 @@ export function DoveLoMetto({
     <>
       {/* biome-ignore lint/a11y/useSemanticElements: un fieldset è per i moduli. */}
       <div role="group" aria-labelledby={`${id}-dove`} className="dove">
-        <h2 id={`${id}-dove`}>Dove lo metto?</h2>
+        <h2 id={`${id}-dove`}>
+          Dove lo metto?
+          {risposta === 'letto' && <Sole />}
+        </h2>
         {DESTINAZIONI.map((dove) => (
           <button
             key={dove}

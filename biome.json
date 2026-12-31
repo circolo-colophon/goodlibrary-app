@@ -17,5 +17,11 @@
   },
   "files": {
     "includes": ["**", "!**/*.md"]
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["src/ui/stile/deco/*.svg"],
+      "linter": { "rules": { "a11y": { "noSvgWithoutTitle": "off" } } }
+    }
+  ]
 }

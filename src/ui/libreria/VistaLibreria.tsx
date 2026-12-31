@@ -124,6 +124,7 @@ export function VistaLibreria({
         <p>
           È la prima volta? <a href="#/aiuto">Leggi come funziona</a>.
         </p>
+        {aspetto === 'scaffale' && <div className="mensola-vuota" aria-hidden="true" />}
       </>
     );
   }

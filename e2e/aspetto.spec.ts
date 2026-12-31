@@ -267,7 +267,7 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
     const attesi =
       aspetto === 'vetrina'
         ? ['Bricolage Grotesque', 'Instrument Sans']
-        : ['Barlow', 'Barlow Condensed'];
+        : ['Barlow', 'Barlow Condensed', 'Josefin Sans'];
     expect([...new Set(usati.map((f) => f.replaceAll('"', '')))].sort()).toEqual(attesi);
     expect(fuori).toEqual([]);
     expect(errori).toEqual([]);
@@ -310,8 +310,8 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
           const testo = document.createRange();
           testo.selectNodeContents(riga);
           const r = testo.getBoundingClientRect();
-          // In basso c'è la fascetta: 12 px di margine, 5 di fascetta e un po' d'aria.
-          if (!dorso || r.bottom > dorso.bottom - 18 || r.left < dorso.left - 2) {
+          // In basso c'è la fascetta: 12 px di margine e 11 di fascetta.
+          if (!dorso || r.bottom > dorso.bottom - 23 || r.left < dorso.left - 2) {
             fuori.push(`dorso: ${riga.textContent}`);
           }
         }

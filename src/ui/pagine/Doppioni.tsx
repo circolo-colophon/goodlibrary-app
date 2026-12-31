@@ -124,7 +124,7 @@ export function Doppioni() {
       )}
       {doppioni.map((coppia) => (
         <section key={chiave(coppia)} className="doppione" aria-label={coppia[0].titolo}>
-          <h2>{coppia[0].titolo}</h2>
+          <h2 className="titolo-libro">{coppia[0].titolo}</h2>
           <ul>
             {coppia.map((libro) => (
               <li key={libro.id}>

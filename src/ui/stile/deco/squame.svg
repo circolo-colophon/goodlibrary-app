@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="24" viewBox="0 0 48 24">
+  <!-- Il fondo delle testate. È già tenue qui: niente opacità da calcolare mentre si scorre. -->
+  <g fill="none" stroke="#d9b566" stroke-opacity=".2">
+    <path d="M.5 24a23.5 23.5 0 0 1 47 0M7 24a17 17 0 0 1 34 0M13.5 24a10.5 10.5 0 0 1 21 0M20 24a4 4 0 0 1 8 0"/>
+    <path d="M-10.5 12a10.5 10.5 0 0 1 21 0M-4 12a4 4 0 0 1 8 0M37.5 12a10.5 10.5 0 0 1 21 0M44 12a4 4 0 0 1 8 0"/>
+  </g>
+</svg>

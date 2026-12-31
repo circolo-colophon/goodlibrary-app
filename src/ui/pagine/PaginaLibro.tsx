@@ -184,11 +184,16 @@ export function PaginaLibro({ id }: { id: string }) {
 
   return (
     <div className="pagina">
-      <Testata titolo={libro.titolo} />
+      <Testata titolo={libro.titolo} diLibro />
       {chiediPagine && !modifica && <QuantePagine libroId={id} note={libro.pagine} />}
       <div className="pagina-libro">
         <div className="pagina-libro-copertina">
-          <Copertina libro={libro} fonte={fonte} grande />
+          <Copertina
+            libro={libro}
+            fonte={fonte}
+            grande
+            letto={mie.some(({ stato }) => stato === 'letto')}
+          />
           <div role="status">
             {copertina && (
               <p className="appena-finito">

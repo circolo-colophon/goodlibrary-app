@@ -24,6 +24,8 @@ test('l’aspetto cambia subito, resta dopo la riapertura e vale già al primo d
   sito,
 }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
+  // Alto quanto basta per vedere tutti i libri: quelli lontani non si disegnano.
+  await page.setViewportSize({ width: 390, height: 1800 });
   await apriLibreria(page, sito, LIBRI);
   await expect(tessere(page)).toHaveCount(5);
   await page.evaluate(() => {

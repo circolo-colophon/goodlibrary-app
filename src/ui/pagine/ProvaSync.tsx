@@ -47,7 +47,7 @@ export function ProvaSync() {
       <p>Libri: {dati.libri.length}</p>
       {dati.libri.map((libro) => (
         <section key={libro.id} className="scheda" aria-label={libro.titolo}>
-          <h2>{libro.titolo}</h2>
+          <h2 className="titolo-libro">{libro.titolo}</h2>
           <Copertina libroId={libro.id} titolo={libro.titolo} />
           <p>
             {[libro.autori.join(', '), libro.editore, libro.annoEdizione, libro.generi.join(', ')]
