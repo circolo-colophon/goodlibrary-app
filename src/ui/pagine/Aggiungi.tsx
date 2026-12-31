@@ -7,6 +7,7 @@ import { useLettura } from '../aggiungi/modulo';
 import { PassoCopia } from '../aggiungi/PassoCopia';
 import { PassoFoto } from '../aggiungi/PassoFoto';
 import { PassoVeloce } from '../aggiungi/PassoVeloce';
+import { QuantePagine } from '../aggiungi/QuantePagine';
 import { inSecondi } from '../aggiungi/registro';
 import { useImpronte, useRitrovati } from '../aggiungi/ritrovati';
 import { SchedaLibro } from '../aggiungi/SchedaLibro';
@@ -72,7 +73,7 @@ export function Aggiungi() {
           />
         )}
         {salvato ? (
-          <Fatto salvato={salvato} errore={errore} />
+          <Fatto key={salvato.libroId} salvato={salvato} errore={errore} />
         ) : bozza.passo === 'foto' ? (
           <PassoFoto stato={stato} lettura={lettura} trovato={trovati.length > 0} />
         ) : bozza.passo === 'veloce' ? (
@@ -102,21 +103,28 @@ function Fatto({ salvato, errore }: { salvato: Salvato; errore: string | null })
   const dal = useRef<number>(undefined);
   const { io } = useSync();
   const [risposta, setRisposta] = useState<Risposta | null>(null);
-  const unAltro = (
-    <div className="azioni un-altro">
-      {/* Si apre subito la fotocamera. La pagina cambia solo quando la foto c'è. */}
-      <PrendiFoto
-        nome="Copertina"
-        fotocamera={conFotocamera()}
-        inizia={() => {
-          dal.current = Date.now();
-        }}
-        prendi={(file) => void sessione.aggiungiFoto('copertina', file, dal.current)}
-        secondario={io !== null && risposta === null}
-      >
-        Aggiungi un altro
-      </PrendiFoto>
-    </div>
+  const poi = (
+    <>
+      <QuantePagine
+        libroId={salvato.libroId}
+        note={salvato.pagine}
+        nascosto={risposta === 'desiderato'}
+      />
+      <div className="azioni un-altro">
+        {/* Si apre subito la fotocamera. La pagina cambia solo quando la foto c'è. */}
+        <PrendiFoto
+          nome="Copertina"
+          fotocamera={conFotocamera()}
+          inizia={() => {
+            dal.current = Date.now();
+          }}
+          prendi={(file) => void sessione.aggiungiFoto('copertina', file, dal.current)}
+          secondario={io !== null && risposta === null}
+        >
+          Aggiungi un altro
+        </PrendiFoto>
+      </div>
+    </>
   );
   return (
     <section aria-labelledby="fatto">
@@ -130,11 +138,11 @@ function Fatto({ salvato, errore }: { salvato: Salvato; errore: string | null })
       )}
       {io ? (
         <DoveLoMetto risposta={risposta} rispondi={setRisposta} io={io}>
-          {unAltro}
+          {poi}
         </DoveLoMetto>
       ) : (
         <>
-          {unAltro}
+          {poi}
           <p>
             Per indicare a che punto sei e dare un voto, <a href="#/invito">usa il tuo invito</a>:
             poi lo scrivi nella scheda del libro.

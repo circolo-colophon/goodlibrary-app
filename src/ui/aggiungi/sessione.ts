@@ -48,6 +48,8 @@ export type Salvato = Omit<VoceRegistro, 'modo'> & {
   lettura: Lettura | null;
   /** Mancano i dati di frontespizio e colophon. */
   daCompletare: boolean;
+  /** Il numero di pagine al momento del salvataggio: se c'è già non lo si chiede. */
+  pagine: number | null;
 };
 
 export interface StatoSessione {
@@ -113,6 +115,7 @@ export class Sessione {
   #daScrivere = false;
   #scrittura: Promise<void> | null = null;
   #valutazione: Promise<void> = Promise.resolve();
+  #pagine: Promise<unknown> = Promise.resolve();
   /** Se nell'archivio c'è un libro a metà, saputo prima di caricarlo. */
   #aMeta: boolean | null = null;
 
@@ -572,7 +575,8 @@ export class Sessione {
         { libro, copertina: copertina?.jpeg, ...(usato && { registro: voce }) },
         this.#chiavi,
       );
-      return { ...voce, libroId: libro.id, lettura: null, daCompletare: veloce };
+      const { id: libroId, pagine } = libro;
+      return { ...voce, libroId, lettura: null, daCompletare: veloce, pagine };
     });
   }
 
@@ -589,7 +593,8 @@ export class Sessione {
         this.#chiavi,
       );
       const voce = registro(libro.titolo);
-      return { ...voce, libroId: libro.id, lettura: null, daCompletare: false };
+      const { id: libroId, pagine } = libro;
+      return { ...voce, libroId, lettura: null, daCompletare: false, pagine };
     });
   }
 
@@ -599,8 +604,8 @@ export class Sessione {
       const mia = copertina ? null : await this.#copertinaMia();
       const { archivio } = this.#strumenti;
       const { libro, lettura } = await archivio.prendiDesiderato(id, mia, this.#chiavi);
-      const { daCompletare, titolo } = libro;
-      return { ...registro(titolo), modo: 'spostato', libroId: id, lettura, daCompletare };
+      const { daCompletare, titolo, pagine } = libro;
+      return { ...registro(titolo), modo: 'spostato', libroId: id, lettura, daCompletare, pagine };
     });
   }
 
@@ -608,8 +613,9 @@ export class Sessione {
   completa(libro: Libro, cambia: (attuale: Libro) => Libro, esito: Esito): Promise<void> {
     return this.#concludi('completamento', esito, async (registro) => {
       const voce = registro(libro.titolo);
-      await this.#strumenti.archivio.completa(libro.id, cambia, voce, this.#chiavi);
-      return { ...voce, libroId: libro.id, lettura: null, daCompletare: false };
+      const { archivio } = this.#strumenti;
+      const { id: libroId, pagine } = await archivio.completa(libro.id, cambia, voce, this.#chiavi);
+      return { ...voce, libroId, lettura: null, daCompletare: false, pagine };
     });
   }
 
@@ -696,6 +702,17 @@ export class Sessione {
         this.#cambia({ errore: `La scelta non è salvata. ${messaggio(errore)}` });
       });
     return this.#valutazione;
+  }
+
+  /**
+   * Il numero di pagine di un libro già salvato. Il libro si dice sempre, perché intanto può esserne
+   * cominciato un altro. Una scrittura alla volta: vale l'ultima cifra battuta.
+   */
+  scriviPagine(libroId: string, pagine: number | null): Promise<void> {
+    const { archivio } = this.#strumenti;
+    const esito = this.#pagine.then(() => archivio.scriviPagine(libroId, pagine));
+    this.#pagine = esito.catch(() => {});
+    return esito;
   }
 }
 

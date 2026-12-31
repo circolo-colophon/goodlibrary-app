@@ -88,7 +88,7 @@ library/
       amici/           «Anch'io», richieste di amicizia, frase su chi gestisce; attività in `dominio/amici.ts`
       aiuto/           l'Aiuto; `pulsanti.ts` elenca le scritte dell'app che cita
       anno/            «Il tuo anno in libri»: `disegna.ts` fa l'immagine, `immagine.ts` la tiene pronta, `InvitoAnno.tsx` la propone, `ricordo.ts` conserva scelte e risposte
-      aggiungi/        libro dalle foto: `sessione.ts` (bozza e letture), `scheda.ts` (campi, codice puro), `modulo.tsx` (campi e barra comuni ai passi), `GiaPresente.tsx` (avviso «ce l'hai già»), `impronte.ts` (impronte conservate)
+      aggiungi/        libro dalle foto: `sessione.ts` (bozza e letture), `scheda.ts` (campi, codice puro), `modulo.tsx` (campi e barra comuni ai passi), `GiaPresente.tsx` (avviso «ce l'hai già»), `QuantePagine.tsx` (le pagine di un libro già salvato), `impronte.ts` (impronte conservate)
       copertina/       editor degli angoli, anteprima; `gesto.ts` (dito lento, movimento fine); `elabora.ts` va dalla foto alla copertina da salvare; `proponi.ts` cerca i bordi e il verso
       diario/          ciò che Diario e Statistiche hanno in comune; i conti stanno in `dominio/diario.ts`
       doppioni/        unione di due doppioni; `unioni.ts` tiene in memoria quelle ancora annullabili
@@ -187,6 +187,8 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - `daCompletare` di un amico esce da `visibili` sempre falso. `ristampa` e `annoStampa` non si copiano mai da un altro libro.
 - Un link ad «Aggiungi» è sempre `ui/ApriAggiungi.tsx`: sul telefono apre la fotocamera nello stesso tocco. La casella sta in `App`, fuori dalle pagine, perché quella che sparisce perde la foto. Se c'è un libro a metà lo dice `sessione.guarda()`, chiamata all'avvio: dopo un'attesa il telefono non aprirebbe più la fotocamera. Nei test, prima di toccarlo, `waitForEvent('filechooser')`.
 - Dove mettere un libro si chiede una volta sola, dopo il salvataggio, in `ui/aggiungi/DoveLoMetto.tsx`: mai prima, e mai con una risposta già scelta. La scrive `sessione.colloca`.
+- «Quante pagine ha?» (`ui/aggiungi/QuantePagine.tsx`) si salva a ogni cifra, non all'uscita: un iPhone può non togliere il fuoco alla casella toccando un pulsante. L'id del libro si passa sempre a `sessione.scriviPagine`. Nella schermata finale nulla si deve spostare: il campo si nasconde lasciando il posto, e l'errore copre la nota, quindi deve restare più corto. Accanto alla casella c'è il posto per «Fotografa il numero».
+- Dopo un completamento è `PaginaLibro`, non `Completa`, a chiamare `completamento.prosegui()`: prima guarda se deve chiedere le pagine.
 - Dopo il salvataggio `PrendiFoto` non deve chiamare `sessione.inizia()` al tocco: la pagina cambierebbe e la foto andrebbe persa. L'ora del tocco si passa ad `aggiungiFoto`.
 - I test e2e di Aggiungi usano il motore finto di `e2e/libroInventato.ts`. Prima di un `page.evaluate` che cerca un elemento, aspettalo: `evaluate` non attende che la pagina sia disegnata.
 - I test di sincronizzazione usano `sync/githubFinto.ts`. Per cercare più a fondo: `VITE_DAL=1000 VITE_SEMI=2000 npx vitest run casuale`.

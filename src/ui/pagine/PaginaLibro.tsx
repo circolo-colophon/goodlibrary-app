@@ -6,8 +6,9 @@ import { modificaLibro } from '../../dominio/crea';
 import { dallaPiuRecente } from '../../dominio/libreria';
 import type { Lettura } from '../../dominio/schemi';
 import { eMio } from '../../dominio/stesso';
+import { QuantePagine } from '../aggiungi/QuantePagine';
 import type { Valori } from '../aggiungi/scheda';
-import { archivio, fonte, useSync, visibili } from '../dati';
+import { archivio, completamento, fonte, useSync, visibili } from '../dati';
 import { Copertina } from '../libreria/Copertina';
 import { autoriDi, edizioneAConfronto } from '../libreria/testi';
 import { AltreEdizioni } from '../libro/AltreEdizioni';
@@ -36,6 +37,12 @@ export function PaginaLibro({ id }: { id: string }) {
   const [copertina, setCopertina] = useState<CopertinaCambiata | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const datiLibro = useRef<HTMLHeadingElement>(null);
+  // Si arriva qui dopo averlo completato con le foto: è il momento di chiedere le pagine.
+  const [chiediPagine] = useState(() => {
+    const { salvato } = completamento.leggiStato();
+    return salvato?.libroId === id && salvato.pagine === null;
+  });
+  useEffect(() => completamento.prosegui(), []);
   const libro = dati?.libri.find((l) => l.id === id) ?? null;
   // Lo stesso libro, in qualunque edizione, nella mia libreria e in quelle degli amici.
   const stessi = useMemo(
@@ -178,6 +185,7 @@ export function PaginaLibro({ id }: { id: string }) {
   return (
     <div className="pagina">
       <Testata titolo={libro.titolo} />
+      {chiediPagine && !modifica && <QuantePagine libroId={id} note={libro.pagine} />}
       <div className="pagina-libro">
         <div className="pagina-libro-copertina">
           <Copertina libro={libro} fonte={fonte} grande />

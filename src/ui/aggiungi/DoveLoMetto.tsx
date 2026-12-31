@@ -41,7 +41,7 @@ export function DoveLoMetto({
   risposta: Risposta | null;
   rispondi: (risposta: Risposta) => void;
   io: string;
-  /** Che cosa si fa dopo: sta prima di voto e anno, così scegliendo «Letto» non si sposta. */
+  /** Pagine e libro dopo: prima di voto e anno, così scegliendo «Letto» non si spostano. */
   children: ReactNode;
 }) {
   const [voto, setVoto] = useState<number | null>(null);

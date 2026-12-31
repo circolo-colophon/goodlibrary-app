@@ -211,6 +211,22 @@ describe('numeri di pagina', () => {
     expect(await righeDiBruno()).toEqual(altrui);
   });
 
+  it('un numero scritto a mano cambia solo le pagine, e solo di un libro mio', async () => {
+    const completare = modificaLibro(faro, { daCompletare: true }, 'anna');
+    await archivio.salva('libri', completare);
+    await archivio.scriviPagine(faro.id, 312, DOPO);
+    const scritto = { ...completare, pagine: 312, modificatoIl: '2026-12-30T10:00:00Z' };
+    expect(await leggiLibro(faro)).toEqual(scritto);
+    // Lo stesso numero non è una modifica.
+    await archivio.scriviPagine(faro.id, 312);
+    expect(await leggiLibro(faro)).toEqual(scritto);
+    await archivio.scriviPagine(faro.id, null, DOPO);
+    expect((await leggiLibro(faro))?.pagine).toBeNull();
+    await expect(archivio.scriviPagine(faro.id, 0)).rejects.toThrow();
+    await expect(archivio.scriviPagine(diBruno.id, 9)).rejects.toBeInstanceOf(ErroreNonTuo);
+    await expect(archivio.scriviPagine(cancellato.id, 9)).rejects.toThrow('cancellato');
+  });
+
   it('un numero non valido non ne scrive nessuno', async () => {
     const riempi = archivio.riempiPagine([numero(faro), numero(mare, -1)]);
     await expect(riempi).rejects.toThrow();

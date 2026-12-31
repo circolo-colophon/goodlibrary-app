@@ -9,6 +9,7 @@ export const SCRITTE = {
   rifai: ['Rifai', 'aggiungi/PassoFoto.tsx'],
   incollaTesto: ['Incolla il testo del colophon', 'aggiungi/PassoFoto.tsx'],
   doveLoMetto: ['Dove lo metto?', 'aggiungi/DoveLoMetto.tsx'],
+  quantePagine: ['Quante pagine ha?', 'aggiungi/QuantePagine.tsx'],
   unAltro: ['Aggiungi un altro', 'pagine/Aggiungi.tsx'],
   desideri: ['Lista dei desideri', 'libreria/testi.ts'],
   completa: ['Completa con le foto', 'libro/DaCompletare.tsx'],

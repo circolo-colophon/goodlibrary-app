@@ -365,6 +365,28 @@ describe('salvataggio', () => {
     expect((await archivio.elenca('letture')).dati).toMatchObject([{ voto: 3 }]);
   });
 
+  it('il numero di pagine va nel libro giusto, anche se intanto se ne comincia un altro', async () => {
+    const s = await nuova();
+    const pagine = async () =>
+      Object.fromEntries((await archivio.elenca('libri')).dati.map((l) => [l.titolo, l.pagine]));
+    await s.salva({ titolo: 'Il faro' }, 'anna', esito, true);
+    const faro = s.leggiStato().salvato;
+    expect(faro?.pagine).toBeNull();
+    const scritture = [3, 31, 312].map((n) => s.scriviPagine(faro?.libroId ?? '', n));
+    s.prosegui();
+    await s.salva({ titolo: 'Il vento', pagine: 90 }, 'anna', esito);
+    expect(s.leggiStato().salvato?.pagine).toBe(90);
+    await Promise.all(scritture);
+    expect(await pagine()).toEqual({ 'Il faro': 312, 'Il vento': 90 });
+    // Una scrittura fallita si dice, e non ferma la successiva.
+    const id = faro?.libroId ?? '';
+    vi.spyOn(archivio, 'scriviPagine').mockRejectedValueOnce(new Error('Spazio finito.'));
+    const [prima, dopo] = [s.scriviPagine(id, 1), s.scriviPagine(id, 200)];
+    await expect(prima).rejects.toThrow('Spazio finito.');
+    await dopo;
+    expect(await pagine()).toEqual({ 'Il faro': 200, 'Il vento': 90 });
+  });
+
   it('separa il tempo delle foto da quello del controllo, anche tornando indietro', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {

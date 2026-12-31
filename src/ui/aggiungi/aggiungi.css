@@ -423,6 +423,54 @@
   margin: 0.5rem 0;
 }
 
+/* Quante pagine ha: titolo, casella, nota. Accanto alla casella c'è il posto per un pulsante. */
+
+.quante-pagine {
+  max-width: 40rem;
+  margin: 0.5rem 0;
+}
+
+/* Sparisce lasciando il suo posto: ciò che sta sotto non si muove. */
+.quante-pagine[data-nascosto] {
+  visibility: hidden;
+}
+
+.quante-pagine-casella {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin: 0.25rem 0;
+}
+
+.quante-pagine input {
+  width: 7rem;
+  /* Con la tastiera aperta deve restare visibile, sopra la barra in basso. */
+  scroll-margin-block: 2rem calc(var(--barra) + 1rem);
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--testo-tenue);
+  border-radius: var(--raggio-campo);
+  background: var(--superficie);
+}
+
+/*
+ * L'errore prende il posto della nota, che resta a tenere l'altezza: così toccando «Aggiungi un
+ * altro» il pulsante non si sposta sotto il dito. L'errore deve essere più corto della nota.
+ */
+.quante-pagine-note {
+  display: grid;
+}
+
+.quante-pagine-note p {
+  grid-area: 1 / 1;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.quante-pagine-note [data-spento] {
+  visibility: hidden;
+}
+
 .un-altro {
   max-width: 40rem;
   margin: 0.75rem 0;
@@ -431,6 +479,26 @@
 .un-altro button {
   flex: 1;
   min-height: 3.25rem;
+}
+
+/*
+ * I telefoni stretti sono anche bassi: «Aggiungi un altro» deve stare sopra la barra. Conta la
+ * larghezza e non l'altezza, che cambia aprendo la tastiera e sposterebbe tutto.
+ */
+@media (width < 24em) {
+  .dove button {
+    min-height: 3.125rem;
+    padding-block: 0.125rem;
+    line-height: 1.15;
+  }
+
+  .dove-esito {
+    margin-block: 0.25rem;
+  }
+
+  .un-altro {
+    margin-block: 0.5rem;
+  }
 }
 
 .dove-letto {

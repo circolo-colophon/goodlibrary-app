@@ -89,8 +89,14 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
             Tocca <S di="salvaDopo" />, controlla e salva.
           </li>
           <li>
-            Alla domanda <S di="doveLoMetto" /> rispondi con un tocco. Poi <S di="unAltro" /> riapre
-            la fotocamera.
+            Alla domanda <S di="doveLoMetto" /> rispondi con un tocco.
+          </li>
+          <li>
+            Se vuoi, rispondi a <S di="quantePagine" />: scrivi l’ultimo numero stampato in fondo al
+            libro. Se ha più volumi, scrivi la somma. Si salva da solo.
+          </li>
+          <li>
+            <S di="unAltro" /> riapre la fotocamera.
           </li>
         </ol>
         <p>
@@ -98,7 +104,8 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
           ciò che manca.
         </p>
         <p>
-          Quando hai tempo, apri il libro e tocca <S di="completa" />.
+          Quando hai tempo, apri il libro e tocca <S di="completa" />. Se mancano le pagine, l’app
+          te le chiede alla fine.
         </p>
         <p>
           In <S di="desideri" /> vanno i libri che vorresti ma non hai ancora. Quando ne avrai uno,

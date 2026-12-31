@@ -51,7 +51,7 @@ export function Completa({ id }: { id: string }) {
   const finito = fase === 'salvato';
   useEffect(() => {
     if (!finito) return;
-    completamento.prosegui();
+    // La scheda chiede le pagine, se mancano, e chiude il completamento.
     // Tornando indietro non si deve ritrovare una pagina vuota.
     window.location.replace(indirizzoLibro(id));
   }, [finito, id]);

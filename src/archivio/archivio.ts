@@ -606,6 +606,23 @@ export class Archivio {
   // Numeri di pagina
 
   /**
+   * Il numero di pagine di un mio libro, com'è scritto a mano; `null` lo toglie. Il resto del libro
+   * resta quello che è adesso, anche se intanto è cambiato.
+   */
+  async scriviPagine(id: string, pagine: number | null, quando = new Date()): Promise<void> {
+    await this.#deposito.transazione('scrittura', async (t) => {
+      const io = await chiUsa(t);
+      await mioLibro(t, id, io);
+      const riga = await t.libri.leggi(id);
+      if (!riga) throw new Error(CANCELLATO);
+      const libro = leggi('libri', riga.dati);
+      if (libro.pagine === pagine) return;
+      const nuovo = modificaLibro(libro, { pagine }, io, quando);
+      await scriviVoce(t, 'libri', daScrivere('libri', nuovo));
+    });
+  }
+
+  /**
    * Scrive molti numeri di pagina insieme, solo dove mancano. Un libro che non è mio, che non c'è
    * più o che intanto è cambiato resta com'è, e si dice.
    */
@@ -907,13 +924,15 @@ export class Archivio {
     cambia: (attuale: Libro) => Libro,
     registro: unknown,
     bozze: string[],
-  ): Promise<void> {
-    await this.#deposito.transazione('scrittura', async (t) => {
+  ): Promise<Libro> {
+    return this.#deposito.transazione('scrittura', async (t) => {
       await mioLibro(t, id, await chiUsa(t));
       const riga = await t.libri.leggi(id);
       if (!riga) throw new Error(CANCELLATO);
-      await scriviVoce(t, 'libri', daScrivere('libri', cambia(leggi('libri', riga.dati))));
+      const libro = daScrivere('libri', cambia(leggi('libri', riga.dati)));
+      await scriviVoce(t, 'libri', libro);
       await chiudiBozze(t, registro, bozze);
+      return libro;
     });
   }
 
