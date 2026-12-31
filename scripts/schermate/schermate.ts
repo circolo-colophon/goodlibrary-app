@@ -39,6 +39,8 @@ const COMPUTER = { width: 1400, height: 900 };
 
 interface Come {
   aspetto?: Aspetto;
+  /** Senza, la prima del suo aspetto. */
+  tinta?: string;
   scuro?: boolean;
   schermo?: typeof TELEFONO;
 }
@@ -46,7 +48,7 @@ interface Come {
 /** L'app di Clelia, entrata con un invito e già aggiornata. */
 async function apri(
   { browser, sito, copertine }: { browser: Browser; sito: Sito; copertine: Copertine },
-  { aspetto = 'vetrina', scuro = false, schermo = TELEFONO }: Come = {},
+  { aspetto = 'vetrina', tinta = '', scuro = false, schermo = TELEFONO }: Come = {},
 ): Promise<Page> {
   const conDito = schermo === TELEFONO;
   const contesto = await browser.newContext({
@@ -80,7 +82,13 @@ async function apri(
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 38, bottom: 18 } });
   }
   await pagina.clock.setFixedTime(new Date(OGGI));
-  await pagina.addInitScript((scelto) => localStorage.setItem('aspetto', scelto), aspetto);
+  await pagina.addInitScript(
+    ([scelto, colore]) => {
+      localStorage.setItem('aspetto', scelto);
+      if (colore) localStorage.setItem(`colore-${scelto}`, colore);
+    },
+    [aspetto, tinta] as const,
+  );
   const invito = { token: chiave, id: IO, nome: PERSONE[IO].nome, gestore: PERSONE[GESTORE].nome };
   await pagina.goto(`${sito.url}#/invito/${scriviInvito(invito)}`);
   await entraConInvito(pagina);
@@ -132,12 +140,6 @@ const suComputer = async (browser: Browser, nome: string, pagina: Page) =>
   salva(browser, nome, finestra(await scatta(pagina), 1400), 1.25);
 
 for (const aspetto of ['scaffale', 'vetrina'] as const) {
-  test(`${aspetto} su telefono`, async ({ browser, sito, copertine }) => {
-    const pagina = await apri({ browser, sito, copertine }, { aspetto });
-    if (aspetto === 'scaffale') await mensole(pagina);
-    else await pagina.evaluate(() => window.scrollTo(0, 610));
-    await suTelefono(browser, `${aspetto}-telefono`, pagina);
-  });
   test(`${aspetto} su computer`, async ({ browser, sito, copertine }) => {
     const pagina = await apri({ browser, sito, copertine }, { aspetto, schermo: COMPUTER });
     if (aspetto === 'scaffale') await mensole(pagina);
@@ -193,6 +195,44 @@ test('dalle foto ai dati', async ({ browser, sito, copertine }) => {
     titoloDi('balene'),
   );
   await suTelefono(browser, 'controllo', pagina);
+  await pagina.getByRole('button', { name: 'Salva in libreria' }).click();
+  await pagina.getByRole('button', { name: 'Da leggere' }).click();
+  await pagina.getByRole('button', { name: 'Romanzo', exact: true }).click();
+  // L'orologio è fermo: l'invio, che aspetterebbe una pausa, si chiede come tornando nell'app.
+  await expect(async () => {
+    await pagina.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(indicatore(pagina)).toHaveText('Aggiornato', { timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
+  await pagina.evaluate(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    window.scrollTo(0, 0);
+  });
+  await suTelefono(browser, 'salvato', pagina);
+});
+
+test('un’altra tinta per ogni aspetto', async ({ browser, sito, copertine }) => {
+  const [chiara, scura] = await Promise.all([
+    apri({ browser, sito, copertine }, { aspetto: 'vetrina', tinta: 'salvia' }),
+    apri({ browser, sito, copertine }, { aspetto: 'scaffale', tinta: 'notte' }),
+  ]);
+  await mensole(scura);
+  const due = [await scatta(chiara), await scatta(scura)].map((foto) => telefono(foto, 0.8));
+  await salva(browser, 'tinte', `<div style="display:flex;gap:28px">${due.join('')}</div>`, 1.6);
+});
+
+test('la pagina di un’amica e il proprio ex libris', async ({ browser, sito, copertine }) => {
+  const pagina = await apri(
+    { browser, sito, copertine },
+    { aspetto: 'scaffale', schermo: COMPUTER },
+  );
+  await vai(pagina, '#/amici/ottavia');
+  await expect(pagina.locator('.exlibris')).toBeVisible();
+  await suComputer(browser, 'pagina', pagina);
+  const mia = await apri({ browser, sito, copertine });
+  await vai(mia, `#/amici/${IO}`);
+  await mia.getByRole('button', { name: 'Il tuo ex libris' }).click();
+  await expect(mia.getByRole('button', { name: 'Scarica', exact: true })).toBeEnabled();
+  await suTelefono(browser, 'exlibris', mia);
 });
 
 test('una citazione dalla pagina', async ({ browser, sito, copertine }) => {

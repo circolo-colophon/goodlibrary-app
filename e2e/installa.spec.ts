@@ -106,6 +106,8 @@ for (const agente of ['computer', 'android'] as const) {
 
     // Anche riaprendo il browser si sa che l'app c'è già.
     await vai(pagina, '#/diario');
+    // Senza aspettarla la pagina potrebbe non cambiare mai: due spostamenti insieme ne fanno uno.
+    await expect(pagina.getByRole('heading', { level: 1, name: 'Diario' })).toBeVisible();
     await vai(pagina, '#/impostazioni');
     await expect(pagina.getByRole('heading', { name: 'Aspetto' })).toBeVisible();
     await expect(sezione(pagina)).toHaveCount(0);

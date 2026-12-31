@@ -205,7 +205,7 @@
   font-weight: 600;
 }
 
-.personale-fondo {
+.azioni.personale-fondo {
   position: sticky;
   bottom: -1rem;
   z-index: 2;

@@ -33,7 +33,7 @@ export const OPERE = {
     editore: 'Cardomare',
     anno: 2019,
     pagine: 312,
-    generi: ['Romanzo'],
+    generi: ['Romanzo', 'Storie di mare'],
   },
   caseVuote: {
     righe: ['Atlante delle', 'case vuote'],
@@ -529,6 +529,16 @@ export function idLibro(quale: Disegno, persona: Persona = IO): string {
   return [COGNOME_NEL_FILE(autore), slug(titoloDi(quale)), anno, codaDi(persona)].join('-');
 }
 
+/** Che cosa c'è in cima alla pagina di ognuno. */
+const PAGINE: Partial<Record<Persona, (chi: Persona) => object>> = {
+  ottavia: (chi) => ({
+    cinque: (['venti', 'silenzi', 'cartografo', 'nebbia', 'faro'] as const).map((quale) =>
+      idLibro(quale, chi),
+    ),
+    exlibris: { disegno: 'nicchia', mostra: true },
+  }),
+};
+
 /** Un giorno del 2024 e poi avanti, dal più vecchio: serve solo all'ordine di aggiunta. */
 const giorno = (i: number) =>
   `${new Date(Date.UTC(2026, 10, 30, 9) - i * 86_400_000 * 9).toISOString().slice(0, 19)}Z`;
@@ -551,6 +561,7 @@ export function fileDelCircolo(
       amicizie: amicoDi(verso),
       emblema,
       ...(login === IO && { obiettivi: { 2026: 18 } }),
+      ...PAGINE[login as Persona]?.(login as Persona),
     });
     file[percorsoDi('utenti', utente)] = scriviJson('utenti', utente);
   }
