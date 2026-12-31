@@ -1,3 +1,4 @@
+import { destinazioneDi } from '../../dominio/libreria';
 import { sessione, useSync } from '../dati';
 import { SceltaLettura } from './SceltaLettura';
 import type { Salvato } from './sessione';
@@ -12,7 +13,7 @@ export function MiaLettura({ salvato, errore }: { salvato: Salvato; errore: stri
       {io ? (
         <>
           <SceltaLettura
-            stato={lettura?.stato ?? null}
+            stato={lettura && destinazioneDi(lettura)}
             voto={lettura?.voto ?? null}
             scegli={(stato, voto) => void sessione.valuta(stato, voto, io)}
           />

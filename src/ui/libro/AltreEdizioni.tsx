@@ -3,7 +3,15 @@ import { dettaglioEdizione } from '../libreria/testi';
 import { indirizzoLibro } from '../rotte';
 
 /** Lo stesso libro, altre volte nella mia libreria. */
-export function AltreEdizioni({ altre, doppione }: { altre: Uguale[]; doppione: boolean }) {
+export function AltreEdizioni({
+  altre,
+  desiderati,
+  doppione,
+}: {
+  altre: Uguale[];
+  desiderati: ReadonlySet<string>;
+  doppione: boolean;
+}) {
   if (!altre.length) return null;
   return (
     <section aria-labelledby="altre-edizioni">
@@ -13,6 +21,7 @@ export function AltreEdizioni({ altre, doppione }: { altre: Uguale[]; doppione: 
           <li key={libro.id}>
             <a href={indirizzoLibro(libro.id)}>{libro.titolo}</a>
             {dettaglioEdizione(libro) && `, ${dettaglioEdizione(libro)}`}
+            {desiderati.has(libro.id) && ' (nella lista dei desideri)'}
           </li>
         ))}
       </ul>

@@ -1,4 +1,4 @@
-import { STATI, type Stato } from '../../dominio/schemi';
+import { DESTINAZIONI, type Destinazione } from '../../dominio/schemi';
 import { NOMI_STATI } from '../libreria/testi';
 import { SceltaVoto } from '../Voto';
 
@@ -8,9 +8,9 @@ export function SceltaLettura({
   voto,
   scegli,
 }: {
-  stato: Stato | null;
+  stato: Destinazione | null;
   voto: number | null;
-  scegli: (stato: Stato | null, voto: number | null) => void;
+  scegli: (stato: Destinazione | null, voto: number | null) => void;
 }) {
   return (
     <>
@@ -19,12 +19,12 @@ export function SceltaLettura({
         <select
           value={stato ?? ''}
           onChange={(evento) => {
-            const nuovo = STATI.find((s) => s === evento.target.value) ?? null;
+            const nuovo = DESTINAZIONI.find((s) => s === evento.target.value) ?? null;
             scegli(nuovo, nuovo && voto);
           }}
         >
           <option value="">Non lo indico</option>
-          {STATI.map((s) => (
+          {DESTINAZIONI.map((s) => (
             <option key={s} value={s}>
               {NOMI_STATI[s]}
             </option>

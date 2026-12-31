@@ -11,7 +11,7 @@ import {
 import { inchiostroSu } from '../../dominio/colori';
 import { cartoncinoDi, type Dorso, disponi, dorsoDi } from '../../dominio/forme';
 import { statoDi, type VoceLibreria } from '../../dominio/libreria';
-import type { Stato } from '../../dominio/schemi';
+import type { Destinazione } from '../../dominio/schemi';
 import { indirizzoLibro } from '../rotte';
 import { Copertina } from './Copertina';
 import { type Fonte, useColori, useCopertina } from './colori';
@@ -33,8 +33,18 @@ interface Reparto {
 
 const idDorso = (id: string) => `dorso-${id}`;
 
-/** Prima ciò che si sta leggendo; in fondo i libri di cui chi guarda non ha detto nulla. */
-const REPARTI: (Stato | null)[] = ['in-lettura', 'da-leggere', 'letto', 'abbandonato', null];
+/**
+ * Prima ciò che si sta leggendo, poi gli altri libri che si hanno, e quelli che si vorrebbero. In
+ * fondo i libri di cui chi guarda non ha detto nulla.
+ */
+const REPARTI: (Destinazione | null)[] = [
+  'in-lettura',
+  'da-leggere',
+  'letto',
+  'abbandonato',
+  'desiderato',
+  null,
+];
 
 /** Il libro scelto, con la copertina in vista. */
 export function InEvidenza({ voce: { libro }, fonte }: { voce: VoceLibreria; fonte: Fonte }) {

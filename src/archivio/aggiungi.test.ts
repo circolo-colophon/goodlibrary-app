@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { creaLibro, creaUtente, modificaLibro } from '../dominio/crea';
+import {
+  creaLettura,
+  creaLibro,
+  creaUtente,
+  modificaLettura,
+  modificaLibro,
+} from '../dominio/crea';
 import type { Libro } from '../dominio/schemi';
 import { Archivio } from './archivio';
 import { DepositoMemoria } from './depositoMemoria';
@@ -108,6 +114,58 @@ describe('copiare il libro di un amico dalla propria foto', () => {
   it('nemmeno «Anch’io» copia ristampa e anno di stampa', async () => {
     const { libro } = await archivio.copiaLibro(suo.id, { stato: 'da-leggere' });
     expect(libro).toMatchObject({ ristampa: null, annoStampa: null, daCompletare: false });
+  });
+});
+
+describe('dalla lista dei desideri ai miei libri', () => {
+  const voluto = async (campi: Partial<Libro> = {}) => {
+    const mio = creaLibro({ titolo: 'Il faro', ...campi }, 'anna');
+    await archivio.salva('libri', mio);
+    const lettura = creaLettura({
+      libroId: mio.id,
+      utente: 'anna',
+      stato: 'da-leggere',
+      desiderato: true,
+    });
+    await archivio.salva('letture', lettura);
+    return { mio, lettura };
+  };
+
+  it('resta lo stesso libro e la stessa lettura; la foto serve se non c’era', async () => {
+    const { mio, lettura } = await voluto();
+    const esito = await archivio.prendiDesiderato(mio.id, { jpeg: foto(), dritta: true }, BOZZE);
+    expect(esito.libro).toMatchObject({
+      id: mio.id,
+      copertina: true,
+      copertinaDa: 'anna',
+      copertinaDritta: true,
+      daCompletare: true,
+    });
+    expect(esito.lettura).toMatchObject({ id: lettura.id, stato: 'da-leggere' });
+    expect(esito.lettura).not.toHaveProperty('desiderato');
+    expect((await archivio.elenca('letture')).dati).toEqual([esito.lettura]);
+    expect((await archivio.elenca('libri')).dati).toContainEqual(esito.libro);
+    expect(await visibili.immagine(mio.id)).toBeInstanceOf(Blob);
+    expect(await archivio.elencaBozze()).toEqual([]);
+  });
+
+  it('con editore e copertina già noti il libro non si tocca', async () => {
+    const { mio } = await voluto({ editore: 'Del Molo', copertina: true });
+    const { libro } = await archivio.prendiDesiderato(
+      mio.id,
+      { jpeg: foto(), dritta: true },
+      BOZZE,
+    );
+    expect(libro).toEqual(mio);
+  });
+
+  it('se intanto non è più un desiderio, o non è mio, si ferma e tiene la bozza', async () => {
+    const { mio, lettura } = await voluto();
+    await archivio.salva('letture', modificaLettura(lettura, { stato: 'letto' }));
+    await expect(archivio.prendiDesiderato(mio.id, null, BOZZE)).rejects.toThrow('non è più');
+    await expect(archivio.prendiDesiderato(suo.id, null, BOZZE)).rejects.toThrow('altra persona');
+    expect(await archivio.elencaBozze()).toHaveLength(2);
+    expect(await archivio.leggi('libri', mio.id)).toEqual(mio);
   });
 });
 

@@ -20,7 +20,7 @@ import { LibroAmico } from '../libro/LibroAmico';
 import { MieLetture } from '../libro/MieLetture';
 import { ModuloLibro } from '../libro/ModuloLibro';
 import { Testata } from '../Testata';
-import { useVisibili } from '../visibili';
+import { desideratiDi, useVisibili } from '../visibili';
 import '../libreria/libreria.css';
 import '../libro/libro.css';
 import '../amici/amici.css';
@@ -114,7 +114,9 @@ export function PaginaLibro({ id }: { id: string }) {
   }
 
   const { creatoDa } = libro;
+  const desiderati = desideratiDi(dati);
   if (creatoDa && !eMio(libro, io)) {
+    const mio = stessi.find((altro) => eMio(altro.libro, io)) ?? null;
     return (
       <LibroAmico
         libro={libro}
@@ -123,7 +125,9 @@ export function PaginaLibro({ id }: { id: string }) {
         nome={nomeDi(creatoDa)}
         letture={lettureDi(id, creatoDa)}
         io={io}
-        mio={stessi.find((altro) => eMio(altro.libro, io)) ?? null}
+        mio={mio}
+        mioDesiderato={mio !== null && desiderati.has(mio.libro.id)}
+        desiderato={desiderati.has(id)}
       />
     );
   }
@@ -135,7 +139,8 @@ export function PaginaLibro({ id }: { id: string }) {
   const amici = stessi
     .flatMap((altro) => {
       const { id: suo, creatoDa: di } = altro.libro;
-      if (!di || eMio(altro.libro, io)) return [];
+      // Chi lo desidera soltanto non ce l'ha.
+      if (!di || eMio(altro.libro, io) || desiderati.has(suo)) return [];
       const edizione = edizioneAConfronto(altro);
       return [{ libro: altro.libro, nome: nomeDi(di), edizione, letture: lettureDi(suo, di) }];
     })
@@ -231,8 +236,8 @@ export function PaginaLibro({ id }: { id: string }) {
             prova={prova}
             togli={togli}
           />
-          <ChiAltro amici={amici} />
-          <AltreEdizioni altre={altreMie} doppione={doppione} />
+          <ChiAltro amici={amici} ioNo={desiderati.has(id)} />
+          <AltreEdizioni altre={altreMie} desiderati={desiderati} doppione={doppione} />
           {modifica ? (
             <ModuloLibro libro={libro} salva={salva} annulla={chiudiModifica} />
           ) : (

@@ -5,6 +5,8 @@ import {
   componiLibreria,
   conta,
   dallaPiuRecente,
+  desiderati,
+  destinazioneDi,
   filtra,
   inCorso,
   type Ordine,
@@ -90,6 +92,7 @@ describe('filtra e conta', () => {
       'da-leggere': 1,
       letto: 1,
       abbandonato: 0,
+      desiderato: 0,
     });
     expect(titoli(filtra(voci, 'letto'))).toEqual(['L’età del sale']);
     expect(filtra(voci, 'tutti')).toHaveLength(3);
@@ -98,6 +101,42 @@ describe('filtra e conta', () => {
   it('insieme alla ricerca', () => {
     expect(titoli(cercaVoci(filtra(voci, 'letto'), 'dvorak').voci)).toEqual(['L’età del sale']);
     expect(cercaVoci(filtra(voci, 'letto'), 'nowak').voci).toEqual([]);
+  });
+});
+
+describe('lista dei desideri', () => {
+  const [mare, sale, neve] = [libro('Mare'), libro('Sale'), libro('Neve')];
+  const suo = creaLibro({ titolo: 'Vento' }, 'bea', giorno(1));
+  const voluto = { stato: 'da-leggere', desiderato: true } as const;
+
+  it('non si confonde con i libri da leggere', () => {
+    const voci = componiLibreria(
+      [mare, sale],
+      [lettura(mare, voluto), lettura(sale, { stato: 'da-leggere' })],
+      'anna',
+    );
+    expect(conta(voci)).toMatchObject({ tutti: 2, desiderato: 1, 'da-leggere': 1 });
+    expect(titoli(filtra(voci, 'desiderato'))).toEqual(['Mare']);
+    expect(titoli(filtra(voci, 'da-leggere'))).toEqual(['Sale']);
+  });
+
+  it('il segno rimasto su un libro letto non conta: lo può lasciare una versione di prima', () => {
+    const letto = lettura(mare, { ...voluto, stato: 'letto', voto: 4 });
+    expect(destinazioneDi(letto)).toBe('letto');
+    expect(desiderati([mare], [letto])).toEqual(new Set());
+  });
+
+  it('di chi non lo ha si dice il desiderio, ma basta un’altra lettura per averlo', () => {
+    const letture = [
+      lettura(mare, voluto),
+      lettura(sale, voluto, 5),
+      lettura(sale, {}, 1),
+      lettura(suo, voluto, 1, 'bea'),
+    ];
+    expect(desiderati([mare, sale, neve, suo], letture)).toEqual(new Set([mare.id, suo.id]));
+    expect(componiLibreria([sale], letture, 'anna')).toMatchObject([
+      { lettura: { stato: 'letto' }, letto: true },
+    ]);
   });
 });
 

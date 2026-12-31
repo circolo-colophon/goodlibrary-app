@@ -1,6 +1,6 @@
 import { type Cercabile, cerca, cercabile, type Trovati, testoDi } from './cerca';
 import { cognome } from './id';
-import type { Lettura, Libro, Stato } from './schemi';
+import type { Destinazione, Lettura, Libro } from './schemi';
 
 /** Un libro con le letture della persona a cui appartiene. */
 export interface VoceLibreria {
@@ -14,16 +14,25 @@ export interface VoceLibreria {
   letture: Lettura[];
 }
 
+export const destinazioneDi = ({ stato, desiderato }: Lettura): Destinazione =>
+  desiderato && stato === 'da-leggere' ? 'desiderato' : stato;
+
+const POSTI: Record<Destinazione, number> = {
+  'in-lettura': 3,
+  'da-leggere': 2,
+  letto: 1,
+  abbandonato: 1,
+  desiderato: 0,
+};
+
 /**
  * Le letture di uno stesso libro, dalla più recente: prima quella in corso, poi una rilettura in
- * programma, poi le finite. Tra queste conta la data e non quando si sono scritte, perché di un
+ * programma, poi le finite. In fondo un desiderio: chi ha detto anche altro di quel libro ce l'ha. Tra le finite conta la data e non quando si sono scritte, perché di un
  * libro letto anni fa ci si ricorda spesso dopo. Chi non ha date va in fondo.
  */
 export function dallaPiuRecente(letture: Lettura[]): Lettura[] {
-  const chiave = ({ stato, inizio, fine }: Lettura) => {
-    const posto = stato === 'in-lettura' ? 2 : stato === 'da-leggere' ? 1 : 0;
-    return `${posto} ${fine ?? inizio ?? ''}`;
-  };
+  const chiave = (lettura: Lettura) =>
+    `${POSTI[destinazioneDi(lettura)]} ${lettura.fine ?? lettura.inizio ?? ''}`;
   // Gli id delle letture sono in ordine di creazione.
   return letture
     .map((lettura) => ({ lettura, chiave: chiave(lettura) }))
@@ -58,10 +67,34 @@ export function componiLibreria(
   });
 }
 
-export const FILTRI = ['tutti', 'in-lettura', 'da-leggere', 'letto', 'abbandonato'] as const;
+/**
+ * I libri che chi li ha in libreria desidera soltanto: averli lì non vuol dire possederli. Si danno
+ * tutti i libri e tutte le letture che si possono vedere.
+ */
+export function desiderati(libri: Libro[], letture: Lettura[]): ReadonlySet<string> {
+  const padroni = new Map(libri.map(({ id, creatoDa }) => [id, creatoDa]));
+  const [si, no] = [new Set<string>(), new Set<string>()];
+  for (const lettura of letture) {
+    const suo = padroni.get(lettura.libroId);
+    // Senza un nome il libro è di chi usa il dispositivo, e nessun altro può averci una lettura.
+    if (suo === undefined || (suo && suo !== lettura.utente)) continue;
+    (destinazioneDi(lettura) === 'desiderato' ? si : no).add(lettura.libroId);
+  }
+  return new Set([...si].filter((id) => !no.has(id)));
+}
+
+export const FILTRI = [
+  'tutti',
+  'in-lettura',
+  'da-leggere',
+  'letto',
+  'abbandonato',
+  'desiderato',
+] as const;
 export type Filtro = (typeof FILTRI)[number];
 
-export const statoDi = ({ lettura }: VoceLibreria): Stato | null => lettura?.stato ?? null;
+export const statoDi = ({ lettura }: VoceLibreria): Destinazione | null =>
+  lettura && destinazioneDi(lettura);
 
 export function conta(voci: VoceLibreria[]): Record<Filtro, number> {
   const conti = {
@@ -70,6 +103,7 @@ export function conta(voci: VoceLibreria[]): Record<Filtro, number> {
     'da-leggere': 0,
     letto: 0,
     abbandonato: 0,
+    desiderato: 0,
   };
   for (const voce of voci) {
     const stato = statoDi(voce);

@@ -1,9 +1,10 @@
 import { useDeferredValue, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ritrova, type Trovato } from '../../dominio/ritrova';
+import { eMio } from '../../dominio/stesso';
 import { impronteDaFoto } from '../copertina/elabora';
 import { RITOCCO_INIZIALE, type Ritocco } from '../copertina/ritocco';
 import { impronte } from '../dati';
-import { useVisibili } from '../visibili';
+import { desideratiDi, useVisibili } from '../visibili';
 import { daLeggere, incollato } from './bozza';
 import { lettoDa } from './confronto';
 import type { Lettura } from './modulo';
@@ -66,10 +67,18 @@ export function useRitrovati(stato: StatoSessione, lettura: Lettura): Trovato[] 
   const serve = Boolean(copertina || letto.titolo.trim() || incollato(bozza));
   // Mentre si scrive un titolo la tastiera viene prima.
   const cercato = useDeferredValue(letto);
+  // Un amico che lo desidera soltanto non ce l'ha. Il mio desiderio invece va ritrovato: ora ce l'ho.
+  const libri = useMemo(() => {
+    if (!dati) return null;
+    const voluti = desideratiDi(dati);
+    return dati.libri.filter((libro) => eMio(libro, dati.io) || !voluti.has(libro.id));
+  }, [dati]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `versione` dice che c'è un'impronta nuova.
   return useMemo(
     () =>
-      attiva && serve && dati ? ritrova(cercato, foto, dati.libri, dati.io, impronte.di) : NESSUNO,
-    [attiva, serve, dati, cercato, foto, versione],
+      attiva && serve && dati && libri
+        ? ritrova(cercato, foto, libri, dati.io, impronte.di)
+        : NESSUNO,
+    [attiva, serve, dati, libri, cercato, foto, versione],
   );
 }

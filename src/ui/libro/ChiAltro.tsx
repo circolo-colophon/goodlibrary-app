@@ -13,11 +13,11 @@ export interface DiAmico {
 }
 
 /** Chi altro ha questo libro e come gli è andata: si legge soltanto. */
-export function ChiAltro({ amici }: { amici: DiAmico[] }) {
+export function ChiAltro({ amici, ioNo }: { amici: DiAmico[]; ioNo: boolean }) {
   if (!amici.length) return null;
   return (
     <section aria-labelledby="chi-altro" className="letture-amici">
-      <h2 id="chi-altro">Chi altro ce l’ha</h2>
+      <h2 id="chi-altro">{ioNo ? 'Chi ce l’ha' : 'Chi altro ce l’ha'}</h2>
       {amici.map(({ libro, nome, edizione, letture }) => (
         <section key={libro.id} aria-label={nome}>
           <h3>

@@ -1,7 +1,14 @@
 import { istante } from './date';
 import { assicuraModificabile, leggi } from './formato';
 import { normalizzaLogin, nuovoIdLettura, nuovoIdLibro } from './id';
-import { type Amicizie, type Lettura, type Libro, type Utente, VERSIONE_SCHEMA } from './schemi';
+import {
+  type Amicizie,
+  type Destinazione,
+  type Lettura,
+  type Libro,
+  type Utente,
+  VERSIONE_SCHEMA,
+} from './schemi';
 import { origineDi } from './stesso';
 
 type Automatici = 'schema' | 'id' | 'creatoDa' | 'creatoIl' | 'modificatoDa' | 'modificatoIl';
@@ -111,6 +118,10 @@ export function copiaLibro(
   );
 }
 
+/** Come si scrive in una lettura il posto scelto da chi usa l'app. */
+export const conDestinazione = (dove: Destinazione): Pick<Lettura, 'stato' | 'desiderato'> =>
+  dove === 'desiderato' ? { stato: 'da-leggere', desiderato: true } : { stato: dove };
+
 const scritta = (recensione = '') => recensione.trim() !== '';
 
 /** Una rilettura è una nuova lettura, con un id proprio. */
@@ -130,6 +141,7 @@ export function creaLettura(
   });
 }
 
+/** Dire un altro stato toglie anche il libro dalla lista dei desideri, se non si dice di tenercelo. */
 export function modificaLettura(
   lettura: Lettura,
   campi: Partial<CampiLettura>,
@@ -137,12 +149,14 @@ export function modificaLettura(
 ): Lettura {
   assicuraModificabile(lettura);
   const { schema, id, libroId, utente, creatoIl } = lettura;
+  const { desiderato: prima, ...resto } = { ...lettura, ...campi };
+  const desiderato = campi.stato ? campi.desiderato : prima;
   const ora = istante(quando);
   const cera = scritta(lettura.recensione);
   const ce = scritta(campi.recensione ?? lettura.recensione);
   return leggi('letture', {
-    ...lettura,
-    ...campi,
+    ...resto,
+    ...(desiderato && resto.stato === 'da-leggere' && { desiderato }),
     schema,
     id,
     libroId,

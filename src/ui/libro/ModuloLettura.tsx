@@ -1,16 +1,20 @@
 import { type FormEvent, useId, useState } from 'react';
-import type { CampiLettura } from '../../dominio/crea';
+import { type CampiLettura, conDestinazione } from '../../dominio/crea';
 import { componiData, confrontaDate, dividiData, oggi } from '../../dominio/date';
-import { type Lettura, STATI, type Stato } from '../../dominio/schemi';
+import { destinazioneDi } from '../../dominio/libreria';
+import { DESTINAZIONI, type Destinazione, type Lettura } from '../../dominio/schemi';
 import { completa, separa } from '../aggiungi/scheda';
 import { NOMI_STATI } from '../libreria/testi';
 import { SceltaVoto } from '../Voto';
 import { CampoData } from './CampoData';
 
-export type SceltaLettura = Pick<CampiLettura, 'stato' | 'inizio' | 'fine' | 'voto' | 'etichette'>;
+export type SceltaLettura = Pick<
+  CampiLettura,
+  'stato' | 'desiderato' | 'inizio' | 'fine' | 'voto' | 'etichette'
+>;
 
-const conInizio = (stato: Stato) => stato !== 'da-leggere';
-const conFine = (stato: Stato) => stato === 'letto' || stato === 'abbandonato';
+const conInizio = (stato: Destinazione) => stato !== 'da-leggere' && stato !== 'desiderato';
+const conFine = (stato: Destinazione) => stato === 'letto' || stato === 'abbandonato';
 
 /** Stato, date, voto ed etichette. `lettura` è `null` se è nuova, `rilettura` se non è la prima. */
 export function ModuloLettura({
@@ -29,9 +33,11 @@ export function ModuloLettura({
   annulla: () => void;
   togli: () => void;
 }) {
-  const [stato, setStato] = useState<Stato>(
-    lettura?.stato ?? (rilettura ? 'in-lettura' : 'da-leggere'),
+  const [stato, setStato] = useState<Destinazione>(
+    lettura ? destinazioneDi(lettura) : rilettura ? 'in-lettura' : 'da-leggere',
   );
+  // Un libro che si è già letto non si può desiderare: resterebbe comunque tra i letti.
+  const scelte = DESTINAZIONI.filter((d) => d !== 'desiderato' || !rilettura);
   const [inizio, setInizio] = useState(() =>
     dividiData(lettura ? lettura.inizio : rilettura ? oggi() : null),
   );
@@ -41,7 +47,7 @@ export function ModuloLettura({
   const idEtichette = useId();
   const [errori, setErrori] = useState<{ inizio?: string | null; fine?: string | null }>({});
 
-  function cambiaStato(nuovo: Stato) {
+  function cambiaStato(nuovo: Destinazione) {
     setStato(nuovo);
     // La data di oggi si propone solo a chi comincia o finisce adesso: un libro segnato come letto
     // tutto in una volta di solito è stato letto chissà quando.
@@ -63,7 +69,8 @@ export function ModuloLettura({
     };
     setErrori(nuovi);
     if (nuovi.inizio || nuovi.fine) return;
-    salva({ stato, inizio: dal.data, fine: al.data, voto, etichette: separa(etichette) });
+    const date = { inizio: dal.data, fine: al.data };
+    salva({ ...conDestinazione(stato), ...date, voto, etichette: separa(etichette) });
   }
 
   return (
@@ -73,11 +80,11 @@ export function ModuloLettura({
         <select
           value={stato}
           onChange={(evento) => {
-            const nuovo = STATI.find((s) => s === evento.target.value);
+            const nuovo = scelte.find((s) => s === evento.target.value);
             if (nuovo) cambiaStato(nuovo);
           }}
         >
-          {STATI.map((s) => (
+          {scelte.map((s) => (
             <option key={s} value={s}>
               {NOMI_STATI[s]}
             </option>

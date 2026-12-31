@@ -1,28 +1,32 @@
 import { useRef, useState } from 'react';
 import type { Uguale } from '../../dominio/confronta';
 import { oggi } from '../../dominio/date';
-import type { Libro, Stato } from '../../dominio/schemi';
+import type { Destinazione, Libro } from '../../dominio/schemi';
 import { archivio } from '../dati';
 import { NOMI_STATI } from '../libreria/testi';
 import { indirizzoLibro } from '../rotte';
 
-const SCELTE: [Stato, string][] = [
-  ['da-leggere', 'Voglio leggerlo'],
+const SCELTE: [Destinazione, string][] = [
+  ['da-leggere', 'Ce l’ho, da leggere'],
   ['in-lettura', 'Lo sto leggendo'],
   ['letto', 'L’ho letto'],
+  ['desiderato', 'Lo vorrei'],
 ];
 
 /** Copia nella mia libreria il libro di un amico: niente foto, niente dati da riscrivere. */
 export function AnchIo({
   libro,
   mio,
+  desiderato,
 }: {
   libro: Libro;
   /** Lo stesso libro nella mia libreria, o un'altra edizione; `null` se non ce l'ho. */
   mio: Uguale | null;
+  /** Quello che ho è solo nella mia lista dei desideri. */
+  desiderato: boolean;
 }) {
   const [aperto, setAperto] = useState(false);
-  const [aggiunta, setAggiunta] = useState<{ id: string; stato: Stato } | null>(null);
+  const [aggiunta, setAggiunta] = useState<{ id: string; stato: Destinazione } | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const altra = mio?.classe === 'altra-edizione';
   const occupato = useRef(false);
@@ -43,7 +47,7 @@ export function AnchIo({
       occupato.current = false;
     }
   };
-  const scegli = (stato: Stato) =>
+  const scegli = (stato: Destinazione) =>
     prova(async () => {
       const inizio = stato === 'in-lettura' ? oggi() : null;
       const copia = await archivio.copiaLibro(libro.id, { stato, inizio });
@@ -61,7 +65,9 @@ export function AnchIo({
       <div role="status">
         {aggiunta ? (
           <p>
-            Aggiunto ai tuoi libri: {NOMI_STATI[aggiunta.stato].toLowerCase()}.{' '}
+            {aggiunta.stato === 'desiderato'
+              ? 'Aggiunto alla tua lista dei desideri.'
+              : `Aggiunto ai tuoi libri: ${NOMI_STATI[aggiunta.stato].toLowerCase()}.`}{' '}
             <a href={indirizzoLibro(aggiunta.id)}>Apri la tua scheda</a>{' '}
             <button type="button" className="secondario" onClick={() => void annulla(aggiunta.id)}>
               Annulla
@@ -71,7 +77,13 @@ export function AnchIo({
           mio && (
             <p>
               <a href={indirizzoLibro(mio.libro.id)}>
-                {altra ? 'Hai un’altra edizione' : 'Ce l’hai già'}
+                {desiderato
+                  ? altra
+                    ? 'Desideri un’altra edizione'
+                    : 'È nella tua lista dei desideri'
+                  : altra
+                    ? 'Hai un’altra edizione'
+                    : 'Ce l’hai già'}
               </a>
             </p>
           )

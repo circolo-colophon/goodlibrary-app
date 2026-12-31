@@ -157,7 +157,7 @@ test('degli amici si dice se hanno la stessa edizione; un’altra si può avere 
   await vai(page, `#/libri/${altra.id}`);
   await expect(page.getByRole('link', { name: 'Hai un’altra edizione' })).toBeVisible();
   await pulsante(page, 'Anch’io: Il faro di carta').click();
-  await pulsante(page, 'Voglio leggerlo').click();
+  await pulsante(page, 'Ce l’ho, da leggere').click();
   await expect(page.getByText(/^Aggiunto ai tuoi libri/)).toBeVisible();
   await vai(page, `#/libri/${uguale.id}`);
   await expect(page.getByRole('link', { name: 'Ce l’hai già' })).toBeVisible();

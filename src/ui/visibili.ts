@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import type { NomeTabella } from '../archivio/deposito';
 import type { Visibile } from '../archivio/visibili';
+import { desiderati } from '../dominio/libreria';
 import { colori, useDati, useSync, visibili } from './dati';
 
 const TUTTE: NomeTabella[] = ['libri', 'letture', 'utenti'];
@@ -21,6 +22,14 @@ export function useVisibili(): Visibile | undefined {
   const dati = useDati(carica, TUTTE);
   // Appena cambia chi usa l'app, ciò che vedeva chi c'era prima non si mostra nemmeno un attimo.
   return dati?.io === io ? dati : undefined;
+}
+
+const pronti = new WeakMap<Visibile, ReadonlySet<string>>();
+/** I libri, miei o degli amici, che chi li ha in libreria desidera soltanto. */
+export function desideratiDi(dati: Visibile): ReadonlySet<string> {
+  const voluti = pronti.get(dati) ?? desiderati(dati.libri, dati.letture);
+  pronti.set(dati, voluti);
+  return voluti;
 }
 
 /** Quante persone aspettano una risposta da me. */

@@ -48,6 +48,19 @@ describe('amiciDi', () => {
     expect(daBea.find((a) => a.login === 'anna')?.libri).toEqual([mio, copia, rinominata]);
   });
 
+  it('chi un libro lo desidera soltanto non ce l’ha, nemmeno se sono io', () => {
+    const voluto = { stato: 'da-leggere', desiderato: true } as const;
+    const [mioFaro, mioMare, mioSale] = [faro, mare, sale].map((l) => copiaLibro(l, false, 'anna'));
+    if (!mioFaro || !mioMare || !mioSale) throw new Error('copie');
+    const letture = [lettura(mioFaro, 'anna', voluto), lettura(mare, 'bea', voluto)];
+    const libri = [faro, mare, sale, mioFaro, mioMare, mioSale];
+    expect(amiciDi(libri, letture, [], 'anna')).toMatchObject([
+      { libri: [faro, mare, sale], posseduti: [faro, sale], inComune: 1 },
+    ]);
+    // Un desiderio non è un'attività: non si è cominciato nulla.
+    expect(inBreve([lettura(mare, 'bea', voluto)])).toEqual([]);
+  });
+
   it('dei libri in comune dice quanti sono in un’altra edizione', () => {
     const di = (login: string, titolo: string, editore: string | null) =>
       creaLibro({ titolo, autori: ['Ada Moro'], editore }, login);

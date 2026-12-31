@@ -15,7 +15,7 @@ import { Copertina } from '../libreria/Copertina';
 import { autoriDi, quantiLibri, votoInTesto } from '../libreria/testi';
 import { indirizzoAmico, indirizzoLibro } from '../rotte';
 import { Stelle } from '../Voto';
-import { useVisibili } from '../visibili';
+import { desideratiDi, useVisibili } from '../visibili';
 import '../libreria/libreria.css';
 import '../diario/diario.css';
 import '../amici/amici.css';
@@ -51,11 +51,12 @@ export function Amici() {
       altri: altri.filter(({ relazione }) => relazione !== 'ricevuta'),
       notizie: attivita(libri, letture, login),
       miei: cercaUguali(libri.filter((libro) => eMio(libro, login))),
+      desiderati: desideratiDi(dati),
     };
   }, [dati, login, circolo]);
   if (!pronti || fase === 'avvio') return null;
   if (!login) return <DaCollegare />;
-  const { amici, ricevute, altri, notizie, miei } = pronti;
+  const { amici, ricevute, altri, notizie, miei, desiderati } = pronti;
   const solo = !amici.length && !ricevute.length && !altri.length;
   return (
     <>
@@ -78,7 +79,7 @@ export function Amici() {
               </li>
             ))}
           </ul>
-          <Notizie notizie={notizie} amici={amici} miei={miei} />
+          <Notizie notizie={notizie} amici={amici} miei={miei} desiderati={desiderati} />
         </>
       ) : (
         <>
@@ -152,12 +153,15 @@ export function DaCollegare() {
   );
 }
 
-export const quantiInComune = ({ libri, inComune, altreEdizioni }: Amico): string =>
-  libri.length
-    ? `${quantiLibri(libri.length)}, ${inComune} in comune con te${
+export function quantiInComune({ libri, posseduti, inComune, altreEdizioni }: Amico): string {
+  const voluti = libri.length - posseduti.length;
+  const suoi = posseduti.length
+    ? `${quantiLibri(posseduti.length)}, ${inComune} in comune con te${
         altreEdizioni ? ` (${altreEdizioni} in un’altra edizione)` : ''
       }`
     : 'Ancora nessun libro';
+  return voluti ? `${suoi}, ${voluti} nella lista dei desideri` : suoi;
+}
 
 /** Il primo iscritto trova la spiegazione di che cosa ci sarà, e come arrivarci. */
 function Solo({ scaricata }: { scaricata: boolean }) {
@@ -178,11 +182,13 @@ function Notizie({
   notizie,
   amici,
   miei,
+  desiderati,
 }: {
   notizie: Attivita[];
   amici: Amico[];
   /** Dove trovo lo stesso libro nella mia libreria. */
   miei: (libro: Libro) => Uguale[];
+  desiderati: ReadonlySet<string>;
 }) {
   const [quante, setQuante] = useState(PER_VOLTA);
   const nomi = new Map(amici.map((amico) => [amico.login, amico.nome]));
@@ -193,12 +199,19 @@ function Notizie({
         <p>Ancora nulla: qui compare quando un amico inizia, finisce o recensisce un libro.</p>
       )}
       <ul className="diario">
-        {notizie.slice(0, quante).map((una) => (
-          <li key={una.id}>
-            <Notizia una={una} nome={nomi.get(una.lettura.utente) ?? una.lettura.utente} />
-            <AnchIo libro={una.libro} mio={miei(una.libro)[0] ?? null} />
-          </li>
-        ))}
+        {notizie.slice(0, quante).map((una) => {
+          const mio = miei(una.libro)[0] ?? null;
+          return (
+            <li key={una.id}>
+              <Notizia una={una} nome={nomi.get(una.lettura.utente) ?? una.lettura.utente} />
+              <AnchIo
+                libro={una.libro}
+                mio={mio}
+                desiderato={mio !== null && desiderati.has(mio.libro.id)}
+              />
+            </li>
+          );
+        })}
       </ul>
       {notizie.length > quante && (
         <button type="button" className="secondario" onClick={() => setQuante(quante + PER_VOLTA)}>

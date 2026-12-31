@@ -214,6 +214,8 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - Una lettura sta solo su un libro della stessa persona, e i conflitti nascono solo tra dispositivi della stessa persona.
 - `apriLibreria` nei test e2e mette sempre un'amica, Bea: per provare chi è solo passa `amici: {}`. Con `diBea` su un libro mio, Bea ne ha una copia sua: il suo id è `idCopia(id, 'bea')`.
 - Un `Archivio` nuovo nei test non sa chi lo usa, e rifiuta i libri che hanno un nome: scrivi prima `accesso` in `meta`.
+- La lista dei desideri non è uno stato: nei file è `da-leggere` con `desiderato: true`, perché una versione di prima scarterebbe uno stato che non conosce. Mai aggiungere un valore a `STATI`. Si legge con `destinazioneDi` e si scrive con `conDestinazione`, mai a mano: su un libro letto il segno può restare, e non conta.
+- Chi un libro lo desidera soltanto non ce l'ha: chi dice «ce l'ha» passa da `desideratiDi` di `ui/visibili.ts`, o usa `posseduti` di un `Amico` e non `libri`. Lo stesso libro fotografato si sposta con `archivio.prendiDesiderato`.
 - L'ordine delle letture di un libro lo decide `dallaPiuRecente` in `dominio/libreria.ts`, non l'id.
 - La ricerca dei bordi (`dominio/bordi.ts`) va usata sulle foto, non sulle copertine già ritagliate: lì può scambiare le cornici stampate per il bordo. Soglie e pesi sono misurati sulle 32 foto di `samples/angoli-veri.json` e sulle loro varianti (specchiate, girate, scure, sfocate, con grana): chi li cambia rifà `--bordi` nei due browser e `--doppioni`. Nessuna proposta sbagliata deve risultare `affidabile`.
 - Se `affidabile` è falso l'app deve dirlo: `Ritocco.dubbi`, con la scritta `BORDI_DUBBI`, dovunque si propone una copertina. Sistemando gli angoli a mano il dubbio sparisce.

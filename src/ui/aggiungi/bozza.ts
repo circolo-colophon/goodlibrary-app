@@ -1,4 +1,4 @@
-import { STATI } from '../../dominio/schemi';
+import { DESTINAZIONI } from '../../dominio/schemi';
 import { z } from '../../dominio/zod';
 import { estrai } from '../../estrazione/estrai';
 import type { Estrazione, Noti, Pagine, TipoFoto } from '../../estrazione/tipi';
@@ -67,7 +67,7 @@ export const SCHEMA_BOZZA = z.object({
   risposto: z.boolean().default(false),
   /** A che punto si è, se lo si dice prima di salvare. */
   lettura: z
-    .object({ stato: z.enum(STATI).nullable(), voto: z.number().nullable() })
+    .object({ stato: z.enum(DESTINAZIONI).nullable(), voto: z.number().nullable() })
     .default({ stato: null, voto: null }),
   foto: z.partialRecord(z.enum(TIPI_FOTO), foto),
   /** Il testo del colophon incollato: se c'è, vale al posto della foto. */

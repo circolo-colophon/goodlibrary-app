@@ -119,7 +119,7 @@ test('«Anch’io» dalle attività, con annulla e da tastiera', async ({ page, 
   const voce = attivita(page).nth(1);
   const anchIo = voce.getByRole('button', { name: 'Anch’io: Il faro di carta' });
   await anchIo.press('Enter');
-  await voce.getByRole('button', { name: 'Voglio leggerlo' }).press('Enter');
+  await voce.getByRole('button', { name: 'Ce l’ho, da leggere' }).press('Enter');
   await expect(voce).toContainText('Aggiunto ai tuoi libri: da leggere.');
   await expect(voce.locator('.anch-io')).toBeFocused();
   // Nelle altre attività sullo stesso libro il pulsante non serve più.

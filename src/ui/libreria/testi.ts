@@ -1,6 +1,6 @@
 import { CERTEZZA_SUFFICIENTE, type Confronto } from '../../dominio/confronta';
 import type { Filtro, Ordine } from '../../dominio/libreria';
-import type { Libro, Stato } from '../../dominio/schemi';
+import type { Destinazione, Libro } from '../../dominio/schemi';
 
 export const NOMI_FILTRI: Record<Filtro, string> = {
   tutti: 'Tutti',
@@ -8,6 +8,7 @@ export const NOMI_FILTRI: Record<Filtro, string> = {
   'da-leggere': 'Da leggere',
   letto: 'Letti',
   abbandonato: 'Abbandonati',
+  desiderato: 'Lista dei desideri',
 };
 
 export const NOMI_ORDINI: Record<Ordine, string> = {
@@ -19,11 +20,12 @@ export const NOMI_ORDINI: Record<Ordine, string> = {
 };
 
 /** Di un libro solo, non di un gruppo. */
-export const NOMI_STATI: Record<Stato, string> = {
+export const NOMI_STATI: Record<Destinazione, string> = {
   'da-leggere': 'Da leggere',
   'in-lettura': 'In lettura',
   letto: 'Letto',
   abbandonato: 'Abbandonato',
+  desiderato: 'Lista dei desideri',
 };
 
 export const quantiLibri = (n: number) => (n === 1 ? '1 libro' : `${n} libri`);

@@ -6,6 +6,19 @@ export const VERSIONE_SCHEMA = 1;
 
 export const STATI = ['da-leggere', 'in-lettura', 'letto', 'abbandonato'] as const;
 export type Stato = (typeof STATI)[number];
+/**
+ * Dove sta un libro, per chi usa l'app. `desiderato` non è uno stato nei file: è `da-leggere` con il
+ * segno `desiderato`. Uno stato nuovo farebbe scartare la lettura alle versioni di prima, e da lì una
+ * modifica o una cancellazione andrebbe persa. Il segno invece lo conservano senza capirlo.
+ */
+export const DESTINAZIONI = [
+  'in-lettura',
+  'letto',
+  'da-leggere',
+  'desiderato',
+  'abbandonato',
+] as const;
+export type Destinazione = (typeof DESTINAZIONI)[number];
 
 /**
  * Molto oltre ciò che una persona scrive: serve solo a non farsi bloccare l'app da un file costruito
@@ -116,6 +129,12 @@ const lettura = z
     libroId: idLibro,
     utente: login,
     stato: z.enum(STATI),
+    /**
+     * Un libro che si vorrebbe ma non si ha ancora. Vale solo con `da-leggere`: una versione di prima
+     * può cambiare lo stato e lasciarlo qui. Senza valore predefinito, così le altre letture restano
+     * scritte come prima. Si legge con `destinazioneDi`.
+     */
+    desiderato: z.boolean().optional(),
     inizio: data,
     fine: data,
     voto: z.number().min(0.5).max(5).multipleOf(0.5).nullable().default(null),

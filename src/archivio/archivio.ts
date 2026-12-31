@@ -1,6 +1,8 @@
 import { amicoDi, decidi, maiEntrato } from '../dominio/amicizie';
 import { confronta } from '../dominio/confronta';
 import {
+  type CampiLibro,
+  conDestinazione,
   copiaLibro,
   creaLettura,
   modificaLettura,
@@ -16,8 +18,9 @@ import {
   stessoValore,
 } from '../dominio/formato';
 import { senzaMetadati } from '../dominio/jpeg';
+import { destinazioneDi } from '../dominio/libreria';
 import { idDi, percorsoCopertina, percorsoDi } from '../dominio/percorsi';
-import type { Dati, Lettura, Libro, Stato, Tipo, Utente } from '../dominio/schemi';
+import type { Dati, Destinazione, Lettura, Libro, Tipo, Utente } from '../dominio/schemi';
 import { shaDiGit } from '../dominio/sha';
 import { eMio, stessaOrigine } from '../dominio/stesso';
 import { latoCopertina, type ScelteUnione, separa, unisciLibri } from '../dominio/unisci';
@@ -39,6 +42,7 @@ import { attivi, dimenticaCopertine, vede } from './visibili';
 const DI_ALTRI = 'Questo è di un’altra persona: puoi solo guardarlo.';
 const CANCELLATO = 'Nel frattempo questo libro è stato cancellato.';
 const GIA_MIO = 'Questo libro è già tra i tuoi.';
+const NON_DESIDERATO = 'Questo libro non è più nella tua lista dei desideri.';
 const CAMBIATI = 'Intanto uno dei due libri è cambiato: ricontrolla i dati.';
 const CAMBIATA_INTANTO = 'Intanto qualcosa è cambiato: ripeti il ripristino.';
 const DA_DECIDERE = 'Prima decidi le scelte rimaste in sospeso.';
@@ -320,7 +324,7 @@ export class Archivio {
    */
   async copiaLibro(
     id: string,
-    { stato, inizio = null }: { stato: Stato; inizio?: string | null },
+    { stato, inizio = null }: { stato: Destinazione; inizio?: string | null },
     quando = new Date(),
   ): Promise<{ libro: Libro; lettura: Lettura }> {
     return this.#deposito.transazione('scrittura', async (t) => {
@@ -330,7 +334,10 @@ export class Archivio {
         throw new Error(GIA_MIO);
       }
       const libro = await scriviCopia(t, originale, io, quando, null);
-      const lettura = creaLettura({ libroId: libro.id, utente: io, stato, inizio }, quando);
+      const lettura = creaLettura(
+        { libroId: libro.id, utente: io, ...conDestinazione(stato), inizio },
+        quando,
+      );
       await scriviVoce(t, 'letture', lettura);
       return { libro, lettura };
     });
@@ -768,7 +775,7 @@ export class Archivio {
       registro,
     }: {
       copertina: { jpeg: Blob; dritta: boolean } | 'sua';
-      lettura: { stato: Stato; inizio: string | null; voto: number | null } | null;
+      lettura: Pick<Lettura, 'stato' | 'desiderato' | 'inizio' | 'voto'> | null;
       registro: (libro: Libro) => unknown;
     },
     bozze: string[],
@@ -788,6 +795,49 @@ export class Archivio {
       if (sua) await scriviVoce(t, 'letture', sua);
       await chiudiBozze(t, registro(libro), bozze);
       return { libro, lettura: sua };
+    });
+  }
+
+  /**
+   * Un libro della mia lista dei desideri che ora ho: passa tra quelli da leggere, dove resta se non
+   * si dice altro. `copertina` è la foto appena fatta, e serve solo se il libro non ne ha una. Se
+   * dell'edizione non si sapeva nulla, com'è normale per un libro che non si aveva, resta da
+   * completare.
+   */
+  async prendiDesiderato(
+    id: string,
+    copertina: { jpeg: Blob; dritta: boolean } | null,
+    bozze: string[],
+    quando = new Date(),
+  ): Promise<{ libro: Libro; lettura: Lettura }> {
+    const jpeg = copertina && senzaMetadati(new Uint8Array(await copertina.jpeg.arrayBuffer()));
+    return this.#deposito.transazione('scrittura', async (t) => {
+      const io = await chiUsa(t);
+      await mioLibro(t, id, io);
+      const riga = await t.libri.leggi(id);
+      if (!riga) throw new Error(CANCELLATO);
+      let lettura: Lettura | null = null;
+      for (const { cancellato, dati } of await t.letture.tutte()) {
+        if (cancellato || dati.libroId !== id || dati.utente !== io) continue;
+        if (destinazioneDi(dati) !== 'desiderato') continue;
+        lettura = modificaLettura(leggi('letture', dati), conDestinazione('da-leggere'), quando);
+        await scriviVoce(t, 'letture', lettura);
+      }
+      if (!lettura) throw new Error(NON_DESIDERATO);
+      let libro = leggi('libri', riga.dati);
+      const campi: Partial<CampiLibro> = {};
+      if (!libro.editore && !libro.annoEdizione) campi.daCompletare = true;
+      if (jpeg && copertina && !libro.copertina) {
+        const { dritta } = copertina;
+        Object.assign(campi, { copertina: true, copertinaDa: io, copertinaDritta: dritta });
+        await scriviCopertina(t, id, jpeg);
+      }
+      if (Object.keys(campi).length) {
+        libro = daScrivere('libri', modificaLibro(libro, campi, io, quando));
+        await scriviVoce(t, 'libri', libro);
+      }
+      await chiudiBozze(t, undefined, bozze);
+      return { libro, lettura };
     });
   }
 

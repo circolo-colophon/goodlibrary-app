@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Archivio, REGISTRO } from '../../archivio/archivio';
 import { DepositoMemoria } from '../../archivio/depositoMemoria';
 import { ACCESSO } from '../../archivio/identita';
-import { creaLibro } from '../../dominio/crea';
+import { creaLettura, creaLibro } from '../../dominio/crea';
 import { type Angoli, giraAngoli, RIENTRATI, sposta } from '../../dominio/prospettiva';
 import type { TipoFoto } from '../../estrazione/tipi';
 import { Lettore } from '../../ocr/lettore';
@@ -448,6 +448,26 @@ describe('in fretta', () => {
       { titolo: 'Il faro', daCompletare: true, copertina: true },
     ]);
     expect((await archivio.elenca('letture')).dati).toMatchObject([{ stato: 'letto', voto: 4 }]);
+  });
+
+  it('un libro della lista dei desideri si sposta: nessun doppione, e la foto fa da copertina', async () => {
+    const mio = creaLibro({ titolo: 'Il faro' }, 'anna');
+    await archivio.salva('libri', mio);
+    const desiderio = { libroId: mio.id, utente: 'anna', stato: 'da-leggere', desiderato: true };
+    await archivio.salva('letture', creaLettura(desiderio as Parameters<typeof creaLettura>[0]));
+    const s = await nuova();
+    await scatta(s, 'copertina');
+    await s.sposta(mio);
+    expect(s.leggiStato()).toMatchObject({
+      fase: 'salvato',
+      salvato: { modo: 'spostato', libroId: mio.id, daCompletare: true },
+    });
+    await s.valuta('in-lettura', null, 'anna');
+    const letture = (await archivio.elenca('letture')).dati;
+    expect(letture).toMatchObject([{ libroId: mio.id, stato: 'in-lettura' }]);
+    expect(letture[0]).not.toHaveProperty('desiderato');
+    expect((await archivio.elenca('libri')).dati).toMatchObject([{ id: mio.id, copertina: true }]);
+    expect(await archivio.elencaBozze()).toEqual([]);
   });
 
   it('di un’altra edizione riprende solo l’opera, senza toccare ciò che si è scritto', async () => {

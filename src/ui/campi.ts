@@ -24,6 +24,7 @@ const CAMPI: Record<string, string> = {
   distintoDa: 'Libri diversi da questo',
   libroId: 'Libro',
   stato: 'Stato',
+  desiderato: 'Nella lista dei desideri',
   inizio: 'Inizio',
   fine: 'Fine',
   voto: 'Voto',

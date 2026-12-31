@@ -18,6 +18,8 @@ export function LibroAmico({
   letture,
   io,
   mio,
+  mioDesiderato,
+  desiderato,
 }: {
   libro: Libro;
   fonte: Fonte;
@@ -29,6 +31,10 @@ export function LibroAmico({
   io: string | null;
   /** Lo stesso libro nella mia libreria, o un'altra edizione. */
   mio: Uguale | null;
+  /** Il mio è solo nella mia lista dei desideri. */
+  mioDesiderato: boolean;
+  /** E questo solo nella sua. */
+  desiderato: boolean;
 }) {
   return (
     <div className="pagina">
@@ -40,10 +46,11 @@ export function LibroAmico({
         <div>
           <p className="pagina-libro-autore">{autoriDi(libro)}</p>
           <p>
-            Dalla libreria di <a href={indirizzoAmico(login)}>{nome}</a>
+            {desiderato ? 'Dalla lista dei desideri di' : 'Dalla libreria di'}{' '}
+            <a href={indirizzoAmico(login)}>{nome}</a>
           </p>
           {io ? (
-            <AnchIo libro={libro} mio={mio} />
+            <AnchIo libro={libro} mio={mio} desiderato={mioDesiderato} />
           ) : (
             <p>
               Per aggiungerlo ai tuoi libri, <a href="#/invito">usa il tuo invito</a>.

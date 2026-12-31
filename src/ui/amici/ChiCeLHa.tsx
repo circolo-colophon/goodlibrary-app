@@ -21,13 +21,13 @@ export function ChiCeLHa({ amici }: { amici: Amico[] }) {
     ultimo = cercato;
   }, [cercato]);
   const { prepara, cerca } = useMemo(
-    () => cercaTraAmici(amici.flatMap(({ libri }) => libri)),
+    () => cercaTraAmici(amici.flatMap(({ posseduti }) => posseduti)),
     [amici],
   );
   const trovati = useMemo(() => cerca(cercato, quanti), [cerca, cercato, quanti]);
   const nomi = new Map(amici.map(({ login, nome }) => [login, nome]));
   // Se nessuno ha ancora un libro non c'è dove cercare.
-  if (!amici.some(({ libri }) => libri.length)) return null;
+  if (!amici.some(({ posseduti }) => posseduti.length)) return null;
   return (
     <section aria-labelledby="chi-ce-l-ha" className="chi-ce-l-ha">
       <h2 id="chi-ce-l-ha">Chi ce l’ha?</h2>

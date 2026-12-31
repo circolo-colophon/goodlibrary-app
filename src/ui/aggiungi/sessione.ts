@@ -1,10 +1,16 @@
 import type { Archivio } from '../../archivio/archivio';
 import { CONFIG } from '../../config';
-import { creaLettura, creaLibro, datiOpera, modificaLettura } from '../../dominio/crea';
+import {
+  conDestinazione,
+  creaLettura,
+  creaLibro,
+  datiOpera,
+  modificaLettura,
+} from '../../dominio/crea';
 import { istante, oggi } from '../../dominio/date';
 import { giraAngoli } from '../../dominio/prospettiva';
 import type { Riquadro } from '../../dominio/riquadro';
-import type { Lettura, Libro, Stato } from '../../dominio/schemi';
+import type { Destinazione, Lettura, Libro } from '../../dominio/schemi';
 import type { TipoFoto } from '../../estrazione/tipi';
 import type { Foto, normalizza } from '../../ocr/foto';
 import type { Lettore } from '../../ocr/lettore';
@@ -35,7 +41,14 @@ export interface Strumenti {
   preparaCopertina(foto: Blob, ritocco: Ritocco): Promise<Blob>;
 }
 
-export type Salvato = VoceRegistro & { libroId: string; lettura: Lettura | null };
+export type Salvato = Omit<VoceRegistro, 'modo'> & {
+  /** `spostato`: era nella lista dei desideri, e il libro c'era già. */
+  modo: VoceRegistro['modo'] | 'spostato';
+  libroId: string;
+  lettura: Lettura | null;
+  /** Mancano i dati di frontespizio e colophon. */
+  daCompletare: boolean;
+};
 
 export interface StatoSessione {
   fase: 'carico' | 'aperta' | 'salvo' | 'salvato';
@@ -562,7 +575,7 @@ export class Sessione {
         { libro, copertina: copertina?.jpeg, lettura, ...(usato && { registro: voce }) },
         this.#chiavi,
       );
-      return { ...voce, libroId: libro.id, lettura };
+      return { ...voce, libroId: libro.id, lettura, daCompletare: veloce };
     });
   }
 
@@ -579,7 +592,18 @@ export class Sessione {
         },
         this.#chiavi,
       );
-      return { ...registro(libro.titolo), libroId: libro.id, lettura };
+      return { ...registro(libro.titolo), libroId: libro.id, lettura, daCompletare: false };
+    });
+  }
+
+  /** Il libro era nella mia lista dei desideri, e ora ce l'ho. Le foto fatte finora si buttano. */
+  sposta({ id, copertina }: Libro): Promise<void> {
+    return this.#concludi('completo', NESSUN_ESITO, async (registro) => {
+      const mia = copertina ? null : await this.#copertinaMia();
+      const { archivio } = this.#strumenti;
+      const { libro, lettura } = await archivio.prendiDesiderato(id, mia, this.#chiavi);
+      const { daCompletare, titolo } = libro;
+      return { ...registro(titolo), modo: 'spostato', libroId: id, lettura, daCompletare };
     });
   }
 
@@ -588,7 +612,7 @@ export class Sessione {
     return this.#concludi('completamento', esito, async (registro) => {
       const voce = registro(libro.titolo);
       await this.#strumenti.archivio.completa(libro.id, cambia, voce, this.#chiavi);
-      return { ...voce, libroId: libro.id, lettura: null };
+      return { ...voce, libroId: libro.id, lettura: null, daCompletare: false };
     });
   }
 
@@ -600,9 +624,11 @@ export class Sessione {
     return { jpeg, dritta: ritocco.angoli !== null };
   }
 
-  #letturaDetta(): { stato: Stato; voto: number | null; inizio: string | null } | null {
+  #letturaDetta(): Pick<Lettura, 'stato' | 'desiderato' | 'voto' | 'inizio'> | null {
     const { stato, voto } = this.#stato.bozza.lettura;
-    return stato && { stato, voto, inizio: stato === 'in-lettura' ? oggi() : null };
+    return (
+      stato && { ...conDestinazione(stato), voto, inizio: stato === 'in-lettura' ? oggi() : null }
+    );
   }
 
   /** Salva e svuota la bozza; se non riesce, tutto resta com'era. */
@@ -649,15 +675,15 @@ export class Sessione {
    * Stato della lettura e voto, chiesti quando il libro è già in libreria. Si salvano a ogni
    * scelta; senza stato la lettura si toglie.
    */
-  valuta(stato: Stato | null, voto: number | null, login: string): Promise<void> {
+  valuta(stato: Destinazione | null, voto: number | null, login: string): Promise<void> {
     const { salvato } = this.#stato;
     if (!salvato) return Promise.resolve();
     const { libroId, lettura: prima } = salvato;
     let lettura: Lettura | null = null;
     if (stato) {
       lettura = prima
-        ? modificaLettura(prima, { stato, voto })
-        : creaLettura({ libroId, utente: login, stato, voto });
+        ? modificaLettura(prima, { ...conDestinazione(stato), voto })
+        : creaLettura({ libroId, utente: login, ...conDestinazione(stato), voto });
     }
     this.#cambia({ salvato: { ...salvato, lettura }, errore: null });
     const { archivio } = this.#strumenti;

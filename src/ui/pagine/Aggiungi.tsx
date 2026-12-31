@@ -15,7 +15,7 @@ import { PAGINE } from '../aggiungi/testi';
 import { BottoneConferma } from '../BottoneConferma';
 import { sessione, useSessione } from '../dati';
 import { conFotocamera, PrendiFoto } from '../PrendiFoto';
-import { useVisibili } from '../visibili';
+import { desideratiDi, useVisibili } from '../visibili';
 import '../aggiungi/aggiungi.css';
 
 export function Aggiungi() {
@@ -24,7 +24,8 @@ export function Aggiungi() {
   const { fase, bozza, ripresa, nonConservata, salvato, errore } = stato;
   const lettura = useLettura(bozza);
   const trovati = useRitrovati(stato, lettura);
-  const utenti = useVisibili()?.utenti;
+  const dati = useVisibili();
+  const utenti = dati?.utenti;
   const nomeDi = (login: string | null) =>
     utenti?.find((u) => u.login === login)?.nome ?? login ?? '';
   useImpronte();
@@ -63,7 +64,13 @@ export function Aggiungi() {
           </p>
         )}
         {ripresa && iniziata && <p role="status">Riprendi da dove eri rimasto.</p>}
-        {!salvato && <GiaPresente trovati={trovati} nomeDi={nomeDi} />}
+        {!salvato && (
+          <GiaPresente
+            trovati={trovati}
+            nomeDi={nomeDi}
+            desiderato={({ id }) => dati !== undefined && desideratiDi(dati).has(id)}
+          />
+        )}
         {salvato ? (
           <Fatto salvato={salvato} errore={errore} />
         ) : bozza.passo === 'foto' ? (
@@ -90,13 +97,13 @@ export function Aggiungi() {
 }
 
 function Fatto({ salvato, errore }: { salvato: Salvato; errore: string | null }) {
-  const { titolo, modo, secondi, secondiFoto, secondiControllo, avvioMs, foto } = salvato;
+  const { titolo, daCompletare, secondi, secondiFoto, secondiControllo, avvioMs, foto } = salvato;
   const { correzioni, proposti } = salvato;
   const dal = useRef<number>(undefined);
   return (
     <section aria-labelledby="fatto">
       <h2 id="fatto">«{titolo}» è in libreria</h2>
-      {modo === 'veloce' ? (
+      {daCompletare ? (
         <p>È tra i libri da completare: dalla sua scheda potrai aggiungere il resto con le foto.</p>
       ) : (
         foto.some((f) => f.tipo !== 'copertina') && (

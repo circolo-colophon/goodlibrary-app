@@ -1,5 +1,6 @@
 import { cercaUguali } from './confronta';
 import { oggi } from './date';
+import { desiderati } from './libreria';
 import type { Lettura, Libro, Utente } from './schemi';
 import { eMio } from './stesso';
 
@@ -8,6 +9,8 @@ export interface Amico {
   login: string;
   nome: string;
   libri: Libro[];
+  /** Quelli che ha davvero, senza la lista dei desideri. */
+  posseduti: Libro[];
   /** Quanti di questi li ho anch'io, nella mia libreria, in qualunque edizione. */
   inComune: number;
   /** Quanti dei libri in comune li ho in un'altra edizione. */
@@ -32,16 +35,20 @@ export function amiciDi(
     if (suoi) suoi.push(libro);
     else perPersona.set(libro.creatoDa, [libro]);
   }
-  const miei = cercaUguali(libri.filter((libro) => eMio(libro, io)));
+  const voluti = desiderati(libri, letture);
+  const ha = ({ id }: Libro) => !voluti.has(id);
+  const miei = cercaUguali(libri.filter((libro) => eMio(libro, io) && ha(libro)));
   return [...perPersona]
     .filter(([login]) => login !== io)
     .map(([login, suoi]) => {
       // Il primo è il più vicino: basta avere anche la stessa edizione.
-      const comuni = suoi.flatMap((libro) => miei(libro)[0] ?? []);
+      const posseduti = suoi.filter(ha);
+      const comuni = posseduti.flatMap((libro) => miei(libro)[0] ?? []);
       return {
         login,
         nome: nomi.get(login) ?? login,
         libri: suoi,
+        posseduti,
         inComune: comuni.length,
         altreEdizioni: comuni.filter(({ classe }) => classe === 'altra-edizione').length,
       };
