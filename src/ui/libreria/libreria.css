@@ -452,7 +452,9 @@
 
 .in-evidenza h2 {
   display: -webkit-box;
-  margin: 0 0 0.25rem;
+  margin: 0 0 0.13em;
+  /* Le righe sono strette: senza, le gambe di «g» e «p» nell'ultima sarebbero tagliate. */
+  padding-bottom: 0.12em;
   overflow: hidden;
   font-size: min(1.9375rem, 11vw);
   font-weight: 700;
