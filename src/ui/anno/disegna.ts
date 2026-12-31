@@ -48,28 +48,36 @@ interface Stile {
   bordo: string;
   evidenza: string;
   suEvidenza: string;
+  /** Il carattere dei cartoncini, e quello di «Il mio 2026 in libri». */
   titoli: string;
+  titoloPagina: string;
   testi: string;
   pesoTitolo: string;
   /** Spaziatura tra le lettere dei titoli, in em. */
   stretta: number;
+  /** Il colore della cornice déco, solo in Scaffale. */
+  cornice: string | null;
 }
 
 function leggiStile(): Stile {
   const stile = getComputedStyle(document.documentElement);
   const v = (nome: string) => stile.getPropertyValue(nome).trim();
+  const oro = v('--oro');
   return {
     fondo: v('--fondo'),
     testo: v('--testo'),
     tenue: v('--testo-tenue'),
     bordo: v('--copertina') || v('--superficie'),
-    evidenza: v('--evidenza'),
+    // Nell'immagine nulla si tocca: in Scaffale anche l'etichetta è dell'oro delle decorazioni.
+    evidenza: oro || v('--evidenza'),
     suEvidenza: v('--su-evidenza'),
     titoli: v('--carattere-titoli'),
+    titoloPagina: v('--carattere-pagine') || v('--carattere-titoli'),
     testi: v('--carattere-testo'),
-    pesoTitolo: v('--peso-titolo'),
+    pesoTitolo: oro ? '600' : v('--peso-titolo'),
     // Così grandi, strette come nelle pagine, le lettere si toccherebbero.
     stretta: (Number.parseFloat(v('--stretta')) || 0) * 0.4,
+    cornice: oro || null,
   };
 }
 
@@ -122,6 +130,82 @@ function sagoma(tela: Tela, { x, y, larghezza, altezza }: Omit<Tessera, 'id'>): 
   tela.closePath();
 }
 
+/** Dal bordo dell'immagine alla cornice, e quanto posto prende tra i libri e le fasce della Storia. */
+const CORNICE = { bordo: 20, posto: 44, gradino: 22 };
+
+/** La cornice a gradini delle copertine, con un sole che sorge in basso, al centro. */
+function incornicia(
+  tela: Tela,
+  oro: string,
+  area: { y: number; larghezza: number; altezza: number },
+) {
+  const { bordo, gradino: g } = CORNICE;
+  const [x, y] = [bordo, area.y];
+  const [destra, fondo] = [area.larghezza - bordo, area.y + area.altezza];
+  const centro = area.larghezza / 2;
+  const sole = 40;
+  tela.save();
+  tela.strokeStyle = oro;
+  tela.lineWidth = 4;
+  tela.beginPath();
+  // Un angolo per volta, in senso orario, partendo dal sole.
+  const punti: [number, number][] = [
+    [centro - sole, fondo],
+    [x + 2 * g, fondo],
+    [x + 2 * g, fondo - g],
+    [x + g, fondo - g],
+    [x + g, fondo - 2 * g],
+    [x, fondo - 2 * g],
+    [x, y + 2 * g],
+    [x + g, y + 2 * g],
+    [x + g, y + g],
+    [x + 2 * g, y + g],
+    [x + 2 * g, y],
+    [destra - 2 * g, y],
+    [destra - 2 * g, y + g],
+    [destra - g, y + g],
+    [destra - g, y + 2 * g],
+    [destra, y + 2 * g],
+    [destra, fondo - 2 * g],
+    [destra - g, fondo - 2 * g],
+    [destra - g, fondo - g],
+    [destra - 2 * g, fondo - g],
+    [destra - 2 * g, fondo],
+    [centro + sole, fondo],
+  ];
+  for (const [px, py] of punti) tela.lineTo(px, py);
+  tela.stroke();
+
+  tela.lineWidth = 2;
+  tela.beginPath();
+  const dentro = 12;
+  tela.moveTo(x + 2 * g + 8, y + dentro);
+  tela.lineTo(destra - 2 * g - 8, y + dentro);
+  for (const lato of [x + dentro, destra - dentro]) {
+    tela.moveTo(lato, y + 2 * g + 8);
+    tela.lineTo(lato, fondo - 2 * g - 8);
+  }
+  for (const [da, a] of [
+    [x + 2 * g + 8, centro - sole - 8],
+    [centro + sole + 8, destra - 2 * g - 8],
+  ] as const) {
+    tela.moveTo(da, fondo - dentro);
+    tela.lineTo(a, fondo - dentro);
+  }
+  tela.stroke();
+
+  tela.lineWidth = 3;
+  tela.beginPath();
+  tela.arc(centro, fondo, 12, Math.PI, 0);
+  for (let i = 0; i <= 8; i++) {
+    const [dx, dy] = [Math.cos((Math.PI * i) / 8), Math.sin((Math.PI * i) / 8)];
+    tela.moveTo(centro + 18 * dx, fondo - 18 * dy);
+    tela.lineTo(centro + (sole - 2) * dx, fondo - (sole - 2) * dy);
+  }
+  tela.stroke();
+  tela.restore();
+}
+
 interface Titolo {
   /** Su due righe, molto grande, quando i libri lasciano posto. */
   grande: boolean;
@@ -141,7 +225,7 @@ function scriviTitolo(
   /** Restituisce dove comincia una riga larga così; senza, si misura soltanto. */
   comincia?: (larghezza: number) => number,
 ): number {
-  tela.font = `${stile.pesoTitolo} ${corpo}px ${stile.titoli}`;
+  tela.font = `${stile.pesoTitolo} ${corpo}px ${stile.titoloPagina}`;
   tela.textBaseline = 'alphabetic';
   const stretta = stile.stretta * corpo;
   const parola = corpo * 0.24;
@@ -310,7 +394,7 @@ async function preparaCaratteri(stile: Stile, copertine: Copertina[]): Promise<v
     .map(({ libro }) => libro.titolo + libro.autori.join(''))
     .join('')}`;
   const servono = [
-    `${stile.pesoTitolo} 100px ${stile.titoli}`,
+    `${stile.pesoTitolo} 100px ${stile.titoloPagina}`,
     `700 40px ${stile.titoli}`,
     `600 40px ${stile.testi}`,
     `400 40px ${stile.testi}`,
@@ -345,7 +429,10 @@ export async function disegnaAnno(
 ): Promise<Immagine | null> {
   const stile = leggiStile();
   await preparaCaratteri(stile, copertine);
-  const { larghezza, altezza, sopra, sotto, lato } = FORMATI[formato];
+  const { larghezza, altezza, lato, ...fasce } = FORMATI[formato];
+  // Nel Post la cornice sta nei margini; nella Storia non deve entrare nelle fasce vuote.
+  const posto = stile.cornice && formato === 'storia' ? CORNICE.posto : 0;
+  const [sopra, sotto] = [fasce.sopra + posto, fasce.sotto + posto];
   const elemento = document.createElement('canvas');
   [elemento.width, elemento.height] = [larghezza, altezza];
   const tela = elemento.getContext('2d');
@@ -353,6 +440,14 @@ export async function disegnaAnno(
   try {
     tela.fillStyle = stile.fondo;
     tela.fillRect(0, 0, larghezza, altezza);
+    if (stile.cornice) {
+      const y = sopra - CORNICE.posto;
+      incornicia(tela, stile.cornice, {
+        y,
+        larghezza,
+        altezza: altezza - sotto + CORNICE.posto - y,
+      });
+    }
 
     const utile = larghezza - 2 * lato;
     const daDisporre = copertine.map((c) => ({ ...c, id: c.libro.id }));
