@@ -1,6 +1,7 @@
 import { strToU8, unzipSync, type Zippable, zipSync } from 'fflate';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  creaCitazione,
   creaLettura,
   creaLibro,
   creaUtente,
@@ -27,6 +28,12 @@ const lettura = creaLettura({
   recensione: 'Sì, «bello» 🙂',
   etichette: ['mare'],
 });
+const citazione = creaCitazione({
+  libroId: libro.id,
+  utente: 'anna',
+  testo: 'La luce tornava\nogni sera – «puntuale».',
+  pagina: 48,
+});
 
 const vuoto = (login = 'anna') => {
   const nuovo = new Archivio(new DepositoMemoria());
@@ -48,6 +55,7 @@ beforeEach(async () => {
   archivio = vuoto();
   await archivio.salva('libri', libro);
   await archivio.salva('letture', lettura);
+  await archivio.salva('citazioni', citazione);
   await archivio.salva('utenti', creaUtente('anna', 'Anna', [libro.id]));
   await archivio.salvaCopertina(libro.id, new Blob([JPEG]));
 });
@@ -61,6 +69,7 @@ describe('esportazione', () => {
     const { zip, esclusi } = await esporta(archivio);
     const file = await apri(zip);
     expect(Object.keys(file).sort()).toEqual([
+      `citazioni/anna/${citazione.id}.json`,
       `copertine/${libro.id}.jpg`,
       `letture/anna/${lettura.id}.json`,
       `libri/${libro.id}.json`,
@@ -87,9 +96,10 @@ describe('esportazione', () => {
     const prima = await esporta(archivio);
     const esito = await importa(nuovo, prima.zip);
     expect(esito).toEqual({
-      aggiunti: 4,
+      aggiunti: 5,
       libri: 1,
       letture: 1,
+      citazioni: 1,
       uguali: 0,
       diversi: [],
       scartati: [],
@@ -106,6 +116,7 @@ describe('importazione', () => {
     const esito = await importa(altro, zip);
     expect(esito).toMatchObject({ aggiunti: 0, uguali: 0, diversi: [] });
     expect(esito.scartati.map(({ percorso }) => percorso).sort()).toEqual([
+      `citazioni/anna/${citazione.id}.json`,
       `copertine/${libro.id}.jpg`,
       `letture/anna/${lettura.id}.json`,
       `libri/${libro.id}.json`,
@@ -122,11 +133,37 @@ describe('importazione', () => {
       aggiunti: 0,
       libri: 0,
       letture: 0,
-      uguali: 3,
+      citazioni: 0,
+      uguali: 4,
       diversi: [{ tipo: 'libri', mio: corretto, copia: libro, copertina: null, campi: ['titolo'] }],
       scartati: [],
     });
     expect(await archivio.leggi('libri', libro.id)).toEqual(corretto);
+  });
+
+  it('una citazione corretta dopo la copia torna com’era solo se lo si sceglie', async () => {
+    const { zip } = await esporta(archivio);
+    await archivio.correggiCitazione(citazione.id, { testo: 'Corretta.', pagina: 49 });
+    const { diversi } = await importa(archivio, zip);
+    expect(diversi).toMatchObject([
+      { tipo: 'citazioni', titolo: libro.titolo, campi: ['testo', 'pagina'] },
+    ]);
+    expect(await archivio.leggi('citazioni', citazione.id)).toMatchObject({ testo: 'Corretta.' });
+    await archivio.prendiDallaCopia(diversi);
+    expect(await archivio.leggi('citazioni', citazione.id)).toMatchObject({
+      testo: citazione.testo,
+      pagina: 48,
+    });
+  });
+
+  it('una citazione di un libro che non c’è più non entra da sola', async () => {
+    const sola = zip({
+      'schema.json': SCHEMA,
+      [`citazioni/anna/${citazione.id}.json`]: strToU8(scriviJson('citazioni', citazione)),
+    });
+    const esito = await importa(vuoto(), sola);
+    expect(esito).toMatchObject({ aggiunti: 0, citazioni: 0 });
+    expect(esito.scartati).toHaveLength(1);
   });
 
   it('ciò che è diverso si sostituisce solo se lo si sceglie', async () => {
@@ -168,7 +205,7 @@ describe('importazione', () => {
     );
     await archivio.salva('letture', modificaLettura(lettura, {}, ora));
     await archivio.salva('utenti', creaUtente('anna', 'Annina'));
-    expect(await importa(archivio, zip)).toMatchObject({ aggiunti: 0, uguali: 4, diversi: [] });
+    expect(await importa(archivio, zip)).toMatchObject({ aggiunti: 0, uguali: 5, diversi: [] });
     expect((await archivio.leggi('utenti', 'anna'))?.nome).toBe('Annina');
   });
 
@@ -185,7 +222,7 @@ describe('importazione', () => {
   it('ripristina ciò che era stato cancellato', async () => {
     const { zip } = await esporta(archivio);
     await archivio.cancellaLettura(lettura.id);
-    expect(await importa(archivio, zip)).toMatchObject({ aggiunti: 1, uguali: 3 });
+    expect(await importa(archivio, zip)).toMatchObject({ aggiunti: 1, uguali: 4 });
     expect(await archivio.leggi('letture', lettura.id)).toEqual(lettura);
   });
 

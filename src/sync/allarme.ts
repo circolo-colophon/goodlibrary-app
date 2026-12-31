@@ -12,6 +12,8 @@ import { z } from '../dominio/zod';
  * disturbare; dal terzo una domanda di troppo costa un tocco, una di meno può costare i libri.
  */
 export const SOGLIA = 3;
+/** Le citazioni di un libro solo possono essere tante: da quante in su si chiede anche per quelle. */
+export const SOGLIA_CITAZIONI = 10;
 
 const ALLARME = 'allarme';
 
@@ -23,7 +25,7 @@ const schema = z.object({
   riscritta: z.boolean(),
   /** I miei libri che sparirebbero. */
   libri: z.array(z.string()),
-  /** Quelli che resterebbero senza una lettura o la copertina o, se è riscritta, cambierebbero. */
+  /** Quelli che resterebbero senza una lettura, una citazione o la copertina o, se è riscritta, cambierebbero. */
   toccati: z.array(z.string()),
   /**
    * `chiedi`: si aspetta una risposta. `toglili`: li ho cancellati io. `tieni`: non sono stato io, è

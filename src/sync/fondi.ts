@@ -34,6 +34,7 @@ export interface Fusione<D> {
 const INSIEMI: Record<Tipo, string[]> = {
   libri: ['generi', 'uniti', 'distintoDa'],
   letture: ['etichette'],
+  citazioni: [],
   utenti: ['copie', 'dispositivi', 'svuotata'],
 };
 
@@ -42,6 +43,7 @@ const PIU_RECENTI: Record<Tipo, string[]> = {
   libri: ['copertinaDa', 'copertinaDritta', 'daCompletare'],
   // Cambia solo unendo due doppioni: dopo, uno vale l'altro.
   letture: ['libroId'],
+  citazioni: [],
   utenti: [],
 };
 
@@ -68,6 +70,9 @@ export function fondi<T extends Tipo>(
     else if (invariato(b[campo], l[campo])) metti(campo, r);
     // Della copertina si chiede solo quale delle due immagini tenere.
     else if (PIU_RECENTI[tipo].includes(campo)) metti(campo, piuRecente(l, r));
+    // La stessa citazione corretta in due posti: due correzioni della stessa parola sono uguali, e
+    // se non lo sono vale l'ultima.
+    else if (tipo === 'citazioni') metti(campo, piuRecente(l, r));
     // Un disegno non vale una domanda: resta quello di chi arriva per ultimo, cioè di qui.
     else if (tipo === 'utenti' && campo === 'emblema') metti(campo, l);
     else conflitti.push({ campo, locale: l[campo], remoto: r[campo] });
@@ -207,6 +212,8 @@ export function allinea<T extends Tipo>(
   if (voce.cancellato) {
     // Senza base la cancellazione vale solo se riguarda proprio ciò che c'è su GitHub.
     if (!voce.base && stessoValore(voce.dati, remoto.dati)) return { ...senza, base: remoto };
+    // Una citazione eliminata resta eliminata, anche se altrove intanto la si è corretta.
+    if (tipo === 'citazioni') return { ...senza, base: remoto };
     return { ...voce, conflitto: { remoto } };
   }
   const { dati, conflitti } = fondi(tipo, voce.base?.dati ?? null, voce.dati, remoto.dati);
@@ -223,7 +230,9 @@ function allineaCancellata<T extends Tipo>(
   if (!voce) return undefined;
   const { conflitto, ...senza } = voce;
   if (!voce.base) return conflitto ? senza : voce;
-  if (voce.modificato && !voce.cancellato && mio) return { ...voce, conflitto: { remoto: null } };
+  if (voce.modificato && !voce.cancellato && mio && tipo !== 'citazioni') {
+    return { ...voce, conflitto: { remoto: null } };
+  }
   return lapide(tipo, voce);
 }
 

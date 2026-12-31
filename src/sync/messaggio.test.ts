@@ -19,6 +19,9 @@ it('dice che cosa cambia in parole semplici', () => {
   expect(messaggio([libro('a'), libro('b'), lettura])).toBe(
     'aggiunge 2 libri, aggiorna una lettura di "Il faro"',
   );
+  const citazione = { ...lettura, azione: 'aggiunge', tipo: 'citazioni' } as const;
+  expect(messaggio([citazione])).toBe('aggiunge una citazione da "Il faro"');
+  expect(messaggio([citazione, citazione])).toBe('aggiunge 2 citazioni');
   expect(messaggio([{ azione: 'aggiorna', tipo: 'utenti', dati: { login: 'anna' } }])).toBe(
     'aggiorna il profilo di anna',
   );

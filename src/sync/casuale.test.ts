@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Svuotata, Unione } from '../archivio/archivio';
 import { confronta } from '../dominio/confronta';
-import { creaLettura, creaLibro, modificaLettura, modificaLibro } from '../dominio/crea';
+import {
+  creaCitazione,
+  creaLettura,
+  creaLibro,
+  modificaLettura,
+  modificaLibro,
+} from '../dominio/crea';
 import type { Libro } from '../dominio/schemi';
 import type { ScelteUnione } from '../dominio/unisci';
 import { daDecidere } from '../dominio/unisci';
@@ -53,15 +59,24 @@ async function prova(seme: number) {
       return 'rimetti';
     };
   }
-  const mai = { libriCancellati: new Set<string>(), lettureCancellate: new Set<string>() };
+  const mai = {
+    libriCancellati: new Set<string>(),
+    lettureCancellate: new Set<string>(),
+    citazioniCancellate: new Set<string>(),
+  };
   /** Cancellati con tutta la libreria, e tornati perché qualcuno lo ha deciso. */
   const [spariti, tenuti] = [new Set<string>(), new Set<string>()];
   const svuotate = new Map<Dispositivo, Svuotata>();
   let [svuotamenti, sospesi] = [0, 0];
-  const creati = { libri: new Set<string>(), letture: new Set<string>() };
+  const creati = {
+    libri: new Set<string>(),
+    letture: new Set<string>(),
+    citazioni: new Set<string>(),
+  };
   let conflitti = 0;
   let copie = 0;
   let unioni = 0;
+  let corrette = 0;
   const unite = new Map<Dispositivo, Unione>();
   /** In quali libri è stato unito ognuno. */
   const confluiti = new Map<string, string[]>();
@@ -74,10 +89,11 @@ async function prova(seme: number) {
       if (altro && (await d.visibili.mioProfilo())) {
         const si = caso() < 0.65;
         await archivio.decidiAmicizia(altro, si);
-        const { libri, letture } = await d.visibili.tutto();
+        const { libri, letture, citazioni } = await d.visibili.tutto();
         // Dopo un «no» i suoi libri spariscono subito.
         if (!si) expect(libri.some(({ creatoDa }) => creatoDa === altro)).toBe(false);
         if (!si) expect(letture.some(({ utente }) => utente === altro)).toBe(false);
+        if (!si) expect(citazioni.some(({ utente }) => utente === altro)).toBe(false);
         if (si && relazione === 'ricevuta') amicizie++;
       }
       return;
@@ -88,6 +104,31 @@ async function prova(seme: number) {
     const lettura = scegli(
       (await archivio.elenca('letture')).dati.filter(({ utente }) => utente === login),
     );
+    const citazioni = (await archivio.elenca('citazioni')).dati.filter(
+      ({ utente }) => utente === login,
+    );
+    const citazione = scegli(citazioni);
+    if (caso() < 0.12 && libro) {
+      const testo = `Passo ${intero(1000)}`;
+      const dati = { libroId: libro.id, utente: login, testo, pagina: 1 + intero(300) };
+      const nuova = creaCitazione(dati, adesso());
+      creati.citazioni.add(nuova.id);
+      await archivio.confermaCitazione(nuova, null, []);
+      return;
+    }
+    if (caso() < 0.08 && citazione) {
+      const { id, testo } = citazione;
+      const pagina = 1 + intero(300);
+      if (caso() < 0.6) {
+        await archivio.correggiCitazione(id, { testo: `${testo}!`, pagina }, adesso());
+        corrette++;
+      } else {
+        const tolta = await archivio.cancellaCitazione(id);
+        if (caso() < 0.3) await archivio.salva('citazioni', tolta);
+        else mai.citazioniCancellate.add(id);
+      }
+      return;
+    }
     const dado = intero(100);
     const suo = scegli(libri.filter(({ creatoDa }) => creatoDa !== login));
     const gia = suo && mieiLibri.some((m) => confronta(m, suo).classe === 'stessa-edizione');
@@ -103,6 +144,7 @@ async function prova(seme: number) {
           tenuti.delete(id);
         }
         for (const { id } of svuotata.letture) mai.lettureCancellate.add(id);
+        for (const { id } of svuotata.citazioni) mai.citazioniCancellate.add(id);
       } catch (errore) {
         expect(String(errore)).toContain('scelte rimaste');
       }
@@ -177,8 +219,9 @@ async function prova(seme: number) {
       const mie = (await archivio.elenca('letture')).dati.filter(
         ({ libroId, utente }) => libroId === libro.id && utente === login,
       );
-      await archivio.cancellaLibro(libro.id);
+      const cancellato = await archivio.cancellaLibro(libro.id);
       mai.libriCancellati.add(libro.id);
+      for (const { id } of cancellato.citazioni) mai.citazioniCancellate.add(id);
       for (const { id } of mie) mai.lettureCancellate.add(id);
     } else if (dado < 82) {
       const profilo = await archivio.leggi('utenti', login);
@@ -218,6 +261,9 @@ async function prova(seme: number) {
         for (const { dati } of await d.archivio.voci('letture')) {
           if (dati.libroId === id) mai.lettureCancellate.add(dati.id);
         }
+        for (const { dati } of await d.archivio.voci('citazioni')) {
+          if (dati.libroId === id) mai.citazioniCancellate.add(dati.id);
+        }
       }
       await d.archivio.decidiSospesi([id], tieni);
     }
@@ -225,6 +271,8 @@ async function prova(seme: number) {
       conflitti++;
       const lato = (): 'locale' | 'remoto' => (caso() < 0.5 ? 'locale' : 'remoto');
       const { tipo, id } = conflitto;
+      // Per una citazione non si chiede mai nulla.
+      expect(tipo).not.toBe('citazioni');
       if (tipo === 'copertine') {
         await d.locale.risolvi(conflitto, lato(), adesso());
         continue;
@@ -268,7 +316,9 @@ async function prova(seme: number) {
   }
 
   const remoti = Object.fromEntries(
-    Object.entries(finto.file).filter(([percorso]) => /^(libri|letture|utenti)\//.test(percorso)),
+    Object.entries(finto.file).filter(([percorso]) =>
+      /^(libri|letture|citazioni|utenti)\//.test(percorso),
+    ),
   );
   for (const d of dispositivi) {
     expect(await d.contenuto()).toEqual(remoti);
@@ -315,6 +365,12 @@ async function prova(seme: number) {
     if (!mai.lettureCancellate.has(id)) expect(presenti.has(id)).toBe(true);
   }
   for (const { libroId } of letture) expect(remoti).toHaveProperty([`libri/${libroId}.json`]);
+  const { dati: citazioni } = await (dispositivi[0] as Dispositivo).archivio.elenca('citazioni');
+  const copiate = new Set(citazioni.map(({ id }) => id));
+  for (const id of creati.citazioni) {
+    if (!mai.citazioniCancellate.has(id)) expect(copiate.has(id), id).toBe(true);
+  }
+  for (const { libroId } of citazioni) expect(remoti).toHaveProperty([`libri/${libroId}.json`]);
   // Nessuno ha mai scritto, nemmeno per un momento, in una libreria che non è la sua.
   const diChi = new Map<string, string | null>();
   for (const { autore, percorso, testo } of finto.scritture) {
@@ -324,15 +380,18 @@ async function prova(seme: number) {
       const { id, creatoDa } = JSON.parse(testo) as Libro;
       expect(creatoDa).toBe(autore);
       diChi.set(id, creatoDa);
-    } else if (cartella === 'letture') expect(nome).toBe(autore);
-    else if (cartella === 'utenti') expect(nome).toBe(`${autore}.json`);
+    } else if (cartella === 'letture' || cartella === 'citazioni') {
+      expect(nome).toBe(autore);
+    } else if (cartella === 'utenti') expect(nome).toBe(`${autore}.json`);
   }
   for (const { autore, percorso } of finto.scritture) {
     const id = /^copertine\/(.*)\.jpg$/.exec(percorso)?.[1];
     if (id) expect(diChi.get(id)).toBe(autore);
   }
-  for (const { libroId, utente } of letture) expect(diChi.get(libroId)).toBe(utente);
-  return { conflitti, copie, amicizie, unioni, svuotamenti, sospesi, allarmi };
+  for (const { libroId, utente } of [...letture, ...citazioni]) {
+    expect(diChi.get(libroId)).toBe(utente);
+  }
+  return { conflitti, copie, amicizie, unioni, corrette, svuotamenti, sospesi, allarmi };
 }
 
 const jpeg = (n: number) =>
@@ -344,6 +403,7 @@ describe('sequenze casuali su quattro dispositivi', () => {
     copie: 0,
     amicizie: 0,
     unioni: 0,
+    corrette: 0,
     svuotamenti: 0,
     sospesi: 0,
     allarmi: 0,
@@ -358,6 +418,7 @@ describe('sequenze casuali su quattro dispositivi', () => {
     expect(fatti.conflitti).toBeGreaterThan(SEMI / 3);
     expect(fatti.copie).toBeGreaterThan(SEMI / 3);
     expect(fatti.unioni).toBeGreaterThan(SEMI / 3);
+    expect(fatti.corrette).toBeGreaterThan(SEMI / 3);
     expect(fatti.amicizie).toBeGreaterThan(SEMI / 15);
     expect(fatti.svuotamenti).toBeGreaterThan(SEMI / 3);
     expect(fatti.sospesi).toBeGreaterThan(SEMI / 15);

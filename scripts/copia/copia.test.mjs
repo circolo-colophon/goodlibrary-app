@@ -15,7 +15,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { creaLettura, creaLibro } from '../../src/dominio/crea';
+import { creaCitazione, creaLettura, creaLibro } from '../../src/dominio/crea';
 import { scriviJson } from '../../src/dominio/formato';
 import { percorsoDi } from '../../src/dominio/percorsi';
 import { Dispositivo, profiliDiPrima } from '../../src/sync/dispositivoDiProva';
@@ -97,11 +97,14 @@ beforeEach(() => {
   mkdirSync(origine);
   git(origine, 'init', '--quiet', '-b', 'main');
   const lettura = creaLettura({ libroId: LIBRI[0].id, utente: 'anna', stato: 'letto' });
+  const testo = 'La luce tornava ogni sera.';
+  const citazione = creaCitazione({ libroId: LIBRI[0].id, utente: 'anna', testo, pagina: 12 });
   commit({
     'README.md': 'dati inventati\n',
     ...profiliDiPrima('anna', 'bea'),
     ...Object.fromEntries(LIBRI.map((l) => [percorsoDi('libri', l), scriviJson('libri', l)])),
     [percorsoDi('letture', lettura)]: scriviJson('letture', lettura),
+    [percorsoDi('citazioni', citazione)]: scriviJson('citazioni', citazione),
     [`copertine/${LIBRI[0].id}.jpg`]: Buffer.from([0xff, 0xd8, 0xff, 0xda, 0, 2, 7, 0xff, 0xd9]),
   });
   git(origine, 'branch', 'altro');
@@ -117,7 +120,13 @@ describe('una copia', () => {
       adesso: giorno(0),
     });
     expect(percorso).toBe(join(cartella, 'goodlibrary-2027-01-04-1230.bundle'));
-    expect(contenuto).toMatchObject({ libri: 10, copertine: 1, letture: 1, persone: 2 });
+    expect(contenuto).toMatchObject({
+      libri: 10,
+      copertine: 1,
+      letture: 1,
+      citazioni: 1,
+      persone: 2,
+    });
     expect(strano).toBeNull();
     expect(statSync(cartella).mode & 0o777).toBe(0o700);
     expect(statSync(percorso).mode & 0o777).toBe(0o600);

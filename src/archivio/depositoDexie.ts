@@ -1,13 +1,19 @@
 import { Dexie, type Table } from 'dexie';
-import type { Deposito, Tabella, Tabelle } from './deposito';
+import type { Deposito, NomeTabella, Tabella, Tabelle } from './deposito';
 import { TABELLE } from './deposito';
+
+const tabelle = (nomi: NomeTabella[]) => Object.fromEntries(nomi.map((nome) => [nome, 'id']));
 
 export class DepositoDexie implements Deposito {
   readonly #db: Dexie;
 
   constructor(nome = 'goodlibrary') {
     this.#db = new Dexie(nome);
-    this.#db.version(1).stores(Object.fromEntries(TABELLE.map((tabella) => [tabella, 'id'])));
+    this.#db
+      .version(1)
+      .stores(tabelle(['libri', 'letture', 'utenti', 'copertine', 'bozze', 'meta']));
+    // Una scheda rimasta aperta con la versione di prima continua a funzionare: Dexie la riapre.
+    this.#db.version(2).stores(tabelle(['citazioni']));
   }
 
   transazione<T>(

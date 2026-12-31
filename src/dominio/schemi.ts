@@ -26,6 +26,8 @@ export type Destinazione = (typeof DESTINAZIONI)[number];
  */
 export const TESTO_MASSIMO = 5_000;
 export const RECENSIONE_MASSIMA = 100_000;
+/** Tre o quattro pagine fitte: una citazione è molto meno. */
+export const CITAZIONE_MASSIMA = 10_000;
 
 const pulisci = (testo: string) => testo.normalize('NFC').trim();
 
@@ -153,6 +155,24 @@ const lettura = z
     path: ['fine'],
   });
 
+/** Un passo copiato da un libro, parola per parola. */
+const citazione = z.looseObject({
+  schema: versione,
+  id: z.string().regex(ID_LETTURA, 'id della citazione non valido'),
+  /** Un libro della stessa persona. */
+  libroId: idLibro,
+  utente: login,
+  testo: z
+    .string()
+    .max(CITAZIONE_MASSIMA)
+    .transform((valore) => pulisci(valore.replace(/\r\n?/g, '\n')))
+    .pipe(z.string().min(1, 'la citazione è vuota')),
+  /** Il numero stampato sulla pagina, solo in cifre arabe. */
+  pagina: quantita,
+  creatoIl: momento,
+  modificatoIl: momento,
+});
+
 /** Che cosa una persona ha detto a un'altra. Come si legge lo spiega `amicizie.ts`. */
 const parola = z.looseObject({
   /** `rifiuto` e `tolta` sono due «no»: solo il primo lascia credere all'altro di essere in attesa. */
@@ -217,6 +237,7 @@ type SoloNoti<T> = { [K in keyof T as string extends K ? never : K]: T[K] };
 
 export type Libro = SoloNoti<z.output<typeof libro>>;
 export type Lettura = SoloNoti<z.output<typeof lettura>>;
+export type Citazione = SoloNoti<z.output<typeof citazione>>;
 export type Utente = Omit<SoloNoti<z.output<typeof utente>>, 'amicizie'> & {
   amicizie?: Amicizie | undefined;
 };
@@ -230,19 +251,22 @@ export interface Amicizie {
 export interface Dati {
   libri: Libro;
   letture: Lettura;
+  citazioni: Citazione;
   utenti: Utente;
 }
 export type Tipo = keyof Dati;
-export const TIPI = ['libri', 'letture', 'utenti'] as const satisfies Tipo[];
+export const TIPI = ['libri', 'letture', 'citazioni', 'utenti'] as const satisfies Tipo[];
 
 export const SCHEMI: { [T in Tipo]: z.ZodType<Dati[T]> } = {
   libri: libro,
   letture: lettura,
+  citazioni: citazione,
   utenti: utente,
 };
 
 export const CAMPI: Record<Tipo, string[]> = {
   libri: Object.keys(libro.shape),
   letture: Object.keys(lettura.shape),
+  citazioni: Object.keys(citazione.shape),
   utenti: Object.keys(utente.shape),
 };

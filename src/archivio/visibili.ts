@@ -1,6 +1,6 @@
 import { type Cerchia, cerchia, incerto, maiEntrato, type Relazione } from '../dominio/amicizie';
 import { leggi } from '../dominio/formato';
-import type { Dati, Lettura, Libro, Tipo, Utente } from '../dominio/schemi';
+import type { Citazione, Dati, Lettura, Libro, Tipo, Utente } from '../dominio/schemi';
 import { eMio } from '../dominio/stesso';
 import { z } from '../dominio/zod';
 import type { Deposito, Tabelle, Voce } from './deposito';
@@ -16,6 +16,7 @@ export interface Visibile {
   /** I miei e quelli degli amici. */
   libri: Libro[];
   letture: Lettura[];
+  citazioni: Citazione[];
   /** Tutte le persone del circolo, me compreso. */
   utenti: Utente[];
   /** Di tutti gli altri, anche di chi non ha un profilo. */
@@ -137,7 +138,7 @@ export class Visibili {
       for (const login of persone) {
         if (login && login !== io) relazioni.set(login, cerchia.relazione(login));
       }
-      const visibili = <T extends 'libri' | 'letture'>(
+      const visibili = <T extends Exclude<Tipo, 'utenti'>>(
         tipo: T,
         voci: Voce<Dati[T]>[],
         di: (dati: Dati[T]) => string | null,
@@ -148,12 +149,14 @@ export class Visibili {
       const dati = {
         libri: visibili('libri', libri, ({ creatoDa }) => creatoDa),
         letture: visibili('letture', letture, ({ utente }) => utente),
+        citazioni: visibili('citazioni', vive(await t.citazioni.tutte()), ({ utente }) => utente),
       };
       return {
         io,
         gestisce,
         libri: dati.libri.flatMap((voce) => (voce.dati ? daMostrare(voce.dati, io) : [])),
         letture: dati.letture.flatMap((voce) => voce.dati ?? []),
+        citazioni: dati.citazioni.flatMap((voce) => voce.dati ?? []),
         utenti: utenti.map((u) => personaDaMostrare(u, io, cerchia.vede(u.login))),
         relazioni,
         maiEntrati: new Set(

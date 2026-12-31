@@ -57,6 +57,7 @@ export const TABELLE = [
   'copertine',
   'bozze',
   'meta',
+  'citazioni',
 ] as const satisfies NomeTabella[];
 
 export interface Tabella<R> {

@@ -15,7 +15,7 @@ const tuoi = (n: number) => (n === 1 ? '1 tuo libro' : `${n} tuoi libri`);
 function Conseguenze({ allarme: { riscritta, libri, toccati } }: { allarme: Allarme }) {
   const perdono = riscritta
     ? ['cambierebbe o perderebbe qualcosa', 'cambierebbero o perderebbero qualcosa']
-    : ['perderebbe letture o copertina', 'perderebbero letture o copertina'];
+    : ['perderebbe letture, citazioni o copertina', 'perderebbero letture, citazioni o copertina'];
   return (
     <>
       {riscritta &&

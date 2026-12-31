@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { creaLettura, creaLibro, creaUtente } from './crea';
+import { creaCitazione, creaLettura, creaLibro, creaUtente } from './crea';
 import { leggi, scriviJson } from './formato';
 import { analizzaPercorso, leggiFile, percorsoCopertina, percorsoDi } from './percorsi';
 
 const libro = creaLibro({ titolo: 'Il faro di carta', autori: ['Anna Verdi'] }, null);
 const lettura = creaLettura({ libroId: libro.id, utente: 'anna', stato: 'in-lettura' });
+const citazione = creaCitazione({ libroId: libro.id, utente: 'anna', testo: 'Sì.', pagina: 3 });
 
 const MALEVOLI = [
   '../segreto-000000',
@@ -30,9 +31,12 @@ describe('id malevoli', () => {
       expect(() => leggi('libri', { ...libro, id }), id).toThrow();
       expect(() => leggi('letture', { ...lettura, id }), id).toThrow();
       expect(() => leggi('letture', { ...lettura, libroId: id }), id).toThrow();
+      expect(() => leggi('citazioni', { ...citazione, id }), id).toThrow();
+      expect(() => leggi('citazioni', { ...citazione, libroId: id }), id).toThrow();
     }
     for (const login of LOGIN_MALEVOLI) {
       expect(() => leggi('letture', { ...lettura, utente: login }), login).toThrow();
+      expect(() => leggi('citazioni', { ...citazione, utente: login }), login).toThrow();
       expect(() => leggi('utenti', { schema: 1, login, nome: 'A' }), login).toThrow();
     }
   });
@@ -43,6 +47,7 @@ describe('id malevoli', () => {
       expect(() => percorsoDi('libri', { ...libro, id }), id).toThrow();
       expect(analizzaPercorso(`libri/${id}.json`), id).toBeNull();
       expect(analizzaPercorso(`letture/anna/${id}.json`), id).toBeNull();
+      expect(analizzaPercorso(`citazioni/anna/${id}.json`), id).toBeNull();
     }
     for (const login of LOGIN_MALEVOLI) {
       expect(analizzaPercorso(`letture/${login}/${lettura.id}.json`), login).toBeNull();
@@ -58,6 +63,7 @@ describe('id malevoli', () => {
 it('percorsi e contenuto si corrispondono', () => {
   expect(percorsoDi('libri', libro)).toBe(`libri/${libro.id}.json`);
   expect(percorsoDi('letture', lettura)).toBe(`letture/anna/${lettura.id}.json`);
+  expect(percorsoDi('citazioni', citazione)).toBe(`citazioni/anna/${citazione.id}.json`);
   expect(percorsoDi('utenti', creaUtente('Anna'))).toBe('utenti/anna.json');
   expect(analizzaPercorso(percorsoDi('letture', lettura))).toEqual({
     tipo: 'letture',

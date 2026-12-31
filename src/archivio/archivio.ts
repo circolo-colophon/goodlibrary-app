@@ -1,12 +1,15 @@
 import { amicoDi, decidi, maiEntrato } from '../dominio/amicizie';
 import { confronta } from '../dominio/confronta';
 import {
+  type CampiCitazione,
   type CampiLibro,
   conDestinazione,
   copiaLibro,
   creaLettura,
+  modificaCitazione,
   modificaLettura,
   modificaLibro,
+  spostaCitazione,
   spostaLettura,
 } from '../dominio/crea';
 import { istante } from '../dominio/date';
@@ -24,7 +27,15 @@ import { destinazioneDi } from '../dominio/libreria';
 import { type Impedimento, impedimento } from '../dominio/numeriPagina';
 import { conObiettivo } from '../dominio/obiettivo';
 import { idDi, percorsoCopertina, percorsoDi } from '../dominio/percorsi';
-import type { Dati, Destinazione, Lettura, Libro, Tipo, Utente } from '../dominio/schemi';
+import type {
+  Citazione,
+  Dati,
+  Destinazione,
+  Lettura,
+  Libro,
+  Tipo,
+  Utente,
+} from '../dominio/schemi';
 import { shaDiGit } from '../dominio/sha';
 import { eMio, stessaOrigine } from '../dominio/stesso';
 import { latoCopertina, type ScelteUnione, separa, unisciLibri } from '../dominio/unisci';
@@ -45,6 +56,7 @@ import { attivi, dimenticaCopertine, vede } from './visibili';
 
 const DI_ALTRI = 'Questo è di un’altra persona: puoi solo guardarlo.';
 const CANCELLATO = 'Nel frattempo questo libro è stato cancellato.';
+const TOLTA = 'Nel frattempo questa citazione è stata eliminata.';
 const GIA_MIO = 'Questo libro è già tra i tuoi.';
 const NON_DESIDERATO = 'Questo libro non è più nella tua lista dei desideri.';
 const CAMBIATI = 'Intanto uno dei due libri è cambiato: ricontrolla i dati.';
@@ -71,6 +83,7 @@ export interface Elenco<D> {
 export interface Cancellazione {
   libro: Dati['libri'];
   letture: Dati['letture'][];
+  citazioni: Citazione[];
   /** Era segnato tra quelli che si hanno di carta. */
   copia: boolean;
 }
@@ -82,6 +95,7 @@ export interface Svuotata {
   segno: string | null;
   libri: Libro[];
   letture: Lettura[];
+  citazioni: Citazione[];
   /** Le immagini mai arrivate su GitHub: dopo una sincronizzazione qui non ne resta traccia. */
   copertine: Map<string, Uint8Array<ArrayBuffer>>;
   /** Com'erano nel profilo. */
@@ -97,6 +111,8 @@ export interface Unione {
   tolto: Libro;
   /** Le letture passate dall'uno all'altro. */
   letture: string[];
+  /** Le citazioni, allo stesso modo. */
+  citazioni: string[];
   /** Quale dei due era segnato tra quelli che si hanno di carta. */
   copie: string[];
   /** La copertina di prima e quella nuova, se è cambiata; `prima` è `null` se non c'era. */
@@ -135,6 +151,11 @@ export interface PagineRiempite {
 /** Dove sta, tra le impostazioni, il registro degli errori di lettura. */
 export const REGISTRO = 'errori-lettura';
 
+/** Dove stanno i tempi di lettura delle pagine da cui si è copiata una citazione. */
+export const TEMPI_CITAZIONI = 'tempi-citazioni';
+/** Quanti se ne tengono: bastano a farsi un'idea. */
+const TEMPI_MASSIMI = 200;
+
 export type Oggetto = { [T in Tipo]: { tipo: T; dati: Dati[T] } }[Tipo];
 
 /** Qualcosa che c'è già, ma diverso da com'è nella copia. Il libro va insieme alla sua copertina. */
@@ -150,13 +171,15 @@ export type Diverso = {
       copertina: Uint8Array<ArrayBuffer> | null;
     }
   | { tipo: 'letture'; mio: Lettura; copia: Lettura; titolo: string }
+  | { tipo: 'citazioni'; mio: Citazione; copia: Citazione; titolo: string }
 );
 
 export interface EsitoAggiunta {
   aggiunti: number;
-  /** Quanti libri e quante letture, tra gli aggiunti. */
+  /** Quanti libri, quante letture e quante citazioni, tra gli aggiunti. */
   libri: number;
   letture: number;
+  citazioni: number;
   uguali: number;
   /** Restano come sono nell'archivio, finché non si decide con `prendiDallaCopia`. */
   diversi: Diverso[];
@@ -209,8 +232,47 @@ export class Archivio {
     });
   }
 
+  // Citazioni
+
   /**
-   * Cancella un proprio libro con la copertina e le proprie letture. Le copie che ne hanno fatto
+   * Salva una citazione nuova ed elimina la bozza da cui viene, foto compresa, tutto insieme o
+   * niente. `tempi` è quanto ci ha messo la lettura della pagina: mai che cosa c'era scritto.
+   */
+  async confermaCitazione(citazione: Citazione, tempi: unknown, bozze: string[]): Promise<void> {
+    const valida = daScrivere('citazioni', citazione);
+    await this.#deposito.transazione('scrittura', async (t) => {
+      await assicuraMio(t, 'citazioni', valida);
+      await scriviVoce(t, 'citazioni', valida);
+      if (tempi) {
+        const prima = (await t.meta.leggi(TEMPI_CITAZIONI))?.valore;
+        const valore = [...(Array.isArray(prima) ? prima : []), tempi].slice(-TEMPI_MASSIMI);
+        await t.meta.scrivi({ id: TEMPI_CITAZIONI, valore });
+      }
+      for (const id of bozze) await t.bozze.elimina(id);
+    });
+  }
+
+  /** Corregge una mia citazione. Se intanto è stata eliminata altrove non la fa tornare. */
+  async correggiCitazione(id: string, campi: CampiCitazione, quando = new Date()): Promise<void> {
+    await this.#deposito.transazione('scrittura', async (t) => {
+      const attuale = await miaCitazione(t, id);
+      if (attuale.testo === campi.testo.trim() && attuale.pagina === campi.pagina) return;
+      const nuova = modificaCitazione(attuale, campi, quando);
+      await scriviVoce(t, 'citazioni', daScrivere('citazioni', nuova));
+    });
+  }
+
+  /** Restituisce la citazione com'era: per annullare si salva di nuovo. */
+  async cancellaCitazione(id: string): Promise<Citazione> {
+    return this.#deposito.transazione('scrittura', async (t) => {
+      const tolta = await miaCitazione(t, id);
+      await segnaCancellata(t.citazioni, id);
+      return tolta;
+    });
+  }
+
+  /**
+   * Cancella un proprio libro con la copertina, le proprie letture e le citazioni. Le copie che ne hanno fatto
    * gli altri sono libri loro, e restano come sono.
    */
   async cancellaLibro(id: string): Promise<Cancellazione> {
@@ -218,7 +280,7 @@ export class Archivio {
   }
 
   /**
-   * Cancella tutti i miei libri, con copertine, letture e recensioni. Restano il profilo, le
+   * Cancella tutti i miei libri, con copertine, letture, recensioni e citazioni. Restano il profilo, le
    * amicizie e l'accesso. Il segno nel profilo dice ai miei altri dispositivi che è stato voluto.
    */
   async cancellaLibreria(): Promise<Svuotata> {
@@ -227,6 +289,7 @@ export class Archivio {
       const miei = (await t.libri.tutte()).filter((voce) => eMio(voce.dati, io));
       const id = new Set(miei.map((voce) => voce.id));
       const mie = (await t.letture.tutte()).filter((voce) => voce.dati.utente === io);
+      const passi = (await t.citazioni.tutte()).filter((voce) => voce.dati.utente === io);
       const immagini = (await t.copertine.tutte()).filter((voce) => id.has(voce.id));
       if ([...miei, ...mie, ...immagini].some((voce) => voce.conflitto)) {
         throw new Error(DA_DECIDERE);
@@ -234,6 +297,8 @@ export class Archivio {
       const vivi = <V extends { cancellato: boolean }>(voci: V[]) =>
         voci.filter((voce) => !voce.cancellato);
       const [libri, letture, copertine] = [vivi(miei), vivi(mie), vivi(immagini)];
+      const citazioni = vivi(passi);
+      for (const voce of citazioni) await segnaCancellata(t.citazioni, voce.id);
       for (const voce of letture) await segnaCancellata(t.letture, voce.id);
       for (const voce of copertine) await segnaCancellata(t.copertine, voce.id);
       for (const voce of libri) await segnaCancellata(t.libri, voce.id);
@@ -261,6 +326,7 @@ export class Archivio {
         segno,
         libri: libri.map((voce) => voce.dati),
         letture: letture.map((voce) => voce.dati),
+        citazioni: citazioni.map((voce) => voce.dati),
         copertine: new Map(
           copertine.flatMap((voce) => (voce.dati && !voce.base ? [[voce.id, voce.dati]] : [])),
         ),
@@ -286,6 +352,10 @@ export class Archivio {
       for (const dati of prima.letture) {
         const attuale = await t.letture.leggi(dati.id);
         if (!attuale || attuale.cancellato) await scriviVoce(t, 'letture', dati);
+      }
+      for (const dati of prima.citazioni) {
+        const attuale = await t.citazioni.leggi(dati.id);
+        if (!attuale || attuale.cancellato) await scriviVoce(t, 'citazioni', dati);
       }
       const riga = io ? await t.utenti.leggi(io) : null;
       if (riga && !riga.cancellato) {
@@ -439,7 +509,7 @@ export class Archivio {
   }
 
   /** Rimette ciò che `cancellaLibro` ha tolto, anche se la cancellazione è già su GitHub. */
-  async annullaCancellazione({ libro, letture, copia }: Cancellazione): Promise<void> {
+  async annullaCancellazione({ libro, letture, citazioni, copia }: Cancellazione): Promise<void> {
     await this.#deposito.transazione('scrittura', async (t) => {
       const io = await chiUsa(t);
       if (!eMio(libro, io)) throw new ErroreNonTuo();
@@ -453,12 +523,18 @@ export class Archivio {
           await scriviVoce(t, 'letture', daScrivere('letture', lettura));
         }
       }
+      for (const citazione of citazioni) {
+        const sua = await t.citazioni.leggi(citazione.id);
+        if (!sua || sua.cancellato) {
+          await scriviVoce(t, 'citazioni', daScrivere('citazioni', citazione));
+        }
+      }
       if (copia) await cambiaCopie(t, io, (copie) => [...copie, libro.id]);
     });
   }
 
   /**
-   * Unisce due doppioni miei: `togli` sparisce, e le sue letture passano a `tieni`. `tieni` e `togli`
+   * Unisce due doppioni miei: `togli` sparisce, e le sue letture e citazioni passano a `tieni`. `tieni` e `togli`
    * sono i libri che si avevano davanti scegliendo: se intanto sono cambiati non si fa nulla.
    */
   async unisci(
@@ -494,6 +570,13 @@ export class Archivio {
         await scriviVoce(t, 'letture', sua);
         letture.push(sua.id);
       }
+      const citazioni: string[] = [];
+      for (const { cancellato, dati } of await t.citazioni.tutte()) {
+        if (cancellato || dati.libroId !== togli.id || dati.utente !== io) continue;
+        const sua = spostaCitazione(leggi('citazioni', dati), tieni.id, quando);
+        await scriviVoce(t, 'citazioni', sua);
+        citazioni.push(sua.id);
+      }
       const copie: string[] = [];
       await cambiaCopie(t, io, (attuali) => {
         copie.push(...attuali.filter((id) => id === tieni.id || id === togli.id));
@@ -502,13 +585,13 @@ export class Archivio {
       });
       await segnaCancellata(t.copertine, togli.id);
       await segnaCancellata(t.libri, togli.id);
-      return { prima: tieni, dopo, tolto: togli, letture, copie, copertina };
+      return { prima: tieni, dopo, tolto: togli, letture, citazioni, copie, copertina };
     });
   }
 
   /** Rimette i due libri com'erano, anche se l'unione è già su GitHub. Ciò che si è cambiato dopo resta. */
   async annullaUnione(
-    { prima, dopo, tolto, letture, copie, copertina }: Unione,
+    { prima, dopo, tolto, letture, citazioni, copie, copertina }: Unione,
     quando = new Date(),
   ): Promise<void> {
     await this.#deposito.transazione('scrittura', async (t) => {
@@ -541,6 +624,12 @@ export class Archivio {
         if (!sua || sua.cancellato || sua.dati.libroId !== prima.id) continue;
         const tornata = spostaLettura(leggi('letture', sua.dati), tolto.id, quando);
         await scriviVoce(t, 'letture', tornata);
+      }
+      for (const id of citazioni) {
+        const sua = await t.citazioni.leggi(id);
+        if (!sua || sua.cancellato || sua.dati.libroId !== prima.id) continue;
+        const tornata = spostaCitazione(leggi('citazioni', sua.dati), tolto.id, quando);
+        await scriviVoce(t, 'citazioni', tornata);
       }
       if (copie.includes(tolto.id)) {
         await cambiaCopie(t, io, (ora) => [
@@ -743,6 +832,7 @@ export class Archivio {
         aggiunti: 0,
         libri: 0,
         letture: 0,
+        citazioni: 0,
         uguali: 0,
         diversi: [],
         rifiutati: [],
@@ -800,21 +890,23 @@ export class Archivio {
         // Del profilo non si chiede nulla: tornare a quello di prima cambierebbe le amicizie.
         if (!(await aggiunto(tipo, profilo))) esito.uguali++;
       }
-      for (const { tipo, dati } of validi) {
-        if (tipo !== 'letture') continue;
-        const copia = dati as Lettura;
-        if (rifiutato(percorsoDi(tipo, copia), await perche(t, tipo, copia, io))) continue;
+      const delLibro = async <T extends 'letture' | 'citazioni'>(tipo: T, copia: Dati[T]) => {
+        if (rifiutato(percorsoDi(tipo, copia), await perche(t, tipo, copia, io))) return;
         if (await aggiunto(tipo, copia)) {
-          esito.letture++;
-          continue;
+          esito[tipo]++;
+          return;
         }
-        const riga = await t.letture.leggi(copia.id);
-        if (!riga) continue;
-        const mio = leggi('letture', riga.dati);
+        const riga = await tabellaDi(t, tipo).leggi(copia.id);
+        if (!riga) return;
+        const mio = leggi(tipo, riga.dati);
         const campi = campiDiversi(mio, copia).filter((campo) => !MAI_CHIESTI.includes(campo));
         const titolo = (await t.libri.leggi(mio.libroId))?.dati.titolo ?? '';
-        if (campi.length) esito.diversi.push({ tipo, mio, copia, titolo, campi });
+        if (campi.length) esito.diversi.push({ tipo, mio, copia, titolo, campi } as Diverso);
         else esito.uguali++;
+      };
+      for (const { tipo, dati } of validi) {
+        if (tipo === 'letture') await delLibro(tipo, dati as Lettura);
+        else if (tipo === 'citazioni') await delLibro(tipo, dati as Citazione);
       }
       return esito;
     });
@@ -834,6 +926,11 @@ export class Archivio {
         if (tipo === 'letture') {
           const nuova = modificaLettura(mio, copia, quando);
           await scriviVoce(t, 'letture', daScrivere('letture', nuova));
+          continue;
+        }
+        if (tipo === 'citazioni') {
+          const nuova = modificaCitazione(mio, copia, quando);
+          await scriviVoce(t, 'citazioni', daScrivere('citazioni', nuova));
           continue;
         }
         const { copertina } = scelto;
@@ -1034,12 +1131,17 @@ async function cancellaLibro(t: Tabelle, id: string): Promise<Cancellazione> {
     (voce) => !voce.cancellato && voce.dati.libroId === id && voce.dati.utente === io,
   );
   for (const voce of letture) await segnaCancellata(t.letture, voce.id);
+  const citazioni = (await t.citazioni.tutte()).filter(
+    (voce) => !voce.cancellato && voce.dati.libroId === id && voce.dati.utente === io,
+  );
+  for (const voce of citazioni) await segnaCancellata(t.citazioni, voce.id);
   const copia = await cambiaCopie(t, io, (copie) => copie.filter((altra) => altra !== id));
   await segnaCancellata(t.copertine, id);
   await segnaCancellata(t.libri, id);
   return {
     libro: leggi('libri', riga.dati),
     letture: letture.map((voce) => leggi('letture', voce.dati)),
+    citazioni: citazioni.map((voce) => leggi('citazioni', voce.dati)),
     copia,
   };
 }
@@ -1101,9 +1203,9 @@ async function perche<T extends Tipo>(
   io: string | null,
 ): Promise<string | null> {
   if (tipo === 'utenti') return (dati as Utente).login === io ? null : DI_ALTRI;
-  if (tipo === 'letture') {
-    const { id, utente, libroId } = dati as Lettura;
-    const attuale = await t.letture.leggi(id);
+  if (tipo === 'letture' || tipo === 'citazioni') {
+    const { id, utente, libroId } = dati as Lettura | Citazione;
+    const attuale = await tabellaDi<'letture' | 'citazioni'>(t, tipo).leggi(id);
     if (utente !== io || (attuale && attuale.dati.utente !== io)) return DI_ALTRI;
     return percheLibro(t, libroId, io);
   }
@@ -1118,6 +1220,13 @@ function rifiuta(motivo: string | null): void {
 
 async function assicuraMio<T extends Tipo>(t: Tabelle, tipo: T, dati: Dati[T]): Promise<void> {
   rifiuta(await perche(t, tipo, dati, await chiUsa(t)));
+}
+
+async function miaCitazione(t: Tabelle, id: string): Promise<Citazione> {
+  const voce = await t.citazioni.leggi(id);
+  if (!voce || voce.cancellato) throw new Error(TOLTA);
+  if (voce.dati.utente !== (await chiUsa(t))) throw new ErroreNonTuo();
+  return leggi('citazioni', voce.dati);
 }
 
 async function mioLibro(t: Tabelle, id: string, io: string | null): Promise<void> {

@@ -9,6 +9,7 @@ import {
   percorsoDi,
 } from '../dominio/percorsi';
 import {
+  type Citazione,
   type Dati,
   type Lettura,
   type Libro,
@@ -28,7 +29,7 @@ const PESO_MASSIMO_FILE = 5_000_000;
  */
 const TESTI_MASSIMI = 50_000_000;
 const pesoAmmesso = (zip: number) => TESTI_MASSIMI + 2 * zip;
-const CARTELLE = /^(libri|letture|utenti|copertine)\//;
+const CARTELLE = /^(libri|letture|citazioni|utenti|copertine)\//;
 
 const fileSchema = z.looseObject({ versione: z.number().int().min(1) });
 
@@ -74,7 +75,8 @@ export async function esporta(archivio: Archivio): Promise<Esportazione> {
 
 function eDi<T extends Tipo>(tipo: T, dati: Dati[T], io: string | null): boolean {
   if (tipo === 'libri') return eMio(dati as Libro, io);
-  return (tipo === 'letture' ? (dati as Lettura).utente : (dati as Utente).login) === io;
+  if (tipo === 'utenti') return (dati as Utente).login === io;
+  return (dati as Lettura | Citazione).utente === io;
 }
 
 /**

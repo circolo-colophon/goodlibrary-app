@@ -3,6 +3,7 @@ import { assicuraModificabile, leggi } from './formato';
 import { normalizzaLogin, nuovoIdLettura, nuovoIdLibro } from './id';
 import {
   type Amicizie,
+  type Citazione,
   type Destinazione,
   type Lettura,
   type Libro,
@@ -167,6 +168,33 @@ export function modificaLettura(
   });
 }
 
+export type CampiCitazione = Pick<Citazione, 'testo' | 'pagina'>;
+
+export function creaCitazione(
+  campi: CampiCitazione & Pick<Citazione, 'libroId' | 'utente'>,
+  quando = new Date(),
+): Citazione {
+  const ora = istante(quando);
+  return leggi('citazioni', {
+    ...campi,
+    utente: normalizzaLogin(campi.utente),
+    schema: VERSIONE_SCHEMA,
+    // Come quelli delle letture: in ordine di creazione, e nuovi per ogni citazione.
+    id: nuovoIdLettura(quando),
+    creatoIl: ora,
+    modificatoIl: ora,
+  });
+}
+
+export function modificaCitazione(
+  citazione: Citazione,
+  { testo, pagina }: CampiCitazione,
+  quando = new Date(),
+): Citazione {
+  assicuraModificabile(citazione);
+  return leggi('citazioni', { ...citazione, testo, pagina, modificatoIl: istante(quando) });
+}
+
 /** Senza `amicizie` il profilo è come quelli di prima che esistessero. */
 export function creaUtente(
   login: string,
@@ -182,4 +210,13 @@ export function creaUtente(
 export function spostaLettura(lettura: Lettura, libroId: string, quando = new Date()): Lettura {
   assicuraModificabile(lettura);
   return leggi('letture', { ...lettura, libroId, modificatoIl: istante(quando) });
+}
+
+export function spostaCitazione(
+  citazione: Citazione,
+  libroId: string,
+  quando = new Date(),
+): Citazione {
+  assicuraModificabile(citazione);
+  return leggi('citazioni', { ...citazione, libroId, modificatoIl: istante(quando) });
 }

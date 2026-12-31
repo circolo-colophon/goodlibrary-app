@@ -120,6 +120,7 @@ async function conta(repository) {
     ultimaModifica: new Date(data.uscita.trim()),
     libri: quanti(/^libri\/.+\.json$/),
     letture: quanti(/^letture\/.+\.json$/),
+    citazioni: quanti(/^citazioni\/.+\.json$/),
     copertine: quanti(/^copertine\/.+\.jpg$/),
     persone: quanti(/^utenti\/.+\.json$/),
   };
@@ -428,10 +429,11 @@ async function riprovando(lavoro, attendi) {
 
 const perPersone = new Intl.DateTimeFormat('it-IT', { dateStyle: 'long', timeStyle: 'short' });
 
-function racconta({ libri, copertine, letture, persone, ultimaModifica }) {
+function racconta({ libri, copertine, letture, citazioni, persone, ultimaModifica }) {
   console.log(`  libri      ${libri}`);
   console.log(`  copertine  ${copertine}`);
   console.log(`  letture    ${letture}`);
+  console.log(`  citazioni  ${citazioni}`);
   console.log(`  persone    ${persone}`);
   console.log(`  ultima modifica: ${perPersone.format(ultimaModifica)}`);
 }

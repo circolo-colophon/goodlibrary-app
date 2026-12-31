@@ -5,7 +5,12 @@ type Oggetto = Record<string, unknown>;
 export type Migrazioni = Record<number, (dati: Oggetto) => Oggetto>;
 
 /** `MIGRAZIONI.libri[1]` porterà un libro dalla versione 1 alla 2. Per ora non ce ne sono. */
-const MIGRAZIONI: Record<Tipo, Migrazioni> = { libri: {}, letture: {}, utenti: {} };
+const MIGRAZIONI: Record<Tipo, Migrazioni> = {
+  libri: {},
+  letture: {},
+  citazioni: {},
+  utenti: {},
+};
 
 export type MotivoErrore = 'non-valido' | 'versione-futura';
 

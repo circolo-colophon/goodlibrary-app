@@ -1,16 +1,16 @@
 import { ErroreDati, leggiJson } from './formato';
 import { ID_LETTURA, ID_LIBRO, LOGIN } from './id';
-import type { Dati, Lettura, Libro, Tipo, Utente } from './schemi';
+import type { Citazione, Dati, Lettura, Libro, Tipo, Utente } from './schemi';
 
 /** File che dichiara la versione della struttura, alla radice della repository dei dati. */
 export const FILE_SCHEMA = 'schema.json';
 
 export type Riferimento =
   | { tipo: 'libri' | 'utenti' | 'copertine'; id: string }
-  | { tipo: 'letture'; id: string; utente: string };
+  | { tipo: 'letture' | 'citazioni'; id: string; utente: string };
 
 export function idDi<T extends Tipo>(tipo: T, dati: Dati[T]): string {
-  return tipo === 'utenti' ? (dati as Utente).login : (dati as Libro | Lettura).id;
+  return tipo === 'utenti' ? (dati as Utente).login : (dati as Libro | Lettura | Citazione).id;
 }
 
 export function percorsoCopertina(libroId: string): string {
@@ -18,7 +18,11 @@ export function percorsoCopertina(libroId: string): string {
 }
 
 export function percorsoDi<T extends Tipo>(tipo: T, dati: Dati[T]): string {
-  const cartella = tipo === 'letture' ? `letture/${(dati as Lettura).utente}` : tipo;
+  // Letture e citazioni stanno nella cartella di chi le ha scritte.
+  const cartella =
+    tipo === 'letture' || tipo === 'citazioni'
+      ? `${tipo}/${(dati as Lettura | Citazione).utente}`
+      : tipo;
   return verificato(`${cartella}/${idDi(tipo, dati)}.json`);
 }
 
@@ -31,10 +35,10 @@ function verificato(percorso: string): string {
 export function analizzaPercorso(percorso: string): Riferimento | null {
   const parti = percorso.split('/');
   const [cartella, seconda = '', terza = ''] = parti;
-  if (cartella === 'letture') {
+  if (cartella === 'letture' || cartella === 'citazioni') {
     const id = senzaEstensione(terza, '.json');
     const valido = parti.length === 3 && LOGIN.test(seconda) && ID_LETTURA.test(id);
-    return valido ? { tipo: 'letture', utente: seconda, id } : null;
+    return valido ? { tipo: cartella, utente: seconda, id } : null;
   }
   if (parti.length !== 2) return null;
   if (cartella === 'libri' || cartella === 'copertine') {

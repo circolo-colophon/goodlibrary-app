@@ -11,7 +11,7 @@ import { STATO_SYNC } from '../archivio/identita';
 import { leggiSvuotamento, scriviSvuotamento, sospesi } from '../archivio/svuotamento';
 import { dimenticaCopertine, vedeCopertina } from '../archivio/visibili';
 import { amicoDi } from '../dominio/amicizie';
-import { creaUtente, spostaLettura } from '../dominio/crea';
+import { creaUtente, spostaCitazione, spostaLettura } from '../dominio/crea';
 import { istante } from '../dominio/date';
 import {
   campiDiversi,
@@ -23,7 +23,14 @@ import {
 } from '../dominio/formato';
 import { copertinaRicevuta } from '../dominio/jpeg';
 import { analizzaPercorso, idDi, percorsoCopertina, percorsoDi } from '../dominio/percorsi';
-import { type Dati, type Lettura, type Libro, TIPI, type Tipo } from '../dominio/schemi';
+import {
+  type Citazione,
+  type Dati,
+  type Lettura,
+  type Libro,
+  TIPI,
+  type Tipo,
+} from '../dominio/schemi';
 import { shaDiGit } from '../dominio/sha';
 import { eMio } from '../dominio/stesso';
 import { z } from '../dominio/zod';
@@ -33,6 +40,7 @@ import {
   leggiAllarme,
   type Risposta,
   SOGLIA,
+  SOGLIA_CITAZIONI,
   scriviAllarme,
 } from './allarme';
 import { circolo } from './circolo';
@@ -117,6 +125,7 @@ export interface Sospeso {
   id: string;
   titolo: string;
   letture: number;
+  citazioni: number;
   /** Le modifiche vengono da un altro dispositivo; altrimenti sono di questo, mai inviate. */
   altrove: boolean;
 }
@@ -127,6 +136,9 @@ export interface Conteggi {
   /** Modifiche a oggetti di altre persone, di solito importate da una copia: non si inviano. */
   soloQui: number;
 }
+
+/** Stanno su un libro della stessa persona, e lo seguono. */
+const diUnLibro = (tipo: Tipo) => tipo === 'letture' || tipo === 'citazioni';
 
 const chiave = (tipo: TipoFile, id: string) => `${tipo}/${id}`;
 
@@ -140,7 +152,7 @@ export function riconosci(albero: VoceAlbero[]): {
   for (const { path: percorso, sha, size: peso = 0 } of albero) {
     const riferimento = analizzaPercorso(percorso);
     if (!riferimento) {
-      if (/^(libri|letture|utenti|copertine)\//.test(percorso)) {
+      if (/^(libri|letture|citazioni|utenti|copertine)\//.test(percorso)) {
         scarti.push({ percorso, motivo: 'Nome del file non previsto.' });
       }
       continue;
@@ -163,11 +175,11 @@ export class Locale {
     this.#login = login;
   }
 
-  /** Ognuno scrive solo la propria libreria: libri, copertine, letture e profilo. */
+  /** Ognuno scrive solo la propria libreria: libri, copertine, letture, citazioni e profilo. */
   #mio<T extends Tipo>(tipo: T, dati: Dati[T]): boolean {
     if (tipo === 'libri') return eMio(dati as Libro, this.#login);
-    if (tipo === 'letture') return (dati as Lettura).utente === this.#login;
-    return idDi(tipo, dati) === this.#login;
+    if (tipo === 'utenti') return idDi(tipo, dati) === this.#login;
+    return (dati as Lettura | Citazione).utente === this.#login;
   }
 
   /** Conta anche di chi era su GitHub: cambiare il nome qui non basta a prendersi un libro. */
@@ -246,14 +258,15 @@ export class Locale {
   ): Promise<'via' | 'ferma' | 'rimetti'> {
     return this.#deposito.transazione('scrittura', async (t) => {
       const nota = await leggiAllarme(t, this.#login);
-      const { libri, toccati } = await this.#colpiti(t, file, riscritta);
+      const { libri, toccati, citazioni } = await this.#colpiti(t, file, riscritta);
       const detto = nota?.scelta === 'toglili' ? nota : null;
       const accettati = new Set(detto && [...detto.libri, ...detto.toccati]);
       const nuovi = [...libri, ...toccati].filter((id) => !accettati.has(id));
       // Una volta in allarme si riparte da soli solo se è tornato tutto: rimetterne quasi tutti non
       // deve bastare a far sparire gli altri.
       const soglia = nota && !detto ? 1 : SOGLIA;
-      if (!riscritta && nuovi.length < soglia) return 'via';
+      const passi = citazioni.filter((libroId) => !accettati.has(libroId)).length;
+      if (!riscritta && nuovi.length < soglia && passi < SOGLIA_CITAZIONI) return 'via';
       if (nota?.scelta === 'rimetti') return 'rimetti';
       const scelta = nota?.scelta === 'tieni' ? 'tieni' : 'chiedi';
       const nuova = { io: this.#login, commit, riscritta, libri, toccati, scelta } as const;
@@ -262,12 +275,15 @@ export class Locale {
     });
   }
 
-  /** I miei libri che, ricevendo `file`, sparirebbero o perderebbero qualcosa. */
+  /**
+   * I miei libri che, ricevendo `file`, sparirebbero o perderebbero qualcosa. `citazioni` ha il libro
+   * di ogni citazione che sparirebbe senza di lui: un libro solo può perderne molte.
+   */
   async #colpiti(
     t: Tabelle,
     file: Map<string, FileRemoto>,
     riscritta: boolean,
-  ): Promise<{ libri: string[]; toccati: string[] }> {
+  ): Promise<{ libri: string[]; toccati: string[]; citazioni: string[] }> {
     const colpita = (tipo: TipoFile, id: string, noto: string | undefined) => {
       const sha = file.get(chiave(tipo, id))?.sha;
       return noto !== undefined && (sha === undefined || (riscritta && sha !== noto));
@@ -289,12 +305,24 @@ export class Locale {
       if (voce.cancellato || !this.#miaVoce('letture', voce)) continue;
       if (colpita('letture', voce.id, noto(voce))) toccati.add(voce.dati.libroId);
     }
+    const citazioni: string[] = [];
+    for (const voce of await t.citazioni.tutte()) {
+      if (voce.cancellato || !this.#miaVoce('citazioni', voce)) continue;
+      if (!colpita('citazioni', voce.id, noto(voce))) continue;
+      toccati.add(voce.dati.libroId);
+      citazioni.push(voce.dati.libroId);
+    }
     for (const voce of await t.copertine.tutte()) {
       if (voce.cancellato || !nelRamo(voce)) continue;
       if (colpita('copertine', voce.id, voce.base?.sha)) toccati.add(voce.id);
     }
     const spariti = new Set(libri);
-    return { libri, toccati: [...toccati].filter((id) => vivi.has(id) && !spariti.has(id)).sort() };
+    const resta = (id: string) => vivi.has(id) && !spariti.has(id);
+    return {
+      libri,
+      toccati: [...toccati].filter(resta).sort(),
+      citazioni: citazioni.filter(resta),
+    };
   }
 
   allarme(): Promise<Allarme | null> {
@@ -431,8 +459,8 @@ export class Locale {
 
   /**
    * Da un altro mio dispositivo ho cancellato tutta la libreria. Ciò che qui non ha modifiche da
-   * inviare sparisce come sempre; un libro che ne ha resta intero, con tutte le sue letture, ma
-   * sospeso: decide l'utente.
+   * inviare sparisce come sempre; un libro che ne ha resta intero, con tutte le sue letture e
+   * citazioni, ma sospeso: decide l'utente.
    */
   async #guardaSvuotamento(t: Tabelle, file: Map<string, FileRemoto>): Promise<void> {
     const riga = await t.utenti.leggi(this.#login);
@@ -454,8 +482,11 @@ export class Locale {
     const letture = (await t.letture.tutte()).filter(
       (voce) => !voce.cancellato && this.#miaVoce('letture', voce),
     );
+    const citazioni = (await t.citazioni.tutte()).filter(
+      (voce) => !voce.cancellato && this.#miaVoce('citazioni', voce),
+    );
     const cambiati = new Set(
-      letture.flatMap((voce) => (voce.modificato ? [voce.dati.libroId] : [])),
+      [...letture, ...citazioni].flatMap((voce) => (voce.modificato ? [voce.dati.libroId] : [])),
     );
     const trattenuti: string[] = [];
     for (const voce of tolti) {
@@ -467,6 +498,12 @@ export class Locale {
       for (const lettura of letture) {
         if (lettura.dati.libroId !== voce.id || file.has(chiave('letture', lettura.id))) continue;
         await t.letture.scrivi(comeNuova(lettura));
+      }
+      for (const citazione of citazioni) {
+        if (citazione.dati.libroId !== voce.id) continue;
+        if (!file.has(chiave('citazioni', citazione.id))) {
+          await t.citazioni.scrivi(comeNuova(citazione));
+        }
       }
       if (immagine && !immagine.cancellato && !file.has(chiave('copertine', voce.id))) {
         const { conflitto: _, ...senza } = immagine;
@@ -516,6 +553,12 @@ export class Locale {
         ? allinea('letture', lettura.id, viva, conflitto.remoto, true)
         : viva;
       await metti(t.letture, lettura.id, nuova);
+    }
+    for (const citazione of await t.citazioni.tutte()) {
+      const { id, dati, base, cancellato } = citazione;
+      if (!cancellato || dati.libroId !== voce.id || !this.#mio('citazioni', dati)) continue;
+      const modificato = !base || !stessoValore(dati, base.dati);
+      await t.citazioni.scrivi({ id, dati, base, modificato, cancellato: false });
     }
   }
 
@@ -583,8 +626,8 @@ export class Locale {
   }
 
   /**
-   * Un doppione unito a un altro libro non torna perché altrove lo si è letto: la lettura passa al
-   * libro rimasto, come le altre. Se invece i due ci sono ancora, non si tocca nulla.
+   * Un doppione unito a un altro libro non torna perché altrove lo si è letto, o se ne è copiata una
+   * citazione: passano al libro rimasto, come le altre. Se invece i due ci sono ancora, non si tocca nulla.
    */
   async #segueUnioni(t: Tabelle): Promise<void> {
     const libri = await t.libri.tutte();
@@ -607,6 +650,13 @@ export class Locale {
       const dati = spostaLettura(voce.dati, nuovo);
       await t.letture.scrivi({ ...voce, dati, modificato: true });
     }
+    for (const voce of await t.citazioni.tutte()) {
+      const nuovo = rimasti.get(voce.dati.libroId);
+      if (!nuovo || voce.cancellato || !this.#mio('citazioni', voce.dati)) continue;
+      if (solaLettura(voce.dati)) continue;
+      const dati = spostaCitazione(voce.dati, nuovo);
+      await t.citazioni.scrivi({ ...voce, dati, modificato: true });
+    }
     const profilo = await t.utenti.leggi(this.#login);
     const copie = profilo?.dati.copie ?? [];
     if (!profilo || profilo.cancellato || solaLettura(profilo.dati)) return;
@@ -619,8 +669,8 @@ export class Locale {
   }
 
   /**
-   * Un mio libro cancellato torna se da un altro mio dispositivo l'ho letto, segnato tra quelli di
-   * carta o ne ho cambiato la copertina. Ciò che fanno gli altri non lo tocca.
+   * Un mio libro cancellato torna se da un altro mio dispositivo l'ho letto, ne ho copiato una
+   * citazione, l'ho segnato tra quelli di carta o ne ho cambiato la copertina. Ciò che fanno gli altri non lo tocca.
    */
   async #ripristinaLibri(t: Tabelle, usati: Set<string>): Promise<void> {
     await this.#segueUnioni(t);
@@ -629,6 +679,12 @@ export class Locale {
       !voce.cancellato && this.#mio(tipo, voce.dati) && voce.conflitto?.remoto !== null;
     for (const voce of await t.letture.tutte()) {
       if (vale('letture', voce)) usati.add(voce.dati.libroId);
+    }
+    for (const voce of await t.citazioni.tutte()) {
+      if (!vale('citazioni', voce)) continue;
+      // Quelle già note a GitHub contano solo se là c'è ancora anche il libro: vedi `#togliRimaste`.
+      const { libroId } = voce.dati;
+      if (voce.modificato || (await t.libri.leggi(libroId))?.base) usati.add(libroId);
     }
     for (const voce of await t.utenti.tutte()) {
       if (!vale('utenti', voce)) continue;
@@ -657,6 +713,7 @@ export class Locale {
       } else if (voce.cancellato) await ripristinaLibro(t, voce);
       else if (voce.conflitto?.remoto === null) await tieniLibro(t, voce);
     }
+    await this.#togliRimaste(t);
     if (!daChiedere.length) return;
     await scriviSvuotamento(t, {
       ...stato,
@@ -666,6 +723,21 @@ export class Locale {
         ...daChiedere.map((id) => ({ id, altrove: true })),
       ],
     });
+  }
+
+  /**
+   * Chi cancella un libro cancella anche le sue citazioni, ma una versione di prima dell'app non le
+   * conosce e le lascia su GitHub. Una già là, di un libro che là non c'è più, viene da lì: si
+   * elimina. Chi ne ha una nuova, infatti, la manda insieme al libro.
+   */
+  async #togliRimaste(t: Tabelle): Promise<void> {
+    for (const voce of await t.citazioni.tutte()) {
+      if (voce.cancellato || voce.modificato || solaLettura(voce.dati)) continue;
+      if (!this.#miaVoce('citazioni', voce)) continue;
+      const libro = await t.libri.leggi(voce.dati.libroId);
+      if (!libro?.cancellato || libro.base) continue;
+      await t.citazioni.scrivi({ ...voce, modificato: true, cancellato: true });
+    }
   }
 
   /**
@@ -730,7 +802,7 @@ export class Locale {
           }
           if (tipo === 'libri' && voce.cancellato && trattenuti.has(voce.id)) continue;
           if (tipo === 'libri' && fermati.has(voce.id)) continue;
-          if (tipo === 'letture' && fermati.has((voce.dati as Lettura).libroId)) continue;
+          if (diUnLibro(tipo) && fermati.has((voce.dati as Lettura | Citazione).libroId)) continue;
           const modifica = prepara(tipo, voce, titolo);
           if (modifica && !fermi.has(modifica.percorso)) modifiche.push(modifica);
         }
@@ -772,11 +844,19 @@ export class Locale {
   sospesi(): Promise<Sospeso[]> {
     return this.#deposito.transazione('lettura', async (t) => {
       const letture = (await t.letture.tutte()).filter(({ cancellato }) => !cancellato);
+      const citazioni = (await t.citazioni.tutte()).filter(({ cancellato }) => !cancellato);
       const trovati: Sospeso[] = [];
       for (const [id, { altrove }] of await sospesi(t, this.#login)) {
         const titolo = (await t.libri.leggi(id))?.dati.titolo ?? 'Libro senza titolo';
-        const sue = letture.filter(({ dati }) => dati.libroId === id).length;
-        trovati.push({ id, titolo, letture: sue, altrove });
+        const quante = (voci: { dati: { libroId: string } }[]) =>
+          voci.filter(({ dati }) => dati.libroId === id).length;
+        trovati.push({
+          id,
+          titolo,
+          letture: quante(letture),
+          citazioni: quante(citazioni),
+          altrove,
+        });
       }
       return trovati;
     });
@@ -801,8 +881,8 @@ export class Locale {
           const titolo =
             tipo === 'libri'
               ? (voce.dati as Libro).titolo
-              : tipo === 'letture'
-                ? await titoloLibro((voce.dati as Lettura).libroId)
+              : diUnLibro(tipo)
+                ? await titoloLibro((voce.dati as Lettura | Citazione).libroId)
                 : voce.id;
           aperti.push({
             tipo,
@@ -886,7 +966,7 @@ export class Locale {
     const firma =
       tipo === 'libri'
         ? { modificatoDa: this.#login, modificatoIl: ora }
-        : tipo === 'letture'
+        : diUnLibro(tipo)
           ? { modificatoIl: ora }
           : {};
     const dati = leggi(tipo, { ...decisi, ...firma });
@@ -971,7 +1051,7 @@ function prepara<T extends Tipo>(
     const dati = leggi(tipo, voce.dati);
     const contenuto = voce.cancellato ? null : scriviJson(tipo, dati);
     const azione: Azione = voce.cancellato ? 'cancella' : voce.base ? 'aggiorna' : 'aggiunge';
-    const libroLetto = tipo === 'letture' ? titolo((dati as Lettura).libroId) : null;
+    const suo = diUnLibro(tipo) ? titolo((dati as Lettura | Citazione).libroId) : null;
     return {
       tipo,
       id: voce.id,
@@ -979,7 +1059,7 @@ function prepara<T extends Tipo>(
       sha: contenuto === null ? null : shaDiGit(contenuto),
       contenuto,
       dati: voce.cancellato ? null : dati,
-      descrizione: { azione, tipo, dati, titolo: libroLetto } as Modificato,
+      descrizione: { azione, tipo, dati, titolo: suo } as Modificato,
     };
   } catch {
     return null; // riga illeggibile: la segnala già `Archivio.elenca`

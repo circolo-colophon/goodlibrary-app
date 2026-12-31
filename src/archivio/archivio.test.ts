@@ -399,7 +399,7 @@ describe('ognuno scrive solo nella propria libreria', () => {
       'cancellare la lettura': () => archivio.cancellaLettura(sua.id),
       'cambiare il profilo': () => archivio.salva('utenti', creaUtente('bruno', 'Altro')),
       'annullare la sua cancellazione': () =>
-        archivio.annullaCancellazione({ libro: diBruno, letture: [], copia: false }),
+        archivio.annullaCancellazione({ libro: diBruno, letture: [], citazioni: [], copia: false }),
     };
     for (const [quale, prova] of Object.entries(tentativi)) {
       await expect(prova(), quale).rejects.toBeInstanceOf(ErroreNonTuo);

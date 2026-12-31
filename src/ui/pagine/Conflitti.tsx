@@ -3,6 +3,7 @@ import type { Conflitto } from '../../sync/fondi';
 import type { ConflittoAperto, Scelta, Sospeso } from '../../sync/locale';
 import { Immagine } from '../Copertina';
 import { nomeCampo, valoreCampo } from '../campi';
+import { quanteCitazioni } from '../citazioni/quante';
 import { archivio, servizio, useDati, useSync } from '../dati';
 import { indirizzoLibro } from '../rotte';
 import { LibriSpariti } from './LibriSpariti';
@@ -10,6 +11,7 @@ import { LibriSpariti } from './LibriSpariti';
 const TIPI = {
   libri: 'Libro',
   letture: 'La tua lettura di',
+  citazioni: 'Una citazione da',
   utenti: 'Profilo',
   copertine: 'Copertina di',
 } as const;
@@ -74,9 +76,7 @@ function Sospesi({ sospesi }: { sospesi: Sospeso[] }) {
       {sospesi.map((voce) => (
         <div key={voce.id} className="conferma">
           <p>
-            «<a href={indirizzoLibro(voce.id)}>{voce.titolo}</a>»
-            {voce.letture > 0 &&
-              (voce.letture === 1 ? ', con una lettura' : `, con ${voce.letture} letture`)}
+            «<a href={indirizzoLibro(voce.id)}>{voce.titolo}</a>»{conCheCosa(voce)}
           </p>
           <div className="azioni">
             <button
@@ -114,6 +114,15 @@ function Sospesi({ sospesi }: { sospesi: Sospeso[] }) {
       )}
     </section>
   );
+}
+
+/** `, con una lettura e 3 citazioni`; niente se il libro è da solo. */
+function conCheCosa({ letture, citazioni }: Sospeso): string {
+  const parti = [
+    letture && (letture === 1 ? 'una lettura' : `${letture} letture`),
+    citazioni && quanteCitazioni(citazioni),
+  ].filter(Boolean);
+  return parti.length ? `, con ${parti.join(' e ')}` : '';
 }
 
 function Scheda({ conflitto }: { conflitto: ConflittoAperto }) {
