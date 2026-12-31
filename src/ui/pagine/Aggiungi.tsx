@@ -31,7 +31,11 @@ export function Aggiungi() {
 
   useEffect(() => {
     void sessione.carica();
-    return () => sessione.riposa();
+    return () => {
+      sessione.riposa();
+      // Uscendo dalla schermata finale quel libro è a posto: la prossima volta se ne comincia un altro.
+      sessione.prosegui();
+    };
   }, []);
 
   // Cambiando passo chi usa la tastiera o lo screen reader riparte dall'inizio, non dal fondo.

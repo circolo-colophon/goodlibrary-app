@@ -1,4 +1,5 @@
 import { type ComponentType, useEffect } from 'react';
+import { FotocameraPronta } from './ApriAggiungi';
 import { AvvisoAggiornamento } from './AvvisoAggiornamento';
 import { AvvisoSafari } from './aiuto/AvvisoSafari';
 import { AvvisoGestore } from './amici/ChiGestisce';
@@ -107,6 +108,7 @@ export function App() {
   }
   return (
     <div className="app" data-aspetto={aspetto}>
+      <FotocameraPronta />
       <div className="telaio">
         {largo && (
           <a className="marchio" href="#/libri">

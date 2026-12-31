@@ -20,6 +20,7 @@ import {
   preparaRicerca,
   type VoceLibreria,
 } from '../../dominio/libreria';
+import { ApriAggiungi } from '../ApriAggiungi';
 import { ASPETTI, scegliAspetto, useAspetto, useLargo } from '../aspetto';
 import { Icona } from '../Icona';
 import { Testata } from '../Testata';
@@ -116,9 +117,7 @@ export function VistaLibreria({
         </Testata>
         <p>Non c’è ancora nessun libro. Bastano tre foto: copertina, frontespizio e colophon.</p>
         <p>
-          <a className="bottone" href="#/aggiungi">
-            Aggiungi il primo libro
-          </a>
+          <ApriAggiungi className="bottone">Aggiungi il primo libro</ApriAggiungi>
         </p>
         <p>
           È la prima volta? <a href="#/aiuto">Leggi come funziona</a>.

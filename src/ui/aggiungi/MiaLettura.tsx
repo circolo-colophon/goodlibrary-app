@@ -20,8 +20,8 @@ export function MiaLettura({ salvato, errore }: { salvato: Salvato; errore: stri
         </>
       ) : (
         <p>
-          Per indicare a che punto sei e dare un voto, <a href="#/invito">usa il tuo invito</a> e
-          poi torna qui.
+          Per indicare a che punto sei e dare un voto, <a href="#/invito">usa il tuo invito</a>: poi
+          lo scrivi nella scheda del libro.
         </p>
       )}
       {errore && (

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ApriAggiungi } from '../ApriAggiungi';
 import { Esterno } from '../inviti/ModuloChiave';
 import { I_MIEI_TOKEN } from '../pagine/ModuloToken';
 import { SCRITTE, type Scritta } from './pulsanti';
@@ -80,7 +81,8 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
       <Domanda titolo="Come aggiungo un libro in fretta?">
         <ol>
           <li>
-            Apri <a href="#/aggiungi">Aggiungi</a> e fotografa solo la copertina.
+            Tocca <ApriAggiungi>Aggiungi</ApriAggiungi>: sul telefono si apre la fotocamera.
+            Fotografa solo la copertina.
           </li>
           <li>Aspetta che l’app legga titolo e autore. La prima volta ci mette di più.</li>
           <li>

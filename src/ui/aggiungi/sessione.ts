@@ -15,6 +15,7 @@ import {
   BOZZA_VUOTA,
   type Bozza,
   daLeggere,
+  daRiprendere,
   type FotoBozza,
   SCHEMA_BOZZA,
   TIPI_FOTO,
@@ -99,6 +100,8 @@ export class Sessione {
   #daScrivere = false;
   #scrittura: Promise<void> | null = null;
   #valutazione: Promise<void> = Promise.resolve();
+  /** Se nell'archivio c'è un libro a metà, saputo prima di caricarlo. */
+  #aMeta: boolean | null = null;
 
   constructor(strumenti: Strumenti, nome: NomeBozza = 'nuovo') {
     this.#strumenti = strumenti;
@@ -138,6 +141,42 @@ export class Sessione {
 
   // Bozza
 
+  /**
+   * Guarda soltanto se c'è un libro a metà, senza riprenderlo: farlo all'avvio dell'app rimetterebbe
+   * in moto la lettura delle foto.
+   */
+  async guarda(): Promise<void> {
+    try {
+      const righe = await this.#strumenti.archivio.elencaBozze();
+      const letta = SCHEMA_BOZZA.safeParse(righe.find((r) => r.id === this.#nome)?.contenuto);
+      this.#aMeta = letta.success && daRiprendere(letta.data);
+    } catch {
+      // Non si sa: «Aggiungi» aprirà la sua pagina, che lo scoprirà.
+    }
+  }
+
+  /** Se c'è un libro a metà; `null` se ancora non si sa. */
+  #inSospeso(): boolean | null {
+    const { fase, bozza, inArrivo } = this.#stato;
+    if (fase === 'carico') return this.#aMeta;
+    return fase === 'salvo' || inArrivo.length > 0 || daRiprendere(bozza);
+  }
+
+  /**
+   * Si comincia un libro nuovo: via la schermata di quello appena salvato, o una bozza rimasta vuota.
+   * Restituisce `false`, senza toccare nulla, se c'è un libro a metà o se non si sa ancora.
+   */
+  daCapo(): boolean {
+    if (this.#inSospeso() !== false) return false;
+    this.prosegui();
+    if (this.#stato.fase === 'aperta' && this.#stato.bozza.iniziata !== null) {
+      this.#svuota();
+      for (const tipo of TIPI_FOTO) this.#fotoDaScrivere.add(tipo);
+      this.#conserva();
+    }
+    return true;
+  }
+
   /** Riprende la bozza, se c'è. Si può chiamare più volte. */
   carica(): Promise<void> {
     this.#caricamento ??= this.#carica();
@@ -158,7 +197,7 @@ export class Sessione {
           immagini[tipo] = new Blob([new Uint8Array(byte)], { type: 'image/jpeg' });
         } else delete bozza.foto[tipo];
       }
-      this.#cambia({ fase: 'aperta', bozza, immagini, ripresa: bozza.iniziata !== null });
+      this.#cambia({ fase: 'aperta', bozza, immagini, ripresa: daRiprendere(bozza) });
       if (immagini.copertina && !bozza.ritocco) {
         // Una bozza di una versione precedente, o interrotta a metà.
         this.#cambiaBozza({ ritocco: await this.#proponi(immagini.copertina) });

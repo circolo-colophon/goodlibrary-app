@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ApriAggiungi } from './ApriAggiungi';
 import { useAspetto, useLargo } from './aspetto';
 
 /** Il titolo della pagina con i suoi comandi. */
@@ -28,9 +29,5 @@ export function Testata({
 }
 
 export function AggiungiUnLibro() {
-  return (
-    <a className="bottone" href="#/aggiungi">
-      Aggiungi un libro
-    </a>
-  );
+  return <ApriAggiungi className="bottone">Aggiungi un libro</ApriAggiungi>;
 }

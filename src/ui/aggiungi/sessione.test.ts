@@ -256,6 +256,57 @@ describe('bozza', () => {
   });
 });
 
+describe('cominciare un libro nuovo', () => {
+  it('non si comincia finché non si sa se ce n’è uno a metà, né se c’è', async () => {
+    const s = await nuova();
+    s.scegli('titolo', { testo: 'Il faro', fonte: null });
+    await s.conservata();
+    expect(s.daCapo()).toBe(false);
+
+    const dopo = new Sessione(strumenti());
+    expect(dopo.daCapo()).toBe(false);
+    await dopo.guarda();
+    expect(dopo.leggiStato().fase).toBe('carico');
+    expect(dopo.daCapo()).toBe(false);
+    await dopo.carica();
+    expect(dopo.daCapo()).toBe(false);
+    expect(dopo.leggiStato().bozza.scelte.titolo?.testo).toBe('Il faro');
+  });
+
+  it('una foto ancora in preparazione è già un libro a metà', async () => {
+    const s = await nuova();
+    const foto = scatta(s, 'copertina');
+    expect(s.daCapo()).toBe(false);
+    await foto;
+    expect(s.daCapo()).toBe(false);
+  });
+
+  it('aver aperto la fotocamera e averla chiusa non lascia nulla da riprendere', async () => {
+    const s = await nuova();
+    s.imposta({ passo: 'scheda' });
+    await s.conservata();
+    const dopo = new Sessione(strumenti());
+    await dopo.guarda();
+    expect(dopo.daCapo()).toBe(true);
+    await dopo.carica();
+    expect(dopo.leggiStato().ripresa).toBe(false);
+    expect(dopo.daCapo()).toBe(true);
+    expect(dopo.leggiStato().bozza).toMatchObject({ passo: 'foto', iniziata: null });
+    // Una foto fatta subito dopo non si perde.
+    await scatta(dopo, 'copertina');
+    await dopo.conservata();
+    expect((await nuova()).leggiStato().immagini.copertina).toBeDefined();
+  });
+
+  it('dopo un salvataggio la schermata di quel libro se ne va', async () => {
+    const s = await nuova();
+    await s.salva({ titolo: 'Il faro' }, null, { proposti: 0, correzioni: [] });
+    expect(s.leggiStato().fase).toBe('salvato');
+    expect(s.daCapo()).toBe(true);
+    expect(s.leggiStato()).toMatchObject({ fase: 'aperta', salvato: null });
+  });
+});
+
 describe('salvataggio', () => {
   const esito = { proposti: 3, correzioni: [] };
 

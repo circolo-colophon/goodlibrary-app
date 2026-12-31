@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { chiediPersistenza } from './archivio/persistenza';
 import { App } from './ui/App';
-import { servizio } from './ui/dati';
+import { servizio, sessione } from './ui/dati';
 import { ascoltaInviti } from './ui/inviti/codice';
 import { ascoltaInstallazione } from './ui/inviti/dispositivo';
 import './ui/stile/caratteri.css';
@@ -20,6 +20,9 @@ ascoltaInstallazione();
 history.scrollRestoration = 'manual';
 void chiediPersistenza();
 servizio.avvia();
+// Al tocco su «Aggiungi» si deve già sapere se c'è un libro a metà: dopo, il telefono non apre più la
+// fotocamera.
+void sessione.guarda();
 
 createRoot(radice).render(
   <StrictMode>

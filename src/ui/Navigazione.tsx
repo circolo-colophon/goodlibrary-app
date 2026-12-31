@@ -1,6 +1,7 @@
 import { type ComponentProps, useCallback, useState } from 'react';
 import type { NomeTabella } from '../archivio/deposito';
 import { eMio } from '../dominio/stesso';
+import { ApriAggiungi } from './ApriAggiungi';
 import { useLargo } from './aspetto';
 import { useDati, useSync, visibili } from './dati';
 import { Icona } from './Icona';
@@ -71,20 +72,35 @@ export function Navigazione({
   if (trovata !== undefined && trovata !== accesa) setAccesa(trovata);
   return (
     <nav className="navigazione" aria-label="Pagine">
-      {voci.map(({ rotta, nome, icona }) => (
-        <a key={rotta} href={`#/${rotta}`} aria-current={rotta === accesa ? 'page' : undefined}>
-          <Icona nome={icona} />
-          <span>{nome}</span>
-          {rotta === 'amici' && richieste > 0 && (
-            <span className="richieste">
-              {richieste}
-              <span className="nascosto">
-                {richieste === 1 ? ' richiesta di amicizia' : ' richieste di amicizia'}
+      {voci.map(({ rotta, nome, icona }) => {
+        const corrente = rotta === accesa ? 'page' : undefined;
+        const contenuto = (
+          <>
+            <Icona nome={icona} />
+            <span>{nome}</span>
+          </>
+        );
+        if (rotta === 'aggiungi') {
+          return (
+            <ApriAggiungi key={rotta} aria-current={corrente}>
+              {contenuto}
+            </ApriAggiungi>
+          );
+        }
+        return (
+          <a key={rotta} href={`#/${rotta}`} aria-current={corrente}>
+            {contenuto}
+            {rotta === 'amici' && richieste > 0 && (
+              <span className="richieste">
+                {richieste}
+                <span className="nascosto">
+                  {richieste === 1 ? ' richiesta di amicizia' : ' richieste di amicizia'}
+                </span>
               </span>
-            </span>
-          )}
-        </a>
-      ))}
+            )}
+          </a>
+        );
+      })}
     </nav>
   );
 }

@@ -115,6 +115,10 @@ export const daLeggere = (f: FotoBozza | undefined): boolean =>
 
 export const incollato = (bozza: Pick<Bozza, 'testo'>): boolean => Boolean(bozza.testo.trim());
 
+/** Se c'è qualcosa da riprendere. Aver aperto la fotocamera e averla chiusa non basta. */
+export const daRiprendere = ({ foto, testo, scelte }: Bozza): boolean =>
+  Object.keys(foto).length > 0 || incollato({ testo }) || Object.keys(scelte).length > 0;
+
 /** Ciò che serve per ricavare i campi: le righe lette e il testo incollato. */
 export interface Letto {
   foto: { [T in TipoFoto]?: Pick<FotoBozza, 'righe'> | undefined };
