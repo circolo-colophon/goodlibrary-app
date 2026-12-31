@@ -41,4 +41,10 @@ export async function entra(pagina: Page, sito: Sito, token: string) {
   await expect(indicatore(pagina)).toHaveText('Aggiornato');
 }
 
+/** Accetta l'invito aperto nella pagina, la prima volta su un dispositivo, e rimanda l'installazione. */
+export async function entraConInvito(pagina: Page) {
+  await pagina.getByRole('button', { name: 'Entra', exact: true }).click();
+  await pagina.getByRole('link', { name: 'Continua senza installare' }).click();
+}
+
 export const indicatore = (pagina: Page) => pagina.locator('.indicatore');

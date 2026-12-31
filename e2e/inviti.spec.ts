@@ -3,7 +3,7 @@ import jsQR from 'jsqr';
 import { FILE_CIRCOLO } from '../src/sync/circolo';
 import { GitHubFinto } from '../src/sync/githubFinto';
 import { leggiInvito, scriviInvito } from '../src/sync/invito';
-import { collegaRete, entra, indicatore } from './rete';
+import { collegaRete, entra, entraConInvito, indicatore } from './rete';
 import { expect, type Sito, test } from './sito';
 
 // In WebKit le richieste di una pagina con un service worker attivo sfuggono a `route`.
@@ -122,7 +122,7 @@ test('chi amministra invita, chi riceve il link parte da una libreria vuota e tu
   await expect(titolo(marco)).toHaveText('Ciao Marco');
   await expect(marco.getByRole('button')).toHaveText(['Entra']);
   expect(await marco.locator('body').innerText()).not.toMatch(TECNICHE);
-  await pulsante(marco, 'Entra').click();
+  await entraConInvito(marco);
   await expect(marco.getByText('Non c’è ancora nessun libro.')).toBeVisible();
   await expect(indicatore(marco)).toHaveText('Aggiornato');
 
@@ -209,7 +209,7 @@ test('un nome già usato avvisa prima, e un invito mai aperto si annulla', async
   // Chi è entrato non si può più annullare.
   const { pagina: marco } = await dispositivo(browser, finto);
   await marco.goto(primo);
-  await pulsante(marco, 'Entra').click();
+  await entraConInvito(marco);
   await expect(indicatore(marco)).toHaveText('Aggiornato');
   await anna.getByLabel('Come si chiama').fill('Marco');
   await pulsante(anna, 'Prepara l’invito').click();
@@ -285,16 +285,17 @@ test('su Android si propone l’installazione dopo, e da una chat si passa a Chr
       prompt: async () => {
         document.title = 'installazione chiesta';
       },
+      userChoice: Promise.resolve({ outcome: 'dismissed' }),
     });
     window.dispatchEvent(evento);
   });
   await pulsante(marco, 'Entra').click();
   await expect(titolo(marco)).toHaveText('Fatto, eccoti dentro');
-  await pulsante(marco, 'Installa l’app').click();
+  await pulsante(marco, 'Installa').click();
   await expect(marco).toHaveTitle('installazione chiesta');
   // La richiesta di Chrome vale una volta sola: poi restano le istruzioni.
   await expect(marco.getByText('Aggiungi a schermata Home')).toBeVisible();
-  await marco.getByRole('link', { name: 'Vai alla tua libreria' }).click();
+  await marco.getByRole('link', { name: 'Continua senza installare' }).click();
   await expect(marco.getByText('Non c’è ancora nessun libro.')).toBeVisible();
 });
 
@@ -360,7 +361,7 @@ test('la chiave non resta in indirizzo, cronologia, pagina, console o memoria de
   await pagina.goto(`${sito.url}#/invito/${codice}`);
   await expect(titolo(pagina)).toHaveText('Ciao Marco');
   expect(pagina.url()).toBe(`${sito.url}#/invito`);
-  await pulsante(pagina, 'Entra').click();
+  await entraConInvito(pagina);
   await expect(indicatore(pagina)).toHaveText('Aggiornato');
   await pagina.goto(`${sito.url}#/impostazioni`);
   await expect(pagina.getByText('Sei nel circolo degli amici.')).toBeVisible();
@@ -390,7 +391,7 @@ test('chi ha già una libreria qui decide prima, e non perde ciò che non è par
   const finto = new GitHubFinto();
   const { pagina, rete } = await dispositivo(browser, finto);
   await pagina.goto(`${sito.url}#/invito/${invitoDi(finto, 'bea', 'Bea')}`);
-  await pulsante(pagina, 'Entra').click();
+  await entraConInvito(pagina);
   await expect(indicatore(pagina)).toHaveText('Aggiornato');
   rete.attiva = false;
   await aggiungiLibro(pagina, sito, 'Scritto in treno');
@@ -437,7 +438,7 @@ test('un altro dispositivo entra inquadrando il codice QR', async ({ browser, si
   const finto = new GitHubFinto();
   const { pagina } = await dispositivo(browser, finto, COMPUTER, { colorScheme: 'dark' });
   await pagina.goto(`${sito.url}#/invito/${invitoDi(finto, 'marco', 'Marco')}`);
-  await pulsante(pagina, 'Entra').click();
+  await entraConInvito(pagina);
   await expect(indicatore(pagina)).toHaveText('Aggiornato');
   await pagina.goto(`${sito.url}#/impostazioni`);
   await expect(pagina.getByRole('img', { name: /^Codice QR/ })).toHaveCount(0);
@@ -465,7 +466,7 @@ test('un altro dispositivo entra inquadrando il codice QR', async ({ browser, si
 
   const { pagina: tablet } = await dispositivo(browser, finto);
   await tablet.goto(letto?.data ?? '');
-  await pulsante(tablet, 'Entra').click();
+  await entraConInvito(tablet);
   await expect(indicatore(tablet)).toHaveText('Aggiornato');
   expect(JSON.parse(finto.file['utenti/marco.json'] ?? '{}').dispositivi).toHaveLength(2);
 });
@@ -483,7 +484,7 @@ test('rinnovo e rimozione: chi amministra è guidato, gli altri vedono il messag
   for (const nome of ['Marco', 'Bea']) {
     const { pagina } = await dispositivo(browser, finto);
     await pagina.goto(linkIn(await invita(anna, nome)));
-    await pulsante(pagina, 'Entra').click();
+    await entraConInvito(pagina);
     await expect(indicatore(pagina)).toHaveText('Aggiornato');
     telefoni[nome] = pagina;
   }

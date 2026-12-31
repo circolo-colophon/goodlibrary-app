@@ -36,7 +36,8 @@ export function AvvisoSafari({ fisso = false }: { fisso?: boolean }) {
       <p>
         <strong>GoodLibrary non è sulla schermata Home.</strong> Se non la apri per una settimana,
         l’iPhone può cancellare i libri non ancora partiti da qui, e dovresti rientrare con il tuo
-        invito. <a href="#/aiuto">Come evitarlo</a>
+        invito.{' '}
+        {fisso ? 'Come installarla è scritto qui sotto.' : <a href="#/aiuto">Come evitarlo</a>}
       </p>
       {!fisso && (
         <button type="button" onClick={() => void archivio.scriviMeta(LETTO, true)}>

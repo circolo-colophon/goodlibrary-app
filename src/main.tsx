@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { chiediPersistenza } from './archivio/persistenza';
 import { App } from './ui/App';
 import { servizio, sessione } from './ui/dati';
+import { segnaInstallata } from './ui/installa/ricordo';
 import { ascoltaInviti } from './ui/inviti/codice';
 import { ascoltaInstallazione } from './ui/inviti/dispositivo';
 import './ui/stile/caratteri.css';
@@ -15,7 +16,7 @@ if (!radice) throw new Error('Manca l’elemento #radice in index.html');
 
 // Prima di tutto il resto: un invito non deve restare nell'indirizzo.
 ascoltaInviti();
-ascoltaInstallazione();
+ascoltaInstallazione(segnaInstallata);
 
 // Dove tornare lo sa la libreria: il browser ci proverebbe prima che l'elenco sia disegnato.
 history.scrollRestoration = 'manual';

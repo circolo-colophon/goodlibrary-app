@@ -1,0 +1,19 @@
+/* «Installa l'app»: il pulsante, o i passi, e com'è andata. */
+
+.come-installare {
+  display: grid;
+  gap: 1rem;
+}
+
+.come-installare p {
+  margin: 0;
+}
+
+/* Vuota non deve lasciare uno spazio, ma deve esserci. */
+.come-installare > [role="status"]:empty {
+  position: absolute;
+}
+
+section > .come-installare {
+  margin-block: 1rem;
+}

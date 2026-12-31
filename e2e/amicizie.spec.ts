@@ -8,7 +8,7 @@ import { impronta } from '../src/sync/chiave';
 import { GitHubFinto } from '../src/sync/githubFinto';
 import { inBase64url, scriviInvito } from '../src/sync/invito';
 import { apriLibreria, type LibroFinto } from './libreriaInventata';
-import { collegaRete, entra, indicatore } from './rete';
+import { collegaRete, entra, entraConInvito, indicatore } from './rete';
 import { expect, type Sito, test } from './sito';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
@@ -359,7 +359,7 @@ test('la frase su chi gestisce viene prima di «Entra», per ogni strada', async
   await app.getByLabel('Il tuo invito').fill(codice);
   await pulsante(app, 'Continua').click();
   await primaDiEntrare(app);
-  await pulsante(app, 'Entra').click();
+  await entraConInvito(app);
   await expect(indicatore(app)).toHaveText('Aggiornato');
   // Lo ha appena letto: non serve ripeterglielo.
   await expect(app.getByRole('region', { name: 'Da sapere' })).toHaveCount(0);
@@ -371,7 +371,7 @@ test('la frase su chi gestisce viene prima di «Entra», per ogni strada', async
   const nina = await telefono(browser, finto);
   await nina.goto(`${sito.url}#/invito/${vecchio}`);
   await primaDiEntrare(nina, 'Chi gestisce il circolo vede la libreria di tutti.');
-  await pulsante(nina, 'Entra').click();
+  await entraConInvito(nina);
   await expect(nina.getByRole('region', { name: 'Da sapere' })).toContainText(FRASE);
 });
 
@@ -393,7 +393,7 @@ test('chi entra vede i nomi, chiede un’amicizia e la ottiene; rifiutare non si
   const conInvito = async (id: string, nome: string) => {
     const pagina = await telefono(browser, finto);
     await pagina.goto(`${sito.url}#/invito/${scriviInvito({ token, id, nome, gestore: 'Anna' })}`);
-    await pulsante(pagina, 'Entra').click();
+    await entraConInvito(pagina);
     await expect(indicatore(pagina)).toHaveText('Aggiornato');
     return pagina;
   };

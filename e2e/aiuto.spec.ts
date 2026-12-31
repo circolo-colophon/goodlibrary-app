@@ -105,6 +105,7 @@ test.describe('chi legge', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     const titoli = page.locator('main h2');
     const SEMPRE = [
+      'Installa l’app',
       'Collegamento con gli amici',
       'Il tuo anno in libri',
       'La tua libreria',
@@ -125,7 +126,7 @@ test.describe('chi legge', () => {
       rotta: '#/impostazioni',
       gestisce: 'bea',
     });
-    await expect(visibili).toHaveText([SEMPRE[0] ?? '', 'Copertine', ...SEMPRE.slice(1)]);
+    await expect(visibili).toHaveText([...SEMPRE.slice(0, 2), 'Copertine', ...SEMPRE.slice(2)]);
     await expect(page.getByRole('link', { name: 'Raddrizza le copertine' })).toBeVisible();
   });
 
@@ -136,6 +137,7 @@ test.describe('chi legge', () => {
     const libri = LIBRI.map((libro) => ({ ...libro, copertinaDritta: true }));
     await apriLibreria(page, sito, libri, { rotta: '#/impostazioni', gestisce: 'anna' });
     await expect(page.locator('main h2').filter({ visible: true })).toHaveText([
+      'Installa l’app',
       'Collegamento con gli amici',
       'Numeri di pagina',
       'Il tuo anno in libri',

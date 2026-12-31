@@ -17,6 +17,7 @@ L'app è su <https://circolo-colophon.github.io/goodlibrary-app/>. Per usarla [s
 - [Come funziona, dalla foto alla scheda](#come-funziona-dalla-foto-alla-scheda)
 - [Dove stanno i dati e chi li vede](#dove-stanno-i-dati-e-chi-li-vede)
 - [Si entra solo con un invito](#si-entra-solo-con-un-invito)
+- [Installarla](#installarla)
 - [Perché è gratuita](#perché-è-gratuita)
 - [Per chi programma](#per-chi-programma)
 - [Componenti di altri e licenze](#componenti-di-altri-e-licenze)
@@ -26,7 +27,7 @@ L'app è su <https://circolo-colophon.github.io/goodlibrary-app/>. Per usarla [s
 
 GoodLibrary è fatta per un circolo di tre o quattro amici che leggono libri in italiano. Ognuno ha la sua libreria, con letture, voti e recensioni, e può guardare quelle degli amici.
 
-È un sito che si può mettere sulla schermata Home del telefono e usare come le altre app. Funziona su telefono e computer, e si apre anche senza rete.
+È un sito che si può installare su telefono e computer e usare come le altre app. Si apre anche senza rete. In Impostazioni c'è un pulsante «Installa», oppure i passi per il proprio dispositivo ([dove si può](#installarla)).
 
 È in uso, ma non è ancora alla versione 1.0: mancano alcune prove, tra cui la lettura delle foto su un iPhone vero.
 
@@ -118,7 +119,7 @@ Un'amicizia vale solo se entrambi hanno detto di sì. Chi gestisce il circolo ve
 - **L'app nasconde, non cifra.** I dati nell'archivio sono leggibili da chi ne ha la chiave, e chi entra con un invito usa la stessa chiave degli altri. Una persona esperta del circolo potrebbe leggere anche ciò che l'app non le mostra, modificarlo o cancellarlo. È adatta a persone che si fidano l'una dell'altra.
 - **Cancellare non toglie ogni traccia.** L'archivio conserva la cronologia: ciò che si cancella sparisce dall'app, ma una persona esperta potrebbe ritrovarlo.
 - **I dati stanno su GitHub**, e valgono le sue condizioni.
-- **Su iPhone conviene aggiungere l'app alla schermata Home.** Safari può cancellare i dati dei siti non aperti per una settimana, comprese le modifiche non ancora inviate.
+- **Su iPhone conviene [installare l'app](#installarla).** Safari può cancellare i dati dei siti non aperti per una settimana, comprese le modifiche non ancora inviate.
 
 Contro gli errori ci sono due protezioni. Ognuno può scaricare una copia della propria libreria e ripristinarla. E se tre o più dei suoi libri stanno per sparire da un dispositivo, l'app si ferma e chiede prima di toglierli.
 
@@ -129,6 +130,20 @@ Non c'è una registrazione. Chi gestisce il circolo prepara un link per ogni per
 Il link contiene la chiave del circolo, quindi va mandato in una chat a due e cancellato dopo essere entrati. Per aggiungere un altro dispositivo l'app ne crea uno nuovo, anche come codice QR.
 
 Il codice è pubblico, ma questo circolo non accetta iscrizioni da fuori.
+
+## Installarla
+
+Non è obbligatorio: l'app funziona anche nel browser. In Impostazioni, sotto «Installa l'app», c'è ciò che serve per il proprio dispositivo.
+
+| Dove                                    | Come                                | I libri                                       |
+| --------------------------------------- | ----------------------------------- | --------------------------------------------- |
+| Chrome ed Edge, su Android e computer   | Un pulsante, o il menu del browser  | Sono già nell'app                             |
+| Firefox, su Android e Windows           | Dal menu o dalla barra              | Sono già nell'app                             |
+| Safari, su iPhone e iPad                | «Aggiungi alla schermata Home»      | Si rientra con il proprio invito              |
+| Safari, su Mac (da macOS Sonoma)        | «Aggiungi al Dock»                  | Si rientra con il proprio invito              |
+| Firefox, su Mac e Linux                 | Non si può: serve un altro browser  | Nell'altro browser si rientra con l'invito    |
+
+Con Safari l'app installata ha un archivio separato. Se ci sono modifiche non ancora inviate, GoodLibrary lo dice prima di passare.
 
 ## Perché è gratuita
 

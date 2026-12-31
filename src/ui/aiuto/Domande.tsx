@@ -70,7 +70,10 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
         Non hai un invito? Prima di passare tocca <S di="salvaCopia" />. Poi, nell’app nuova, tocca{' '}
         <S di="ripristina" />.
       </p>
-      <p>Safari fa così anche sul Mac: lì usa un altro programma, per esempio Chrome.</p>
+      <p>
+        Safari può farlo anche sul Mac. Lì è più sicuro usare Chrome. Vedi anche «Come installo
+        l’app?».
+      </p>
     </Domanda>
   );
   return (
@@ -277,6 +280,25 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
       </Domanda>
 
       <h2>Telefono e computer</h2>
+      <Domanda titolo="Come installo l’app?">
+        <p>
+          In <Impostazioni /> guarda sotto <S di="installa" />. Trovi un pulsante, oppure i passi
+          per il tuo dispositivo. Se non c’è, l’app è già installata.
+        </p>
+        <p>
+          Con Chrome ed Edge, su Android e sul computer, i tuoi libri sono già nell’app. Vale anche
+          per Firefox su Android e su Windows.
+        </p>
+        <p>
+          Con Safari, su iPhone, iPad e Mac, l’app installata parte vuota. Per ritrovare i tuoi
+          libri ti serve di nuovo il tuo invito: lo copi da lì, al primo passo.
+        </p>
+        <p>
+          Prima controlla che in alto ci sia scritto <S di="aggiornato" />. Ciò che non è ancora
+          partito resterebbe in Safari.
+        </p>
+        <p>Firefox su Mac e Linux non può installarla: lì usa Chrome.</p>
+      </Domanda>
       <Domanda titolo="Come uso l’app anche su un altro dispositivo?">
         <ol>
           <li>

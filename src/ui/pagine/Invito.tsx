@@ -4,6 +4,9 @@ import { ErroreSync, testoErrore } from '../../sync/github';
 import { type Invito as DatiInvito, leggiInvito, trovaCodice } from '../../sync/invito';
 import { FraseGestore } from '../amici/ChiGestisce';
 import { archivio, esportaLibreria, servizio, useDati, useSync, visibili } from '../dati';
+import { ComeInstallare } from '../installa/ComeInstallare';
+import { PassoCondividi } from '../installa/PassoCondividi';
+import { proponiDopoInvito } from '../installa/ricordo';
 import { Copia } from '../inviti/Copia';
 import { linkInvito, mettiCodice, useCodice } from '../inviti/codice';
 import { ambiente, useInstalla } from '../inviti/dispositivo';
@@ -35,9 +38,9 @@ export function Invito() {
       return <AltroBrowser codice={codice} browser={browser} prosegui={prosegui} />;
     }
   }
-  const dopo = () => {
+  const dopo = async () => {
     // Al posto di questa pagina: tornando indietro non si ritrova un invito già usato.
-    if (dove === 'android') setEntrato(true);
+    if (await proponiDopoInvito()) setEntrato(true);
     else window.location.replace('#/libri');
   };
   if (io && io !== invito.id) return <CambiaPersona invito={invito} io={io} dopo={dopo} />;
@@ -78,7 +81,7 @@ function Entra({
   fermo = false,
 }: {
   invito: DatiInvito;
-  dopo: () => void;
+  dopo: () => Promise<void>;
   fermo?: boolean;
 }) {
   const [attesa, setAttesa] = useState(false);
@@ -88,7 +91,7 @@ function Entra({
     setAttesa(true);
     try {
       await servizio.collega(invito);
-      dopo();
+      await dopo();
     } catch (problema) {
       setErrore(
         problema instanceof ErroreSync
@@ -192,10 +195,7 @@ function SuIPhone({
           </Copia>
         </li>
         <li>
-          Tocca <strong>Condividi</strong>, il quadrato con la freccia in su (se non lo vedi, è
-          dentro il pulsante con i tre puntini). Poi scegli{' '}
-          <strong>Aggiungi alla schermata Home</strong>. Se compare un interruttore per aprirla come
-          app web, lascialo acceso.
+          <PassoCondividi />
         </li>
         <li>
           Vai alla schermata Home e apri <strong>GoodLibrary</strong> da lì.
@@ -255,7 +255,15 @@ function AltroBrowser({
 }
 
 /** Qui c'è già la libreria di qualcuno: si chiede prima, e nulla di non inviato va perso. */
-function CambiaPersona({ invito, io, dopo }: { invito: DatiInvito; io: string; dopo: () => void }) {
+function CambiaPersona({
+  invito,
+  io,
+  dopo,
+}: {
+  invito: DatiInvito;
+  io: string;
+  dopo: () => Promise<void>;
+}) {
   const { login, fase } = useSync();
   const nome = useDati(leggiNome) ?? io;
   const sospese = useDati(leggiSospese);
@@ -323,24 +331,17 @@ const leggiNome = async () => {
   return (await visibili.mioProfilo())?.nome || io;
 };
 
-/** Su Android si propone dopo: l'archivio è lo stesso, dentro e fuori dall'app installata. */
+/** Si propone dopo essere entrati: se l'archivio è lo stesso, nell'app i libri sono già lì. */
 function Installa() {
-  const installa = useInstalla();
+  const { esito } = useInstalla();
   return (
     <Pagina titolo="Fatto, eccoti dentro">
-      <p>Metti GoodLibrary tra le tue app: si apre con un tocco, anche senza rete.</p>
-      {installa ? (
-        <button type="button" className="entra" onClick={installa}>
-          Installa l’app
-        </button>
-      ) : (
-        <p>
-          Apri il menu di Chrome, i tre puntini in alto, e scegli{' '}
-          <strong>Aggiungi a schermata Home</strong>.
-        </p>
-      )}
+      <p>Metti GoodLibrary tra le tue app: si apre dalla sua icona, anche senza rete.</p>
+      <ComeInstallare />
       <p>
-        <a href="#/libri">Vai alla tua libreria</a>
+        <a href="#/libri">
+          {esito === 'accettata' ? 'Vai alla tua libreria' : 'Continua senza installare'}
+        </a>
       </p>
     </Pagina>
   );

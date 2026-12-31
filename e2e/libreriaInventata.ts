@@ -78,6 +78,7 @@ export async function apriLibreria(
     scadenza = null,
     avvisoLetto = true,
     invitoAnno = false,
+    promemoria = false,
   }: {
     rotta?: string;
     collegato?: boolean;
@@ -98,6 +99,8 @@ export async function apriLibreria(
      * test cambierebbero esito secondo il giorno in cui girano.
      */
     invitoAnno?: boolean;
+    /** Se in Libreria può comparire il promemoria per installare l'app. */
+    promemoria?: boolean;
   } = {},
 ) {
   await pagina.context().route('https://api.github.com/**', (r) => r.abort('internetdisconnected'));
@@ -123,6 +126,7 @@ export async function apriLibreria(
       scadenza,
       avvisoLetto,
       invitoAnno,
+      promemoria,
     }) => {
       const attendi = <T>(richiesta: IDBRequest<T>) =>
         new Promise<T>((risolvi, rifiuta) => {
@@ -213,6 +217,9 @@ export async function apriLibreria(
         t.objectStore('meta').put({ id: 'sync', valore });
       }
       t.objectStore('meta').put({ id: 'avviso-safari', valore: avvisoLetto });
+      if (!promemoria) {
+        t.objectStore('meta').put({ id: 'installazione', valore: { chiuso: true } });
+      }
       if (!invitoAnno) {
         const anno = new Date().getFullYear();
         const anni = { [anno]: { mai: true }, [anno - 1]: { mai: true } };
@@ -241,6 +248,7 @@ export async function apriLibreria(
       scadenza,
       avvisoLetto,
       invitoAnno,
+      promemoria,
     },
   );
   await pagina.goto(`${sito.url}${rotta}`);

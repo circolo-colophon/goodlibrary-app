@@ -23,8 +23,8 @@ const osserva = (avvisa: () => void) => {
   return () => ascoltatori.delete(avvisa);
 };
 
-/** Se nella pagina c'è già un avviso, o potrebbe comparire tra un attimo. */
-export const useAltriAvvisi = (): boolean =>
+/** Se nella pagina c'è già un avviso oltre a `mio`, o potrebbe comparire tra un attimo. */
+export const useAltriAvvisi = (mio?: string): boolean =>
   useSyncExternalStore(osserva, () =>
-    [...presenti.values()].some((presente) => presente !== false),
+    [...presenti].some(([nome, presente]) => nome !== mio && presente !== false),
   );

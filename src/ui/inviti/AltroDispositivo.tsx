@@ -1,24 +1,14 @@
-import { useEffect, useState } from 'react';
-import { servizio, useSync } from '../dati';
+import { useState } from 'react';
 import { CodiceQr } from './CodiceQr';
 import { Copia } from './Copia';
 import { linkInvito } from './codice';
+import { useMioInvito } from './mioInvito';
 import './inviti.css';
 
 /** Il proprio invito, per entrare anche da un altro telefono o computer. */
 export function AltroDispositivo() {
-  const { circolo, chiave, tramite } = useSync();
-  const [codice, setCodice] = useState<string | null>(null);
+  const codice = useMioInvito();
   const [mostra, setMostra] = useState(false);
-  const segno = circolo && `${circolo.impronta} ${circolo.gestisce}`;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: si rifà quando cambia la chiave o chi gestisce.
-  useEffect(() => {
-    let attivo = true;
-    servizio.mioInvito().then((nuovo) => attivo && setCodice(nuovo));
-    return () => {
-      attivo = false;
-    };
-  }, [segno, chiave?.scadenza, tramite]);
   if (!codice) return null;
   const link = linkInvito(codice);
   return (

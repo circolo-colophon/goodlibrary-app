@@ -96,6 +96,7 @@ library/
       emblemi/         il medaglione accanto ai nomi: `Medaglione.tsx` lo disegna, `SceltaEmblema.tsx` lo fa scegliere in Impostazioni, `EmblemaAmico.tsx` dice l'opera al tocco
       generi/          i pulsanti dei generi: `SceltaGeneri.tsx` li mostra, `GeneriLibro.tsx` li salva da soli dopo un salvataggio, `NuovoGenere.tsx` è la finestra per scriverne uno
       inviti/          link, codice QR, chiave del circolo; `codice.ts` toglie l'invito dall'indirizzo
+      installa/        «Installa l'app»: `ComeInstallare.tsx` il pulsante o i passi, `Installa.tsx` in Impostazioni, `Promemoria.tsx` in Libreria, `ricordo.ts` ciò che si è già detto; browser e proposta di Chrome in `inviti/dispositivo.ts`
       latua/           «La tua libreria» in Impostazioni: copia, ripristino, cancellazione di tutto
       libreria/        Vetrina, Scaffale, copertine e colori dei dorsi
       libro/           scheda di un libro: `LibroAmico.tsx` se è di un altro (sola lettura), per i miei i moduli di dati, lettura, copertina, cancellazione
@@ -230,6 +231,9 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - Un `Archivio` nuovo nei test non sa chi lo usa, e rifiuta i libri che hanno un nome: scrivi prima `accesso` in `meta`.
 - La lista dei desideri non è uno stato: nei file è `da-leggere` con `desiderato: true`, perché una versione di prima scarterebbe uno stato che non conosce. Mai aggiungere un valore a `STATI`. Si legge con `destinazioneDi` e si scrive con `conDestinazione`, mai a mano: su un libro letto il segno può restare, e non conta.
 - Chi un libro lo desidera soltanto non ce l'ha: chi dice «ce l'ha» passa da `desideratiDi` di `ui/visibili.ts`, o usa `posseduti` di un `Amico` e non `libri`. Lo stesso libro fotografato si sposta con `archivio.prendiDesiderato`.
+- Dove l'app installata ha un archivio suo (`SEPARATI` in `inviti/dispositivo.ts`, con le fonti) si parla dell'invito e delle modifiche non inviate prima dei passi. Safari sul Mac è tra questi: copia nell'app solo i cookie.
+- La proposta di Chrome (`beforeinstallprompt`) può arrivare 30 secondi dopo l'apertura, o mai: ogni pagina deve reggere anche senza. Vale una volta sola. `installata` in `meta` (`installazione`) dice che l'app c'è anche se la si guarda dal browser; la toglie una proposta nuova.
+- Nei test e2e chi entra con un invito da un computer o da Android trova «Continua senza installare» prima della Libreria. `apriLibreria` dà il promemoria per chiuso, a meno di `promemoria: true`.
 - Ogni avviso che può comparire in Libreria chiama `useAvviso` di `ui/avvisi.ts`, prima di decidere se disegnarsi: l'invito a «Il tuo anno in libri» compare solo se non ce n'è nessun altro. `undefined` vuol dire «non lo so ancora», e l'invito aspetta.
 - `apriLibreria` nei test e2e spegne l'invito dell'anno: tra il 15 dicembre e il 15 gennaio cambierebbe l'esito dei test. Per provarlo `invitoAnno: true` e `page.clock.setFixedTime`.
 - L'immagine dell'anno prende colori e caratteri dalle variabili CSS dell'aspetto attivo. Il file è pronto prima del tocco: tra il tocco su «Condividi» e `navigator.share` non ci deve essere nessun `await`, o l'iPhone rifiuta. Non ci entrano mai nomi di persone, recensioni o dati degli amici.

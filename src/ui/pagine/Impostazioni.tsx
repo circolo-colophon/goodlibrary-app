@@ -5,6 +5,7 @@ import { eMio } from '../../dominio/stesso';
 import { AvvisoSafari } from '../aiuto/AvvisoSafari';
 import { AnniInLibri } from '../anno/AnniInLibri';
 import { ASPETTI, type Aspetto, scegliAspetto, useAspetto } from '../aspetto';
+import { Installa } from '../installa/Installa';
 import { LaTuaLibreria } from '../latua/LaTuaLibreria';
 import { useVisibili } from '../visibili';
 import { Collegamento } from './Collegamento';
@@ -39,6 +40,7 @@ export function Impostazioni() {
         <a href="#/aiuto">apri l’Aiuto</a>.
       </p>
       <AvvisoSafari fisso />
+      <Installa />
       <Collegamento />
       <PossibiliDoppioni />
       <DaRaddrizzare />

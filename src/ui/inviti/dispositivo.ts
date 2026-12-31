@@ -37,47 +37,123 @@ export function ambiente(): Ambiente {
   return riconosci({
     agente: navigator.userAgent,
     tocchi: navigator.maxTouchPoints,
-    installata: suIPhone || matchMedia('(display-mode: standalone)').matches,
+    // `minimal-ui` è una finestra senza barra degli indirizzi: la usa chi non ha `standalone`.
+    installata:
+      suIPhone ||
+      matchMedia('(display-mode: standalone)').matches ||
+      matchMedia('(display-mode: minimal-ui)').matches,
   });
 }
 
-/** Lo ha solo Chrome: permette di proporre l'installazione quando ha senso, con un pulsante. */
-interface PropostaInstallazione extends Event {
-  prompt(): Promise<unknown>;
+/**
+ * Come si installa da qui, quando non c'è un pulsante. `passa-a-…`: da qui non si può, o non
+ * conviene, e si dice quale programma aprire.
+ */
+export type Modo =
+  | 'iphone'
+  | 'mac'
+  | 'android'
+  | 'firefox-android'
+  | 'firefox-windows'
+  | 'edge'
+  | 'chrome'
+  | 'passa-a-safari'
+  | 'passa-a-chrome';
+
+/**
+ * Dove l'app installata ha un archivio suo, e parte vuota. Riletto il 31/12/2026:
+ * - iPhone e iPad: https://webkit.org/tracking-prevention/
+ * - Mac: «Safari does not copy over any other kind of local storage», cioè solo i cookie, che qui
+ *   non si usano: https://webkit.org/blog/14445/webkit-features-in-safari-17-0/
+ * Chrome ed Edge usano lo stesso archivio dentro e fuori dall'app. Così Firefox su Windows:
+ * https://firefox-source-docs.mozilla.org/browser/components/taskbartabs/docs/index.html
+ */
+export const SEPARATI: readonly Modo[] = ['iphone', 'mac', 'passa-a-safari', 'passa-a-chrome'];
+
+export function modoDi(agente: string, tocchi: number): Modo {
+  const dove = riconosci({ agente, tocchi, installata: false });
+  if (dove === 'interno-iphone') return 'passa-a-safari';
+  if (dove === 'interno-android') return 'passa-a-chrome';
+  if (dove === 'iphone') {
+    return /CriOS|FxiOS|EdgiOS|OPT\/|OPiOS|DuckDuckGo/.test(agente) ? 'passa-a-safari' : 'iphone';
+  }
+  const firefox = /Firefox\//.test(agente);
+  if (dove === 'android') return firefox ? 'firefox-android' : 'android';
+  // Su Mac e Linux Firefox non installa nulla.
+  if (firefox) return /Windows/.test(agente) ? 'firefox-windows' : 'passa-a-chrome';
+  if (/Edg\//.test(agente)) return 'edge';
+  if (/Macintosh/.test(agente) && /Version\/.*Safari\//.test(agente)) return 'mac';
+  return 'chrome';
 }
 
-let proposta: PropostaInstallazione | null = null;
+export const modo = (): Modo => modoDi(navigator.userAgent, navigator.maxTouchPoints);
+
+/** Lo hanno Chrome e chi gli somiglia: permette di proporre l'installazione con un pulsante. */
+interface PropostaInstallazione extends Event {
+  prompt(): Promise<unknown>;
+  readonly userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+/** Com'è andata la richiesta fatta da quando la pagina è aperta. */
+export type EsitoInstallazione = 'attesa' | 'accettata' | 'rifiutata' | null;
+
+interface Stato {
+  proposta: PropostaInstallazione | null;
+  esito: EsitoInstallazione;
+}
+let stato: Stato = { proposta: null, esito: null };
 const ascoltatori = new Set<() => void>();
-const cambia = (nuova: PropostaInstallazione | null) => {
-  proposta = nuova;
+const cambia = (nuovo: Stato) => {
+  stato = nuovo;
   for (const avvisa of ascoltatori) avvisa();
 };
 
-/** L'evento arriva una volta sola, poco dopo l'apertura: va colto subito. */
-export function ascoltaInstallazione(): void {
+/**
+ * La proposta può arrivare all'apertura o molto dopo: a chi non è mai stato qui Chrome la fa solo
+ * dopo un tocco e 30 secondi (https://web.dev/articles/install-criteria). Se arriva, l'app non è
+ * installata: `segna` lo ricorda.
+ */
+export function ascoltaInstallazione(segna: (installata: boolean) => void): void {
+  if (ambiente() === 'installata') segna(true);
   window.addEventListener('beforeinstallprompt', (evento) => {
-    if (ambiente() !== 'android') return;
+    if (ambiente() === 'installata') return;
     evento.preventDefault();
-    cambia(evento as PropostaInstallazione);
+    cambia({ ...stato, proposta: evento as PropostaInstallazione });
+    segna(false);
   });
-  window.addEventListener('appinstalled', () => cambia(null));
+  window.addEventListener('appinstalled', () => {
+    cambia({ proposta: null, esito: 'accettata' });
+    segna(true);
+  });
 }
 
-/** La funzione che apre la richiesta di Chrome, `null` se ora non si può. */
-export function useInstalla(): (() => void) | null {
-  const attuale = useSyncExternalStore(
+async function proponi(): Promise<void> {
+  const { proposta } = stato;
+  if (!proposta) return;
+  // Si può usare una volta sola.
+  cambia({ proposta: null, esito: 'attesa' });
+  let esito: EsitoInstallazione = null;
+  try {
+    await proposta.prompt();
+    const { outcome } = await proposta.userChoice;
+    esito = outcome === 'accepted' ? 'accettata' : 'rifiutata';
+  } catch {
+    // Il browser non ha voluto chiedere: restano i passi scritti.
+  }
+  if (stato.esito === 'attesa') cambia({ ...stato, esito });
+}
+
+/** `proponi` apre la richiesta del browser; è `null` se ora non si può. */
+export function useInstalla(): {
+  proponi: (() => Promise<void>) | null;
+  esito: EsitoInstallazione;
+} {
+  const { proposta, esito } = useSyncExternalStore(
     (avvisa) => {
       ascoltatori.add(avvisa);
       return () => ascoltatori.delete(avvisa);
     },
-    () => proposta,
+    () => stato,
   );
-  return (
-    attuale &&
-    (() => {
-      // Si può usare una volta sola.
-      cambia(null);
-      void attuale.prompt();
-    })
-  );
+  return { proponi: proposta && proponi, esito };
 }

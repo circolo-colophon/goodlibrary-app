@@ -37,7 +37,7 @@ function DaCollegare() {
           che vale solo per la repository privata dei libri.
         </p>
         <ModuloToken
-          prima="Su iPhone, prima aggiungi l’app alla schermata Home e continua da lì: Safari e l’app installata non condividono i dati."
+          prima="Con Safari, su iPhone, iPad e Mac, prima installa l’app e continua da lì: Safari e l’app installata non condividono i dati."
           azione="Collega"
           salva={(token, scadenza) => servizio.collega(token, scadenza)}
         />

@@ -34,8 +34,9 @@ export const SCRITTE = {
   // Dispositivi
   mioInvito: ['Mostra il mio invito', 'inviti/AltroDispositivo.tsx'],
   copiaLink: ['Copia il link', 'inviti/AltroDispositivo.tsx'],
-  condividi: ['Condividi', 'pagine/Invito.tsx'],
-  schermataHome: ['Aggiungi alla schermata Home', 'pagine/Invito.tsx'],
+  installa: ['Installa l’app', 'installa/Installa.tsx'],
+  condividi: ['Condividi', 'installa/PassoCondividi.tsx'],
+  schermataHome: ['Aggiungi alla schermata Home', 'installa/PassoCondividi.tsx'],
   // Libri che stanno per sparire
   nonSonoStatoIo: ['Non sono stato io, tieni i miei libri', 'pagine/LibriSpariti.tsx'],
   rimetti: ['Rimetti i miei libri nel circolo', 'pagine/LibriSpariti.tsx'],

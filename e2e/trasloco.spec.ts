@@ -9,7 +9,7 @@ import { percorsoDi } from '../src/dominio/percorsi';
 import { profiliDiPrima } from '../src/sync/dispositivoDiProva';
 import { GitHubFinto } from '../src/sync/githubFinto';
 import { scriviInvito } from '../src/sync/invito';
-import { collegaRete, entra, indicatore } from './rete';
+import { collegaRete, entra, entraConInvito, indicatore } from './rete';
 import { expect, RAMO_COMPILATO, type Sito, test } from './sito';
 
 // Il trasloco dei dati veri da `prova` a `main`, visto da chi usa l'app. Il GitHub è finto.
@@ -282,7 +282,7 @@ test('una persona nuova entra con un invito dopo il trasloco', async ({
   const token = finto.invita({ login: 'circolo-bot' });
   const codice = scriviInvito({ token, id: 'lia', nome: 'Lia', gestore: 'Anna' });
   await nuova.goto(`${sito.url}#/invito/${codice}`);
-  await pulsante(nuova, 'Entra').click();
+  await entraConInvito(nuova);
   await expect.poll(() => finto.file['utenti/lia.json'] ?? '').toContain('"nome": "Lia"');
   await nuova.goto(`${sito.url}#/aggiungi`);
   await pulsante(nuova, 'Scrivi i dati a mano').click();
