@@ -1,14 +1,17 @@
-import type { RigaOcr } from '../ocr/motore';
+import type { RigaIngresso } from './tipi';
 
 // Dalle righe lette in una pagina al testo di una citazione. Le soglie sono misurate su pagine vere,
 // di sette libri, lette dritte, curve, buie e sfocate. Nessuna parola si corregge: al massimo si dice
 // quali conviene guardare.
 
+/** Una riga del motore: qui posizione e sicurezza servono sempre. */
+type RigaLetta = Required<RigaIngresso>;
+
 export interface RigaPagina {
   testo: string;
   confidenza: number;
   /** Da 0 a 1, relativi alla pagina. */
-  box: RigaOcr['box'];
+  box: RigaLetta['box'];
   /** Comincia un capoverso. */
   capo: boolean;
 }
@@ -41,11 +44,11 @@ const CON_NUMERO = /^(\d{1,4})\s+\p{L}|\p{L}\S*\s+(\d{1,4})$/u;
 const conLineette = (testo: string) => testo.replace(/(\S) {2,}(?=\S)/g, '$1 – ');
 
 /** Mette insieme i pezzi letti sulla stessa riga, da sinistra a destra. */
-function inFila(pezzi: RigaOcr[]): RigaOcr[][] {
+function inFila(pezzi: RigaLetta[]): RigaLetta[][] {
   const larghe = pezzi.filter(({ box }) => box.w > 0.5);
   const salti = larghe.slice(1).map((riga, i) => centro(riga) - centro(larghe[i] ?? riga));
   const passo = mediana(salti) || mediana(pezzi.map(({ box }) => box.h));
-  const file: RigaOcr[][] = [];
+  const file: RigaLetta[][] = [];
   for (const pezzo of pezzi) {
     const ultima = file.at(-1);
     if (ultima?.[0] && Math.abs(centro(ultima[0]) - centro(pezzo)) < passo * 0.5) {
@@ -56,7 +59,7 @@ function inFila(pezzi: RigaOcr[]): RigaOcr[][] {
   return file;
 }
 
-function unisci(fila: RigaOcr[]): Omit<RigaPagina, 'capo'> {
+function unisci(fila: RigaLetta[]): Omit<RigaPagina, 'capo'> {
   const [x, y] = [
     Math.min(...fila.map(({ box }) => box.x)),
     Math.min(...fila.map(({ box }) => box.y)),
@@ -74,7 +77,7 @@ function unisci(fila: RigaOcr[]): Omit<RigaPagina, 'capo'> {
 }
 
 /** Il numero di pagina sta nella prima riga o nelle ultime due, da solo o con la testatina. */
-function trovaNumero(file: RigaOcr[][]): { numero: number; fila: RigaOcr[] } | null {
+function trovaNumero(file: RigaLetta[][]): { numero: number; fila: RigaLetta[] } | null {
   const bordi = [file[0], file.at(-1), file.at(-2)].filter((fila) => fila !== undefined);
   for (const fila of bordi) {
     const solo = fila.find(({ testo }) => SOLO_NUMERO.test(testo));
@@ -97,7 +100,7 @@ function trovaNumero(file: RigaOcr[][]): { numero: number; fila: RigaOcr[] } | n
   return null;
 }
 
-export function leggiPagina(ocr: RigaOcr[]): PaginaLetta {
+export function leggiPagina(ocr: RigaLetta[]): PaginaLetta {
   // Una riga in verticale è un'ombra o il bordo del libro.
   const pezzi = ocr
     .filter(({ confidenza, box }) => confidenza > 0.5 && box.h < 0.2)

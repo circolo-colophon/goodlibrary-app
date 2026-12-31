@@ -30,7 +30,9 @@ export function ProvaOcr() {
     try {
       setStato('Preparo il motore… la prima volta scarica circa 25 MB.');
       const inizio = performance.now();
-      motore.current ??= import('../../ocr/paddle').then(({ creaPaddle }) => creaPaddle({ modello }));
+      motore.current ??= import('../../ocr/paddle').then(({ creaPaddle }) =>
+        creaPaddle({ modello }),
+      );
       const pronto = await motore.current;
       const avvio = performance.now() - inizio;
       setStato('Leggo la foto…');
