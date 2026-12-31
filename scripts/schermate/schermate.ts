@@ -1,4 +1,5 @@
 import type { Browser, Page } from '@playwright/test';
+import { fotoPagina } from '../../e2e/paginaInventata';
 import { collegaRete, entraConInvito, indicatore } from '../../e2e/rete';
 import { test as base, expect, type Sito } from '../../e2e/sito';
 import { impronta } from '../../src/sync/chiave';
@@ -134,7 +135,7 @@ for (const aspetto of ['scaffale', 'vetrina'] as const) {
   test(`${aspetto} su telefono`, async ({ browser, sito, copertine }) => {
     const pagina = await apri({ browser, sito, copertine }, { aspetto });
     if (aspetto === 'scaffale') await mensole(pagina);
-    else await pagina.evaluate(() => window.scrollTo(0, 560));
+    else await pagina.evaluate(() => window.scrollTo(0, 610));
     await suTelefono(browser, `${aspetto}-telefono`, pagina);
   });
   test(`${aspetto} su computer`, async ({ browser, sito, copertine }) => {
@@ -192,6 +193,29 @@ test('dalle foto ai dati', async ({ browser, sito, copertine }) => {
     titoloDi('balene'),
   );
   await suTelefono(browser, 'controllo', pagina);
+});
+
+test('una citazione dalla pagina', async ({ browser, sito, copertine }) => {
+  test.setTimeout(90_000);
+  const pagina = await apri({ browser, sito, copertine });
+  await vai(pagina, `#/libri/${idLibro('guardiafili')}/citazione`);
+  const immagine = await fotoPagina(pagina);
+  const scelta = pagina.waitForEvent('filechooser');
+  await pagina.getByRole('button', { name: /^(Fotografa la pagina|Scegli la foto)/ }).click();
+  await (await scelta).setFiles(immagine);
+  const righe = pagina.locator('.riga-pagina');
+  await expect(righe.first()).toBeAttached({ timeout: 60_000 });
+  // «Non è il mare che fa rumore…», due righe a metà pagina.
+  await righe.nth(12).press('Enter');
+  await pagina.evaluate(() => window.scrollTo(0, 0));
+  await suTelefono(browser, 'citazione-righe', pagina);
+  await righe.nth(13).press('Enter');
+  await expect(pagina.getByLabel('Testo della citazione')).toHaveValue(/^Non è il mare/);
+  await pagina.evaluate(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    window.scrollTo(0, 0);
+  });
+  await suTelefono(browser, 'citazione-testo', pagina);
 });
 
 test('gli amici', async ({ browser, sito, copertine }) => {

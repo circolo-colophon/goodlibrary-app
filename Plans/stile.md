@@ -148,6 +148,14 @@ Solo in Statistiche, sotto i tre numeri. È discreto: nessun avviso, nessun segn
 - Le parole dicono a che punto si è, e basta: mai ritardi, ritmi da tenere o confronti.
 - Un anno senza libri ha una frase al posto dei tre numeri e dei grafici, mai una fila di zeri.
 
+## Citazioni
+
+- Il testo sta in un blocco con una linea sottile a sinistra, in `--testo-tenue`, e tiene gli a capo di chi l'ha scritto. Sotto, più piccola, la pagina. Niente virgolette aggiunte e niente corsivo.
+- «Aggiungi una citazione» è un pulsante secondario, accanto al libro in lettura e nella scheda. Senza citazioni non c'è altro: nessuna sezione vuota, nessuno zero.
+- Sulla foto di una pagina le righe scelte hanno il colore `--tocco`, uguale in tutti gli aspetti perché la carta è sempre chiara.
+- Il testo da controllare ha sopra le righe della foto da cui viene, larghe quanto lo schermo.
+- Una citazione eliminata lascia al suo posto «Annulla».
+
 ## Segnalibro
 
 Indica un libro letto: nastro di 20 x 34 px in alto a destra, con un segno di spunta. In Vetrina è bianco con spunta blu, e sulle copertine chiare si inverte, altrimenti sparisce. In Scaffale è d'oro con spunta e contorno scuri, solo sulla copertina grande. Ha sempre un'alternativa testuale ("Letto").

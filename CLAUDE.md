@@ -36,7 +36,7 @@ Se un piano è già `in corso`, riprendi dalla prima casella vuota. Se il piano 
 - **Nessun server nostro.** Solo file statici su GitHub Pages e chiamate dal browser ad `api.github.com`.
 - **OCR sul dispositivo.** Le foto non vanno mai inviate a terzi.
 - **L'ISBN non identifica un libro.** È un campo facoltativo: mai chiave, mai obbligatorio.
-- **Ognuno ha la sua libreria.** Un libro è di chi sta in `creatoDa`, che non cambia mai. L'app scrive solo libri, copertine, letture e profilo di chi la usa; quelli degli altri si guardano soltanto. Unica eccezione: chi invita crea il profilo `utenti/<id>.json` di una persona nuova, e può togliere quello di chi non è mai entrato. Non modifica mai un profilo esistente.
+- **Ognuno ha la sua libreria.** Un libro è di chi sta in `creatoDa`, che non cambia mai. L'app scrive solo libri, copertine, letture, citazioni e profilo di chi la usa; quelli degli altri si guardano soltanto. Unica eccezione: chi invita crea il profilo `utenti/<id>.json` di una persona nuova, e può togliere quello di chi non è mai entrato. Non modifica mai un profilo esistente.
 - **Una libreria la vedono solo gli amici** (piano 6c), e chi amministra il circolo, che è amico di tutti: chi entra lo legge prima. Degli altri si vedono solo il nome e l'emblema. L'app nasconde, non cifra: nei testi mai "privata", "segreta" o "protetta".
 - **L'utente conferma sempre** i dati estratti prima del salvataggio.
 - **L'app funziona offline**; la sincronizzazione avviene quando c'è rete.
@@ -46,12 +46,12 @@ Se un piano è già `in corso`, riprendi dalla prima casella vuota. Se il piano 
 | Repository                          | Visibilità  | Contenuto                            |
 | ----------------------------------- | ----------- | ------------------------------------ |
 | `goodlibrary-app` (questa cartella) | pubblica    | solo codice                          |
-| `goodlibrary`                       | **privata** | solo dati: libri, letture, copertine |
+| `goodlibrary`                       | **privata** | solo dati: libri, letture, citazioni, copertine |
 
 GitHub Pages gratuito richiede che il codice sia pubblico, quindi qui **non devono mai entrare**:
 
 - token, password, file `.env`;
-- foto di libri e testi OCR completi (stanno in `samples/`, esclusa da git);
+- foto di libri e testi OCR completi (stanno in `samples/`, esclusa da git). Vale anche per le pagine delle citazioni: nei test, nel README e nei commit solo pagine inventate;
 - dati di lettura reali, nomi o recensioni degli amici.
 
 Prima di ogni commit guarda `git status` e `git diff --staged`. Nei test usa colophon e libri inventati.
@@ -80,9 +80,9 @@ library/
   scripts/             banco di prova e strumenti da riga di comando; `copia/` fa le copie di sicurezza dei dati; `pagine/` cerca in SBN i numeri di pagina: `sbn.mjs` (protocollo Z39.50), `regole.mjs` (quale numero proporre); `schermate/` rifà le immagini del README: `libri.ts` (libreria inventata), `copertine.ts` (copertine disegnate), `foto.ts` (pagine da far leggere all'app), `schermate.ts` (quali schermate)
   docs/schermate/      le immagini del README, fatte solo da `npm run schermate`
   src/
-    dominio/           tipi, schemi Zod, normalizzazione. Codice puro. `stesso.ts`: di chi è un libro e da dove viene. `confronta.ts`: se due libri salvati sono la stessa edizione, un'altra o libri diversi. `unisci.ts`: due doppioni in uno. `parole.ts`: parole simili. `cerca.ts`: ricerca scritta, con un errore di battitura. `filtri.ts`: filtri oltre allo stato. `traAmici.ts`: «Chi ce l'ha?». `ritrova.ts`: se un libro appena fotografato c'è già, dal testo o dall'`impronta.ts` della copertina. `amicizie.ts`: chi è amico di chi. `anno.ts` e `mosaico.ts`: «Il tuo anno in libri», quali libri e quando proporlo, e dove va ogni copertina. `numeriPagina.ts`: il file dei numeri di pagina, e quando un numero non si può scrivere. `generi.ts`: l'elenco comune dei generi, in che ordine proporli, e quando uno scritto a mano c'è già. `emblemi.ts`: simboli, colori e motivi del profilo, e quali opere si sono lette. `obiettivo.ts`: quanti libri si vogliono leggere in un anno, come si scrive e come si fonde
-    ocr/               adattatori OCR e preparazione delle immagini
-    estrazione/        da righe OCR a campi candidati. Codice puro
+    dominio/           tipi, schemi Zod, normalizzazione. Codice puro. `stesso.ts`: di chi è un libro e da dove viene. `confronta.ts`: se due libri salvati sono la stessa edizione, un'altra o libri diversi. `unisci.ts`: due doppioni in uno. `parole.ts`: parole simili. `cerca.ts`: ricerca scritta, con un errore di battitura. `filtri.ts`: filtri oltre allo stato. `traAmici.ts`: «Chi ce l'ha?». `ritrova.ts`: se un libro appena fotografato c'è già, dal testo o dall'`impronta.ts` della copertina. `amicizie.ts`: chi è amico di chi. `anno.ts` e `mosaico.ts`: «Il tuo anno in libri», quali libri e quando proporlo, e dove va ogni copertina. `numeriPagina.ts`: il file dei numeri di pagina, e quando un numero non si può scrivere. `generi.ts`: l'elenco comune dei generi, in che ordine proporli, e quando uno scritto a mano c'è già. `emblemi.ts`: simboli, colori e motivi del profilo, e quali opere si sono lette. `obiettivo.ts`: quanti libri si vogliono leggere in un anno, come si scrive e come si fonde. `citazioni.ts`: ordine, elenco e ricerca delle citazioni, e come si scrive una pagina
+    ocr/               adattatori OCR e preparazione delle immagini. `spiana.ts` raddrizza una pagina curva (codice puro), `pagina.ts` lo fa in un worker
+    estrazione/        da righe OCR a campi candidati, e in `citazione.ts` al testo di una citazione. Codice puro
     archivio/          Dexie; `identita.ts` dice chi usa il dispositivo, `visibili.ts` è l'unico filtro su ciò che è di altri, `copia.ts` esporta e ripristina, `svuotamento.ts` ricorda chi ha cancellato tutto
     sync/              client GitHub e fusione; `invito.ts` (codice dei link), `chiave.ts` (rinnovo cifrato), `circolo.ts` (`circolo.json`), `allarme.ts` (molti miei libri stanno per sparire: ci si ferma e si chiede), `ramo.ts` (di quale ramo sono i dati, e il passaggio da `prova` a `main`)
     ui/                componenti e pagine
@@ -90,6 +90,7 @@ library/
       aiuto/           l'Aiuto; `pulsanti.ts` elenca le scritte dell'app che cita
       anno/            «Il tuo anno in libri»: `disegna.ts` fa l'immagine, `immagine.ts` la tiene pronta, `InvitoAnno.tsx` la propone, `ricordo.ts` conserva scelte e risposte
       aggiungi/        libro dalle foto: `sessione.ts` (bozza e letture), `scheda.ts` (campi, codice puro), `modulo.tsx` (campi e barra comuni ai passi), `GiaPresente.tsx` (avviso «ce l'hai già»), `QuantePagine.tsx` (le pagine di un libro già salvato), `impronte.ts` (impronte conservate)
+      citazioni/       `sessione.ts` (bozza, lettura e righe scelte), `FotoPagina.tsx` (la pagina da toccare), `Citazioni.tsx` (elenchi, correzione, eliminazione); la pagina è `pagine/AggiungiCitazione.tsx`
       copertina/       editor degli angoli, anteprima; `gesto.ts` (dito lento, movimento fine); `elabora.ts` va dalla foto alla copertina da salvare; `proponi.ts` cerca i bordi e il verso
       diario/          ciò che Diario e Statistiche hanno in comune; i conti stanno in `dominio/diario.ts`. `Obiettivo.tsx` è l'obiettivo dell'anno, solo in Statistiche
       doppioni/        unione di due doppioni; `unioni.ts` tiene in memoria quelle ancora annullabili
@@ -268,4 +269,14 @@ npm run ocr:bench    banco di prova OCR, es. `npm run ocr:bench -- paddle/v5-lat
 - Griglia e mensole disegnano solo ciò che è vicino allo schermo: nei test e2e che contano i libri serve uno schermo alto.
 - `test.use({ serviceWorkers: 'block' })` fa scrivere all'app "Service worker non registrato": nei test non è un errore.
 - In `scripts/schermate/` titoli, autori, editori e persone sono inventati e cercati uno per uno in SBN e nei dati veri: chi ne aggiunge rifà la ricerca. Le copertine usano i caratteri di macOS, quindi le immagini si rifanno su un Mac. Il README dice solo cose verificate: se cambia una funzione o una misura, si corregge anche lì.
+- Una citazione è un file, `citazioni/<persona>/<id>.json`, e non fa mai nascere un conflitto: campi diversi si fondono, sullo stesso vale l'ultima correzione, e l'eliminazione vince sempre. Una nuova fa tornare un libro cancellato altrove, come una lettura. Sta solo su un libro della stessa persona, lo segue quando si unisce, e «Anch'io» non la copia. Il messaggio del commit non ne dice mai il testo.
+- Per le citazioni l'allarme delle cancellazioni ha una soglia sua, `SOGLIA_CITAZIONI` in `sync/allarme.ts`: un libro solo può perderne molte.
+- La tabella `citazioni` è nella versione 2 di `depositoDexie.ts`. Una versione vecchia dell'app riapre l'archivio e non la perde: lo prova `e2e/archivio.spec.ts`. Aggiungendo una tabella serve una versione nuova, mai cambiare una già pubblicata.
+- La pagina di una citazione si legge solo dopo averla spianata: senza, quasi metà del testo è sbagliata. Al motore si dà il PNG, non il JPEG che si mostra. Soglie e pesi di `ocr/spiana.ts` e `estrazione/citazione.ts` sono misurati sulle foto di `samples/citazioni/foto`: chi li cambia rifà la misura con `vera.mjs` e `composte.mjs`, che stanno lì. Le foto di `samples/citazioni/verifica` servono solo a misurare.
+- L'app non corregge mai una parola di una citazione: segnala le righe con confidenza bassa (`dubbi`), e se una pagina o una scelta non è leggibile non mostra il testo.
+- Annullare la lettura di una pagina spegne il worker (`interrompi` in `ocr/lettore.ts`, `ferma` in `ocr/paddle.ts`, che passa da un campo fuori dai tipi della libreria: lo controlla `paddle.test.ts`). Chromium lo toglie comunque fino a 2 secondi dopo.
+- Un tocco sulla foto può arrivare mentre la foto cambia da curva a spianata: a `sessione.tocca` si passa sempre l'immagine che si vede.
+- I tempi di lettura delle citazioni stanno in `meta` (`tempi-citazioni`), senza testo né libro.
+- Dopo «Annulla» una citazione resta nell'elenco di `useTolte` finché non torna dall'archivio: sparendo per un attimo porterebbe via il fuoco.
+- La pagina di romanzo dei test è `e2e/paginaInventata.ts`; con il motore finto si passa `righe: LETTE`, perché spianata non ha più il segno da riconoscere.
 - Safari ignora `min-height` sui `<select>` finché li disegna lui: serve `appearance: none`, già messo per `.modulo select`.

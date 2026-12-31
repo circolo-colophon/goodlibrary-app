@@ -38,7 +38,7 @@ GoodLibrary è fatta per un circolo di tre o quattro amici che leggono libri in 
 **Vetrina** mostra le copertine e segue il tema chiaro o scuro del dispositivo. **Scaffale**, in stile déco, è sempre scuro e mette i libri sulle mensole, con il dorso del colore della copertina. Si passa dall'uno all'altro quando si vuole.
 
 <p align="center">
-  <img src="docs/schermate/vetrina-computer.webp" width="800" alt="La Libreria in Vetrina su computer. In alto, in un riquadro giallo, il libro in lettura con i pulsanti «L'ho finito» e «Apri la scheda»; sotto, i filtri per stato e una griglia di copertine, con un segnalibro su quelle dei libri letti.">
+  <img src="docs/schermate/vetrina-computer.webp" width="800" alt="La Libreria in Vetrina su computer. In alto, in un riquadro giallo, il libro in lettura con i pulsanti «L'ho finito», «Aggiungi una citazione» e «Apri la scheda»; sotto, i filtri per stato e una griglia di copertine, con un segnalibro su quelle dei libri letti.">
 </p>
 <p align="center">
   <img src="docs/schermate/scaffale-computer.webp" width="800" alt="La Libreria in Scaffale su computer. I dorsi colorati dei libri letti stanno su due mensole con un fregio dorato; quello scelto sporge un poco, e la sua copertina è in grande a sinistra, in una cornice déco.">
@@ -66,6 +66,11 @@ GoodLibrary è fatta per un circolo di tre o quattro amici che leggono libri in 
 - Sopra il testo restano le righe della foto, per confrontarle. Dove la lettura è poco sicura l'app lo dice, e non corregge nulla da sola. Se la pagina non si legge propone di rifare la foto.
 - Si può sempre scrivere o incollare, senza foto.
 - Ogni citazione sta nella scheda del suo libro. Dal Diario si aprono tutte insieme, con una ricerca nel testo.
+
+<p align="center">
+  <img src="docs/schermate/citazione-righe.webp" width="250" hspace="8" alt="La pagina inventata di un romanzo, fotografata: la prima riga della frase è evidenziata, e in alto c'è scritto di toccare l'ultima.">
+  <img src="docs/schermate/citazione-testo.webp" width="250" hspace="8" alt="Il controllo del testo: in alto le due righe scelte, ritagliate dalla foto; sotto, il testo letto da correggere e il numero di pagina proposto.">
+</p>
 
 ### Amici ed emblemi
 
