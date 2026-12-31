@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RigaOcr } from '../ocr/motore';
-import { componi, leggiPagina, paginaLeggibile, sceltaLeggibile } from './citazione';
+import { type Contorno, componi, leggiPagina, paginaLeggibile, sceltaLeggibile } from './citazione';
 
 // Una pagina inventata, come la restituisce il motore.
 
@@ -138,4 +138,62 @@ describe('dire quando una pagina non si legge', () => {
     expect(sceltaLeggibile([a, { ...b, confidenza: 0.7 }])).toBe(false);
     expect(sceltaLeggibile([])).toBe(false);
   });
+});
+
+describe('parole della pagina accanto', () => {
+  /** Quindici righe piene, da 0,1 a 0,9 del ritaglio. */
+  const piena = Array.from({ length: 15 }, (_, i) =>
+    riga(
+      i % 2 ? 'e la sera il vento girava intorno al' : 'faro di carta, che non cadeva mai.',
+      0.1 + i * 0.03,
+    ),
+  );
+  const contorno = (campi: Partial<Contorno> = {}): Contorno => ({
+    lati: () => [0.05, 0.95],
+    dubbie: [],
+    incerti: false,
+    ...campi,
+  });
+  const sospette = (ocr: RigaOcr[], campi?: Partial<Contorno>) =>
+    leggiPagina(ocr, contorno(campi)).righe.flatMap(({ sospetta }, i) => (sospetta ? [i] : []));
+
+  it('una pagina tagliata bene non ha righe sospette, nemmeno i capoversi e le righe corte', () => {
+    expect(sospette(piena)).toEqual([]);
+    expect(sospette(PAGINA)).toEqual([]);
+  });
+
+  it('dove il taglio è incerto si segnalano le righe, e solo quelle', () => {
+    expect(sospette(piena, { dubbie: [0.17, 0.2] })).toEqual([2, 3]);
+    expect(sospette(piena, { incerti: true })).toHaveLength(15);
+  });
+
+  it('una riga che tocca il taglio, che sporge o con un vuoto vicino al lato', () => {
+    const con = (i: number, ...nuove: RigaOcr[]) => piena.toSpliced(i, 1, ...nuove);
+    const y = 0.1 + 4 * 0.03;
+    expect(sospette(con(4, riga('ma', y, { x: 0.052, w: 0.848 })))).toEqual([4]);
+    expect(sospette(con(4, riga('no e la sera', y, { x: 0.06, w: 0.84 })))).toEqual([4]);
+    const staccata = [riga('se', y, { x: 0.1, w: 0.03 }), riga('la sera', y, { x: 0.2, w: 0.7 })];
+    expect(sospette(con(4, ...staccata))).toEqual([4]);
+  });
+
+  it('se sono tante non ci si fida più di nessuna', () => {
+    const meta = piena.map((r, i) => (i < 5 ? { ...r, box: { ...r.box, x: 0.05, w: 0.85 } } : r));
+    expect(sospette(meta)).toHaveLength(15);
+  });
+
+  it('una riga sospetta si segnala intera, anche se finisce con una parola spezzata', () => {
+    const { righe } = leggiPagina(PAGINA, contorno({ dubbie: [0.11] }));
+    const { testo, dubbi } = componi(righe.slice(0, 2));
+    expect(dubbi).toEqual(['La lanterna girava piano, e a ogni giro la stanza di car']);
+    expect(testo).toContain(dubbi[0]);
+  });
+});
+
+it('a inizio riga una lineetta attaccata alla parola è di un dialogo', () => {
+  expect(testi([riga('-Era tardi, disse.', 0.1)])).toEqual(['- Era tardi, disse.']);
+});
+
+it('un segno letto male sotto la pagina non è il suo numero', () => {
+  const pagina = [...PAGINA.slice(2), riga('49', 0.8), { ...riga('2', 0.95), confidenza: 0.55 }];
+  expect(leggiPagina(pagina).pagina).toBe(49);
 });

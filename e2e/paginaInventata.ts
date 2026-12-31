@@ -29,6 +29,14 @@ export const RIGHE = [
 ];
 export const NUMERO = 48;
 
+/** La pagina accanto, inventata anche lei: nessuna parola deve finire nel testo dell'altra. */
+export const ACCANTO = [
+  'Zoccoli e zattere, zufoli e zaini: il mercato di Zembra',
+  'apriva di giovedì, quando il traghetto portava zucche,',
+  'zolfo e zibibbo. Zeno pesava tutto due volte, e due',
+  'volte sbagliava, perché la bilancia era zoppa.',
+];
+
 const [LARGA, ALTA] = [900, 1300];
 const MARGINE = 90;
 const altezza = (i: number) => 150 + i * 47;
@@ -58,10 +66,20 @@ export async function fotoPagina(
     curva = 60,
     gradi = 0,
     vuota = false,
-  }: { curva?: number; gradi?: number; vuota?: boolean } = {},
+    accanto,
+    quante = RIGHE.length,
+  }: {
+    curva?: number;
+    gradi?: number;
+    vuota?: boolean;
+    /** Da che parte si vede un pezzo dell'altra pagina, oltre una piega obliqua. */
+    accanto?: 'sinistra' | 'destra';
+    /** Quante righe hanno le pagine. */
+    quante?: number;
+  } = {},
 ) {
   const dati = await pagina.evaluate(
-    ({ righe, numero, larga, alta, margine, curva, gradi, vuota }) => {
+    ({ righe, altre, numero, larga, alta, margine, curva, gradi, vuota, accanto }) => {
       const tela = (w: number, h: number) => {
         const una = document.createElement('canvas');
         [una.width, una.height] = [w, h];
@@ -84,21 +102,43 @@ export async function fotoPagina(
           piana.disegno.fillText(riga.trim(), margine + rientro, 150 + i * 47, 720 - rientro);
         });
       }
-      const foto = tela(larga * 2, alta * 2);
+      // Quanto si vede dell'altra pagina, e dove comincia questa.
+      const extra = accanto ? 260 : 0;
+      const inizio = accanto === 'sinistra' ? extra : 0;
+      const piega = accanto === 'sinistra' ? extra : larga;
+      const intera = tela((larga + extra) * 2, alta * 2);
+      intera.disegno.drawImage(piana.una, inizio * 2, 0);
+      if (accanto) {
+        intera.disegno.scale(2, 2);
+        intera.disegno.fillStyle = '#efe9da';
+        intera.disegno.fillRect(accanto === 'sinistra' ? 0 : larga, 0, extra, alta);
+        intera.disegno.fillStyle = '#1c1a18';
+        intera.disegno.textBaseline = 'top';
+        intera.disegno.font = '28px Georgia, serif';
+        intera.disegno.textAlign = accanto === 'sinistra' ? 'right' : 'left';
+        for (let i = 0; i <= righe.length; i++) {
+          const x = accanto === 'sinistra' ? extra - 60 : larga + 60;
+          intera.disegno.fillText(altre[i % altre.length] ?? '', x, 128 + i * 47);
+        }
+      }
+      const [w, h] = [intera.una.width, intera.una.height];
+      const foto = tela(w, h);
       foto.disegno.fillStyle = '#b9b2a2';
-      foto.disegno.fillRect(0, 0, larga * 2, alta * 2);
-      foto.disegno.translate(larga, alta);
+      foto.disegno.fillRect(0, 0, w, h);
+      foto.disegno.translate(w / 2, h / 2);
       foto.disegno.rotate((gradi * Math.PI) / 180);
-      foto.disegno.translate(-larga, -alta);
+      if (accanto) foto.disegno.transform(1, 0, 0.06, 1, 0, 0);
+      foto.disegno.translate(-w / 2, -h / 2);
       // Una colonna alla volta, sempre più in basso avvicinandosi alla rilegatura.
-      for (let x = 0; x < larga * 2; x++) {
-        const giu = 2 * curva * Math.max(0, (x / (larga * 2) - 0.45) / 0.55) ** 2;
-        foto.disegno.drawImage(piana.una, x, 0, 1, alta * 2, x, giu, 1, alta * 2);
+      for (let x = 0; x < w; x++) {
+        const giu = 2 * curva * Math.max(0, 1 - Math.abs(x / 2 - piega) / (larga * 0.55)) ** 2;
+        foto.disegno.drawImage(intera.una, x, 0, 1, h, x, giu, 1, h);
       }
       return foto.una.toDataURL('image/jpeg', 0.92).split(',')[1] ?? '';
     },
     {
-      righe: RIGHE,
+      righe: RIGHE.slice(0, quante),
+      altre: ACCANTO,
       numero: NUMERO,
       larga: LARGA,
       alta: ALTA,
@@ -106,6 +146,7 @@ export async function fotoPagina(
       curva,
       gradi,
       vuota,
+      accanto,
     },
   );
   return { name: 'pagina.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(dati, 'base64') };

@@ -1,10 +1,18 @@
 import { type Avviso, avvisiDi, type Foto, inFoto } from './foto';
 import { inGrigi } from './pixel';
 import { apriFoto, contesto, inTela, libera } from './prepara';
-import { type Griglia, POCHE_ZONE, type Spianata } from './spiana';
+import {
+  type Griglia,
+  type Immagine,
+  POCHE_ZONE,
+  type Scelta,
+  type Spianata,
+  type Taglio,
+} from './spiana';
 
-export interface FotoSpianata extends Foto {
-  /** La stessa pagina senza compressione, da dare al motore: letta così sbaglia un po' meno. */
+/** La foto spianata, intera: si vede anche la pagina accanto, se c'è. */
+export interface FotoSpianata extends Foto, Taglio {
+  /** La sola pagina, senza compressione, da dare al motore: letta così sbaglia un po' meno. */
   daLeggere: Blob;
   griglia: Griglia;
   avvisi: Avviso[];
@@ -17,7 +25,11 @@ export interface FotoSpianata extends Foto {
 const LATO = 1600;
 
 /** Dalla foto di un libro aperto alla sola pagina, diritta e piana. */
-export async function spianaFoto(file: Blob, segnale?: AbortSignal): Promise<FotoSpianata> {
+export async function spianaFoto(
+  file: Blob,
+  segnale?: AbortSignal,
+  scelta: Scelta = {},
+): Promise<FotoSpianata> {
   const immagine = await apriFoto(file);
   const inizio = performance.now();
   const ridotta = inTela(immagine, LATO);
@@ -29,34 +41,57 @@ export async function spianaFoto(file: Blob, segnale?: AbortSignal): Promise<Fot
   } = contesto(ridotta).getImageData(0, 0, ridotta.width, ridotta.height);
   libera(ridotta);
   const avvisi = avvisiDi(inGrigi(dati, w, h));
-  const spianata = await nelWorker({ dati, w, h }, segnale);
+  const spianata = await nelWorker({ dati, w, h, scelta }, segnale);
+  const { pagina, griglia, bordi, tratto, accanto, dubbie, incerti } = spianata;
+  const daLeggere = await conTela(
+    pagina,
+    (tela) =>
+      new Promise<Blob>((fatto, rifiuta) =>
+        tela.toBlob((png) => (png ? fatto(png) : rifiuta(new Error('Foto non preparata.')))),
+      ),
+  );
+  const foto = await conTela(spianata, inFoto);
+  segnale?.throwIfAborted();
+  return {
+    ...foto,
+    daLeggere,
+    bordi,
+    tratto,
+    accanto,
+    dubbie,
+    incerti,
+    griglia,
+    avvisi,
+    testo: spianata.zone >= POCHE_ZONE,
+    ms: performance.now() - inizio,
+  };
+}
+
+async function conTela<T>(
+  { dati, w, h }: Immagine,
+  usa: (tela: HTMLCanvasElement) => Promise<T>,
+): Promise<T> {
   const tela = document.createElement('canvas');
-  [tela.width, tela.height] = [spianata.w, spianata.h];
+  [tela.width, tela.height] = [w, h];
   try {
-    contesto(tela).putImageData(new ImageData(spianata.dati, spianata.w, spianata.h), 0, 0);
-    const daLeggere = await new Promise<Blob>((fatto, rifiuta) =>
-      tela.toBlob((png) => (png ? fatto(png) : rifiuta(new Error('Foto non preparata.')))),
-    );
-    const foto = await inFoto(tela);
-    segnale?.throwIfAborted();
-    const ms = performance.now() - inizio;
-    const testo = spianata.zone >= POCHE_ZONE;
-    return { ...foto, daLeggere, griglia: spianata.griglia, avvisi, testo, ms };
+    contesto(tela).putImageData(new ImageData(dati, w, h), 0, 0);
+    return await usa(tela);
   } finally {
     libera(tela);
   }
 }
 
-function nelWorker(
-  { dati, ...misure }: { dati: Uint8ClampedArray<ArrayBuffer>; w: number; h: number },
-  segnale?: AbortSignal,
-): Promise<Spianata> {
+export interface DaSpianare extends Immagine {
+  scelta: Scelta;
+}
+
+function nelWorker({ dati, ...altro }: DaSpianare, segnale?: AbortSignal): Promise<Spianata> {
   segnale?.throwIfAborted();
   const worker = new Worker(new URL('./spiana.worker.ts', import.meta.url), { type: 'module' });
   return new Promise<Spianata>((fatto, rifiuta) => {
     worker.onmessage = ({ data }: MessageEvent<Spianata>) => fatto(data);
     worker.onerror = () => rifiuta(new Error('La pagina non si è potuta preparare.'));
     segnale?.addEventListener('abort', () => rifiuta(segnale.reason), { once: true });
-    worker.postMessage({ dati, ...misure }, [dati.buffer]);
+    worker.postMessage({ dati, ...altro }, [dati.buffer]);
   }).finally(() => worker.terminate());
 }

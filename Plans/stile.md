@@ -157,6 +157,7 @@ Solo in Statistiche, sotto i tre numeri. È discreto: nessun avviso, nessun segn
 - «Aggiungi una citazione» è un pulsante secondario, accanto al libro in lettura e nella scheda. Senza citazioni non c'è altro: nessuna sezione vuota, nessuno zero.
 - Sulla foto di una pagina le righe scelte hanno il colore `--tocco`, uguale in tutti gli aspetti perché la carta è sempre chiara.
 - Il testo da controllare ha sopra le righe della foto da cui viene, larghe quanto lo schermo.
+- La pagina accanto resta nella foto, sotto `--velo`. I bordi sono due linee `--tocco` da 3px con tre prese tonde ciascuna, 48px da toccare: in alto e in basso inclinano la linea, quella di mezzo la sposta. Compaiono da soli solo se l'app non è sicura; se no si aprono con «Sposta i bordi», un pulsante secondario.
 - Una citazione eliminata lascia al suo posto «Annulla».
 
 ## Segnalibro

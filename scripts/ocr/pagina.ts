@@ -5,6 +5,7 @@ import type { MotoreOcr } from '../../src/ocr/motore';
 import { creaPaddle, type ModelloPaddle } from '../../src/ocr/paddle';
 import { spianaFoto } from '../../src/ocr/pagina';
 import { apriFoto, type Rotazione } from '../../src/ocr/prepara';
+import { nellaFoto } from '../../src/ocr/spiana';
 import { cercaBordi, pixelDaFoto, pixelPerBordi } from '../../src/ui/copertina/elabora';
 import { RITOCCO_INIZIALE } from '../../src/ui/copertina/ritocco';
 import { rifotografa, type Variante } from './rifotografa';
@@ -60,12 +61,29 @@ const ocr = {
     });
     return { ...letto, ms: Math.round(performance.now() - inizio) };
   },
-  /** Come la legge «Aggiungi una citazione»: la pagina spianata, e quanto ci si mette. */
-  async spianata(indirizzo: string) {
+  /**
+   * Come la legge «Aggiungi una citazione»: la pagina spianata, e quanto ci si mette. Con `allarga` il
+   * taglio si sposta apposta verso la pagina accanto, per vedere se le righe mescolate si segnalano.
+   */
+  async spianata(indirizzo: string, allarga = 0) {
     if (!attuale) throw new Error('Motore non avviato.');
-    const { daLeggere, jpeg, ms, testo, avvisi } = await spianaFoto(
-      await (await fetch(indirizzo)).blob(),
-    );
+    const file = await (await fetch(indirizzo)).blob();
+    let spianata = await spianaFoto(file);
+    if (allarga) {
+      const { bordi, griglia, accanto } = spianata;
+      const lato = (punti: number[], di: number) =>
+        punti.map((x, i) =>
+          nellaFoto(griglia, { x: Math.min(1, Math.max(0, x + di)), y: i / (punti.length - 1) }),
+        );
+      spianata = await spianaFoto(file, undefined, {
+        lati: {
+          sinistra: lato(bordi.sinistra, accanto.sinistra ? -allarga : 0),
+          destra: lato(bordi.destra, accanto.destra ? allarga : 0),
+        },
+      });
+    }
+    const { daLeggere, jpeg, ms, testo, avvisi, bordi, tratto, dubbie, accanto, incerti } =
+      spianata;
     const inizio = performance.now();
     const letto = await leggiFoto(attuale.motore, await apriFoto(daLeggere), PREPARAZIONE, {
       versi: [0, 180],
@@ -74,7 +92,19 @@ const ocr = {
     const byte = new Uint8Array(await jpeg.arrayBuffer());
     let foto = '';
     for (const b of byte) foto += String.fromCharCode(b);
-    return { ...letto, ms: lettura, msSpiana: Math.round(ms), testo, avvisi, foto: btoa(foto) };
+    return {
+      ...letto,
+      ms: lettura,
+      msSpiana: Math.round(ms),
+      testo,
+      avvisi,
+      bordi,
+      tratto,
+      dubbie,
+      accanto,
+      incerti,
+      foto: btoa(foto),
+    };
   },
   /** I bordi del libro, e quanto tempo serve solo per cercarli. */
   async bordi(indirizzo: string) {

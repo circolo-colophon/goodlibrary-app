@@ -168,8 +168,7 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
           </li>
           <li>
             Fotografa la pagina dall’alto, con buona luce. Tienila ben aperta: vicino alla piega le
-            righe si incurvano. Inquadrane una sola: se si vede anche quella accanto, nel testo
-            possono finire pezzi delle sue righe.
+            righe si incurvano.
           </li>
           <li>
             Tocca la prima riga della frase e poi l’ultima. Puoi farlo anche mentre l’app legge.
@@ -182,6 +181,11 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
         <p>
           Se preferisci scrivere, o incollare, tocca <S di="scriviAMano" />. Hai scelto le righe
           sbagliate? Tocca <S di="scegliAltreRighe" />.
+        </p>
+        <p>
+          Se nella foto si vede anche la pagina accanto, l’app la mette in ombra e legge solo quella
+          inquadrata. Vuoi l’altra? Toccala. Se i bordi non sono giusti tocca <S di="spostaBordi" />
+          , trascina le due linee e poi tocca <S di="rileggiTraLinee" />.
         </p>
         <p>
           L’app segnala le parole che ha letto male, ma non le corregge da sola. Se non riesce a

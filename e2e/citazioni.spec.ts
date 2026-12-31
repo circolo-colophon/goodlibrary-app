@@ -3,7 +3,7 @@ import { profiliDiPrima } from '../src/sync/dispositivoDiProva';
 import { GitHubFinto } from '../src/sync/githubFinto';
 import { apriLibreria, idCopia, LIBRI, type LibroFinto } from './libreriaInventata';
 import { motoreFinto } from './libroInventato';
-import { fotoPagina, LETTE, quotaDi } from './paginaInventata';
+import { fotoPagina, LETTE, quotaDi, RIGHE } from './paginaInventata';
 import { collegaRete, entra, indicatore } from './rete';
 import { expect, type Sito, test } from './sito';
 
@@ -281,6 +281,104 @@ test.describe('con un motore finto', () => {
       expect(await largo()).toBe(360);
     });
   }
+});
+
+test.describe('la pagina accanto', () => {
+  const linee = (pagina: Page) => pagina.getByRole('slider');
+  const linea = (pagina: Page, nome: string) => pagina.getByRole('slider', { name: nome });
+  /** Un tocco in un punto qualsiasi della foto, da 0 a 1. */
+  const tocca = async (pagina: Page, x: number, y: number) => {
+    const box = await pagina48(pagina).boundingBox();
+    if (!box) throw new Error('La foto non c’è.');
+    await pagina48(pagina).click({ position: { x: box.width * x, y: box.height * y } });
+  };
+  const apri = (page: Page, sito: Sito) => apriLibreria(page, sito, LIBRI, { rotta: AGGIUNGI });
+
+  for (const accanto of ['sinistra', 'destra'] as const) {
+    test(`se si vede a ${accanto} non finisce nel testo; toccandola si legge lei`, async ({
+      page,
+      sito,
+    }) => {
+      test.setTimeout(80_000);
+      await apri(page, sito);
+      await fotografa(page, await fotoPagina(page, { accanto }));
+      await expect(righe(page)).toHaveCount(RIGHE.length, { timeout: 40_000 });
+      // È sicura: le linee non si vedono, ma si possono aprire.
+      await expect(linee(page)).toHaveCount(0);
+      await pulsante(page, 'Sposta i bordi').click();
+      await expect(linee(page)).toHaveCount(6);
+      await pulsante(page, 'Nascondi i bordi').click();
+      await righe(page).first().press('Enter');
+      await righe(page).last().press('Enter');
+      const testo = await campo(page).inputValue();
+      expect(testo).toMatch(/^La lanterna girava piano/);
+      expect(testo).toMatch(/la mise in tasca\.$/);
+      expect(testo).not.toMatch(/z[aeiou](cc|tt|ff|in|mb)|zolfo|zibibbo|Zeno|bilancia/i);
+      await expect(casella(page)).toHaveValue('48');
+      await expect(page.locator('.dubbi')).toHaveCount(0);
+
+      await pulsante(page, 'Scegli altre righe').click();
+      await tocca(page, accanto === 'sinistra' ? 0.08 : 0.92, 0.5);
+      await expect(page.getByRole('progressbar')).toBeVisible();
+      await expect(page.getByText(/^La lanterna girava/)).toHaveCount(0);
+      await expect
+        .poll(() => righe(page).evaluateAll((r) => r.map((una) => una.ariaLabel).join(' ')), {
+          timeout: 40_000,
+        })
+        .not.toMatch(/^$|lanterna|gradini/);
+    });
+  }
+
+  test.describe('con un motore finto', () => {
+    test.use({ serviceWorkers: 'block' });
+    test('se non è sicura mostra due linee: si trascinano, e si rilegge', async ({
+      page,
+      sito,
+    }) => {
+      // Ben dentro il ritaglio, ovunque finiscano i bordi.
+      const strette = LETTE.slice(0, 6).map((r) => ({ ...r, box: { ...r.box, x: 0.2, w: 0.5 } }));
+      await motoreFinto(page, { righe: strette });
+      await apri(page, sito);
+      await fotografa(page, await fotoPagina(page, { accanto: 'sinistra', quante: 5 }));
+      await expect(page.getByText(/^Non sono sicuro di dove finisca la pagina/)).toBeVisible();
+      await expect(righe(page)).toHaveCount(5);
+      await expect(linee(page)).toHaveCount(6);
+      // Le righe si scelgono lo stesso, ma sono tutte da guardare.
+      await righe(page).nth(0).press('Enter');
+      await righe(page).nth(1).press('Enter');
+      await expect(
+        page.getByText(/^Qui possono esserci parole della pagina accanto/),
+      ).toBeVisible();
+      await expect(page.locator('.dubbi button')).toHaveCount(2);
+      await pulsante(page, 'Scegli altre righe').click();
+
+      const presa = linea(page, 'Bordo sinistro, tutto');
+      const prima = Number(await presa.getAttribute('aria-valuenow'));
+      await presa.scrollIntoViewIfNeeded();
+      const box = await presa.boundingBox();
+      if (!box) throw new Error('La presa non c’è.');
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 20, y, { steps: 4 });
+      await page.mouse.up();
+      const dopo = Number(await presa.getAttribute('aria-valuenow'));
+      expect(dopo).toBeGreaterThan(prima + 3);
+      // Anche da tastiera, e lasciando la linea non si sceglie nessuna riga.
+      await linea(page, 'Bordo destro, in alto').press('Shift+ArrowLeft');
+      await expect(page.locator('.riga-pagina[aria-pressed="true"]')).toHaveCount(0);
+
+      await pulsante(page, 'Rileggi tra queste linee').click();
+      await expect(linee(page)).toHaveCount(0);
+      await expect(righe(page)).toHaveCount(5);
+      await expect(page.getByText(/^Non sono sicuro/)).toHaveCount(0);
+      await pulsante(page, 'Sposta i bordi').click();
+      const rimasta = Number(await presa.getAttribute('aria-valuenow'));
+      expect(Math.abs(rimasta - dopo)).toBeLessThan(4);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+    });
+  });
 });
 
 test.describe('ritrovarle e gestirle', () => {

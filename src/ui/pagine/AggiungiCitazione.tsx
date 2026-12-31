@@ -1,8 +1,16 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { Libro } from '../../dominio/schemi';
 import { eMio } from '../../dominio/stesso';
+import type { Bordi } from '../../ocr/spiana';
 import { BottoneConferma } from '../BottoneConferma';
-import { type Bozza, daRiprendere, inLettura, paginaDi, testoDi } from '../citazioni/bozza';
+import {
+  type Bozza,
+  bordiIncerti,
+  daRiprendere,
+  inLettura,
+  paginaDi,
+  testoDi,
+} from '../citazioni/bozza';
 import { CampiCitazione } from '../citazioni/Campi';
 import { FotoPagina, RigheScelte } from '../citazioni/FotoPagina';
 import type { StatoCitazione } from '../citazioni/sessione';
@@ -198,8 +206,8 @@ function Inizio({ stato: { rifiutata } }: { stato: StatoCitazione }) {
         <AMano />
       </div>
       <p className="nota">
-        Inquadra una pagina sola, dall’alto e con buona luce. La foto si legge su questo
-        dispositivo, non va da nessuna parte e si elimina quando salvi.
+        Fotografa la pagina dall’alto e con buona luce. La foto si legge su questo dispositivo, non
+        va da nessuna parte e si elimina quando salvi.
       </p>
     </>
   );
@@ -218,6 +226,15 @@ function Righe({ stato, bozza }: { stato: StatoCitazione; bozza: Bozza }) {
   const letta = foto?.stato === 'letta';
   const persa = foto?.stato === 'illeggibile' || foto?.stato === 'errore';
   const fatti = letta ? estremi.length : tocchi.length;
+  const taglio = foto?.taglio ?? null;
+  const incerti = bordiIncerti(foto);
+  // Se non è sicuro si vedono da soli; se no, li apre chi vuole. Una foto nuova ricomincia.
+  const [chiesti, setChiesti] = useState<{ di: typeof taglio; aperti: boolean } | null>(null);
+  const aperti = taglio !== null && (chiesti?.di === taglio ? chiesti.aperti : incerti);
+  const [spostati, setSpostati] = useState<{ di: typeof taglio; bordi: Bordi } | null>(null);
+  const nuovi = spostati && spostati.di === taglio ? spostati.bordi : null;
+  const altro = taglio !== null && (taglio.accanto.sinistra || taglio.accanto.destra);
+  const conFoto = !persa || (taglio !== null && incerti);
   return (
     <>
       <h2 className={persa ? undefined : 'nascosto'}>
@@ -238,7 +255,18 @@ function Righe({ stato, bozza }: { stato: StatoCitazione; bozza: Bozza }) {
         </p>
       )}
       {legge && <Avanzamento foto={foto} diSolito={diSolito} />}
+      {aperti && (
+        <p role="status">
+          {incerti && 'Non sono sicuro di dove finisca la pagina. '}
+          Le due linee devono stare sui suoi bordi: se non ci stanno, trascinale.
+        </p>
+      )}
       <div className="azioni">
+        {nuovi && !preparo && (
+          <button type="button" onClick={() => sessione.usaBordi(nuovi)}>
+            Rileggi tra queste linee
+          </button>
+        )}
         {foto?.stato === 'annullata' && (
           <button type="button" onClick={() => sessione.rileggi()}>
             Leggi la foto
@@ -252,13 +280,25 @@ function Righe({ stato, bozza }: { stato: StatoCitazione; bozza: Bozza }) {
             Annulla la lettura
           </button>
         )}
+        {taglio && conFoto && !preparo && (
+          <button
+            type="button"
+            className="secondario"
+            aria-expanded={aperti}
+            onClick={() => setChiesti({ di: taglio, aperti: !aperti })}
+          >
+            {aperti ? 'Nascondi i bordi' : 'Sposta i bordi'}
+          </button>
+        )}
       </div>
-      {!persa && (
+      {conFoto && (
         <FotoPagina
           immagine={immagine}
           righe={foto?.righe ?? []}
           tocchi={tocchi}
           estremi={estremi}
+          bordi={aperti || altro ? (nuovi ?? taglio?.bordi ?? null) : null}
+          spostaBordi={aperti && !preparo ? (bordi) => setSpostati({ di: taglio, bordi }) : null}
           tocca={(punto, vista) => sessione.tocca(punto, vista)}
           toccaRiga={(riga) => sessione.toccaRiga(riga)}
         />
@@ -331,6 +371,8 @@ function Controllo({ stato, bozza, io }: { stato: StatoCitazione; bozza: Bozza; 
     campo.current?.setSelectionRange(da, da + pezzo.length);
   };
   const restano = daFoto ? dubbi.filter((dubbio) => testo.includes(dubbio)) : [];
+  const mescolate =
+    daFoto && (foto?.righe.slice(prima, ultima + 1).some(({ sospetta }) => sospetta) ?? false);
   return (
     <>
       <h2>{daFoto ? 'Controlla il testo' : 'Scrivi la citazione'}</h2>
@@ -377,7 +419,11 @@ function Controllo({ stato, bozza, io }: { stato: StatoCitazione; bozza: Bozza; 
         >
           {restano.length > 0 && (
             <div>
-              <p>Qui la lettura è poco sicura. Guarda sul libro:</p>
+              <p>
+                {mescolate
+                  ? 'Qui possono esserci parole della pagina accanto, o mancarne. Guarda sul libro, o tocca «Scegli altre righe» e sposta i bordi:'
+                  : 'Qui la lettura è poco sicura. Guarda sul libro:'}
+              </p>
               <ul className="dubbi">
                 {restano.map((dubbio) => (
                   <li key={dubbio}>

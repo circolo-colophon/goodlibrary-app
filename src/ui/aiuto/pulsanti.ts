@@ -22,6 +22,8 @@ export const SCRITTE = {
   riprendiCitazione: ['Riprendi la citazione', 'citazioni/VaiACitazione.tsx'],
   scriviAMano: ['Scrivi a mano', 'pagine/AggiungiCitazione.tsx'],
   scegliAltreRighe: ['Scegli altre righe', 'pagine/AggiungiCitazione.tsx'],
+  spostaBordi: ['Sposta i bordi', 'pagine/AggiungiCitazione.tsx'],
+  rileggiTraLinee: ['Rileggi tra queste linee', 'pagine/AggiungiCitazione.tsx'],
   tueCitazioni: ['Le tue citazioni', 'pagine/Diario.tsx'],
   // L'emblema
   cambiaEmblema: ['Cambia l’emblema', 'emblemi/SceltaEmblema.tsx'],

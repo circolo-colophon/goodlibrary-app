@@ -65,7 +65,7 @@ GoodLibrary è fatta per un circolo di tre o quattro amici che leggono libri in 
 - Si fotografa la pagina, anche a metà lettura, e si toccano la prima e l'ultima riga della frase. L'app spiana la pagina curva, legge il testo sul dispositivo e riunisce le parole spezzate a fine riga. Il numero di pagina lo propone, se lo trova.
 - Sopra il testo restano le righe della foto, per confrontarle. Dove la lettura è poco sicura l'app lo dice, e non corregge nulla da sola. Se la pagina non si legge propone di rifare la foto.
 - Si può sempre scrivere o incollare, senza foto.
-- Per una lettura migliore si inquadra una pagina sola, ben aperta e con buona luce.
+- Se nella foto si vede anche la pagina accanto, l'app legge solo quella inquadrata, o quella che si tocca. Quando non è sicura di dove finisca lo dice, segnala le righe e mostra due linee da spostare.
 - Ogni citazione sta nella scheda del suo libro. Dal Diario si aprono tutte insieme, con una ricerca nel testo.
 
 <p align="center">

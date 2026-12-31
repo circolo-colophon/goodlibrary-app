@@ -4,6 +4,7 @@ import { paginaScritta } from '../../dominio/citazioni';
 import { creaCitazione } from '../../dominio/crea';
 import { istante } from '../../dominio/date';
 import { CITAZIONE_MASSIMA } from '../../dominio/schemi';
+import { z } from '../../dominio/zod';
 import {
   componi,
   leggiPagina,
@@ -15,7 +16,16 @@ import type { Foto } from '../../ocr/foto';
 import type { Lettore } from '../../ocr/lettore';
 import type { FotoSpianata } from '../../ocr/pagina';
 import type { Rotazione } from '../../ocr/prepara';
-import { type Griglia, nellaPagina } from '../../ocr/spiana';
+import {
+  type Bordi,
+  capovolto,
+  contornoDi,
+  type Griglia,
+  latoA,
+  nellaFoto,
+  nellaPagina,
+  type Scelta,
+} from '../../ocr/spiana';
 import {
   type Bozza,
   bozzaVuota,
@@ -33,7 +43,7 @@ import { SCHEMA_TEMPI, type Tempo } from './tempi';
 export interface Strumenti {
   archivio: Archivio;
   lettore: Pick<Lettore, 'leggi' | 'riposa'>;
-  spianaFoto(foto: Blob, segnale: AbortSignal): Promise<FotoSpianata>;
+  spianaFoto(foto: Blob, segnale: AbortSignal, scelta?: Scelta): Promise<FotoSpianata>;
   giraFoto(foto: Blob, rotazione: Rotazione): Promise<Foto>;
 }
 
@@ -72,6 +82,21 @@ const INIZIALE: StatoCitazione = {
 
 const NOME = 'citazione';
 const FOTO = 'citazione/foto';
+/** La foto com'è uscita dal telefono: serve a spianare l'altra pagina, o con altri bordi. */
+const ORIGINALE = 'citazione/originale';
+
+const SCHEMA_ORIGINALE = z.object({
+  byte: z.instanceof(Uint8Array),
+  griglia: z.object({
+    colonne: z.number(),
+    righe: z.number(),
+    punti: z.instanceof(Float32Array),
+  }),
+});
+
+const gira = ({ x, y }: Punto): Punto => ({ x: 1 - x, y: 1 - y });
+/** Quanto fuori dalla pagina deve cadere un tocco per valere come un tocco sull'altra. */
+const DI_LA = 0.01;
 
 const messaggio = (errore: unknown) =>
   errore instanceof Error ? errore.message : 'Qualcosa è andato storto.';
@@ -83,6 +108,15 @@ export function rigaVicina(righe: Pick<RigaPagina, 'box'>[], { y }: Punto): numb
     const migliore = righe[vicina];
     return migliore && distanza(migliore) <= distanza(riga) ? vicina : i;
   }, 0);
+}
+
+/** Il motore ha letto solo la pagina: le sue righe si riportano sull'immagine intera. */
+function nellaFotoIntera(
+  riga: RigaPagina,
+  { da, a }: NonNullable<FotoCitazione['taglio']>['tratto'],
+): RigaPagina {
+  const { box } = riga;
+  return { ...riga, box: { ...box, x: da + box.x * (a - da), w: box.w * (a - da) } };
 }
 
 /**
@@ -98,8 +132,9 @@ export class SessioneCitazione {
   #lavoro: AbortController | null = null;
   /** La pagina senza compressione, tenuta solo fino alla prima lettura. */
   #daLeggere: Blob | null = null;
-  /** La foto di prima che si spianasse: un tocco può arrivare mentre cambia sotto il dito. */
-  #prima: { immagine: Blob; griglia: Griglia } | null = null;
+  #originale: { foto: Blob; griglia: Griglia } | null = null;
+  /** L'immagine di prima che cambiasse, e dove finiscono ora i suoi punti: un tocco può arrivare tardi. */
+  #prima: { immagine: Blob; porta: (punto: Punto) => Punto } | null = null;
   #fotoDaScrivere = false;
   #daScrivere = false;
   #scrittura: Promise<void> | null = null;
@@ -151,6 +186,11 @@ export class SessioneCitazione {
         byte instanceof Uint8Array
           ? new Blob([new Uint8Array(byte)], { type: 'image/jpeg' })
           : null;
+      const originale = SCHEMA_ORIGINALE.safeParse(contenuto(ORIGINALE));
+      if (originale.success) {
+        const { byte: intera, griglia } = originale.data;
+        this.#originale = { foto: new Blob([new Uint8Array(intera)]), griglia };
+      }
       let bozza = letta.success ? letta.data : null;
       if (bozza && !immagine) bozza = { ...bozza, foto: null };
       if (bozza && !daRiprendere(bozza)) bozza = null;
@@ -211,7 +251,11 @@ export class SessioneCitazione {
         const eliminate: string[] = [];
         if (conFoto && bozza.foto && immagine) {
           scritte[FOTO] = new Uint8Array(await immagine.arrayBuffer());
-        } else if (conFoto) eliminate.push(FOTO);
+          if (this.#originale) {
+            const { foto, griglia } = this.#originale;
+            scritte[ORIGINALE] = { byte: new Uint8Array(await foto.arrayBuffer()), griglia };
+          }
+        } else if (conFoto) eliminate.push(FOTO, ORIGINALE);
         await this.#strumenti.archivio.aggiornaBozze(scritte, eliminate);
         if (this.#stato.nonConservata) this.#cambia({ nonConservata: false });
       } catch {
@@ -228,65 +272,126 @@ export class SessioneCitazione {
 
   /** Butta via la citazione a metà, foto compresa. */
   async butta(): Promise<void> {
-    this.#ferma();
+    this.#dimentica();
     this.#strumenti.lettore.riposa();
     this.#daScrivere = false;
     this.#cambia(this.#pulito());
     await this.conservata();
-    await this.#strumenti.archivio.aggiornaBozze({}, [NOME, FOTO]).catch(() => {});
+    await this.#strumenti.archivio.aggiornaBozze({}, [NOME, FOTO, ORIGINALE]).catch(() => {});
   }
 
   // Foto
 
   async aggiungiFoto(file: Blob): Promise<void> {
+    this.#dimentica();
+    this.#cambia({ immagine: file, rifiutata: null });
+    // Ciò che veniva dalla foto di prima non vale più; ciò che si è scritto a mano sì.
+    this.#cambiaBozza({ modo: 'foto', foto: null });
+    await this.#prepara(file, {});
+  }
+
+  /** Spiana la foto e ne legge una pagina: la più grande, o quella scelta. */
+  async #prepara(file: Blob, scelta: Scelta, tocchi: Punto[] = []): Promise<void> {
     this.#ferma();
     const lavoro = new AbortController();
     this.#lavoro = lavoro;
-    this.#cambia({
-      immagine: file,
-      preparo: true,
-      rifiutata: null,
-      sceltaIlleggibile: false,
-      errore: null,
-    });
-    // Ciò che veniva dalla foto di prima non vale più; ciò che si è scritto a mano sì.
-    this.#cambiaBozza({
-      modo: 'foto',
-      foto: null,
-      tocchi: [],
-      ...SENZA_RIGHE,
-      paginaLetta: null,
-      avvio: null,
-    });
+    const prima = this.#stato.immagine;
+    const daQui = this.#versoFoto();
+    const giaCapovolta = this.#stato.bozza?.foto?.capovolta ?? false;
+    this.#cambia({ preparo: true, sceltaIlleggibile: false, errore: null });
+    this.#cambiaBozza({ tocchi, ...SENZA_RIGHE, paginaLetta: null, avvio: null });
+    this.#cambiaFoto({ stato: 'attesa', errore: null, righe: [], msLettura: null, scelta });
     try {
-      const spianata = await this.#strumenti.spianaFoto(file, lavoro.signal);
+      const spianata = await this.#strumenti.spianaFoto(file, lavoro.signal, scelta);
       if (lavoro.signal.aborted) return;
-      const { jpeg, larghezza, altezza, avvisi, griglia, testo } = spianata;
+      const { griglia, testo, bordi, tratto, accanto, dubbie, incerti } = spianata;
+      let foto: Foto = spianata;
+      let taglio = { bordi, tratto, accanto, dubbie, incerti };
+      if (giaCapovolta) {
+        foto = await this.#strumenti.giraFoto(spianata.jpeg, 180);
+        if (lavoro.signal.aborted) return;
+        taglio = capovolto(taglio);
+      }
+      const porta = (punto: Punto) => {
+        const dove = nellaPagina(griglia, daQui(punto));
+        return giaCapovolta ? gira(dove) : dove;
+      };
+      this.#originale = { foto: file, griglia };
       this.#daLeggere = spianata.daLeggere;
-      this.#prima = { immagine: file, griglia };
+      this.#prima = prima && { immagine: prima, porta };
       this.#fotoDaScrivere = true;
-      const tocchi = this.#stato.bozza?.tocchi ?? [];
-      this.#cambia({ immagine: jpeg, preparo: false });
+      const portati = (this.#stato.bozza?.tocchi ?? []).map(porta);
+      this.#cambia({ immagine: foto.jpeg, preparo: false });
       this.#cambiaBozza({
-        tocchi: tocchi.map((punto) => nellaPagina(griglia, punto)),
+        tocchi: portati,
         foto: {
-          larghezza,
-          altezza,
-          avvisi,
+          larghezza: foto.larghezza,
+          altezza: foto.altezza,
+          avvisi: spianata.avvisi,
           stato: testo ? 'attesa' : 'illeggibile',
           errore: null,
           righe: [],
           msSpiana: spianata.ms,
           msLettura: null,
+          taglio,
+          scelta,
+          capovolta: giaCapovolta,
         },
       });
-      if (testo) await this.#leggi();
+      // Si era già toccata l'altra pagina, prima di sapere che ce n'erano due.
+      const ultimo = portati.at(-1);
+      if (ultimo && !scelta.punto && !scelta.lati && this.#diLa(ultimo)) {
+        await this.#passaDiLa(ultimo);
+      } else if (testo) await this.#leggi();
       else this.#lavoro = null;
     } catch (errore) {
       if (lavoro.signal.aborted) return;
       this.#lavoro = null;
       this.#cambia({ preparo: false, immagine: null, rifiutata: messaggio(errore) });
+      this.#cambiaBozza({ foto: null, tocchi: [] });
     }
+  }
+
+  /** Da un punto dell'immagine che si vede a quello della foto com'era. */
+  #versoFoto(): (punto: Punto) => Punto {
+    const griglia = this.#originale?.griglia;
+    const foto = this.#stato.bozza?.foto;
+    if (!griglia || !foto) return (punto) => punto;
+    return (punto) => nellaFoto(griglia, foto.capovolta ? gira(punto) : punto);
+  }
+
+  /** Se un punto cade su un'altra pagina, e non solo nel margine di questa. */
+  #diLa({ x, y }: Punto): boolean {
+    const { taglio = null, scelta = {} } = this.#stato.bozza?.foto ?? {};
+    if (!taglio || !this.#originale) return false;
+    const { bordi, accanto } = taglio;
+    // Con i lati messi a mano non si sa che cosa ci sia di là.
+    const aMano = scelta.lati !== undefined;
+    return (
+      ((accanto.sinistra || aMano) && x < latoA(bordi.sinistra, y) - DI_LA) ||
+      ((accanto.destra || aMano) && x > latoA(bordi.destra, y) + DI_LA)
+    );
+  }
+
+  /** Si legge l'altra pagina, e il tocco dice già da quale riga si comincia. */
+  async #passaDiLa(dove: Punto): Promise<void> {
+    if (!this.#originale) return;
+    const punto = this.#versoFoto()(dove);
+    await this.#prepara(this.#originale.foto, { punto }, [dove]);
+  }
+
+  /** Si rilegge la pagina con i lati messi a mano, com'è nell'immagine che si vede. */
+  usaBordi({ sinistra, destra }: Bordi): void {
+    if (!this.#originale) return;
+    const porta = this.#versoFoto();
+    const lato = (punti: number[]) =>
+      punti.map((x, i) =>
+        porta({ x: Math.min(1, Math.max(0, x)), y: i / Math.max(1, punti.length - 1) }),
+      );
+    const capovolta = this.#stato.bozza?.foto?.capovolta;
+    const [a, b] = [lato(sinistra), lato(destra)];
+    const lati = capovolta ? { sinistra: b, destra: a } : { sinistra: a, destra: b };
+    void this.#prepara(this.#originale.foto, { lati });
   }
 
   /** Ferma la lettura, davvero: il motore si spegne anche a metà pagina. La foto e i tocchi restano. */
@@ -294,7 +399,7 @@ export class SessioneCitazione {
     const { bozza, preparo } = this.#stato;
     this.#ferma();
     this.#strumenti.lettore.riposa();
-    if (preparo) this.#cambia({ preparo: false, immagine: null });
+    if (preparo) this.#cambia({ preparo: false, ...(!bozza?.foto && { immagine: null }) });
     if (inLettura(bozza?.foto ?? null)) this.#cambiaFoto({ stato: 'annullata' });
   }
 
@@ -314,9 +419,20 @@ export class SessioneCitazione {
     this.#prima = null;
   }
 
+  /** Come `ferma`, e non serve più nemmeno la foto. */
+  #dimentica(): void {
+    this.#ferma();
+    this.#originale = null;
+  }
+
   async #leggi(): Promise<void> {
     const { immagine, bozza } = this.#stato;
     if (!immagine || !bozza?.foto) return;
+    const { taglio, scelta, capovolta } = bozza.foto;
+    if (!this.#daLeggere && taglio && this.#originale) {
+      // Riaprendo l'app il ritaglio non c'è più: si rifà, uguale.
+      return this.#prepara(this.#originale.foto, scelta, bozza.tocchi);
+    }
     const daLeggere = this.#daLeggere ?? immagine;
     this.#daLeggere = null;
     this.#lavoro?.abort();
@@ -329,21 +445,25 @@ export class SessioneCitazione {
         segnale,
         interrompi: true,
         // Se era coricata si è già messa in piedi spianandola: può solo essere capovolta.
-        versi: [0, 180],
+        versi: capovolta ? [180, 0] : [0, 180],
         avanza: (stato) => {
           if (!segnale.aborted) this.#cambiaFoto({ stato });
         },
       });
       if (segnale.aborted) return;
-      const letta = leggiPagina(righe);
-      if (rotazione) {
-        const dritta = await this.#strumenti.giraFoto(immagine, rotazione);
+      const girata = rotazione === 180;
+      if (girata !== capovolta) {
+        const dritta = await this.#strumenti.giraFoto(immagine, 180);
         if (segnale.aborted) return;
         this.#fotoDaScrivere = true;
         this.#cambia({ immagine: dritta.jpeg });
         const tocchi = this.#stato.bozza?.tocchi ?? [];
-        this.#cambiaBozza({ tocchi: tocchi.map(({ x, y }) => ({ x: 1 - x, y: 1 - y })) });
+        this.#cambiaBozza({ tocchi: tocchi.map(gira) });
+        this.#cambiaFoto({ capovolta: girata, taglio: taglio && capovolto(taglio) });
       }
+      const suo = this.#stato.bozza?.foto?.taglio ?? null;
+      const letta = leggiPagina(righe, suo ? contornoDi(suo) : undefined);
+      if (suo) letta.righe = letta.righe.map((riga) => nellaFotoIntera(riga, suo.tratto));
       this.#lavoro = null;
       const leggibile = paginaLeggibile(letta);
       this.#cambiaFoto({
@@ -367,16 +487,18 @@ export class SessioneCitazione {
 
   /**
    * Un tocco sulla foto `immagine`: il primo dice da dove si comincia, il secondo dove si finisce, il
-   * terzo ricomincia. Vale anche prima che la pagina sia letta.
+   * terzo ricomincia. Vale anche prima che la pagina sia letta. Toccando la pagina accanto si legge
+   * quella.
    */
   tocca(punto: Punto, immagine = this.#stato.immagine): void {
-    const { bozza } = this.#stato;
+    const { bozza, preparo } = this.#stato;
     if (!bozza) return;
     const dove =
       immagine !== this.#stato.immagine && immagine === this.#prima?.immagine
-        ? nellaPagina(this.#prima.griglia, punto)
+        ? this.#prima.porta(punto)
         : punto;
-    if (bozza.foto?.stato === 'letta') this.toccaRiga(rigaVicina(bozza.foto.righe, dove));
+    if (!preparo && this.#diLa(dove)) void this.#passaDiLa(dove);
+    else if (bozza.foto?.stato === 'letta') this.toccaRiga(rigaVicina(bozza.foto.righe, dove));
     else
       this.#cambiaBozza({ tocchi: bozza.tocchi.length === 1 ? [...bozza.tocchi, dove] : [dove] });
   }
@@ -463,8 +585,8 @@ export class SessioneCitazione {
         pagina: paginaScritta(paginaDi(bozza)) ?? null,
       });
       const tempo = tempoDi(bozza);
-      await this.#strumenti.archivio.confermaCitazione(citazione, tempo, [NOME, FOTO]);
-      this.#ferma();
+      await this.#strumenti.archivio.confermaCitazione(citazione, tempo, [NOME, FOTO, ORIGINALE]);
+      this.#dimentica();
       this.#daScrivere = false;
       this.#fotoDaScrivere = false;
       this.#cambia({

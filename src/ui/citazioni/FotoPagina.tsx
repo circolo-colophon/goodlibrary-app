@@ -1,5 +1,7 @@
 import { type KeyboardEvent, type MouseEvent, useEffect, useRef, useState } from 'react';
 import type { RigaPagina } from '../../estrazione/citazione';
+import type { Bordi } from '../../ocr/spiana';
+import { BordiPagina, OmbraAccanto } from './BordiPagina';
 import type { Bozza, FotoCitazione, Punto } from './bozza';
 
 /** L'immagine che si vede davvero: quella nuova ne prende il posto solo quando è pronta. */
@@ -24,6 +26,8 @@ export function FotoPagina({
   righe,
   tocchi,
   estremi,
+  bordi,
+  spostaBordi,
   tocca,
   toccaRiga,
 }: {
@@ -32,6 +36,10 @@ export function FotoPagina({
   righe: RigaPagina[];
   tocchi: Punto[];
   estremi: number[];
+  /** I lati della pagina, se nella foto si vede altro oltre a lei. */
+  bordi: Bordi | null;
+  /** Se c'è, i lati si vedono e si spostano. */
+  spostaBordi: ((bordi: Bordi) => void) | null;
   tocca: (punto: Punto, immagine: Blob) => void;
   toccaRiga: (riga: number) => void;
 }) {
@@ -53,19 +61,21 @@ export function FotoPagina({
     );
   };
   const conFrecce = (evento: KeyboardEvent) => {
+    if (!(evento.target as Element).matches('.riga-pagina')) return;
     const meta = { ArrowDown: indicata + 1, ArrowUp: indicata - 1, Home: 0, End: righe.length - 1 }[
       evento.key
     ];
     if (meta === undefined || !righe[meta]) return;
     evento.preventDefault();
     setIndicata(meta);
-    cornice.current?.querySelectorAll('button')[meta]?.focus();
+    cornice.current?.querySelectorAll<HTMLElement>('.riga-pagina')[meta]?.focus();
   };
   if (!mostrata) return null;
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: chi non usa il dito ha un pulsante per riga.
     <div ref={cornice} className="pagina-foto" onClick={conDito} onKeyDown={conFrecce}>
       <img src={mostrata.url} alt="La pagina che hai fotografato" draggable={false} />
+      {bordi && <OmbraAccanto bordi={bordi} />}
       {!righe.length &&
         tocchi.map(({ y }, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: sono al massimo due, in ordine di tocco.
@@ -92,6 +102,7 @@ export function FotoPagina({
           }}
         />
       ))}
+      {bordi && spostaBordi && <BordiPagina bordi={bordi} sposta={spostaBordi} />}
     </div>
   );
 }

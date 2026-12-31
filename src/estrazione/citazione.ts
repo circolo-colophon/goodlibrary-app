@@ -14,6 +14,18 @@ export interface RigaPagina {
   box: RigaLetta['box'];
   /** Comincia un capoverso. */
   capo: boolean;
+  /** Potrebbe contenere parole della pagina accanto, o averne perse. */
+  sospetta: boolean;
+}
+
+/** Dove la foto è stata tagliata per lasciare fuori la pagina accanto. */
+export interface Contorno {
+  /** A un'altezza da 0 a 1, dove stanno i due lati nella larghezza del ritaglio. */
+  lati(y: number): [number, number];
+  /** Le altezze in cui il taglio passa sopra del testo. */
+  dubbie: number[];
+  /** Non si sa nemmeno se di pagine ce ne sono due. */
+  incerti: boolean;
 }
 
 export interface PaginaLetta {
@@ -43,6 +55,9 @@ const CON_NUMERO = /^(\d{1,4})\s+\p{L}|\p{L}\S*\s+(\d{1,4})$/u;
 /** Due spazi in mezzo a una riga: lì il motore ha visto una lineetta e non l'ha scritta. */
 const conLineette = (testo: string) => testo.replace(/(\S) {2,}(?=\S)/g, '$1 – ');
 
+/** `-Avanti`: a inizio riga è la lineetta di un dialogo, e il motore ha perso lo spazio. */
+const conDialogo = (testo: string) => testo.replace(/^([-–—])(?=\p{L})/u, '$1 ');
+
 /** Mette insieme i pezzi letti sulla stessa riga, da sinistra a destra. */
 function inFila(pezzi: RigaLetta[]): RigaLetta[][] {
   const larghe = pezzi.filter(({ box }) => box.w > 0.5);
@@ -59,13 +74,15 @@ function inFila(pezzi: RigaLetta[]): RigaLetta[][] {
   return file;
 }
 
-function unisci(fila: RigaLetta[]): Omit<RigaPagina, 'capo'> {
+type Riga = Omit<RigaPagina, 'capo' | 'sospetta'>;
+
+function unisci(fila: RigaLetta[]): Riga {
   const [x, y] = [
     Math.min(...fila.map(({ box }) => box.x)),
     Math.min(...fila.map(({ box }) => box.y)),
   ];
   return {
-    testo: fila.map(({ testo }) => conLineette(testo)).join(' '),
+    testo: conDialogo(fila.map(({ testo }) => conLineette(testo)).join(' ')),
     confidenza: Math.min(...fila.map(({ confidenza }) => confidenza)),
     box: {
       x,
@@ -100,17 +117,59 @@ function trovaNumero(file: RigaLetta[][]): { numero: number; fila: RigaLetta[] }
   return null;
 }
 
-export function leggiPagina(ocr: RigaLetta[]): PaginaLetta {
+/** Più vicino di così al taglio, il testo è tagliato: tra due pagine resta sempre un margine. */
+const TOCCA = 0.006;
+/** Quanto può sporgere una riga dalle altre lì intorno. */
+const SPORGE = 0.025;
+/** Un vuoto così in mezzo a una riga, vicino a un lato, può essere il margine tra due pagine. */
+const VUOTO = 0.035;
+const TANTE = 0.2;
+
+/**
+ * Le righe in cui può essere finito qualcosa della pagina accanto. Si guardano tutte, da sole e in
+ * mezzo alle altre: un pezzo estraneo tocca il taglio, sporge, o è staccato dal resto.
+ */
+function sospette(file: { fila: RigaLetta[]; riga: Riga }[], contorno?: Contorno): boolean[] {
+  if (!contorno) return file.map(() => false);
+  const viste = file.map(({ fila, riga: { box } }, i) => {
+    const [sopra, sotto] = [box.y - box.h * 0.3, box.y + box.h * 1.3];
+    if (contorno.dubbie.some((y) => y > sopra && y < sotto)) return true;
+    const [da, a] = contorno.lati(box.y + box.h / 2);
+    if (box.x < da + TOCCA || box.x + box.w > a - TOCCA) return true;
+    const vicine = file.slice(Math.max(0, i - 6), i + 7).map(({ riga }) => riga.box);
+    // Il terzo più sporgente: due righe che sporgono insieme non si coprono a vicenda.
+    const inizi = vicine.map(({ x }) => x).sort((x, y) => x - y);
+    const fini = vicine.map(({ x, w }) => x + w).sort((x, y) => y - x);
+    if (box.x < (inizi[2] ?? 0) - SPORGE || box.x + box.w > (fini[2] ?? 1) + SPORGE) return true;
+    return fila.slice(1).some((pezzo, k) => {
+      const prima = (fila[k] as RigaLetta).box;
+      const vuoto = pezzo.box.x - prima.x - prima.w;
+      const lontano = Math.min(prima.x + prima.w - box.x, box.x + box.w - pezzo.box.x);
+      return vuoto > VUOTO && lontano < 0.25;
+    });
+  });
+  // Se sono tante il taglio è sbagliato dappertutto, e non ci si fida nemmeno delle altre.
+  const tante = viste.filter(Boolean).length > Math.max(2, file.length * TANTE);
+  return contorno.incerti || tante ? file.map(() => true) : viste;
+}
+
+export function leggiPagina(ocr: RigaLetta[], contorno?: Contorno): PaginaLetta {
   // Una riga in verticale è un'ombra o il bordo del libro.
   const pezzi = ocr
-    .filter(({ confidenza, box }) => confidenza > 0.5 && box.h < 0.2)
+    // Uno o due segni letti male sono un disegno, non un numero di pagina.
+    .filter(
+      ({ testo, confidenza, box }) =>
+        confidenza > (testo.trim().length < 4 ? 0.7 : 0.5) && box.h < 0.2,
+    )
     .sort((a, b) => centro(a) - centro(b));
   const file = inFila(pezzi);
   const numero = trovaNumero(file);
-  const corpo = file
+  const conPezzi = file
     .filter((fila) => fila !== numero?.fila)
-    .map(unisci)
-    .filter(({ testo }) => /[\p{L}\p{N}]/u.test(testo));
+    .map((fila) => ({ fila, riga: unisci(fila) }))
+    .filter(({ riga }) => /[\p{L}\p{N}]/u.test(riga.testo));
+  const sospetti = sospette(conPezzi, contorno);
+  const corpo = conPezzi.map(({ riga }) => riga);
   const destra = Math.max(0, ...corpo.map(({ box }) => box.x + box.w));
   const righe = corpo.map((riga, i) => {
     // Il margine è quello delle righe vicine: la pagina spianata può restare un po' inclinata.
@@ -121,7 +180,11 @@ export function leggiPagina(ocr: RigaLetta[]): PaginaLetta {
     const margine = vicine[Math.floor(vicine.length * 0.3)] ?? riga.box.x;
     const sopra = corpo[i - 1];
     const corta = sopra !== undefined && sopra.box.x + sopra.box.w < destra - 0.12;
-    return { ...riga, capo: i === 0 || riga.box.x - margine > 0.018 || corta };
+    return {
+      ...riga,
+      capo: i === 0 || riga.box.x - margine > 0.018 || corta,
+      sospetta: sospetti[i] ?? false,
+    };
   });
   return { righe, pagina: numero?.numero || null };
 }
@@ -171,7 +234,8 @@ export interface Composta {
 /** Il testo continuo delle righe scelte: parole spezzate riunite, capoversi rispettati. */
 export function componi(righe: RigaPagina[]): Composta {
   let testo = '';
-  const dubbi: string[] = [];
+  /** Da dove a dove, perché riunendo una parola la riga di prima perde il trattino. */
+  const daGuardare: [number, number][] = [];
   for (const [i, riga] of righe.entries()) {
     const nuovo = riga.testo.trim();
     const spezzata = /\p{L}[-‐]$/u.test(testo) && /^\p{Ll}/u.test(nuovo) && !riga.capo;
@@ -179,11 +243,21 @@ export function componi(righe: RigaPagina[]): Composta {
     if (i === 0) testo = nuovo;
     else if (spezzata) testo = testo.slice(0, -1) + nuovo;
     else testo += (riga.capo ? '\n' : ' ') + nuovo;
+    const ultima = daGuardare.at(-1);
+    if (spezzata && ultima) ultima[1] = Math.min(ultima[1], inizio);
+    if (riga.sospetta) {
+      daGuardare.push([inizio, testo.length]);
+      continue;
+    }
     // La parola riunita appartiene a tutte e due le righe: si guarda intera.
     const da = spezzata ? testo.lastIndexOf(' ', inizio - 1) + 1 : inizio;
-    const parole = testo.slice(da).split(/\s+/).filter(strana);
-    if (parole.length) dubbi.push(...parole);
-    else if (riga.confidenza < POCO_SICURA) dubbi.push(testo.slice(inizio));
+    const parole = [...testo.slice(da).matchAll(/\S+/g)].filter(([parola]) => strana(parola));
+    if (parole.length) {
+      for (const { 0: parola, index } of parole) {
+        daGuardare.push([da + index, da + index + parola.length]);
+      }
+    } else if (riga.confidenza < POCO_SICURA) daGuardare.push([inizio, testo.length]);
   }
+  const dubbi = daGuardare.map(([da, a]) => testo.slice(da, a)).filter((pezzo) => pezzo !== '');
   return { testo, dubbi: [...new Set(dubbi)] };
 }

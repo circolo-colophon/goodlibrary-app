@@ -5,6 +5,8 @@ import { ACCESSO } from '../../archivio/identita';
 import { creaLibro } from '../../dominio/crea';
 import { CITAZIONE_MASSIMA } from '../../dominio/schemi';
 import type { RigaOcr } from '../../ocr/motore';
+import type { Scelta, Taglio } from '../../ocr/spiana';
+import { bordiIncerti } from './bozza';
 import { SessioneCitazione, type Strumenti } from './sessione';
 import { SCHEMA_TEMPI } from './tempi';
 
@@ -45,6 +47,25 @@ let testo: boolean;
 let griglia: typeof GRIGLIA;
 let spianare: Promise<void>;
 let riposi: number;
+/** Le scelte passate a chi spiana: la pagina toccata, o i lati. */
+let scelte: Scelta[];
+let taglio: Taglio;
+
+/** Una pagina larga quanto la foto. */
+const INTERA: Taglio = {
+  bordi: { sinistra: [0, 0], destra: [1, 1] },
+  tratto: { da: 0, a: 1 },
+  accanto: { sinistra: false, destra: false },
+  dubbie: [],
+  incerti: false,
+};
+/** Accanto, a sinistra, si vede un'altra pagina: questa comincia a 0,3. */
+const A_DESTRA: Taglio = {
+  ...INTERA,
+  bordi: { sinistra: [0.3, 0.3], destra: [1, 1] },
+  tratto: { da: 0.28, a: 1 },
+  accanto: { sinistra: true, destra: false },
+};
 
 const jpeg = (nome: string) => new Blob([nome], { type: 'image/jpeg' });
 const strumenti = (): Strumenti => ({
@@ -68,7 +89,8 @@ const strumenti = (): Strumenti => ({
         letture.push(lettura);
       }),
   },
-  spianaFoto: async (file, segnale) => {
+  spianaFoto: async (file, segnale, scelta = {}) => {
+    scelte.push(scelta);
     await spianare;
     segnale.throwIfAborted();
     if ((await file.text()) === 'rotta') throw new Error('Questa immagine non si può aprire.');
@@ -80,6 +102,8 @@ const strumenti = (): Strumenti => ({
       griglia,
       avvisi: [],
       testo,
+      ...(scelta.punto && scelta.punto.x < 0.3 ? INTERA : taglio),
+      ...(scelta.lati && { dubbie: [], incerti: false }),
       ms: 800,
     };
   },
@@ -118,6 +142,8 @@ beforeEach(async () => {
   griglia = GRIGLIA;
   spianare = Promise.resolve();
   riposi = 0;
+  scelte = [];
+  taglio = INTERA;
 });
 
 describe('dalla foto al testo', () => {
@@ -377,5 +403,134 @@ describe('salvare', () => {
     expect(bozzaDi(s).aMano).toBe('Da non perdere.');
     await s.conservata();
     expect(await archivio.elencaBozze()).toHaveLength(1);
+  });
+});
+
+describe('la pagina accanto', () => {
+  beforeEach(() => {
+    taglio = A_DESTRA;
+  });
+
+  it('le righe lette nel ritaglio stanno al loro posto nella foto intera', async () => {
+    const s = await apri();
+    await fotografa(s);
+    await letta(s);
+    expect(bozzaDi(s).foto?.righe[0]?.box.x).toBeCloseTo(0.28 + 0.1 * 0.72);
+    expect(bordiIncerti(bozzaDi(s).foto)).toBe(false);
+  });
+
+  it('toccandola si legge quella, e la riga toccata è già scelta', async () => {
+    const s = await apri();
+    await fotografa(s);
+    await letta(s);
+    s.tocca(su(0));
+    s.tocca({ x: 0.1, y: su(2).y });
+    await vi.waitFor(() => expect(letture.length).toBe(2));
+    expect(scelte[1]?.punto?.x).toBeCloseTo(0.1);
+    expect(bozzaDi(s)).toMatchObject({ estremi: [], testo: '' });
+    await letta(s);
+    expect(bozzaDi(s).estremi).toEqual([2]);
+  });
+
+  it('nel margine, o senza un’altra pagina, un tocco vale per questa', async () => {
+    const s = await apri();
+    await fotografa(s);
+    await letta(s);
+    s.tocca({ x: 0.295, y: su(1).y });
+    expect(bozzaDi(s).estremi).toEqual([1]);
+    taglio = { ...A_DESTRA, accanto: INTERA.accanto };
+    await fotografa(s);
+    await letta(s);
+    s.tocca({ x: 0.1, y: su(1).y });
+    expect(bozzaDi(s).estremi).toEqual([1]);
+    expect(scelte).toEqual([{}, {}]);
+  });
+
+  it('vale anche il tocco fatto prima di sapere che le pagine erano due', async () => {
+    let pronta = () => {};
+    spianare = new Promise((fatto) => {
+      pronta = fatto;
+    });
+    const s = await apri();
+    void s.aggiungiFoto(new Blob(['foto']));
+    s.tocca({ x: 0.1, y: su(3).y });
+    pronta();
+    await vi.waitFor(() => expect(letture.length).toBe(1));
+    expect(scelte).toHaveLength(2);
+    expect(scelte[1]?.punto?.y).toBeCloseTo(su(3).y);
+    await letta(s);
+    expect(bozzaDi(s).estremi).toEqual([3]);
+  });
+
+  it('se il taglio è incerto i bordi si vedono da soli, e le righe si segnalano', async () => {
+    taglio = { ...A_DESTRA, dubbie: [su(1).y] };
+    const s = await apri();
+    await fotografa(s);
+    await letta(s);
+    expect(bordiIncerti(bozzaDi(s).foto)).toBe(true);
+    s.tocca(su(1));
+    s.tocca(su(2));
+    expect(bozzaDi(s).dubbi).toEqual(['ta tornava bianca. Ada contò fino a sette, poi si fermò.']);
+  });
+
+  it('con i bordi messi a mano si rilegge, e il dubbio sparisce', async () => {
+    taglio = { ...A_DESTRA, incerti: true };
+    const s = await apri();
+    await fotografa(s);
+    await letta(s);
+    s.usaBordi({ sinistra: [0.35, 0.4], destra: [0.9, 0.95] });
+    await vi.waitFor(() => expect(letture.length).toBe(2));
+    const { lati } = scelte[1] ?? {};
+    expect(lati?.sinistra.map(({ x }) => x)).toEqual([expect.closeTo(0.35), expect.closeTo(0.4)]);
+    expect(lati?.destra[1]).toEqual({ x: expect.closeTo(0.95), y: expect.closeTo(1) });
+    await letta(s);
+    expect(bordiIncerti(bozzaDi(s).foto)).toBe(false);
+  });
+
+  it('capovolta, i bordi a mano si riportano nel verso della foto', async () => {
+    const s = await apri();
+    await fotografa(s);
+    letture[0]?.finisci(righe(TESTI), 180);
+    await vi.waitFor(() => expect(bozzaDi(s).foto?.stato).toBe('letta'));
+    expect(bozzaDi(s).foto?.taglio?.accanto).toEqual({ sinistra: false, destra: true });
+    s.usaBordi({ sinistra: [0.1, 0.1], destra: [0.6, 0.6] });
+    await vi.waitFor(() => expect(letture.length).toBe(2));
+    expect(scelte[1]?.lati?.sinistra[0]?.x).toBeCloseTo(0.4);
+    expect(scelte[1]?.lati?.destra[0]?.x).toBeCloseTo(0.9);
+    // Si sa già che era capovolta: si mostra subito dritta.
+    expect(await s.leggiStato().immagine?.text()).toBe('girata');
+  });
+
+  it('riaprendo l’app a metà lettura si rifà lo stesso ritaglio', async () => {
+    const s = await apri();
+    await fotografa(s);
+    s.tocca({ x: 0.1, y: su(2).y });
+    await vi.waitFor(() => expect(letture.length).toBe(2));
+    await s.conservata();
+    const dopo = new SessioneCitazione(strumenti());
+    await dopo.carica();
+    dopo.apri(libroId);
+    await vi.waitFor(() => expect(letture.length).toBe(3));
+    expect(scelte[2]).toEqual(scelte[1]);
+    await letta(dopo);
+    expect(bozzaDi(dopo).estremi).toEqual([2]);
+    await dopo.butta();
+    expect(await archivio.elencaBozze()).toEqual([]);
+  });
+
+  it('una bozza di prima si legge ancora', async () => {
+    const s = await apri();
+    await fotografa(s);
+    await letta(s);
+    await s.conservata();
+    const vecchia = JSON.parse(JSON.stringify(bozzaDi(s)));
+    for (const campo of ['taglio', 'scelta', 'capovolta']) delete vecchia.foto[campo];
+    for (const una of vecchia.foto.righe) delete una.sospetta;
+    await archivio.aggiornaBozze({ citazione: vecchia }, ['citazione/originale']);
+    const dopo = new SessioneCitazione(strumenti());
+    await dopo.carica();
+    expect(dopo.apri(libroId)).toBe(true);
+    dopo.tocca(su(0));
+    expect(bozzaDi(dopo).estremi).toEqual([0]);
   });
 });

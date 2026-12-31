@@ -8,6 +8,21 @@ const riga = z.object({
   confidenza: z.number(),
   box: z.object({ x: misura, y: misura, w: misura, h: misura }),
   capo: z.boolean(),
+  sospetta: z.boolean().default(false),
+});
+
+/** Un punto toccato, da 0 a 1 rispetto alla foto. */
+const punto = z.object({ x: misura, y: misura });
+export type Punto = z.infer<typeof punto>;
+
+const lato = z.array(z.number()).min(2);
+/** Che parte della foto spianata è la pagina: vedi `Taglio` in `ocr/spiana.ts`. */
+const taglio = z.object({
+  bordi: z.object({ sinistra: lato, destra: lato }),
+  tratto: z.object({ da: z.number(), a: z.number() }),
+  accanto: z.object({ sinistra: z.boolean(), destra: z.boolean() }),
+  dubbie: z.array(z.number()),
+  incerti: z.boolean(),
 });
 
 const foto = z.object({
@@ -21,12 +36,19 @@ const foto = z.object({
   /** I millisecondi per spianarla e per leggerla. */
   msSpiana: z.number(),
   msLettura: z.number().nullable(),
+  /** Manca solo nelle bozze di quando non si riconosceva ancora la pagina accanto. */
+  taglio: taglio.nullable().default(null),
+  /** Ciò che si è deciso a mano: la pagina toccata, o i suoi lati. In punti della foto di partenza. */
+  scelta: z
+    .object({
+      punto: punto.optional(),
+      lati: z.object({ sinistra: z.array(punto), destra: z.array(punto) }).optional(),
+    })
+    .default({}),
+  /** La foto si mostra capovolta rispetto a com'è uscita spianandola. */
+  capovolta: z.boolean().default(false),
 });
 export type FotoCitazione = z.infer<typeof foto>;
-
-/** Un punto toccato, da 0 a 1 rispetto alla foto. */
-const punto = z.object({ x: misura, y: misura });
-export type Punto = z.infer<typeof punto>;
 
 export const SCHEMA_BOZZA = z.object({
   versione: z.literal(1),
@@ -82,3 +104,11 @@ export const testoDi = ({ modo, testo, aMano }: Bozza): string => (modo === 'man
 /** Ciò che si legge nella casella della pagina. */
 export const paginaDi = ({ pagina, paginaLetta }: Bozza): string =>
   pagina ?? (paginaLetta === null ? '' : String(paginaLetta));
+
+/** Se si vedono i lati della pagina senza che nessuno li chieda: non è sicuro che siano giusti. */
+export const bordiIncerti = (f: FotoCitazione | null): boolean =>
+  f?.taglio != null &&
+  (f.taglio.incerti ||
+    f.righe.some(({ sospetta }) => sospetta) ||
+    // Il testo non torna, e accanto c'è un'altra pagina: può essere il taglio.
+    (f.stato === 'illeggibile' && (f.taglio.accanto.sinistra || f.taglio.accanto.destra)));
