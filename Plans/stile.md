@@ -142,7 +142,10 @@ Per guardarli tutti insieme c'è `#/prova-emblemi`, che non esiste nel sito pubb
 
 Solo in Statistiche, sotto i tre numeri. È discreto: nessun avviso, nessun segno altrove, nessun colore che cambia secondo come va.
 
-- Senza obiettivo c'è solo una scritta piccola, da 14 px e alta 44 da toccare: «Fissa un obiettivo per il 2027».
+- «Fissa un obiettivo per il 2027» è un pulsante secondario, uguale a «Il tuo 2026 in libri»: stessa altezza, affiancati se c'è posto, altrimenti uno sotto l'altro, sempre a 10 px. Mai a capo a 360 px.
+- «Cambia» e «Togli l'obiettivo» restano scritte piccole, da 14 px e alte 44 da toccare.
+- Dal 15 al 31 dicembre il pulsante propone solo l'anno dopo. Fissato quello, sparisce, e l'anno dopo compare nell'elenco degli anni. Le Statistiche si aprono sempre sull'anno in corso.
+- Di un anno non ancora cominciato c'è solo la riga «Obiettivo per il 2027: 24 libri» con «Cambia»: niente barra, niente zeri.
 - Con l'obiettivo c'è una riga di testo normale con «Cambia» a destra e, sotto, una barra alta 6 px. La parte piena ha il colore degli altri grafici, d'oro in Scaffale; il resto è `--bordo`. Oltre l'obiettivo la barra resta piena.
 - La frase dice sempre tutto: la barra è `aria-hidden`.
 - Le parole dicono a che punto si è, e basta: mai ritardi, ritmi da tenere o confronti.

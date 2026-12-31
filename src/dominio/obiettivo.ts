@@ -66,11 +66,20 @@ export function obiettivoScritto(testo: string): number | null {
   return obiettivoValido(quanti) ? quanti : null;
 }
 
-const libri = (n: number) => (n === 1 ? '1 libro' : `${n} libri`);
+/** Da questo giorno al 31 dicembre si pensa all'anno dopo. */
+const DAL_GIORNO = '12-15';
+
+/** L'anno per cui si può fissare un obiettivo: quello in corso, o il prossimo dal 15 dicembre. */
+export function annoDaFissare(oggi: string): number {
+  const anno = Number(oggi.slice(0, 4));
+  return oggi.slice(5) >= DAL_GIORNO ? anno + 1 : anno;
+}
+
+export const quantiLibri = (n: number) => (n === 1 ? '1 libro' : `${n} libri`);
 
 /** A che punto si è, e basta: mai un giudizio, un ritmo da tenere o un confronto. */
 export function aChePunto(letti: number, obiettivo: number): string {
-  if (letti < obiettivo) return `${letti} di ${libri(obiettivo)}`;
-  if (letti === obiettivo) return `Obiettivo raggiunto: ${libri(letti)}`;
-  return `${libri(letti)}, ${letti - obiettivo} più dell’obiettivo`;
+  if (letti < obiettivo) return `${letti} di ${quantiLibri(obiettivo)}`;
+  if (letti === obiettivo) return `Obiettivo raggiunto: ${quantiLibri(letti)}`;
+  return `${quantiLibri(letti)}, ${letti - obiettivo} più dell’obiettivo`;
 }

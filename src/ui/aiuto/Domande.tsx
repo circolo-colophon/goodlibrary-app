@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { oggi } from '../../dominio/date';
+import { annoDaFissare } from '../../dominio/obiettivo';
 import { ApriAggiungi } from '../ApriAggiungi';
 import { Esterno } from '../inviti/ModuloChiave';
 import { I_MIEI_TOKEN } from '../pagine/ModuloToken';
@@ -228,19 +230,23 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
           te.
         </p>
       </Domanda>
-      <Domanda titolo="Posso fissare quanti libri leggere quest’anno?">
+      <Domanda titolo="Posso fissare quanti libri leggere in un anno?">
         <ol>
           <li>
             Apri le <a href="#/statistiche">Statistiche</a>. Sul telefono ci arrivi dal Diario.
           </li>
           <li>
-            Sotto i numeri tocca <S di="fissaObiettivo" /> {new Date().getFullYear()}.
+            Sotto i numeri tocca <S di="fissaObiettivo" /> {annoDaFissare(oggi())}.
           </li>
           <li>Scegli quanti libri con i tasti meno e più, o scrivi il numero. Poi salva.</li>
         </ol>
         <p>
           Contano i libri che hai finito, anche quelli riletti. Per ripensarci tocca{' '}
           <S di="cambiaObiettivo" />, poi scrivi un altro numero o scegli <S di="togliObiettivo" />.
+        </p>
+        <p>
+          Dal 15 al 31 dicembre il pulsante propone l’anno dopo. Quando l’hai fissato, per rivederlo
+          o cambiarlo scegli quell’anno nell’elenco in cima alle Statistiche.
         </p>
         <p>
           È facoltativo, e l’app non te lo ricorda mai. Gli obiettivi degli anni passati restano, ma

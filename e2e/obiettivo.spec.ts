@@ -54,11 +54,11 @@ const piena = (pagina: Page) =>
     return Math.round((dentro / n.getBoundingClientRect().width) * 100) / 100;
   });
 
-test('31 dicembre: si fissa con i tasti o scrivendo, si cambia e si toglie', async ({
+test('14 dicembre: si fissa con i tasti o scrivendo, si cambia e si toglie', async ({
   page,
   sito,
 }) => {
-  await oggiE(page, '2026-12-31');
+  await oggiE(page, '2026-12-14');
   await apriLibreria(page, sito, letti(7), STATISTICHE);
   await expect(periodo(page)).toHaveValue('2026');
   await expect(page.locator('.obiettivo-barra')).toHaveCount(0);
@@ -115,6 +115,171 @@ test('31 dicembre: si fissa con i tasti o scrivendo, si cambia e si toglie', asy
   await expect(riga(page)).toHaveCount(0);
 });
 
+const anniInElenco = (pagina: Page) => periodo(pagina).locator('option');
+const annoInLibri = (pagina: Page) => pagina.getByRole('link', { name: 'Il tuo 2026 in libri' });
+
+for (const obiettivi of [{}, { anna: { 2026: 24 } }]) {
+  const con = 'anna' in obiettivi;
+  const caso = con ? 'con un obiettivo per il 2026' : 'senza';
+
+  test(`14 dicembre, ${caso}: si parla solo del 2026`, async ({ page, sito }) => {
+    await oggiE(page, '2026-12-14');
+    await apriLibreria(page, sito, letti(7), { ...STATISTICHE, obiettivi });
+    await expect(annoInLibri(page)).toBeVisible();
+    await expect(fissa(page, 2027)).toHaveCount(0);
+    await expect(fissa(page, 2026)).toHaveCount(con ? 0 : 1);
+    await expect(cambia(page)).toHaveCount(con ? 1 : 0);
+    await expect(anniInElenco(page)).toHaveText(['2026', '2025', 'Tutti gli anni']);
+  });
+
+  for (const giorno of ['2026-12-15', '2026-12-31']) {
+    test(`${giorno}, ${caso}: si fissa, si cambia e si toglie quello del 2027`, async ({
+      page,
+      sito,
+    }) => {
+      await oggiE(page, giorno);
+      await apriLibreria(page, sito, letti(7), { ...STATISTICHE, obiettivi });
+      await expect(periodo(page)).toHaveValue('2026');
+      await expect(fissa(page, 2027)).toBeVisible();
+      await expect(fissa(page, 2026)).toHaveCount(0);
+      const delCorrente = async () => {
+        if (con) await expect(riga(page)).toHaveText('Obiettivo per il 2026: 7 di 24 libri');
+        else await expect(riga(page)).toHaveCount(0);
+        await expect(cambia(page)).toHaveCount(con ? 1 : 0);
+      };
+      await delCorrente();
+
+      await fissa(page, 2027).press('Enter');
+      await delCorrente();
+      await expect(annoInLibri(page)).toBeVisible();
+      await casella(page, 2027).fill('30');
+      await casella(page, 2027).press('Enter');
+      // Il pulsante sparisce, e si resta sull'anno in corso.
+      await expect(fissa(page, 2027)).toHaveCount(0);
+      await expect(page.locator('.obiettivo > [role=status]')).toHaveText(
+        'Salvato. Obiettivo per il 2027: 30 libri.',
+      );
+      await expect(page.locator('.obiettivo')).toBeFocused();
+      await expect(anniInElenco(page)).toHaveText(['2027', '2026', '2025', 'Tutti gli anni']);
+      await expect(periodo(page)).toHaveValue('2026');
+      await delCorrente();
+
+      await page.reload();
+      await expect(periodo(page)).toHaveValue('2026');
+      await expect(fissa(page, 2027)).toHaveCount(0);
+      await periodo(page).selectOption('2027');
+      await expect(riga(page)).toHaveText('Obiettivo per il 2027: 30 libri');
+      // Solo l'obiettivo: né zeri, né barra, né altro.
+      await expect(page.getByRole('main').locator('.numeri, .barre, .obiettivo-barra')).toHaveCount(
+        0,
+      );
+      expect(await page.getByRole('main').innerText()).not.toMatch(/non hai|\b0\b|in libri|diario/);
+
+      await cambia(page).press('Enter');
+      await casella(page, 2027).fill('31');
+      await pulsante(page, 'Salva').press('Enter');
+      await expect(riga(page)).toHaveText('Obiettivo per il 2027: 31 libri');
+      await expect(cambia(page)).toBeFocused();
+
+      await cambia(page).press('Enter');
+      await pulsante(page, 'Togli l’obiettivo').press('Enter');
+      await expect(periodo(page)).toHaveValue('2026');
+      await expect(anniInElenco(page)).toHaveText(['2026', '2025', 'Tutti gli anni']);
+      await expect(page.locator('.obiettivo > [role=status]')).toHaveText('Obiettivo tolto.');
+      await expect(fissa(page, 2027)).toBeVisible();
+      await delCorrente();
+      // Rifissandolo si resta di nuovo sull'anno in corso.
+      await fissa(page, 2027).click();
+      await pulsante(page, 'Salva').click();
+      await expect(anniInElenco(page)).toHaveCount(4);
+      await expect(periodo(page)).toHaveValue('2026');
+    });
+  }
+
+  test(`1° gennaio, ${caso}: si parla solo del 2027`, async ({ page, sito }) => {
+    await oggiE(page, '2027-01-01');
+    await apriLibreria(page, sito, letti(7), { ...STATISTICHE, obiettivi });
+    await expect(periodo(page)).toHaveValue('2027');
+    await expect(fissa(page, 2027)).toBeVisible();
+    await expect(pulsante(page, /^Fissa/)).toHaveCount(1);
+    await periodo(page).selectOption('2026');
+    await expect(libriLetti(page)).toHaveText('7');
+    await expect(riga(page)).toHaveCount(con ? 1 : 0);
+    await expect(pulsante(page, /^(Fissa|Cambia)/)).toHaveCount(0);
+  });
+}
+
+test('a dicembre l’obiettivo di quest’anno si cambia e si toglie, ma non si rimette', async ({
+  page,
+  sito,
+}) => {
+  await oggiE(page, '2026-12-20');
+  await apriLibreria(page, sito, letti(7), {
+    ...STATISTICHE,
+    obiettivi: { anna: { 2026: 24, 2027: 30 } },
+  });
+  await cambia(page).press('Enter');
+  await casella(page, 2026).fill('7');
+  await pulsante(page, 'Salva').click();
+  await expect(riga(page)).toHaveText('Obiettivo raggiunto: 7 libri');
+  await cambia(page).press('Enter');
+  await pulsante(page, 'Togli l’obiettivo').press('Enter');
+  await expect(riga(page)).toHaveCount(0);
+  await expect(page.locator('.obiettivo')).toBeFocused();
+  await expect(pulsante(page, /^Fissa/)).toHaveCount(0);
+  await expect(annoInLibri(page)).toBeVisible();
+});
+
+test('senza nessun libro finito, a dicembre: del 2027 si vede solo l’obiettivo', async ({
+  page,
+  sito,
+}) => {
+  await oggiE(page, '2026-12-31');
+  await apriLibreria(page, sito, letti(0).slice(1), STATISTICHE);
+  await expect(page.getByText('Non hai ancora finito nessun libro')).toBeVisible();
+  await fissa(page, 2027).click();
+  await casella(page, 2027).fill('1');
+  await pulsante(page, 'Salva').click();
+  await periodo(page).selectOption('2027');
+  await expect(riga(page)).toHaveText('Obiettivo per il 2027: 1 libro');
+  await expect(page.getByText('Non hai ancora finito nessun libro')).toHaveCount(0);
+});
+
+test('fissato a dicembre sul telefono, il 1° gennaio c’è anche sul computer', async ({
+  browser,
+  context,
+  page: telefono,
+  sito,
+}) => {
+  const finto = new GitHubFinto();
+  const altro = await browser.newContext({ serviceWorkers: 'block', locale: 'it-IT' });
+  const computer = await altro.newPage();
+  await collegaRete(context, finto);
+  await collegaRete(altro, finto);
+  await oggiE(telefono, '2026-12-31');
+  await entra(telefono, sito, finto.invita({ login: 'anna' }));
+  await telefono.goto(`${sito.url}#/statistiche`);
+  await fissa(telefono, 2027).click();
+  await casella(telefono, 2027).fill('30');
+  await pulsante(telefono, 'Salva').click();
+  await expect
+    .poll(() => JSON.parse(finto.file['utenti/anna.json'] ?? '{}').obiettivi, { timeout: 20_000 })
+    .toEqual({ 2027: 30 });
+
+  await oggiE(computer, '2027-01-01');
+  await entra(computer, sito, finto.invita({ login: 'anna' }));
+  await computer.goto(`${sito.url}#/statistiche`);
+  await oggiE(telefono, '2027-01-01');
+  await tornaInPrimoPiano(telefono);
+  for (const pagina of [telefono, computer]) {
+    await expect(periodo(pagina)).toHaveValue('2027');
+    await expect(riga(pagina)).toHaveText('Obiettivo per il 2027: 0 di 30 libri');
+    await expect(cambia(pagina)).toBeVisible();
+    await expect(pulsante(pagina, /^Fissa/)).toHaveCount(0);
+  }
+  await altro.close();
+});
+
 test('1° gennaio con zero libri: c’è il nuovo anno, e il vecchio si guarda soltanto', async ({
   page,
   sito,
@@ -147,7 +312,8 @@ test('1° gennaio con zero libri: c’è il nuovo anno, e il vecchio si guarda s
   await expect(cambia(page)).toHaveCount(0);
   await periodo(page).selectOption('2025');
   await expect(libriLetti(page)).toHaveText('1');
-  await expect(page.locator('.obiettivo')).toHaveCount(0);
+  await expect(riga(page)).toHaveCount(0);
+  await expect(pulsante(page, /^(Fissa|Cambia)/)).toHaveCount(0);
   // Un anno con un obiettivo e nessun libro si ritrova lo stesso.
   await periodo(page).selectOption('2024');
   await expect(riga(page)).toContainText('0 di 10 libri');
@@ -197,7 +363,7 @@ for (const { quanti, scritta } of [
 }
 
 test('né un amico né chi gestisce vedono l’obiettivo degli altri', async ({ page, sito }) => {
-  await oggiE(page, '2026-12-31');
+  await oggiE(page, '2026-12-14');
   await apriLibreria(page, sito, letti(3), {
     ...STATISTICHE,
     obiettivi: { bea: { 2026: 77 } },
@@ -213,7 +379,7 @@ test('né un amico né chi gestisce vedono l’obiettivo degli altri', async ({ 
 });
 
 test('un valore strano non nasconde nulla, e si può scriverci sopra', async ({ page, sito }) => {
-  await oggiE(page, '2026-12-31');
+  await oggiE(page, '2026-12-14');
   const obiettivi = { anna: { 2026: 'molti', 2025: 5 } };
   await apriLibreria(page, sito, letti(3), { ...STATISTICHE, obiettivi });
   await expect(libriLetti(page)).toHaveText('3');
@@ -235,7 +401,7 @@ test('cambiato su due dispositivi: anni diversi restano entrambi, e si può togl
   const computer = await altro.newPage();
   const reti = [await collegaRete(context, finto), await collegaRete(altro, finto)];
   // Sul telefono è ancora il 2026, sul computer è già l'anno nuovo.
-  await oggiE(telefono, '2026-12-31');
+  await oggiE(telefono, '2026-12-14');
   await oggiE(computer, '2027-01-01');
   for (const pagina of [telefono, computer]) {
     await entra(pagina, sito, finto.invita({ login: 'anna' }));
@@ -304,5 +470,50 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
     await cambia(page).click();
     await expect(casella(page, 2026)).toBeVisible();
     expect(await controlla()).toEqual(bene);
+  });
+}
+
+for (const aspetto of ['vetrina', 'scaffale'] as const) {
+  test(`${aspetto}: «Fissa un obiettivo» è uguale a «Il tuo 2026 in libri»`, async ({
+    page,
+    sito,
+  }) => {
+    await page.addInitScript((a) => localStorage.setItem('aspetto', a), aspetto);
+    await oggiE(page, '2026-12-31');
+    await apriLibreria(page, sito, letti(7), STATISTICHE);
+    const aspettoDi = (di: ReturnType<typeof fissa>) =>
+      di.evaluate((n) => {
+        const s = getComputedStyle(n);
+        const testo = document.createRange();
+        testo.selectNodeContents(n);
+        return {
+          stile: [
+            s.color,
+            s.backgroundColor,
+            s.border,
+            s.borderImageSource,
+            s.borderRadius,
+            s.font,
+          ],
+          righe: new Set([...testo.getClientRects()].map((r) => Math.round(r.top))).size,
+        };
+      });
+    for (const larga of [360, 1280]) {
+      await page.setViewportSize({ width: larga, height: 800 });
+      const [uno, due] = [fissa(page, 2027), annoInLibri(page)];
+      expect(await aspettoDi(uno)).toEqual(await aspettoDi(due));
+      expect((await aspettoDi(uno)).righe).toBe(1);
+      const [a, b] = [await uno.boundingBox(), await due.boundingBox()];
+      if (!a || !b) throw new Error('non si vedono');
+      expect(a.height).toBeCloseTo(b.height, 0);
+      expect(a.height).toBeGreaterThanOrEqual(44);
+      if (larga === 360) {
+        expect(b.y - (a.y + a.height)).toBeCloseTo(10, 0);
+        expect(b.x).toBeCloseTo(a.x, 0);
+      } else {
+        expect(b.x - (a.x + a.width)).toBeCloseTo(10, 0);
+        expect(b.y).toBeCloseTo(a.y, 0);
+      }
+    }
   });
 }

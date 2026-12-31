@@ -24,20 +24,41 @@ const SEMPRE = 'sempre';
 
 export function Statistiche() {
   const { finite, io, profilo } = useFinite();
-  const corrente = Number(useOggi().slice(0, 4));
-  const [scelto, setScelto] = useState<string | null>(null);
+  const oggi = useOggi();
+  const corrente = Number(oggi.slice(0, 4));
+  /** `volta` cambia solo scegliendo dall'elenco: chi scrive un obiettivo riparte da capo. */
+  const [{ scelto, volta }, setScelta] = useState<{ scelto: string | null; volta: number }>({
+    scelto: null,
+    volta: 0,
+  });
   if (!finite) return null;
   if (!io) return <SenzaLetture io={io} />;
   const anni = anniDaGuardare(finite, corrente, profilo ? anniConObiettivo(profilo) : []);
-  // Si apre su quello in corso. L'anno che si guardava può svuotarsi, se intanto cambia una data.
+  // Si apre su quello in corso, e ci si torna se l'anno che si guardava non c'è più: può svuotarsi
+  // cambiando una data, o togliendo l'obiettivo dell'anno prossimo.
+  if (scelto !== null && scelto !== SEMPRE && !anni.includes(Number(scelto))) {
+    setScelta({ scelto: null, volta });
+  }
   const anno = scelto === SEMPRE ? null : (anni.find((uno) => String(uno) === scelto) ?? corrente);
   const sue = anno === null ? finite : finite.filter((f) => annoDi(f) === anno);
+  /** Un anno non ancora cominciato: c'è solo il suo obiettivo. */
+  const futuro = anno !== null && anno > corrente && !sue.length;
+  /** L'anno che si guarda, o l'ultimo con dei libri se si guardano tutti. */
+  const conLibri = sue.length ? (anno ?? sue.map(annoDi).find((uno) => uno !== null)) : undefined;
+  const inLibri = conLibri !== undefined && (
+    <a className="bottone secondario" href={indirizzoAnno(conLibri)}>
+      Il tuo {conLibri} in libri
+    </a>
+  );
   return (
     <>
       <div className="scelte">
         <label className="ordine">
           <span className="nascosto">Periodo</span>
-          <select value={anno ?? SEMPRE} onChange={(evento) => setScelto(evento.target.value)}>
+          <select
+            value={anno ?? SEMPRE}
+            onChange={(evento) => setScelta({ scelto: evento.target.value, volta: volta + 1 })}
+          >
             {anni.map((uno) => (
               <option key={uno} value={uno}>
                 {uno}
@@ -49,7 +70,7 @@ export function Statistiche() {
       </div>
       {sue.length ? (
         <Numeri finite={sue} />
-      ) : finite.length ? (
+      ) : futuro ? null : finite.length ? (
         <p>
           {anno === corrente
             ? `Nel ${anno} non hai ancora finito nessun libro.`
@@ -58,17 +79,15 @@ export function Statistiche() {
       ) : (
         <SenzaLetture io={io} />
       )}
-      {anno !== null && profilo && (
-        <Obiettivo
-          key={anno}
-          profilo={profilo}
-          anno={anno}
-          letti={sue.length}
-          corrente={anno === corrente}
-        />
+      {anno !== null && profilo ? (
+        <Obiettivo key={volta} profilo={profilo} anno={anno} oggi={oggi} letti={sue.length}>
+          {inLibri}
+        </Obiettivo>
+      ) : (
+        inLibri && <div className="azioni">{inLibri}</div>
       )}
       {sue.length > 0 && <Dettagli finite={sue} anno={anno} />}
-      {finite.length > 0 && (
+      {finite.length > 0 && !futuro && (
         <p>
           <a href="#/diario">Vai al diario</a>
         </p>
@@ -115,17 +134,8 @@ function Dettagli({ finite, anno }: { finite: Finita[]; anno: number | null }) {
   const conti = contaPerAnno(finite);
   const anni = [...conti.keys()].filter((uno) => uno !== null);
   const senzaData = conti.get(null) ?? 0;
-  /** L'anno che si guarda, o l'ultimo con dei libri se si guardano tutti. */
-  const ultimo = anno ?? anni[0];
   return (
     <>
-      {ultimo !== undefined && (
-        <p>
-          <a className="bottone secondario" href={indirizzoAnno(ultimo)}>
-            Il tuo {ultimo} in libri
-          </a>
-        </p>
-      )}
       {anno === null ? (
         <Barre
           titolo="Libri per anno"

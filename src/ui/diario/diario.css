@@ -137,6 +137,10 @@
   font-size: 0.875rem;
 }
 
+.obiettivo:focus {
+  outline: none;
+}
+
 .obiettivo-riga {
   display: flex;
   flex-wrap: wrap;

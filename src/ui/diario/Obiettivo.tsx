@@ -1,6 +1,7 @@
 import {
   type CSSProperties,
   type FormEvent,
+  type ReactNode,
   useEffect,
   useId,
   useLayoutEffect,
@@ -9,9 +10,12 @@ import {
 } from 'react';
 import {
   aChePunto,
+  annoDaFissare,
+  conObiettivo,
   OBIETTIVO_MASSIMO,
   obiettivoDi,
   obiettivoScritto,
+  quantiLibri,
 } from '../../dominio/obiettivo';
 import type { Utente } from '../../dominio/schemi';
 import { archivio } from '../dati';
@@ -21,80 +25,128 @@ const PARTENZA = 12;
 
 /**
  * Quanti libri si vorrebbero finire in un anno. Sta solo qui, nelle Statistiche: nessun avviso
- * altrove, e nessun giudizio su come sta andando. Si cambia solo quello dell'anno in corso.
+ * altrove, e nessun giudizio su come sta andando. Si cambia quello dell'anno in corso e, dal 15
+ * dicembre, quello del prossimo: il pulsante per fissarlo sta nella pagina dell'anno in corso.
  */
 export function Obiettivo({
   profilo,
   anno,
+  oggi,
   letti,
-  corrente,
+  children,
 }: {
   profilo: Utente;
   anno: number;
+  oggi: string;
   /** Lo stesso numero di «Libri letti». */
   letti: number;
-  corrente: boolean;
+  /** Il pulsante che sta accanto a «Fissa un obiettivo», se c'è. */
+  children?: ReactNode;
 }) {
-  const [aperto, setAperto] = useState(false);
+  const corrente = Number(oggi.slice(0, 4));
+  const prossimo = annoDaFissare(oggi);
+  /** L'anno di cui si sta scrivendo l'obiettivo. */
+  const [aperto, setAperto] = useState<number | null>(null);
   const [detto, setDetto] = useState('');
   // Ciò che si è appena salvato si vede subito, senza aspettare che il profilo si rilegga.
-  const [salvato, setSalvato] = useState<{ prima: Utente; quanti: number | null } | null>(null);
-  const quanti = salvato?.prima === profilo ? salvato.quanti : obiettivoDi(profilo, anno);
+  const [salvato, setSalvato] = useState<{ prima: Utente; dopo: Utente } | null>(null);
+  const attuale = salvato?.prima === profilo ? salvato.dopo : profilo;
+  const quanti = obiettivoDi(attuale, anno);
+  const cambiabile = anno === corrente || anno === prossimo;
+  const daFissare = anno === corrente && obiettivoDi(attuale, prossimo) === null;
 
-  // Chiudendo, il pulsante che aveva il fuoco non c'è più: va a quello che ha preso il suo posto.
-  const pulsante = useRef<HTMLButtonElement>(null);
-  const eraAperto = useRef(false);
+  // Chiudendo, il pulsante che aveva il fuoco non c'è più: va a quello che ha preso il suo posto, o
+  // al riquadro se non ce n'è nessuno.
+  const riquadro = useRef<HTMLDivElement>(null);
+  const cambia = useRef<HTMLButtonElement>(null);
+  const fissa = useRef<HTMLButtonElement>(null);
+  const eraAperto = useRef<number | null>(null);
   useLayoutEffect(() => {
-    if (eraAperto.current && !aperto) pulsante.current?.focus();
+    if (eraAperto.current !== null && aperto === null) {
+      const suo = eraAperto.current === anno ? (cambia.current ?? fissa.current) : fissa.current;
+      (suo ?? riquadro.current)?.focus();
+    }
     eraAperto.current = aperto;
-  }, [aperto]);
+  }, [aperto, anno]);
 
-  if (!corrente && quanti === null) return null;
-
-  const apri = () => {
+  const apri = (quale: number) => {
     setDetto('');
-    setAperto(true);
+    setAperto(quale);
   };
-  async function salva(nuovo: number | null) {
-    await archivio.cambiaObiettivo(anno, nuovo);
-    setSalvato({ prima: profilo, quanti: nuovo });
-    setDetto(nuovo === null ? 'Obiettivo tolto.' : `Salvato. ${aChePunto(letti, nuovo)}.`);
-    setAperto(false);
+  async function salva(quale: number, nuovo: number | null) {
+    await archivio.cambiaObiettivo(quale, nuovo);
+    setSalvato({ prima: profilo, dopo: conObiettivo(attuale, quale, nuovo) });
+    setDetto(
+      nuovo === null
+        ? 'Obiettivo tolto.'
+        : quale > corrente
+          ? `Salvato. Obiettivo per il ${quale}: ${quantiLibri(nuovo)}.`
+          : `Salvato. ${aChePunto(letti, nuovo)}.`,
+    );
+    setAperto(null);
   }
+  const modulo = (quale: number) => (
+    <Modulo
+      key={quale}
+      anno={quale}
+      attuale={obiettivoDi(attuale, quale)}
+      salva={(nuovo) => salva(quale, nuovo)}
+      annulla={() => setAperto(null)}
+    />
+  );
+
+  /** Di un anno non ancora cominciato si dice solo il numero, senza «0 di» e senza barra. */
+  const cominciato = anno <= corrente || letti > 0;
+  const fissaAperto = daFissare && aperto === prossimo;
+  if (quanti === null && !daFissare && !children && !detto) return null;
 
   return (
-    <div className="obiettivo">
+    <div ref={riquadro} className="obiettivo" tabIndex={-1}>
       <p role="status" className="nascosto">
         {detto}
       </p>
-      {aperto && corrente ? (
-        <Modulo anno={anno} attuale={quanti} salva={salva} annulla={() => setAperto(false)} />
-      ) : quanti === null ? (
-        <button ref={pulsante} type="button" className="come-link" onClick={apri}>
-          Fissa un obiettivo per il {anno}
-        </button>
-      ) : (
+      {quanti !== null && aperto === anno && cambiabile && modulo(anno)}
+      {quanti !== null && !(aperto === anno && cambiabile) && (
         <>
           <div className="obiettivo-riga">
             <p>
-              {letti < quanti && <span className="nascosto">Obiettivo per il {anno}: </span>}
-              {aChePunto(letti, quanti)}
+              {cominciato ? (
+                <>
+                  {letti < quanti && <span className="nascosto">Obiettivo per il {anno}: </span>}
+                  {aChePunto(letti, quanti)}
+                </>
+              ) : (
+                `Obiettivo per il ${anno}: ${quantiLibri(quanti)}`
+              )}
             </p>
-            {corrente && (
-              <button ref={pulsante} type="button" className="come-link" onClick={apri}>
+            {cambiabile && (
+              <button ref={cambia} type="button" className="come-link" onClick={() => apri(anno)}>
                 Cambia<span className="nascosto"> l’obiettivo</span>
               </button>
             )}
           </div>
-          <div className="obiettivo-barra" aria-hidden="true">
-            {letti > 0 && (
-              <span
-                className="barra"
-                style={{ '--parte': Math.min(1, letti / quanti) } as CSSProperties}
-              />
-            )}
-          </div>
+          {cominciato && (
+            <div className="obiettivo-barra" aria-hidden="true">
+              {letti > 0 && (
+                <span
+                  className="barra"
+                  style={{ '--parte': Math.min(1, letti / quanti) } as CSSProperties}
+                />
+              )}
+            </div>
+          )}
         </>
+      )}
+      {fissaAperto && modulo(prossimo)}
+      {((daFissare && !fissaAperto) || children) && (
+        <div className="azioni">
+          {daFissare && !fissaAperto && (
+            <button ref={fissa} type="button" className="secondario" onClick={() => apri(prossimo)}>
+              Fissa un obiettivo per il {prossimo}
+            </button>
+          )}
+          {children}
+        </div>
       )}
     </div>
   );

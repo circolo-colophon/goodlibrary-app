@@ -3,6 +3,7 @@ import { leggi, scriviJson } from './formato';
 import {
   aChePunto,
   anniConObiettivo,
+  annoDaFissare,
   conObiettivo,
   fondiObiettivi,
   obiettivoDi,
@@ -59,6 +60,16 @@ describe('leggere e scrivere', () => {
       expect(obiettivoScritto(no), no).toBeNull();
     }
   });
+});
+
+it.each([
+  ['2026-01-01', 2026],
+  ['2026-12-14', 2026],
+  ['2026-12-15', 2027],
+  ['2026-12-31', 2027],
+  ['2027-01-01', 2027],
+])('il %s si fissa l’obiettivo del %i', (oggi, anno) => {
+  expect(annoDaFissare(oggi)).toBe(anno);
 });
 
 describe('fusione', () => {
