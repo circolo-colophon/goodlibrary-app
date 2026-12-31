@@ -706,7 +706,7 @@ export class Sessione {
 
   /**
    * Il numero di pagine di un libro già salvato. Il libro si dice sempre, perché intanto può esserne
-   * cominciato un altro. Una scrittura alla volta: vale l'ultima cifra battuta.
+   * cominciato un altro. Una scrittura alla volta: vale l'ultima.
    */
   scriviPagine(libroId: string, pagine: number | null): Promise<void> {
     const { archivio } = this.#strumenti;

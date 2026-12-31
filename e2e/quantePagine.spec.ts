@@ -154,6 +154,18 @@ test('uscendo subito il numero è salvato: dalla libreria, dalla barra e tornand
   }
 });
 
+test('lasciando l’app con la casella ancora attiva il numero è salvato', async ({ page, sito }) => {
+  await apriLibreria(page, sito, [], { rotta: '#/aggiungi' });
+  await aMano(page, 'Neve');
+  await quante(page).pressSequentially('320');
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect.poll(() => numeri(page)).toEqual({ Neve: 320 });
+  await expect(quante(page)).toBeFocused();
+});
+
 for (const [larghezza, altezza] of [
   [320, 640],
   [360, 640],
@@ -216,11 +228,14 @@ test('un numero impossibile si segnala e non blocca; uno già scritto si corregg
   // Resta quello di prima, non un pezzo di quello sbagliato.
   await expect.poll(() => numeri(page)).toEqual({ Neve: 320 });
   await pagine(page).fill('324');
+  await pagine(page).press('Enter');
   await expect(page.getByText('Non è salvato')).toHaveCount(0);
   await expect.poll(() => numeri(page)).toEqual({ Neve: 324 });
   await pagine(page).fill('');
+  await pagine(page).blur();
   await expect.poll(() => numeri(page)).toEqual({ Neve: null });
   await pagine(page).fill('0');
+  await pagine(page).blur();
   await expect(page.getByRole('alert')).toContainText('Non è salvato');
   await expect.poll(() => numeri(page)).toEqual({ Neve: 320 });
 });
@@ -288,31 +303,53 @@ test('completato con le foto, la scheda chiede le pagine una volta sola', async 
   await expect(page.getByRole('textbox')).toHaveCount(0);
 });
 
-test('mentre si scrive non parte un invio a ogni cifra, e alla fine arriva il numero giusto', async ({
-  page,
-  context,
-  sito,
-}) => {
-  const finto = new GitHubFinto();
-  await collegaRete(context, finto);
-  await entra(page, sito, finto.invita({ login: 'anna' }));
-  await page.evaluate(() => {
-    window.location.hash = '#/aggiungi';
+for (const [quando, pausa, lenta] of [
+  // Più dei 3 secondi dopo cui parte un invio.
+  ['con pause lunghe tra le cifre', 4_000, false],
+  // Il libro appena salvato sta partendo proprio mentre si scrive.
+  ['mentre un invio è già in corso', 700, true],
+] as const) {
+  test(`scrivere 320 fa un commit solo, ${quando}`, async ({ page, context, sito }) => {
+    test.setTimeout(60_000);
+    const finto = new GitHubFinto();
+    await collegaRete(context, finto);
+    await entra(page, sito, finto.invita({ login: 'anna' }));
+    await page.evaluate(() => {
+      window.location.hash = '#/aggiungi';
+    });
+    /** Il numero di pagine scritto da ogni commit che tocca il libro, dal primo. */
+    const inviati = () =>
+      finto.scritture
+        .filter(({ percorso }) => percorso.startsWith('libri/'))
+        .map(({ testo }) => (JSON.parse(testo) as { pagine: number | null }).pagine)
+        .reverse();
+    await aMano(page, 'Neve');
+    let partito = Promise.resolve();
+    if (lenta) {
+      let segnala = () => {};
+      partito = new Promise((fatto) => {
+        segnala = fatto;
+      });
+      await context.route('https://api.github.com/**/git/ref/**', async (rotta) => {
+        segnala();
+        await new Promise((fatto) => setTimeout(fatto, 1_000));
+        await rotta.fallback();
+      });
+    } else await expect.poll(inviati, { timeout: 10_000 }).toEqual([null]);
+    await partito;
+    await quante(page).click();
+    for (const cifra of ['3', '2', '0']) {
+      await quante(page).press(cifra);
+      await page.waitForTimeout(pausa);
+    }
+    // Finché si scrive è partito al massimo il libro com'era, mai un pezzo di numero.
+    const numerati = () => inviati().filter((n) => n !== null);
+    expect(numerati()).toEqual([]);
+    await quante(page).press('Enter');
+    await expect(quante(page)).not.toBeFocused();
+    await expect.poll(numerati, { timeout: 25_000 }).toEqual([320]);
+    await expect(indicatore(page)).toHaveText('Aggiornato', { timeout: 10_000 });
+    expect(numerati()).toEqual([320]);
+    expect(inviati().length).toBeLessThanOrEqual(2);
   });
-  await aMano(page, 'Neve');
-  const remoti = () =>
-    Object.entries(finto.file)
-      .filter(([percorso]) => percorso.startsWith('libri/'))
-      .map(([, testo]) => (JSON.parse(testo) as { pagine: number | null }).pagine);
-  await quante(page).click();
-  for (const cifra of ['3', '1', '2']) {
-    await quante(page).press(cifra);
-    await page.waitForTimeout(1_500);
-    // Al massimo è partito il libro com'era prima, mai un pezzo di numero.
-    expect(remoti().filter((n) => n !== null)).toEqual([]);
-  }
-  await quante(page).press('Enter');
-  await expect(quante(page)).not.toBeFocused();
-  await expect.poll(remoti, { timeout: 15_000 }).toEqual([312]);
-  await expect(indicatore(page)).toHaveText('Aggiornato');
-});
+}

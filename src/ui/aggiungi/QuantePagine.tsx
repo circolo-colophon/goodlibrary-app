@@ -1,14 +1,14 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { numeroScritto } from '../../dominio/numeriPagina';
-import { servizio } from '../dati';
 import { useSessioneAttuale } from './contesto';
 import './aggiungi.css';
 
 const SBAGLIATO = 'Scrivi solo il numero, per esempio 312. Non è salvato.';
 
 /**
- * Il numero di pagine di un libro già salvato. Si salva a ogni cifra: chi scrive e tocca subito
- * altro, anche su un telefono che non toglie il fuoco alla casella, non perde nulla.
+ * Il numero di pagine di un libro già salvato. Si salva da solo quando si è finito di scrivere:
+ * lasciando la casella, la pagina o l'app. Mai a ogni cifra: un invio già in corso si porterebbe
+ * via un pezzo di numero, e ne servirebbe un altro per correggerlo.
  */
 export function QuantePagine({
   libroId,
@@ -28,34 +28,44 @@ export function QuantePagine({
   const [testo, setTesto] = useState(iniziali === null ? '' : String(iniziali));
   const [problema, setProblema] = useState<string | null>(null);
 
-  // Finché si scrive non parte un invio a ogni cifra.
-  const smetti = useRef<() => void>(undefined);
-  const finito = () => {
-    smetti.current?.();
-    smetti.current = undefined;
-  };
-  useEffect(() => () => smetti.current?.(), []);
+  /** Ciò che è scritto ma non ancora nell'archivio. */
+  const inSospeso = useRef<string | null>(null);
+  const salva = useCallback(() => {
+    const scritto = inSospeso.current;
+    if (scritto === null) return;
+    inSospeso.current = null;
+    // Un numero impossibile non cancella quello che c'era.
+    const pagine = scritto.trim() ? (numeroScritto(scritto) ?? iniziali) : null;
+    sessione.scriviPagine(libroId, pagine).then(
+      () => setProblema(null),
+      (motivo) => {
+        // Si riprova alla prossima occasione, se intanto non si è scritto altro.
+        inSospeso.current ??= scritto;
+        setProblema(`Non salvato. ${motivo instanceof Error ? motivo.message : 'Riprova.'}`);
+      },
+    );
+  }, [sessione, libroId, iniziali]);
+
+  // Un iPhone può non togliere il fuoco alla casella toccando un pulsante: conta anche uscire.
+  useEffect(() => {
+    const nascosta = () => {
+      if (document.visibilityState === 'hidden') salva();
+    };
+    document.addEventListener('visibilitychange', nascosta);
+    window.addEventListener('pagehide', salva);
+    return () => {
+      document.removeEventListener('visibilitychange', nascosta);
+      window.removeEventListener('pagehide', salva);
+      salva();
+    };
+  }, [salva]);
   // Una casella che sparisce mentre ci si scrive non sempre dice di aver perso il fuoco.
   useEffect(() => {
-    if (!nascosto) return;
-    smetti.current?.();
-    smetti.current = undefined;
-  }, [nascosto]);
+    if (nascosto) salva();
+  }, [nascosto, salva]);
 
   const valido = !testo.trim() || numeroScritto(testo) !== null;
   const errore = valido ? problema : SBAGLIATO;
-
-  const cambia = (nuovo: string) => {
-    setTesto(nuovo);
-    const vuoto = !nuovo.trim();
-    // Un numero impossibile non lascia a metà quello vero: torna ciò che c'era prima di scrivere.
-    const pagine = vuoto ? null : (numeroScritto(nuovo) ?? iniziali);
-    sessione.scriviPagine(libroId, pagine).then(
-      () => setProblema(null),
-      (motivo) =>
-        setProblema(`Non salvato. ${motivo instanceof Error ? motivo.message : 'Riprova.'}`),
-    );
-  };
 
   return (
     <div className="quante-pagine" data-nascosto={nascosto || undefined}>
@@ -71,11 +81,11 @@ export function QuantePagine({
           autoComplete="off"
           maxLength={12}
           value={testo}
-          onChange={(evento) => cambia(evento.target.value)}
-          onFocus={() => {
-            smetti.current ??= servizio.staScrivendo();
+          onChange={(evento) => {
+            setTesto(evento.target.value);
+            inSospeso.current = evento.target.value;
           }}
-          onBlur={finito}
+          onBlur={salva}
           onKeyDown={(evento) => evento.key === 'Enter' && evento.currentTarget.blur()}
           aria-invalid={!valido}
           aria-describedby={`${id}-nota`}
