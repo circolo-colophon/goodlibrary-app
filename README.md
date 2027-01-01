@@ -95,7 +95,7 @@ Sopra il testo restano le righe della foto, per confrontarle. Dove la lettura è
 - «Anch'io» copia nella propria libreria il libro di un amico, senza rifare le foto.
 
 <p align="center">
-  <img src="docs/schermate/amici.webp" width="250" hspace="8" alt="La pagina Amici: una richiesta di amicizia da accettare o rifiutare, la ricerca «Chi ce l'ha?» e l'elenco degli amici, ognuno con il suo emblema tondo: un mulino, un gufo, una lente.">
+  <img src="docs/schermate/amici.webp" width="250" hspace="8" alt="La pagina Amici: in cima la propria scheda, con l'emblema della balena, il nome Clelia e la scritta «La tua pagina»; sotto, una richiesta di amicizia da accettare o rifiutare, la ricerca «Chi ce l'ha?» e l'inizio dell'elenco degli amici, con Leandro e il suo emblema, un mulino.">
   <img src="docs/schermate/attivita.webp" width="250" hspace="8" alt="Le ultime attività degli amici: libri iniziati e finiti, con voti in stelle, recensioni brevi e il pulsante «Anch'io».">
 </p>
 
@@ -123,8 +123,8 @@ Dall'emblema e dal nome nasce un **ex libris**, l'etichetta da incollare dentro 
 - **«Il tuo anno in libri»** compone un'immagine con le copertine dell'anno, da scaricare o condividere. Non contiene nomi di persone né recensioni.
 
 <p align="center">
-  <img src="docs/schermate/diario.webp" width="250" hspace="8" alt="Il Diario in Scaffale: le letture di novembre 2026, con copertina, data, voto e l'inizio della recensione.">
-  <img src="docs/schermate/statistiche.webp" width="250" hspace="8" alt="Le Statistiche del 2026: 15 libri letti, 3.751 pagine, voto medio 4,1, l'obiettivo dell'anno con la scritta «15 di 18 libri» e una barra sottile, e un grafico a barre dei libri letti ogni mese.">
+  <img src="docs/schermate/diario.webp" width="250" hspace="8" alt="Il Diario in Scaffale: in alto le schede Letture, aperta, e Statistiche; sotto, le letture di novembre 2026, con copertina, data, voto e l'inizio della recensione.">
+  <img src="docs/schermate/statistiche.webp" width="250" hspace="8" alt="Le Statistiche del 2026, seconda scheda del Diario: 15 libri letti, 3.751 pagine, voto medio 4,1, l'obiettivo dell'anno con la scritta «15 di 18 libri» e una barra sottile, il pulsante «Il tuo 2026 in libri» e un grafico a barre dei libri letti ogni mese.">
   <img src="docs/schermate/anno.webp" width="250" hspace="8" alt="«Il tuo anno in libri»: l'immagine da condividere, con la scritta «Il mio 2026 in libri», una copertina grande e quattordici più piccole in una cornice déco.">
 </p>
 
