@@ -245,6 +245,6 @@ Solo in risposta a un gesto. I movimenti piccoli durano tra 150 e 250 ms: il cam
 - I calcoli di fondo pesanti aspettano che non si muova più nulla (`quiete` in `ui/movimento.ts`).
 - Fluidità: si misura con `npm run fluidita`.
 
-Fa eccezione lo sfondo della propria Libreria, che si muove da solo con gli effetti di stagione: neve dall'8 dicembre al 6 gennaio, petali dal 21 marzo al 20 aprile, lucciole a giugno e foglie dal 1° ottobre al 2 novembre, sotto a tutto tranne il fondo e le squame, con i colori di `[data-stagione]` in `variabili.css`, e si spengono in Impostazioni o con "riduci movimento".
+Fa eccezione lo sfondo di Libreria, Amici, pagine degli amici, Letture e Statistiche, che si muove da solo con gli effetti di stagione: neve dall'8 dicembre al 6 gennaio, petali dal 21 marzo al 20 aprile, lucciole a giugno e foglie dal 1° ottobre al 2 novembre, sotto a tutto tranne il fondo e le squame, con i colori di `[data-stagione]` in `variabili.css`, e si spengono in Impostazioni o con "riduci movimento".
 
 In Scaffale, segnando un libro come letto, accanto al titolo si apre un piccolo sole: 450 ms in tutto, poi sparisce. Non occupa posto, e con "riduci movimento" non c'è.
