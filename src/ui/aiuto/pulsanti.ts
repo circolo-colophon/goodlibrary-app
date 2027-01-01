@@ -41,6 +41,7 @@ export const SCRITTE = {
   // L'aspetto
   aspetto: ['Aspetto e colori', 'pagine/Impostazioni.tsx'],
   colore: ['Colore', 'pagine/Impostazioni.tsx'],
+  effetti: ['Effetti di stagione', 'pagine/Impostazioni.tsx'],
   // Il tuo anno in libri
   nascondi: ['Nascondi', 'pagine/Anno.tsx'],
   scarica: ['Scarica', 'Condividi.tsx'],

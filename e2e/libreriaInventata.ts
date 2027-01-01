@@ -85,6 +85,7 @@ export async function apriLibreria(
     avvisoLetto = true,
     invitoAnno = false,
     promemoria = false,
+    effetti = false,
   }: {
     rotta?: string;
     collegato?: boolean;
@@ -111,8 +112,11 @@ export async function apriLibreria(
     invitoAnno?: boolean;
     /** Se in Libreria può comparire il promemoria per installare l'app. */
     promemoria?: boolean;
+    /** Se dietro la Libreria possono passare neve, petali, lucciole o foglie, secondo il giorno. */
+    effetti?: boolean;
   } = {},
 ) {
+  if (effetti) sito.conEffetti();
   await pagina.context().route('https://api.github.com/**', (r) => r.abort('internetdisconnected'));
   // La prima apertura crea le tabelle.
   await pagina.goto(`${sito.url}#/impostazioni`);

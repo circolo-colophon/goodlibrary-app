@@ -276,3 +276,47 @@
 [data-aspetto="scaffale"] [data-tinta="inchiostro"] {
   --tinta: #23262e;
 }
+
+/*
+ * Gli effetti di stagione dietro la Libreria: due colori e quanto si vedono. Passano sotto i testi,
+ * quindi restano leggeri. Valgono per ogni tinta, e in Vetrina con il tema chiaro e con lo scuro.
+ */
+[data-stagione] {
+  --c1: #7488c0;
+  --c2: #8fa1d2;
+  --forza: 0.7;
+}
+[data-stagione="petali"] {
+  --c1: #ea7d9b;
+  --c2: #f2a3b8;
+  --forza: 0.75;
+}
+[data-stagione="foglie"] {
+  --c1: #d9822b;
+  --c2: #bf5630;
+}
+[data-stagione="lucciole"] {
+  --c1: #c98a00;
+  --c2: #f0b020;
+  --forza: 0.85;
+}
+[data-aspetto="scaffale"] [data-stagione] {
+  --c1: #ffffff;
+  --c2: var(--oro);
+  --forza: 0.5;
+}
+[data-aspetto="scaffale"] [data-stagione="petali"] {
+  --c1: #f58fae;
+  --c2: #f9bccb;
+  --forza: 0.75;
+}
+[data-aspetto="scaffale"] [data-stagione="foglie"] {
+  --c1: #e08a2e;
+  --c2: #cf5f38;
+  --forza: 0.75;
+}
+[data-aspetto="scaffale"] [data-stagione="lucciole"] {
+  --c1: #ffe38a;
+  --c2: #f2c14e;
+  --forza: 0.85;
+}

@@ -1,0 +1,25 @@
+/*
+ * Sotto a tutto, tranne il fondo e le squame dello Scaffale: anche quelle hanno `z-index: -1`, ma
+ * vengono prima nella pagina. I colori sono in `variabili.css`.
+ */
+.stagione {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.stagione i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform, opacity;
+}
+
+.stagione svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}

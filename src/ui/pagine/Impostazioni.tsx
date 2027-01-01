@@ -15,6 +15,7 @@ import {
 import { useSync } from '../dati';
 import { Installa, useDaInstallare } from '../installa/Installa';
 import { LaTuaLibreria } from '../latua/LaTuaLibreria';
+import { accendiEffetti, useEffettiAccesi, useRidotto } from '../stagioni/scelta';
 import { TINTE } from '../tinte';
 import { useVisibili } from '../visibili';
 import { Accesso, Aggiornamento, DaSistemare } from './Collegamento';
@@ -161,8 +162,32 @@ function SceltaAspetto() {
         </label>
       ))}
       <Tinte aspetto={aspetto} />
-      <p className="nota">Aspetto e colore valgono solo su questo dispositivo.</p>
+      <EffettiDiStagione />
+      <p className="nota">Aspetto, colore ed effetti valgono solo su questo dispositivo.</p>
     </fieldset>
+  );
+}
+
+function EffettiDiStagione() {
+  const accesi = useEffettiAccesi();
+  const ridotto = useRidotto();
+  return (
+    <label className="opzione">
+      <input
+        type="checkbox"
+        checked={accesi}
+        onChange={(evento) => accendiEffetti(evento.target.checked)}
+      />
+      <span>
+        <strong>Effetti di stagione</strong>
+        <small>
+          In certi periodi dell’anno, neve, petali, lucciole o foglie dietro la Libreria.
+        </small>
+        {ridotto && (
+          <small>Ora non partono: su questo dispositivo è attivo «Riduci movimento».</small>
+        )}
+      </span>
+    </label>
   );
 }
 

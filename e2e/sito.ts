@@ -27,15 +27,24 @@ export interface Sito {
    * resta quello delle prove: nessuna compilazione fatta qui può usare i dati veri.
    */
   usaRamo(ramo: string): void;
+  /**
+   * Da qui in poi si aprono con gli effetti di stagione, come sul sito vero. Di solito no: i test
+   * cambierebbero esito secondo il giorno in cui girano. Va chiamata prima di aprire una pagina.
+   */
+  conEffetti(): void;
 }
 
 /** Dove il ramo dei dati compare nei file compilati. */
 export const RAMO_COMPILATO = /ramoDati:(["'`])([^"'`]*)\1/g;
 
+/** In fondo a `aspetto.js`, che ogni pagina carica per primo: vale anche per i contesti aperti dai test. */
+const SENZA_EFFETTI = `\nlocalStorage.getItem('effetti-stagione') ?? localStorage.setItem('effetti-stagione', 'no');`;
+
 /** Serve una cartella compilata come GitHub Pages: 404 per i file mancanti, nessuna riscrittura degli URL. */
 async function avvia(cartella: string): Promise<Sito> {
   let suffisso = '';
   let ramo: string | null = null;
+  let effetti = false;
   const server = createServer(async (richiesta, risposta) => {
     const percorso = new URL(richiesta.url ?? '/', 'http://localhost').pathname;
     const relativo = percorso === BASE ? 'index.html' : normalize(percorso).slice(BASE.length);
@@ -45,6 +54,7 @@ async function avvia(cartella: string): Promise<Sito> {
       if (ramo && relativo.endsWith('.js')) {
         file = file.toString().replace(RAMO_COMPILATO, `ramoDati:"${ramo}"`);
       }
+      if (!effetti && relativo === 'aspetto.js') file = file.toString() + SENZA_EFFETTI;
       // no-store: se una pagina si apre offline è merito del service worker, non della cache HTTP.
       risposta.writeHead(200, {
         'content-type': TIPI[extname(relativo)] ?? 'application/octet-stream',
@@ -68,6 +78,9 @@ async function avvia(cartella: string): Promise<Sito> {
     },
     usaRamo: (nuovo) => {
       ramo = nuovo;
+    },
+    conEffetti: () => {
+      effetti = true;
     },
   };
 }

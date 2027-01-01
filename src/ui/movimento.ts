@@ -42,11 +42,15 @@ export async function pronta(nodo: Element | null | undefined): Promise<void> {
 /** Quanto può aspettare al massimo un lavoro di fondo. */
 const PAZIENZA = 3_000;
 
+/** L'`id` dei movimenti che non finiscono mai, come la neve: chi aspetta la quiete non li guarda. */
+export const DI_FONDO = 'di-fondo';
+const siMuove = ({ id, playState }: Animation) => id !== DI_FONDO && playState === 'running';
+
 /** Quando nella pagina non si muove più nulla: i lavori di fondo pesanti cominciano solo allora. */
 export async function quiete(): Promise<void> {
   const fine = performance.now() + PAZIENZA;
   while (performance.now() < fine) {
-    if (!document.getAnimations?.().some(({ playState }) => playState === 'running')) return;
+    if (!document.getAnimations?.().some(siMuove)) return;
     await new Promise((avanti) => setTimeout(avanti, 100));
   }
 }
