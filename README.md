@@ -50,6 +50,12 @@ Se il libro c'è già, o ce l'ha un amico, l'app lo dice. Si può anche fare a m
   <img src="docs/schermate/salvato.webp" width="250" hspace="8" alt="Dopo il salvataggio: la domanda «Dove lo metto?» con la risposta «Da leggere», la casella «Quante pagine ha?» e la riga dei generi, con «Romanzo» scelto.">
 </p>
 
+### Arrivare da Goodreads
+
+Chi usava Goodreads può portare qui i suoi libri. Il file si scarica da un computer, sul sito di Goodreads: «My Books», poi «Import and export», poi «Export Library». Nell'app si sceglie in Impostazioni → «Importa da Goodreads», e **si legge solo sul dispositivo**.
+
+Prima di salvare si vede l'elenco: i libri da aggiungere, quelli che somigliano a uno che c'è già, e quelli che ci sono. Arrivano stati, voti, date, recensioni e scaffali personali. Non arrivano le copertine, le note private e le letture precedenti all'ultima.
+
 ### Guardare la propria libreria
 
 L'app ha due aspetti, e si passa dall'uno all'altro con un tocco.

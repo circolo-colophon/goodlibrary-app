@@ -2,6 +2,7 @@ import { type ReactNode, useState } from 'react';
 import type { Visibile } from '../../archivio/visibili';
 import { eMio } from '../../dominio/stesso';
 import { archivio } from '../dati';
+import { AnnullaImportazione } from '../importa/AnnullaImportazione';
 import { Cancella } from './Cancella';
 import { ricorda, useCancellata } from './cancellata';
 import { Ripristina } from './Ripristina';
@@ -72,6 +73,13 @@ export function LaTuaLibreria({
       )}
       <div className="azioni">
         <Ripristina />
+      </div>
+      <p>Se usavi Goodreads, puoi portare qui i tuoi libri con voti, date e recensioni.</p>
+      <AnnullaImportazione io={dati.io} />
+      <div className="azioni">
+        <a className="bottone secondario" href="#/importa">
+          Importa da Goodreads
+        </a>
       </div>
       {children}
       {libri.length > 0 && (

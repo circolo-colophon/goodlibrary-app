@@ -1,0 +1,90 @@
+/* Importa da Goodreads: un libro per riga, in elenchi che si aprono. */
+
+.importa ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.importa li {
+  border-bottom: 1px solid var(--bordo);
+}
+
+.elenco-importa li {
+  /* Con migliaia di libri si misurano e si disegnano solo quelli vicini allo schermo. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 4.5rem;
+}
+
+.importa li:last-child {
+  border-bottom: 0;
+}
+
+.importa :is(strong, small) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.importa li strong {
+  font-weight: 600;
+}
+
+/* Dopo un elenco, che non ha margini. */
+.importa h3 {
+  margin-top: 1.25rem;
+}
+
+.elenco-importa {
+  padding-block: 0.25rem;
+}
+
+.elenco-importa[open] {
+  padding-bottom: 1rem;
+}
+
+.elenco-importa > summary {
+  font-weight: 600;
+}
+
+:is(.gia-mio, .date-importa li, .domanda-importa li) {
+  padding: 0.5rem 0;
+}
+
+.domanda-importa legend {
+  /* Dentro il riquadro, non a cavallo del bordo. */
+  float: left;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.domanda-importa legend + * {
+  clear: both;
+}
+
+.domanda-importa p {
+  margin: 0.25rem 0 0;
+}
+
+.importa .da-sapere {
+  margin: 0.75rem 0;
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+
+.importa .da-sapere li {
+  margin-bottom: 0.375rem;
+  border: 0;
+}
+
+.esito-importazione:focus {
+  outline: none;
+}
+
+.esito-importazione .scheda > p:first-child {
+  margin-top: 0;
+}
+
+/* «Goodreads» è un nome: nel titolo della pagina non si spezza. */
+body:has(.importa) h1 {
+  hyphens: manual;
+}

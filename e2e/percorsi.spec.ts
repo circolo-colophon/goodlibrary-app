@@ -175,6 +175,10 @@ test('le strade descritte nell’Aiuto esistono', async ({ page, sito }) => {
   await expect(pulsante(page, 'Salva una copia (.zip)')).toBeVisible();
   await expect(pulsante(page, 'Ripristina da una copia')).toBeVisible();
 
+  await segui('Come porto qui i libri che ho su Goodreads?', 'Impostazioni');
+  await collegamento(page, 'Importa da Goodreads').click();
+  await expect(pulsante(page, 'Scegli il file .csv')).toBeVisible();
+
   await segui('Come faccio un’immagine con i libri', 'Statistiche');
   await expect(collegamento(page, /^Il tuo 2026 in libri$/)).toBeVisible();
   await segui('Come salvo una frase che mi piace?', 'Diario');

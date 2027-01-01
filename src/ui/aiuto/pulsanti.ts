@@ -50,6 +50,11 @@ export const SCRITTE = {
   apriAnno: ['Apri il', 'diario/Obiettivo.tsx'],
   cambiaObiettivo: ['Cambia', 'diario/Obiettivo.tsx'],
   togliObiettivo: ['Togli l’obiettivo', 'diario/Obiettivo.tsx'],
+  // Goodreads
+  importa: ['Importa da Goodreads', 'latua/LaTuaLibreria.tsx'],
+  daGuardare: ['Da guardare', 'pagine/Importa.tsx'],
+  completaDate: ['Completa le date', 'importa/Gruppi.tsx'],
+  annullaImporta: ['Annulla l’importazione', 'importa/AnnullaImportazione.tsx'],
   // Copie e cancellazione
   salvaCopia: ['Salva una copia (.zip)', 'latua/SalvaCopia.tsx'],
   ripristina: ['Ripristina da una copia', 'latua/Ripristina.tsx'],

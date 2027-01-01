@@ -270,6 +270,40 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
           persona esperta del circolo potrebbe riuscire a leggerlo.
         </p>
       </Domanda>
+      <Domanda titolo="Come porto qui i libri che ho su Goodreads?">
+        <p>Serve un file che si scarica da un computer. Dall’app di Goodreads non si può.</p>
+        <ol>
+          <li>Da un computer apri il sito di Goodreads ed entra.</li>
+          <li>In alto apri «My Books».</li>
+          <li>A sinistra, sotto «Tools», scegli «Import and export».</li>
+          <li>Premi «Export Library» e aspetta: può volerci qualche minuto.</li>
+          <li>Scarica il file dal link «Your export from…», che compare nella stessa pagina.</li>
+          <li>
+            Se vuoi importarlo dal telefono, mandati il file. Altrimenti apri GoodLibrary sul
+            computer.
+          </li>
+          <li>
+            In <Impostazioni /> tocca <S di="importa" /> e scegli il file.
+          </li>
+        </ol>
+        <p>
+          Prima di salvare vedi l’elenco, e togli ciò che non vuoi. I libri che hai già non si
+          aggiungono. Se uno somiglia a un altro lo trovi sotto <S di="daGuardare" />, e decidi tu.
+        </p>
+        <p>
+          Con <S di="completaDate" />, se vuoi, l’app prende da Goodreads il giorno in cui hai
+          finito un libro. Lo fa solo dove qui hai scritto l’anno o il mese.
+        </p>
+        <p>
+          Alcune cose non arrivano. Nel file non ci sono le copertine, e di un libro riletto c’è
+          solo l’ultima lettura. Le note che su Goodreads vedi solo tu restano fuori: qui le
+          leggerebbero gli amici.
+        </p>
+        <p>
+          Se ci ripensi tocca <S di="annullaImporta" />: si può finché non chiudi l’app. Usare due
+          volte lo stesso file non crea doppioni.
+        </p>
+      </Domanda>
       <Domanda titolo="Come salvo una copia dei miei libri?">
         <p>
           In <Impostazioni /> tocca <S di="salvaCopia" />. Trovi il file tra quelli scaricati.

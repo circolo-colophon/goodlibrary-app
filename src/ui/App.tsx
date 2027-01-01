@@ -19,6 +19,7 @@ import { Completa } from './pagine/Completa';
 import { Conflitti } from './pagine/Conflitti';
 import { Diario } from './pagine/Diario';
 import { Doppioni } from './pagine/Doppioni';
+import { Importa } from './pagine/Importa';
 import { Impostazioni } from './pagine/Impostazioni';
 import { Inviti } from './pagine/Inviti';
 import { Invito } from './pagine/Invito';
@@ -66,6 +67,7 @@ const PAGINE: Record<Exclude<Rotta, ConNome | SoloInSviluppo>, Voce> = {
   inviti: { titolo: 'Inviti', Pagina: Inviti },
   raddrizza: { titolo: 'Raddrizza le copertine', Pagina: Raddrizza },
   numeri: { titolo: 'Carica i numeri di pagina', Pagina: NumeriPagina },
+  importa: { titolo: 'Importa da Goodreads', Pagina: Importa },
   aiuto: { titolo: 'Aiuto', Pagina: Aiuto },
   'prova-ocr': { titolo: 'Prova OCR', Pagina: ProvaOcr },
 };

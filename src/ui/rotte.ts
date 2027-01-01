@@ -15,6 +15,7 @@ export const ROTTE = [
   'doppioni',
   'raddrizza',
   'numeri',
+  'importa',
   'invito',
   'inviti',
   'aiuto',
