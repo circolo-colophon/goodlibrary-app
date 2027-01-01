@@ -2,7 +2,7 @@ import { type DragEvent, type ReactNode, type RefObject, useEffect, useRef, useS
 import type { TipoFoto } from '../../estrazione/tipi';
 import { CopertinaPronta } from '../copertina/CopertinaPronta';
 import { EditorCopertina } from '../copertina/EditorCopertina';
-import { BORDI_DUBBI, RITOCCO_INIZIALE } from '../copertina/ritocco';
+import { BORDI_DUBBI, RITOCCO_INIZIALE, type Ritocco } from '../copertina/ritocco';
 import { conFotocamera, immagineIn, PrendiFoto } from '../PrendiFoto';
 import { type FotoBozza, incollato, TIPI_FOTO } from './bozza';
 import { useSessioneAttuale } from './contesto';
@@ -76,6 +76,8 @@ export function PassoFoto({
             key={tipo}
             tipo={tipo}
             foto={bozza.foto[tipo]}
+            copertina={tipo === 'copertina' ? stato.immagini.copertina : undefined}
+            ritocco={bozza.ritocco ?? RITOCCO_INIZIALE}
             inArrivo={inArrivo.includes(tipo)}
             rifiutata={rifiutate[tipo]}
             prossima={tipo === prossima}
@@ -208,6 +210,8 @@ function Comandi({
 function RiquadroFoto({
   tipo,
   foto,
+  copertina,
+  ritocco,
   inArrivo,
   rifiutata,
   prossima,
@@ -215,6 +219,8 @@ function RiquadroFoto({
 }: {
   tipo: TipoFoto;
   foto: FotoBozza | undefined;
+  copertina: Blob | undefined;
+  ritocco: Ritocco;
   inArrivo: boolean;
   rifiutata: string | undefined;
   prossima: boolean;
@@ -227,9 +233,6 @@ function RiquadroFoto({
   const [sopra, setSopra] = useState(false);
   const { nome } = PAGINE[tipo];
   const prendi = (file: File) => void sessione.aggiungiFoto(tipo, file);
-  const { bozza, immagini } = sessione.leggiStato();
-  const copertina = tipo === 'copertina' ? immagini.copertina : undefined;
-  const ritocco = bozza.ritocco ?? RITOCCO_INIZIALE;
 
   return (
     <section

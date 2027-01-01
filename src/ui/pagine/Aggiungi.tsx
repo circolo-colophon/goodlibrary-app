@@ -18,15 +18,16 @@ import { BottoneConferma } from '../BottoneConferma';
 import { sessione, useSessione, useSync } from '../dati';
 import { GeneriLibro } from '../generi/GeneriLibro';
 import { conFotocamera, PrendiFoto } from '../PrendiFoto';
+import { useFermoMentreSiPreme } from '../premuto';
 import { desideratiDi, useVisibili } from '../visibili';
 import '../aggiungi/aggiungi.css';
 
 export function Aggiungi() {
-  const stato = useSessione();
+  const stato = useFermoMentreSiPreme(useSessione());
   const indirizzi = useIndirizzi(stato.immagini);
   const { fase, bozza, ripresa, nonConservata, salvato, errore } = stato;
   const lettura = useLettura(bozza);
-  const trovati = useRitrovati(stato, lettura);
+  const trovati = useFermoMentreSiPreme(useRitrovati(stato, lettura));
   const dati = useVisibili();
   const utenti = dati?.utenti;
   const nomeDi = (login: string | null) =>

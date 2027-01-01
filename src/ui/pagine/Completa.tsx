@@ -23,6 +23,7 @@ import type { StatoSessione } from '../aggiungi/sessione';
 import { BottoneConferma } from '../BottoneConferma';
 import { completamento, useSessione } from '../dati';
 import { autoriDi } from '../libreria/testi';
+import { useFermoMentreSiPreme } from '../premuto';
 import { indirizzoLibro } from '../rotte';
 import { Testata } from '../Testata';
 import { useVisibili } from '../visibili';
@@ -33,7 +34,7 @@ const PAGINE_INTERNE = TIPI_FOTO.filter((tipo) => tipo !== 'copertina');
 
 /** Aggiunge a un mio libro, salvato in fretta, ciò che dicono frontespizio e colophon. */
 export function Completa({ id }: { id: string }) {
-  const stato = useSessione(completamento);
+  const stato = useFermoMentreSiPreme(useSessione(completamento));
   const indirizzi = useIndirizzi(stato.immagini);
   const dati = useVisibili();
   const { fase, bozza, nonConservata } = stato;

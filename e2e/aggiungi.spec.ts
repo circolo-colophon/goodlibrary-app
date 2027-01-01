@@ -106,6 +106,99 @@ async function controllaRitaglio(pagina: Page, nome: CampoScheda, tipo: TipoFoto
 }
 
 for (const larghezza of [375, 1280]) {
+  test(`un tocco vale anche se intanto finisce una lettura, larghezza ${larghezza}`, async ({
+    page,
+    sito,
+  }) => {
+    await page.setViewportSize({ width: larghezza, height: 800 });
+    await motoreFinto(page, { ms: 2_000 });
+    await apri(page, sito);
+    /** Dove sta il pulsante, e quanto è lunga la pagina. */
+    const posto = async (pulsante: Locator) => [
+      await pulsante.boundingBox(),
+      await page.evaluate(() => document.documentElement.scrollHeight),
+    ];
+    const lettura = (tipo: TipoFoto) => riquadro(page, tipo).getByText(/^Lettura in corso/);
+    await scatta(page, 'copertina');
+    await expect(lettura('copertina')).toBeVisible();
+    await expect(page.locator('.copertina-pronta:not([width="0"])')).toBeVisible();
+    const pulsante = prossima(page, 'frontespizio');
+    await pulsante.hover();
+    await page.mouse.down();
+    const prima = await posto(pulsante);
+    await page.waitForTimeout(2_500);
+    // Il motore ha finito, ma finché il dito è giù non si vede.
+    await expect(lettura('copertina')).toBeVisible();
+    expect(await posto(pulsante)).toEqual(prima);
+    const scelta = page.waitForEvent('filechooser');
+    await page.mouse.up();
+    await (await scelta).setFiles(await foto(page, 'frontespizio'));
+    await expect(lette(page)).toHaveCount(1);
+    // Chi preme e poi sposta il dito non ha toccato nulla, e la pagina non resta ferma.
+    await expect(lettura('frontespizio')).toBeVisible();
+    await prossima(page, 'colophon').hover();
+    await page.mouse.down();
+    await page.mouse.move(5, 5);
+    await page.mouse.up();
+    await expect(lette(page)).toHaveCount(2);
+  });
+}
+
+test('un tocco dato al riquadro sbagliato torna al pulsante che c’è sotto', async ({
+  page,
+  sito,
+}) => {
+  await motoreFinto(page);
+  await apri(page, sito);
+  const pulsante = prossima(page, 'copertina');
+  await expect(pulsante).toBeVisible();
+  // Come fa Safari appena la pagina è scorsa: gli eventi vanno a chi contiene il pulsante.
+  const tocca = (fine: 'dentro' | 'fuori') =>
+    pulsante.evaluate((nodo, dove) => {
+      const { x, y, width, height } = nodo.getBoundingClientRect();
+      const manda = (tipo: string, clientX: number, clientY: number) =>
+        nodo.closest('.comandi')?.dispatchEvent(
+          new (tipo === 'click' ? MouseEvent : PointerEvent)(tipo, {
+            bubbles: true,
+            detail: 1,
+            clientX,
+            clientY,
+          }),
+        );
+      let tocchi = 0;
+      const conta = () => tocchi++;
+      nodo.addEventListener('click', conta);
+      const [cx, cy] = [x + width / 2, y + height / 2];
+      manda('pointerdown', cx, cy);
+      manda('pointerup', cx, dove === 'dentro' ? cy : 1);
+      manda('click', cx, dove === 'dentro' ? cy : 1);
+      nodo.removeEventListener('click', conta);
+      return tocchi;
+    }, fine);
+  expect(await tocca('dentro')).toBe(1);
+  expect(await tocca('fuori')).toBe(0);
+});
+
+test('l’anteprima della copertina ha il suo posto prima di essere disegnata', async ({
+  page,
+  sito,
+}) => {
+  await motoreFinto(page);
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      const tela = document.querySelector('.copertina-pronta');
+      if (tela) document.body.dataset.alta ??= String(tela.getBoundingClientRect().height);
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await apri(page, sito);
+  await scatta(page, 'copertina');
+  const tela = page.locator('.copertina-pronta:not([width="0"])');
+  await expect(tela).toBeVisible();
+  const alta = await tela.evaluate((nodo) => nodo.getBoundingClientRect().height);
+  expect(Number(await page.locator('body').getAttribute('data-alta'))).toBeCloseTo(alta, 0);
+});
+
+for (const larghezza of [375, 1280]) {
   test(`dalle foto alla libreria, larghezza ${larghezza}`, async ({ page, context, sito }) => {
     const errori: string[] = [];
     page.on('pageerror', (e) => errori.push(e.message));
