@@ -70,7 +70,7 @@ L'app ha due aspetti, e si passa dall'uno all'altro con un tocco.
   <img src="docs/schermate/scaffale-computer.webp" width="800" alt="La Libreria in Scaffale su computer. I dorsi colorati dei libri letti, di spessore diverso, stanno su due mensole con un fregio dorato; quello scelto è un poco più in alto, e la sua copertina è in grande a sinistra, in una cornice déco.">
 </p>
 
-Ogni aspetto ha tre tinte: Limone, Salvia e Corallo per Vetrina; Verde bosco, Blu notte e Bordeaux per Scaffale. I movimenti sono brevi, e spariscono se sul dispositivo è attivo «Riduci movimento».
+Ogni aspetto ha tre tinte: Limone, Salvia e Corallo per Vetrina; Verde bosco, Blu notte e Bordeaux per Scaffale. I movimenti sono brevi, e spariscono se sul dispositivo è attivo «Riduci movimento». In certi periodi dell'anno dietro la Libreria passano neve, petali, lucciole o foglie, che si spengono in Impostazioni.
 
 <p align="center">
   <img src="docs/schermate/tinte.webp" width="540" alt="Due telefoni affiancati. A sinistra la Vetrina nella tinta Salvia, verde chiaro, con il libro in lettura; a destra lo Scaffale nella tinta Blu notte, con la copertina scelta in cornice e una mensola di dorsi colorati.">
