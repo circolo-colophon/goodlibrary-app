@@ -50,9 +50,13 @@ function stesseParole(a: string[], b: string[]): boolean | null {
 }
 
 const isbnDi = (isbn: string | null) => isbn?.replace(/[^\dXx]/g, '').toUpperCase() || null;
-/** Le ultime cifre bastano: lo stesso libro può avere il codice a 10 o a 13. */
+/** Le ultime cifre, senza quella di controllo: le stesse in un codice a 10 e in uno a 13. */
+export const cuoreIsbn = (isbn: string | null): string | null => {
+  const cifre = isbnDi(isbn);
+  return cifre && cifre.length >= 10 ? cifre.slice(-10, -1) : null;
+};
 const stessoIsbn = (a: string | null, b: string | null) => {
-  const [x, y] = [isbnDi(a), isbnDi(b)].map((i) => (i && i.length >= 10 ? i.slice(-10, -1) : null));
+  const [x, y] = [cuoreIsbn(a), cuoreIsbn(b)];
   return Boolean(x) && x === y;
 };
 
@@ -112,15 +116,20 @@ function traslittera(parola: string): string {
   return NOME_COMUNE.get(forma) ?? forma;
 }
 
-interface Persona {
+export interface Persona {
   parole: string[];
   cognome: string[];
 }
 const nomeInParole = (nome: string) =>
   perConfronto(nome).split(' ').map(traslittera).map(perConfrontoOcr).filter(Boolean);
 
+export const personaDi = (nome: string): Persona => ({
+  parole: nomeInParole(nome),
+  cognome: nomeInParole(cognome(nome)),
+});
+
 /** Quanto due nomi possono essere la stessa persona, da 0 a 1. */
-function stessaPersona(a: Persona, b: Persona): number {
+export function stessaPersona(a: Persona, b: Persona): number {
   const [breve, lungo] = a.parole.length <= b.parole.length ? [a, b] : [b, a];
   const libere = [...lungo.parole];
   let [esatte, iniziali, simili] = [0, 0, 0];
@@ -213,7 +222,7 @@ function schedaDi(libro: Libro): Scheda {
     volume,
     // Un'antologia può avere solo un curatore.
     persone: (autori.length ? autori : curatori)
-      .map((nome) => ({ parole: nomeInParole(nome), cognome: nomeInParole(cognome(nome)) }))
+      .map(personaDi)
       .filter(({ parole }) => parole.length > 0),
   };
   schede.set(libro, scheda);
@@ -228,6 +237,19 @@ function stessoTitolo(a: Scheda, b: Scheda): number {
     return stessoTesto([...a.testa, ...a.coda], [...b.testa, ...b.coda]);
   }
   return Math.max(stessoTesto(a.titolo, b.titolo), stessoTesto(a.testa, b.testa));
+}
+
+/** Gli autori di un libro, o i curatori se non ne ha, pronti per `stessaPersona`. */
+export const personeDi = (libro: Libro): Persona[] => schedaDi(libro).persone;
+
+/**
+ * Le parole di un titolo, senza articoli, e quelle che possono dire di che libro si tratta: senza
+ * `racconti` o `lettere`, a meno che non ci sia altro.
+ */
+export function paroleImportanti(...testi: (string | null)[]) {
+  const tutte = paroleDi(...testi).filter((parola) => !COMUNI.has(parola));
+  const dicono = tutte.filter((parola) => dice(parola) && !GENERICHE.has(parola));
+  return { tutte, importanti: dicono.length ? dicono : tutte };
 }
 
 export function confronta(uno: Libro, altro: Libro): Confronto {

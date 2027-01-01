@@ -145,6 +145,11 @@ const lettura = z
     spoiler: z.boolean().default(false),
     /** Quando la recensione è comparsa. Correggerla non la fa tornare nuova. */
     recensitoIl: momento,
+    /**
+     * Arriva da un altro sito, con «Importa da Goodreads»: senza una data non è una notizia per gli
+     * amici. Come `desiderato` non ha un valore predefinito.
+     */
+    importata: z.boolean().optional(),
     /** Di chi legge, non del libro. Come il resto della lettura, gli amici le possono vedere. */
     etichette: elenco,
     creatoIl: momento,

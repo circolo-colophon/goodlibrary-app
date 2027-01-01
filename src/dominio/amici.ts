@@ -85,7 +85,7 @@ const giorno = (istante: string | null) => (istante ? oggi(new Date(istante)) : 
 /**
  * Che cosa hanno fatto gli altri, dal più recente. Conta la data di lettura e non quando è stata
  * scritta: chi inserisce i libri letti dieci anni fa non riempie l'elenco. Senza data si va al
- * giorno in cui la lettura è comparsa.
+ * giorno in cui la lettura è comparsa, tranne per quelle importate: sono vecchie, e arrivano tutte insieme.
  */
 export function attivita(libri: Libro[], letture: Lettura[], io: string | null): Attivita[] {
   const perId = new Map(libri.map((libro) => [libro.id, libro]));
@@ -94,11 +94,12 @@ export function attivita(libri: Libro[], letture: Lettura[], io: string | null):
     const libro = perId.get(lettura.libroId);
     if (!libro || libro.creatoDa !== lettura.utente) continue;
     if (lettura.utente === io || lettura.stato === 'da-leggere') continue;
-    const { stato, inizio, fine } = lettura;
-    const sue: { fatto: Fatto; data: string | null }[] = [];
+    const { stato, inizio, fine, importata } = lettura;
+    let sue: { fatto: Fatto; data: string | null }[] = [];
     if (inizio || stato === 'in-lettura') sue.push({ fatto: 'iniziato', data: inizio });
     if (stato === 'letto') sue.push({ fatto: 'finito', data: fine });
     if (stato === 'abbandonato') sue.push({ fatto: 'abbandonato', data: fine });
+    if (importata) sue = sue.filter(({ data }) => data !== null);
     const scritta = lettura.recensione.trim() !== '';
     const recensito = scritta ? giorno(lettura.recensitoIl) : null;
     // Finito e recensito lo stesso giorno, o prima ancora di finire, è una notizia sola.

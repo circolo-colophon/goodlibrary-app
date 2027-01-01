@@ -25,6 +25,7 @@ const CAMPI: Record<string, string> = {
   libroId: 'Libro',
   stato: 'Stato',
   desiderato: 'Nella lista dei desideri',
+  importata: 'Importata',
   inizio: 'Inizio',
   fine: 'Fine',
   voto: 'Voto',
