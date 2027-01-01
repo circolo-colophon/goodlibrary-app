@@ -10,14 +10,39 @@
   pointer-events: none;
 }
 
-.stagione i {
+/*
+ * La finestra da cui si vedono i gemelli dei pezzi, sopra al fondo di chi la contiene. Ritaglia con
+ * `clip-path` perché `overflow` non vale per ciò che è `fixed`: e i gemelli devono esserlo, per
+ * stare esattamente dove sono i pezzi.
+ */
+.stagione-fascia {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  clip-path: inset(0);
+  pointer-events: none;
+}
+
+.stagione-gemelli {
+  position: fixed;
+  inset: 0;
+  animation: stagione-compare 0.4s both;
+}
+
+@keyframes stagione-compare {
+  from {
+    opacity: 0;
+  }
+}
+
+:is(.stagione, .stagione-gemelli) i {
   position: absolute;
   top: 0;
   left: 0;
   will-change: transform, opacity;
 }
 
-.stagione svg {
+:is(.stagione, .stagione-gemelli) svg {
   display: block;
   width: 100%;
   height: auto;

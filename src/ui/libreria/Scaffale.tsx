@@ -14,6 +14,7 @@ import { statoDi, type VoceLibreria } from '../../dominio/libreria';
 import type { Destinazione } from '../../dominio/schemi';
 import { VaiACitazione } from '../citazioni/VaiACitazione';
 import { indirizzoLibro } from '../rotte';
+import { Fascia } from '../stagioni/Fascia';
 import { Cornice } from './Cornice';
 import { type Fonte, useColori, useCopertina } from './colori';
 import { useMisura, useRigheVisibili } from './righe';
@@ -66,6 +67,7 @@ export function InEvidenza({
   if (!nuovo && libro.id !== primo) setNuovo(true);
   return (
     <section className="in-evidenza" aria-live="polite" aria-label="Libro scelto">
+      <Fascia />
       <Cornice voce={voce} fonte={fonte} />
       <div key={libro.id} className="in-evidenza-testo" data-nuovo={nuovo || undefined}>
         <h2 className="titolo-libro">{libro.titolo}</h2>

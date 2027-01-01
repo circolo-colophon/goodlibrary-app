@@ -137,7 +137,11 @@ for (const [nome, viewport] of Object.entries(SCHERMI)) {
               JSON.stringify([
                 document.documentElement.scrollWidth,
                 document.documentElement.scrollHeight,
-                ...[...document.querySelectorAll('#radice *')].map((n) => {
+                ...[
+                  ...document.querySelectorAll(
+                    '#radice *:not(.stagione-fascia, .stagione-fascia *)',
+                  ),
+                ].map((n) => {
                   const { x, y, width, height } = n.getBoundingClientRect();
                   return [x, y, width, height].map(Math.round);
                 }),
@@ -150,11 +154,16 @@ for (const [nome, viewport] of Object.entries(SCHERMI)) {
                 (i % 10) * (innerWidth / 10) + 9,
                 Math.floor(i / 10) * 30 + 9,
               ] as const;
-              return document.elementsFromPoint(...punto).some((n) => aria.contains(n));
+              return document
+                .elementsFromPoint(...punto)
+                .some((n) => n.closest('.stagione, .stagione-fascia'));
             }).length;
+            const fascia = document.querySelector<HTMLElement>('.stagione-fascia');
             aria.style.display = 'none';
+            if (fascia) fascia.style.display = 'none';
             const senza = posti();
             aria.style.display = '';
+            if (fascia) fascia.style.display = '';
             return {
               fermi: con === senza,
               largo,
@@ -180,6 +189,95 @@ for (const [nome, viewport] of Object.entries(SCHERMI)) {
         }
       });
     }
+
+    test('Scaffale: passa anche dietro al libro scelto, e i dorsi restano coperti', async ({
+      page,
+      sito,
+    }) => {
+      await apri(page, sito, { aspetto: 'scaffale' });
+      const gemelli = page.locator('.in-evidenza .stagione-gemelli');
+      const quanti = largo ? 136 : 80;
+      /** Di quanto il gemello più lontano è fuori posto, in pixel e in millesimi. */
+      const scarto = () =>
+        page.evaluate(() => {
+          const [pezzi, copie] = ['.stagione i', '.stagione-gemelli i'].map((quali) => [
+            ...document.querySelectorAll(quali),
+          ]);
+          let [spazio, tempo] = [0, 0];
+          pezzi?.forEach((pezzo, i) => {
+            const copia = copie?.[i];
+            if (!copia) throw new Error('manca un gemello');
+            const [a, b] = [pezzo.getBoundingClientRect(), copia.getBoundingClientRect()];
+            spazio = Math.max(spazio, Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+            const [x, y] = [pezzo, copia].map((n) => Number(n.getAnimations()[0]?.currentTime));
+            tempo = Math.max(tempo, Math.abs(Number(x) - Number(y)));
+          });
+          return { insieme: spazio < 0.5 && tempo < 1, quanti: copie?.length };
+        });
+      const bene = { insieme: true, quanti };
+      await expect(gemelli.locator('i')).toHaveCount(quanti);
+      await expect.poll(scarto).toEqual(bene);
+      // Anche scorrendo, quando la fascia si ferma in alto.
+      await page.evaluate(() => scrollTo(0, 300));
+      await page.waitForTimeout(300);
+      expect(await scarto()).toEqual(bene);
+      const stile = await page.evaluate(() => {
+        const fascia = document.querySelector<HTMLElement>('.in-evidenza');
+        const finestra = fascia?.querySelector<HTMLElement>('.stagione-fascia');
+        if (!fascia || !finestra) throw new Error('manca');
+        const [f, d] = [fascia, finestra].map((n) => n.getBoundingClientRect());
+        return {
+          fondo: getComputedStyle(fascia).backgroundColor,
+          uguale: f?.width === d?.width && f?.height === d?.height,
+          sotto: getComputedStyle(finestra).zIndex,
+          ritaglio: getComputedStyle(finestra).clipPath.startsWith('inset(0'),
+          nascosta: finestra.getAttribute('aria-hidden'),
+          largo: document.documentElement.scrollWidth <= innerWidth,
+        };
+      });
+      expect(stile).toEqual({
+        fondo: await page.evaluate(
+          () => getComputedStyle(document.documentElement).backgroundColor,
+        ),
+        uguale: true,
+        sotto: '-1',
+        ritaglio: true,
+        nascosta: 'true',
+        largo: true,
+      });
+      // Chi esce ricomincia insieme al suo gemello.
+      await page.evaluate(async () => {
+        const nodo = document.querySelector('.stagione i');
+        const questo = nodo?.getAnimations()[0];
+        questo?.finish();
+        while (nodo?.getAnimations()[0] === questo) await new Promise((f) => setTimeout(f, 20));
+      });
+      await expect.poll(scarto).toEqual(bene);
+      // Nascondendo l'app si fermano insieme, e insieme riprendono.
+      for (const [stato, quale] of [
+        ['hidden', 'paused'],
+        ['visible', 'running'],
+      ] as const) {
+        await page.evaluate((s) => {
+          Object.defineProperty(document, 'visibilityState', { value: s, configurable: true });
+          document.dispatchEvent(new Event('visibilitychange'));
+        }, stato);
+        await expect.poll(() => moti(page)).toEqual({ [quale]: quanti * 2 });
+        await expect.poll(scarto).toEqual(bene);
+      }
+      await page.setViewportSize({ width: viewport.height, height: viewport.width });
+      await expect.poll(async () => (await scarto()).insieme).toBe(true);
+      await page.setViewportSize(viewport);
+      await expect.poll(scarto).toEqual(bene);
+      // Cambiando pagina i gemelli spariscono, tornando ci sono di nuovo.
+      await vai(page, '#/diario');
+      await expect.poll(() => moti(page)).toEqual({ running: quanti });
+      await vai(page, '#/libri');
+      await expect(gemelli.locator('i')).toHaveCount(quanti);
+      await expect.poll(scarto).toEqual(bene);
+      await vai(page, '#/impostazioni');
+      await expect.poll(() => moti(page)).toEqual({});
+    });
 
     test('parte solo quando i libri si vedono', async ({ page, sito }) => {
       await page.addInitScript(() => {

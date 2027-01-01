@@ -221,7 +221,10 @@ async function neveFitta(page: Page) {
   await page.waitForFunction(() => document.querySelectorAll('.stagione i').length > 0);
   await page.evaluate(() => {
     const moti = document.getAnimations().filter(({ id }) => id === 'di-fondo');
-    moti.forEach((moto, i) => {
+    moti.forEach((moto) => {
+      // I gemelli nella fascia del libro scelto stanno dove sono i loro pezzi.
+      const nodo = (moto.effect as KeyframeEffect).target;
+      const i = [...(nodo?.parentNode?.children ?? [])].indexOf(nodo as Element);
       const { delay, duration } = moto.effect?.getTiming() ?? {};
       moto.currentTime = Number(delay) + (Number(duration) * ((i * 37) % 60)) / 100;
     });
