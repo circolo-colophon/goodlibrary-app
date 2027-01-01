@@ -38,6 +38,7 @@ import { Statistiche } from './pagine/Statistiche';
 import { ChiediScadenza } from './pagine/TuoToken';
 import { scorri } from './passaggio';
 import { type Rotta, type SoloInSviluppo, soloInSviluppo, usePosizione } from './rotte';
+import { haEffetti, Stagione } from './stagioni/Stagione';
 import { conservaJosefin } from './stile/josefin';
 import { AggiungiUnLibro, Testata } from './Testata';
 
@@ -137,6 +138,7 @@ export function App() {
   return (
     <div className="app" data-aspetto={aspetto}>
       <FotocameraPronta />
+      {haEffetti(rotta) && <Stagione pagina={`${rotta}/${utente}`} />}
       <div className="telaio">
         {largo && (
           <a className="marchio" href="#/libri">

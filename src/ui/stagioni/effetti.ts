@@ -9,11 +9,13 @@ const PAZIENZA = 3_000;
 const pausa = (ms: number) => new Promise((avanti) => setTimeout(avanti, ms));
 const fotogramma = () => new Promise((avanti) => requestAnimationFrame(avanti));
 
-/** Aspetta che i libri si vedano, con le loro copertine, e che nella pagina non si muova più nulla. */
-async function libriInVista(fermato: () => boolean): Promise<void> {
+/** I libri, o ciò che una pagina ha sotto il titolo, che invece c'è subito. */
+const CONTENUTO = 'main :is(.faccia, .dorso, .pagina > :not(.testata))';
+
+/** Aspetta che la pagina si veda, con le sue copertine, e che non si muova più nulla. */
+async function paginaInVista(fermato: () => boolean): Promise<void> {
   const libri = document.getElementsByClassName('faccia');
-  const dorsi = document.getElementsByClassName('dorso');
-  while (!libri.length && !dorsi.length && !fermato()) await pausa(100);
+  while (!document.querySelector(CONTENUTO) && !fermato()) await pausa(100);
   const fine = performance.now() + PAZIENZA;
   const mancano = () =>
     [...libri].some(
@@ -113,7 +115,7 @@ export function avvia(effetto: Effetto): () => void {
     for (const { moto } of pezzi) nascosta ? ferma(moto) : moto.play();
   };
 
-  void libriInVista(() => fermato).then(() => {
+  void paginaInVista(() => fermato).then(() => {
     if (fermato) return;
     aria.className = 'stagione';
     aria.dataset.stagione = effetto;

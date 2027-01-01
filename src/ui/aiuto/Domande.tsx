@@ -437,8 +437,8 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
           non la vedono.
         </p>
         <p>
-          In certi periodi dell’anno dietro la Libreria passano neve, petali, lucciole o foglie: se
-          non li vuoi, togli <S di="effetti" />.
+          In certi periodi dell’anno dietro Libreria, Amici e Diario passano neve, petali, lucciole
+          o foglie: se non li vuoi, togli <S di="effetti" />.
         </p>
         <p>
           Se i movimenti ti danno fastidio, attiva «Riduci movimento» nelle impostazioni del

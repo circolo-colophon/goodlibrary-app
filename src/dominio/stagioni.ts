@@ -1,4 +1,4 @@
-/** Che cosa passa dietro la Libreria in certi periodi dell'anno. Le regole sono in Plans/stile.md. */
+/** Che cosa passa dietro le pagine in certi periodi dell'anno. Le regole sono in Plans/stile.md. */
 export type Effetto = 'neve' | 'petali' | 'lucciole' | 'foglie';
 
 /** Mese e giorno, estremi compresi. Se il primo viene dopo il secondo, in mezzo c'è Capodanno. */

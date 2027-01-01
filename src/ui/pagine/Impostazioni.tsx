@@ -15,7 +15,7 @@ import {
 import { useSync } from '../dati';
 import { Installa, useDaInstallare } from '../installa/Installa';
 import { LaTuaLibreria } from '../latua/LaTuaLibreria';
-import { accendiEffetti, useEffettiAccesi, useRidotto } from '../stagioni/scelta';
+import { accendiEffetti, useEffettiScelti, useRidotto } from '../stagioni/scelta';
 import { TINTE } from '../tinte';
 import { useVisibili } from '../visibili';
 import { Accesso, Aggiornamento, DaSistemare } from './Collegamento';
@@ -169,7 +169,7 @@ function SceltaAspetto() {
 }
 
 function EffettiDiStagione() {
-  const accesi = useEffettiAccesi();
+  const accesi = useEffettiScelti();
   const ridotto = useRidotto();
   return (
     <label className="opzione">
@@ -181,7 +181,8 @@ function EffettiDiStagione() {
       <span>
         <strong>Effetti di stagione</strong>
         <small>
-          In certi periodi dell’anno, neve, petali, lucciole o foglie dietro la Libreria.
+          In certi periodi dell’anno, neve, petali, lucciole o foglie dietro Libreria, Amici e
+          Diario.
         </small>
         {ridotto && (
           <small>Ora non partono: su questo dispositivo è attivo «Riduci movimento».</small>

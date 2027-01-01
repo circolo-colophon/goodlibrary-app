@@ -8,7 +8,7 @@ import { InvitoAnno } from '../anno/InvitoAnno';
 import { archivio, fonte, useSync, visibili } from '../dati';
 import { Promemoria } from '../installa/Promemoria';
 import { type AzioniLibreria, nuovaMemoria, VistaLibreria } from '../libreria/VistaLibreria';
-import { Stagione } from '../stagioni/Stagione';
+import { useSenzaEffetti } from '../stagioni/scelta';
 import { Testata } from '../Testata';
 import { useVisibili } from '../visibili';
 
@@ -43,6 +43,8 @@ export function Libreria() {
     [dati, io],
   );
   useImpronte();
+  // Dietro a una libreria vuota non passa nulla: ci sono solo i primi passi da leggere.
+  useSenzaEffetti(voci?.length === 0);
   const riprova = useCallback(() => window.location.reload(), []);
   // Prima di sapere chi usa l'app, la libreria sembrerebbe vuota.
   if (!voci || !dati || fase === 'avvio') return null;
@@ -60,7 +62,6 @@ export function Libreria() {
   const { illeggibili } = dati;
   return (
     <>
-      {voci.length > 0 && <Stagione />}
       {illeggibili === 0 && <Promemoria />}
       {illeggibili === 0 && <InvitoAnno />}
       <VistaLibreria voci={voci} fonte={fonte} memoria={memoria} azioni={azioni} />

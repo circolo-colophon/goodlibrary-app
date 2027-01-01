@@ -1,14 +1,21 @@
 import type { Page } from '@playwright/test';
 import type { Effetto } from '../src/dominio/stagioni';
-import { apriLibreria, LIBRI } from './libreriaInventata';
+import { apriLibreria, idCopia, type LibroFinto, LIBRI as MIEI } from './libreriaInventata';
 import { expect, type Sito, test } from './sito';
 
-// Neve, petali, lucciole e foglie dietro alla mia Libreria: quando ci sono, dove, e che cosa li ferma.
+// Neve, petali, lucciole e foglie dietro a Libreria, Amici e Diario: quando ci sono, dove, e che cosa li ferma.
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'no-preference' } });
 
 const SCHERMI = { telefono: { width: 360, height: 740 }, computer: { width: 1280, height: 900 } };
 const NEVE = '2026-12-20';
+/** Bea ha uno dei miei libri, e l'ha recensito: la sua pagina e le attività hanno che cosa mostrare. */
+const LIBRI = MIEI.map((libro, i): LibroFinto => {
+  const diBea = { stato: 'letto', fine: '2026-11-01', voto: 4, recensione: 'Si legge.' } as const;
+  return i === 1 ? { ...libro, diBea } : libro;
+});
+/** Le pagine che hanno gli effetti. */
+const CON = ['#/libri', '#/amici', '#/amici/bea', '#/amici/anna', '#/diario', '#/statistiche'];
 const aria = (pagina: Page) => pagina.locator('.stagione');
 const giorno = (pagina: Page, quale: string) =>
   pagina.clock.setFixedTime(new Date(`${quale}T12:00:00`));
@@ -77,7 +84,7 @@ for (const [nome, viewport] of Object.entries(SCHERMI)) {
 
     test('ogni periodo ha il suo effetto, dal primo giorno all’ultimo', async ({ page, sito }) => {
       test.setTimeout(90_000);
-      await apri(page, sito, { rotta: '#/diario' });
+      await apri(page, sito, { rotta: '#/impostazioni' });
       const quanti = { neve: 80, petali: 28, lucciole: 24, foglie: 22 };
       for (const [quando, effetto] of GIORNI) {
         await test.step(quando, async () => {
@@ -90,7 +97,7 @@ for (const [nome, viewport] of Object.entries(SCHERMI)) {
             Math.round(quanti[effetto] * (largo ? 1.7 : 1)),
           );
         });
-        await vai(page, '#/diario');
+        await vai(page, '#/impostazioni');
         await expect(aria(page)).toHaveCount(0);
       }
     });
@@ -102,9 +109,13 @@ for (const [nome, viewport] of Object.entries(SCHERMI)) {
       await page.getByRole('button', { name: 'Passa a Scaffale' }).click();
       await expect(page.locator('.dorso').first()).toBeVisible();
       await expect(aria(page)).toHaveAttribute('data-stagione', 'neve');
+      // La volta dopo è anche un'altra pagina che ha gli effetti.
       await vai(page, '#/diario');
-      await vai(page, '#/libri');
       await niente(page);
+      await giorno(page, '2027-10-01');
+      await niente(page);
+      await vai(page, '#/libri');
+      await expect(aria(page)).toHaveAttribute('data-stagione', 'foglie');
     });
 
     for (const aspetto of ['vetrina', 'scaffale'] as const) {
@@ -113,51 +124,60 @@ for (const [nome, viewport] of Object.entries(SCHERMI)) {
         sito,
       }) => {
         await apri(page, sito, { aspetto });
-        await expect(aria(page)).toHaveCount(1);
-        const esito = await page.evaluate(() => {
-          const aria = document.querySelector<HTMLElement>('.stagione');
-          if (!aria) throw new Error('manca');
-          const posti = () =>
-            JSON.stringify([
-              document.documentElement.scrollWidth,
-              document.documentElement.scrollHeight,
-              ...[...document.querySelectorAll('#radice *')].map((n) => {
-                const { x, y, width, height } = n.getBoundingClientRect();
-                return [x, y, width, height].map(Math.round);
-              }),
-            ]);
-          const stile = getComputedStyle(aria);
-          const con = posti();
-          const largo = document.documentElement.scrollWidth <= innerWidth;
-          const toccati = [...Array(200).keys()].filter((i) => {
-            const punto = [(i % 10) * (innerWidth / 10) + 9, Math.floor(i / 10) * 30 + 9] as const;
-            return document.elementsFromPoint(...punto).some((n) => aria.contains(n));
-          }).length;
-          aria.style.display = 'none';
-          const senza = posti();
-          aria.style.display = '';
-          return {
-            fermi: con === senza,
-            largo,
-            toccati,
-            nascosto: aria.getAttribute('aria-hidden'),
-            testo: aria.textContent,
-            sotto: stile.zIndex,
-            // Le squame sono il `::before` di `body`, con lo stesso `z-index`: chi viene dopo le copre.
-            inFondo: aria.parentElement === document.body && !aria.nextElementSibling,
-            squame: getComputedStyle(document.body, '::before').zIndex,
-          };
-        });
-        expect(esito).toEqual({
-          fermi: true,
-          largo: true,
-          toccati: 0,
-          nascosto: 'true',
-          testo: '',
-          sotto: '-1',
-          inFondo: true,
-          squame: aspetto === 'scaffale' ? '-1' : 'auto',
-        });
+        for (const rotta of CON) {
+          await vai(page, rotta);
+          await expect(page.locator('main h1').first(), rotta).toBeAttached();
+          await expect(aria(page), rotta).toHaveCount(1);
+          // Le copertine e i colori che arrivano dopo sposterebbero qualcosa da sé.
+          await page.waitForTimeout(500);
+          const esito = await page.evaluate(() => {
+            const aria = document.querySelector<HTMLElement>('.stagione');
+            if (!aria) throw new Error('manca');
+            const posti = () =>
+              JSON.stringify([
+                document.documentElement.scrollWidth,
+                document.documentElement.scrollHeight,
+                ...[...document.querySelectorAll('#radice *')].map((n) => {
+                  const { x, y, width, height } = n.getBoundingClientRect();
+                  return [x, y, width, height].map(Math.round);
+                }),
+              ]);
+            const stile = getComputedStyle(aria);
+            const con = posti();
+            const largo = document.documentElement.scrollWidth <= innerWidth;
+            const toccati = [...Array(200).keys()].filter((i) => {
+              const punto = [
+                (i % 10) * (innerWidth / 10) + 9,
+                Math.floor(i / 10) * 30 + 9,
+              ] as const;
+              return document.elementsFromPoint(...punto).some((n) => aria.contains(n));
+            }).length;
+            aria.style.display = 'none';
+            const senza = posti();
+            aria.style.display = '';
+            return {
+              fermi: con === senza,
+              largo,
+              toccati,
+              nascosto: aria.getAttribute('aria-hidden'),
+              testo: aria.textContent,
+              sotto: stile.zIndex,
+              // Le squame sono il `::before` di `body`, con lo stesso `z-index`: chi viene dopo le copre.
+              inFondo: aria.parentElement === document.body && !aria.nextElementSibling,
+              squame: getComputedStyle(document.body, '::before').zIndex,
+            };
+          });
+          expect(esito, rotta).toEqual({
+            fermi: true,
+            largo: true,
+            toccati: 0,
+            nascosto: 'true',
+            testo: '',
+            sotto: '-1',
+            inFondo: true,
+            squame: aspetto === 'scaffale' ? '-1' : 'auto',
+          });
+        }
       });
     }
 
@@ -179,18 +199,54 @@ for (const [nome, viewport] of Object.entries(SCHERMI)) {
       await expect(page.locator('body')).toHaveAttribute('data-pronte', /^([1-9]\d*) di \1$/);
     });
 
-    test('solo nella mia Libreria, e cambiando pagina sparisce', async ({ page, sito }) => {
+    for (const rotta of CON.slice(1)) {
+      test(`parte anche aprendo l’app su ${rotta}, dopo il contenuto`, async ({ page, sito }) => {
+        await page.addInitScript(() => {
+          new MutationObserver(() => {
+            if (!document.querySelector('.stagione') || document.body.dataset.sotto) return;
+            const cosa = 'main :is(.faccia, .pagina > :not(.testata))';
+            document.body.dataset.sotto = String(document.querySelectorAll(cosa).length);
+          }).observe(document, { childList: true, subtree: true });
+        });
+        await apri(page, sito, { rotta });
+        await expect(aria(page)).toHaveAttribute('data-stagione', 'neve');
+        await expect(page.locator('body')).toHaveAttribute('data-sotto', /^[1-9]/);
+      });
+    }
+
+    test('tra le pagine che ce l’hanno continua, nelle altre sparisce', async ({ page, sito }) => {
       await apri(page, sito, { aspetto: 'scaffale' });
+      const primo = () =>
+        page.evaluate(() => {
+          const nodo = document.querySelector<HTMLElement>('.stagione i');
+          return { segno: nodo?.dataset.segno, ora: Number(nodo?.getAnimations()[0]?.currentTime) };
+        });
+      await expect(aria(page)).toHaveCount(1);
+      // Un passaggio lunghissimo: se ricominciasse, l'ora tornerebbe indietro.
+      await page.evaluate(() => {
+        const nodo = document.querySelector<HTMLElement>('.stagione i');
+        if (nodo) nodo.dataset.segno = 'lo stesso';
+        nodo?.getAnimations()[0]?.effect?.updateTiming({ duration: 600_000 });
+      });
+      let prima = await primo();
+      for (const rotta of [...CON, '#/libri']) {
+        await vai(page, rotta);
+        await expect(page.locator('main h1').first(), rotta).toBeAttached();
+        await page.waitForTimeout(200);
+        const ora = await primo();
+        expect(ora.segno, rotta).toBe('lo stesso');
+        expect(ora.ora, rotta).toBeGreaterThan(prima.ora);
+        prima = ora;
+      }
       for (const rotta of [
         `#/libri/${LIBRI[0]?.id}`,
-        '#/aggiungi',
+        `#/libri/${idCopia(LIBRI[1]?.id ?? '', 'bea')}`,
         `#/libri/${LIBRI[0]?.id}/citazione`,
-        '#/diario',
-        '#/statistiche',
-        '#/amici',
-        '#/amici/bea',
-        '#/amici/anna',
+        '#/aggiungi',
+        '#/citazioni',
+        '#/anno',
         '#/impostazioni',
+        '#/aiuto',
       ]) {
         await vai(page, '#/libri');
         await expect(aria(page), rotta).toHaveCount(1);
@@ -327,6 +383,12 @@ test('una libreria vuota non ha effetti', async ({ page, sito }) => {
   sito.conEffetti();
   await giorno(page, NEVE);
   await page.goto(sito.url);
+  await expect(page.getByText('Non c’è ancora nessun libro')).toBeVisible();
+  await niente(page);
+  // Nemmeno arrivandoci da una pagina che ce l'ha.
+  await vai(page, '#/diario');
+  await expect(aria(page)).toHaveCount(1);
+  await vai(page, '#/libri');
   await expect(page.getByText('Non c’è ancora nessun libro')).toBeVisible();
   await niente(page);
 });
