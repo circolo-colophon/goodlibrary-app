@@ -379,6 +379,8 @@ test('tre persone: ognuna ha la sua libreria e vede quelle delle altre', async (
     });
     await collegaRete(contesto, finto);
     const pagina = await contesto.newPage();
+    // Le Statistiche si aprono sull'anno in corso: dev'essere quello delle letture.
+    await pagina.clock.setFixedTime(new Date('2026-12-31T12:00:00'));
     await entra(pagina, sito, finto.invita({ login }));
     const titoli = async (rotta: string, dove: string, attesi: string[]) => {
       await pagina.goto(`${sito.url}${rotta}`);
