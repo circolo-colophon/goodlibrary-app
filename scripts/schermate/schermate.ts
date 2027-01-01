@@ -291,3 +291,68 @@ test('il tuo anno in libri', async ({ browser, sito, copertine }) => {
   await pagina.evaluate(() => window.scrollTo(0, 0));
   await suTelefono(browser, 'anno', pagina);
 });
+
+const AGENTE_IPHONE =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 Version/18.5 Mobile/15E148 Safari/604.1';
+const AGENTE_ANDROID =
+  'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36';
+
+/** Il telefono di chi non è mai entrato, e il suo invito. Anche la chiave è finta. */
+async function chiEntra(browser: Browser, agente: string) {
+  const contesto = await browser.newContext({
+    viewport: TELEFONO,
+    deviceScaleFactor: 2,
+    isMobile: true,
+    hasTouch: true,
+    userAgent: agente,
+    reducedMotion: 'reduce',
+    serviceWorkers: 'block',
+    locale: 'it-IT',
+  });
+  const finto = new GitHubFinto();
+  const token = finto.invita({ login: 'circolo-finto' });
+  await collegaRete(contesto, finto);
+  const pagina = await contesto.newPage();
+  const cdp = await contesto.newCDPSession(pagina);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 38, bottom: 18 } });
+  await pagina.clock.setFixedTime(new Date(OGGI));
+  const gestore = PERSONE[GESTORE].nome;
+  const invito = scriviInvito({ token, id: IO, nome: PERSONE[IO].nome, gestore });
+  return { pagina, invito };
+}
+
+/** Il titolo prende il fuoco a ogni passo: nell'immagine il contorno non serve. */
+const senzaFuoco = (pagina: Page) =>
+  pagina.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+test('dal link all’icona, su Android', async ({ browser, sito }) => {
+  const { pagina, invito } = await chiEntra(browser, AGENTE_ANDROID);
+  await pagina.goto(`${sito.url}#/invito/${invito}`);
+  await expect(pagina.getByRole('button', { name: 'Entra', exact: true })).toBeVisible();
+  await senzaFuoco(pagina);
+  await suTelefono(browser, 'invito-android', pagina);
+  // La proposta di Chrome, che nei test non arriva mai da sola.
+  await pagina.evaluate(() => {
+    const evento = new Event('beforeinstallprompt', { cancelable: true });
+    window.dispatchEvent(Object.assign(evento, { prompt: async () => {} }));
+  });
+  await pagina.getByRole('button', { name: 'Entra', exact: true }).click();
+  await expect(pagina.getByRole('button', { name: 'Installa', exact: true })).toBeVisible();
+  await senzaFuoco(pagina);
+  await suTelefono(browser, 'installa-android', pagina);
+});
+
+test('dal link all’icona, su iPhone', async ({ browser, sito }) => {
+  const { pagina: safari, invito } = await chiEntra(browser, AGENTE_IPHONE);
+  await safari.goto(`${sito.url}#/invito/${invito}`);
+  await expect(safari.getByRole('button', { name: 'Copia il codice' })).toBeVisible();
+  await senzaFuoco(safari);
+  await suTelefono(browser, 'invito-iphone', safari);
+  // L'app aperta dalla schermata Home, che di Safari non sa nulla.
+  const { pagina: app } = await chiEntra(browser, AGENTE_IPHONE);
+  await app.addInitScript(() => Object.assign(navigator, { standalone: true }));
+  await app.goto(sito.url);
+  await expect(app.getByLabel('Il tuo invito')).toBeVisible();
+  await senzaFuoco(app);
+  await suTelefono(browser, 'incolla-iphone', app);
+});

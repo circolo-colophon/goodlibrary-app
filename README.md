@@ -16,7 +16,10 @@ L'app è su <https://circolo-colophon.github.io/goodlibrary-app/>. Per usarla [s
 - [Che cosa sa fare](#che-cosa-sa-fare)
 - [Chi vede che cosa](#chi-vede-che-cosa)
 - [Si entra solo con un invito](#si-entra-solo-con-un-invito)
-- [Installarla](#installarla)
+- [Dal link all'icona, sul telefono](#dal-link-allicona-sul-telefono)
+  - [Su Android](#su-android)
+  - [Su iPhone](#su-iphone)
+- [Installarla altrove](#installarla-altrove)
 - [Perché è gratuita](#perché-è-gratuita)
 - [Per chi programma](#per-chi-programma)
 - [Componenti di altri e licenze](#componenti-di-altri-e-licenze)
@@ -149,7 +152,7 @@ Un'amicizia vale solo se entrambi hanno detto di sì. Chi gestisce il circolo ve
 - **Cancellare non toglie ogni traccia.** L'archivio conserva la cronologia: una persona esperta potrebbe ritrovare ciò che è stato cancellato.
 - **I dati stanno su GitHub**, e valgono le sue condizioni.
 - **La lettura delle foto sbaglia, a volte.** Per questo si controlla sempre prima di salvare.
-- **Safari può cancellare i dati** dei siti non aperti per una settimana, comprese le modifiche non ancora inviate. Su iPhone conviene [installare l'app](#installarla).
+- **Safari può cancellare i dati** dei siti non aperti per una settimana, comprese le modifiche non ancora inviate. Su iPhone conviene [installare l'app](#su-iphone).
 
 Ognuno può scaricare una copia della propria libreria e ripristinarla. E se tre o più dei suoi libri stanno per sparire da un dispositivo, l'app si ferma e chiede.
 
@@ -157,13 +160,68 @@ Ognuno può scaricare una copia della propria libreria e ripristinarla. E se tre
 
 Non c'è una registrazione, e non serve un account GitHub. Chi gestisce il circolo prepara un link per ogni persona. Senza invito l'indirizzo si apre lo stesso, ma non mostra i dati di nessuno.
 
+Chi ha ricevuto il link trova qui sotto [tutti i passi, per Android e per iPhone](#dal-link-allicona-sul-telefono).
+
 Il link contiene la chiave del circolo: va mandato in una chat a due e cancellato dopo essere entrati. Per un altro dispositivo l'app ne crea uno nuovo, anche come codice QR.
 
 Il codice è pubblico, ma questo circolo non accetta iscrizioni da fuori.
 
-## Installarla
+## Dal link all'icona, sul telefono
 
-Non è obbligatorio: l'app funziona anche nel browser. Si installa sul telefono e anche sul computer. In Impostazioni, sotto «Installa l'app», ci sono un pulsante o i passi per il proprio dispositivo.
+Hai ricevuto un link d'invito? Questi sono i passi fino all'icona di GoodLibrary tra le tue app. Servono pochi minuti e la connessione. Non si passa da Play Store o App Store.
+
+Prima di cominciare:
+
+- **Il link è solo tuo.** Chi lo apre può entrare al posto tuo: non inoltrarlo.
+- **Non cancellare il messaggio** finché non sei nell'app.
+
+I passi sono diversi: vai a [Android](#su-android) o a [iPhone](#su-iphone).
+
+### Su Android
+
+1. **Tocca il link** nel messaggio. Si apre una pagina che ti saluta per nome. Se invece leggi «Passa a Chrome», tocca **Copia il link**, apri Chrome e incollalo nella barra degli indirizzi.
+2. **Leggi e tocca «Entra».** La pagina dice anche chi può vedere i tuoi libri.
+3. **Tocca «Installa»**, poi conferma nella finestra di Chrome.
+4. **Cerca l'icona GoodLibrary** tra le app del telefono. Può volerci qualche istante. D'ora in poi apri l'app da lì: sei già dentro.
+5. **Cancella il messaggio** con il link.
+
+<p align="center">
+  <img src="docs/schermate/invito-android.webp" width="250" hspace="8" alt="Il link aperto su Android: il saluto «Ciao Clelia», poche righe su che cosa fa l'app, la frase che dice che Tancredi, che gestisce il circolo, vede la libreria di tutti, e il pulsante «Entra».">
+  <img src="docs/schermate/installa-android.webp" width="250" hspace="8" alt="Dopo l'ingresso: il titolo «Fatto, eccoti dentro», il pulsante «Installa» e, sotto, «Continua senza installare».">
+</p>
+
+**Se qualcosa non torna:**
+
+- **Il pulsante «Installa» non c'è.** In Chrome apri il menu, i tre puntini accanto alla barra degli indirizzi. Scegli **Installa e crea scorciatoia**, poi **Installa**. La voce può anche chiamarsi **Aggiungi a schermata Home**.
+- **Hai toccato «Continua senza installare».** Puoi farlo quando vuoi: nell'app apri Impostazioni, l'ingranaggio in alto, e cerca «Installa l'app».
+- **L'icona è tra le app, ma non sulla schermata principale.** Tienila premuta e trascinala lì.
+
+### Su iPhone
+
+Su iPhone l'ordine conta: **prima l'icona, poi l'ingresso**. L'app sulla schermata Home non vede ciò che si fa in Safari, e per questo l'invito si incolla alla fine.
+
+1. **Tocca il link** nel messaggio. Deve aprirsi in Safari. Se leggi «Passa a Safari», o se si apre un altro browser, copia il link, apri Safari e incollalo nella barra degli indirizzi.
+2. **Tocca «Copia il codice».** È il tuo invito: serve al passo 6.
+3. **Tocca Condividi**, il quadrato con la freccia in su. Se non lo vedi, è dentro il pulsante con i tre puntini.
+4. **Scorri l'elenco e scegli «Aggiungi alla schermata Home».** Se c'è l'interruttore «Apri come app web», lascialo acceso. Poi tocca **Aggiungi**: compare l'icona.
+5. **Esci da Safari e apri GoodLibrary dalla sua icona.** Si apre la pagina «Incolla il tuo invito».
+6. **Incolla il codice**: tieni premuto nella casella e scegli **Incolla**. Tocca **Continua**, poi **Entra**.
+7. **Cancella il messaggio** con il link. D'ora in poi apri l'app dalla sua icona, non da Safari.
+
+<p align="center">
+  <img src="docs/schermate/invito-iphone.webp" width="250" hspace="8" alt="Il link aperto in Safari su iPhone: il saluto «Ciao Clelia», la frase su chi gestisce il circolo e quattro passi numerati, con il pulsante «Copia il codice» nel primo.">
+  <img src="docs/schermate/incolla-iphone.webp" width="250" hspace="8" alt="L'app aperta dalla sua icona la prima volta: il titolo «Incolla il tuo invito», una casella vuota e il pulsante «Continua».">
+</p>
+
+**Se qualcosa non torna:**
+
+- **«Aggiungi alla schermata Home» non c'è.** In fondo allo stesso elenco tocca **Modifica azioni** e aggiungila.
+- **Il codice non si incolla più.** Torna al messaggio, copialo tutto e incolla quello: l'app trova da sola l'invito.
+- **«Questo invito non è valido o non è completo».** Forse ne è stato copiato solo un pezzo: riprova con tutto il messaggio. Se non basta, chiedi un link nuovo a chi ti ha invitato.
+
+## Installarla altrove
+
+Non è obbligatorio: l'app funziona anche nel browser. Si installa anche sul computer, e sul telefono con altri browser. In Impostazioni, sotto «Installa l'app», ci sono un pulsante o i passi per il proprio dispositivo.
 
 | Dove                                    | Come                                | I libri                                       |
 | --------------------------------------- | ----------------------------------- | --------------------------------------------- |
