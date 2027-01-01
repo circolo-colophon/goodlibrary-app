@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { CDPSession, Page } from '@playwright/test';
 import { apriLibreria, type LibroFinto } from '../../e2e/libreriaInventata';
 import { test } from '../../e2e/sito';
 
@@ -31,8 +31,13 @@ interface Misura {
 }
 const vuota = (): Misura => ({ tocco: [], intervalli: [], disegnati: 0, persi: 0 });
 
-/** Fa un gesto tra quelli di `preparaGesti` e guarda i `dura` millisecondi dopo. */
-async function misura(page: Page, somma: Misura, dura: number, gesto: string) {
+/** Fa un gesto, tra quelli di `preparaGesti` o con il dito, e guarda i `dura` millisecondi dopo. */
+async function misura(
+  page: Page,
+  somma: Misura,
+  dura: number,
+  gesto: string | ((cdp: CDPSession) => Promise<unknown>),
+) {
   const cdp = await page.context().newCDPSession(page);
   const eventi: { name: string; ts: number }[] = [];
   cdp.on('Tracing.dataCollected', ({ value }) => {
@@ -47,7 +52,7 @@ async function misura(page: Page, somma: Misura, dura: number, gesto: string) {
       ],
     },
   });
-  const pagina = await page.evaluate(
+  const guarda = page.evaluate(
     async ([gesto, ms]) => {
       const tempi: number[] = [];
       performance.mark('misura-inizio');
@@ -65,8 +70,9 @@ async function misura(page: Page, somma: Misura, dura: number, gesto: string) {
       performance.mark('misura-fine');
       return { inizio, tempi };
     },
-    [gesto, dura] as const,
+    [typeof gesto === 'string' ? gesto : '', dura] as const,
   );
+  const [pagina] = await Promise.all([guarda, typeof gesto === 'string' ? null : gesto(cdp)]);
   const finita = new Promise((fatto) => cdp.once('Tracing.tracingComplete', fatto));
   await cdp.send('Tracing.end');
   await finita;
@@ -195,6 +201,83 @@ test('movimenti con 500 libri e il processore rallentato', async ({ page, sito }
         racconta('Menu, verso Diario', lentezza, terzo);
         racconta('Menu, verso Libreria', lentezza, quarto);
       }
+    }
+  }
+});
+
+/** Una passata di dito, lunga quanto la misura: la fa il browser, come su un telefono. */
+const scorri = (verso: 1 | -1) => (cdp: CDPSession) =>
+  cdp.send('Input.synthesizeScrollGesture', {
+    x: 200,
+    y: verso > 0 ? 700 : 400,
+    yDistance: -verso * 1_400,
+    speed: 1_600,
+    gestureSourceType: 'touch',
+  });
+
+/** Tutti i pezzi in mezzo al loro passaggio: all'inizio entrano a poco a poco, e sarebbero pochi. */
+async function neveFitta(page: Page) {
+  await page.waitForFunction(() => document.querySelectorAll('.stagione i').length > 0);
+  await page.evaluate(() => {
+    const moti = document.getAnimations().filter(({ id }) => id === 'di-fondo');
+    moti.forEach((moto, i) => {
+      const { delay, duration } = moto.effect?.getTiming() ?? {};
+      moto.currentTime = Number(delay) + (Number(duration) * ((i * 37) % 60)) / 100;
+    });
+  });
+}
+
+test('scorrere e scegliere un libro, con e senza neve', async ({ page, sito }) => {
+  // `page.clock` cambierebbe anche i cronometri di `performance`: qui si sposta solo il calendario.
+  await page.addInitScript(() => {
+    const Vera = Date;
+    const scarto = new Vera('2026-12-20T12:00:00').getTime() - Vera.now();
+    window.Date = class extends Vera {
+      constructor(...parti: unknown[]) {
+        if (parti.length) super(...(parti as [number]));
+        else super(Vera.now() + scarto);
+      }
+      static override now = () => Vera.now() + scarto;
+    } as DateConstructor;
+  });
+  await apriLibreria(page, sito, LIBRI, { effetti: true });
+  await finiteLeImpronte(page, LIBRI.filter(({ foto }) => foto).length);
+  for (const aspetto of ['scaffale', 'vetrina']) {
+    const misure = [false, true].map((neve) => ({ neve, scorre: vuota(), sceglie: vuota() }));
+    // Alternando, un computer che rallenta a metà pesa su tutti e due allo stesso modo.
+    for (const { neve, scorre, sceglie } of [...misure, ...misure]) {
+      await page.evaluate(
+        ([a, n]) => {
+          localStorage.setItem('aspetto', a);
+          localStorage.setItem('effetti-stagione', n);
+        },
+        [aspetto, neve ? 'si' : 'no'] as const,
+      );
+      await page.reload();
+      await page
+        .locator(aspetto === 'scaffale' ? '.dorso' : '.tessera')
+        .first()
+        .waitFor();
+      await preparaGesti(page);
+      await page.evaluate(() => scrollTo(0, 260));
+      await page.waitForTimeout(800);
+      if (neve) await neveFitta(page);
+      await rallenta(page, 4);
+      for (let i = 0; i < 3; i++) {
+        await misura(page, scorre, 1_000, scorri(i % 2 ? -1 : 1));
+        await page.waitForTimeout(150);
+      }
+      for (let i = 0; aspetto === 'scaffale' && i < 3; i++) {
+        await misura(page, sceglie, 700, 'scegliUnAltro');
+        await page.waitForTimeout(250);
+      }
+      await rallenta(page, 1);
+    }
+    for (const { neve, scorre, sceglie } of misure) {
+      const come = neve ? 'con la neve' : 'senza neve';
+      const nome = aspetto === 'scaffale' ? 'Scaffale' : 'Vetrina';
+      racconta(`${nome}, scorrere, ${come}`, 4, scorre);
+      if (aspetto === 'scaffale') racconta(`${nome}, scegliere un libro, ${come}`, 4, sceglie);
     }
   }
 });
