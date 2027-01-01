@@ -205,6 +205,7 @@ test('cancellati da un altro mio dispositivo: due senza domande, tutti con una',
   page,
   sito,
 }) => {
+  test.setTimeout(60_000);
   const finto = await circolo(page, sito);
   const { pagina: telefono } = await dispositivo(browser, finto, sito);
   const { pagina: computer } = await dispositivo(browser, finto, sito);
@@ -229,7 +230,8 @@ test('cancellati da un altro mio dispositivo: due senza domande, tutti con una',
   const finestra = telefono.getByRole('dialog', { name: 'Cancellare la tua libreria?' });
   await finestra.getByLabel('Per confermare scrivi CANCELLA').fill('CANCELLA');
   await finestra.getByRole('button', { name: 'Cancella 2 libri' }).click();
-  await expect.poll(() => suGitHub(finto), { timeout: 15_000 }).toEqual([]);
+  // Aprendo la finestra parte un aggiornamento: se è ancora in corso, l'invio dopo aspetta 15 secondi.
+  await expect.poll(() => suGitHub(finto), { timeout: 30_000 }).toEqual([]);
 
   await aggiorna(computer);
   await domanda(computer);

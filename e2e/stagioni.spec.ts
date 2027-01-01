@@ -363,16 +363,17 @@ for (const [nome, viewport] of Object.entries(SCHERMI)) {
       const { prima, dopo, ultimo } = await page.evaluate(async () => {
         const nodo = document.querySelector('.stagione i');
         const moto = () => nodo?.getAnimations()[0];
-        const inizio = () =>
-          String((moto()?.effect as KeyframeEffect | undefined)?.getKeyframes()[0]?.transform);
-        const prima = inizio();
+        const percorso = () =>
+          // Tutto il passaggio: due sorteggi possono cominciare dallo stesso punto.
+          JSON.stringify((moto()?.effect as KeyframeEffect | undefined)?.getKeyframes());
+        const prima = percorso();
         // Due volte: anche chi ha già ricominciato deve continuare.
         let dopo = prima;
         for (let giro = 0; giro < 2; giro++) {
           const questo = moto();
           questo?.finish();
           while (moto() === questo) await new Promise((f) => setTimeout(f, 20));
-          dopo = inizio();
+          dopo = percorso();
         }
         return { prima, dopo, ultimo: moto()?.playState };
       });

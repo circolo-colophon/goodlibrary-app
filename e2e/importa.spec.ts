@@ -310,7 +310,8 @@ for (const aspetto of ['vetrina', 'scaffale'] as const) {
     await expect(torre.getByRole('radio', { name: 'Aggiungilo' })).toBeChecked();
     // Chi arriva in fondo con il tasto Tab non deve trovare il pulsante coperto, né coprire.
     await torre.getByRole('radio', { name: 'Aggiungilo' }).focus();
-    await expect(torre.getByRole('radio', { name: 'Aggiungilo' })).toBeInViewport({ ratio: 1 });
+    // Non 1: scorrendo, a WebKit può restare fuori una frazione di pixel.
+    await expect(torre.getByRole('radio', { name: 'Aggiungilo' })).toBeInViewport({ ratio: 0.99 });
     await pulsante(page, 'Aggiungi 7 libri').press('Enter');
 
     // Il fuoco va all'esito: da lì il primo passo è la Libreria, poi «Annulla».
