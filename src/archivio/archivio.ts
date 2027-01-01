@@ -62,6 +62,8 @@ const GIA_MIO = 'Questo libro è già tra i tuoi.';
 const NON_DESIDERATO = 'Questo libro non è più nella tua lista dei desideri.';
 const CAMBIATI = 'Intanto uno dei due libri è cambiato: ricontrolla i dati.';
 const CAMBIATA_INTANTO = 'Intanto qualcosa è cambiato: ripeti il ripristino.';
+const ARRIVATI_INTANTO = 'Intanto la tua libreria è cambiata: riguarda l’elenco e riprova.';
+const DA_COLLEGARE = 'Per importare i tuoi libri, prima collegati.';
 const DA_DECIDERE = 'Prima decidi le scelte rimaste in sospeso.';
 const SENZA_IMMAGINE =
   'Le copertine non sono ancora su questo dispositivo. Riprova quando c’è rete.';
@@ -147,6 +149,30 @@ export interface PagineRiempite {
   io: string | null;
   fatti: { prima: Libro; dopo: Libro }[];
   saltati: { id: string; perche: Impedimento }[];
+}
+
+/** Ciò che si aggiunge con «Importa da Goodreads». */
+export interface DaImportare {
+  nuovi: { libro: Libro; lettura: Lettura }[];
+  /** La lettura com'era nell'anteprima, e il giorno da scriverci. */
+  date: { lettura: Lettura; fine: string }[];
+  /** Gli id dei miei libri guardati per decidere: se intanto ne è arrivato un altro ci si ferma. */
+  visti: ReadonlySet<string>;
+}
+
+/** Ciò che serve per annullare un'importazione. */
+export interface Importazione {
+  io: string;
+  nuovi: { libro: Libro; lettura: Lettura }[];
+  date: { prima: Lettura; dopo: Lettura }[];
+}
+
+/** Che cosa è tornato com'era, e che cosa resta perché intanto è cambiato. */
+export interface ImportazioneAnnullata {
+  libri: number;
+  date: number;
+  libriRimasti: number;
+  dateRimaste: number;
 }
 
 /** Dove sta, tra le impostazioni, il registro degli errori di lettura. */
@@ -827,6 +853,92 @@ export class Archivio {
         tolti++;
       }
       return tolti;
+    });
+  }
+
+  // Importazione da un altro sito
+
+  /**
+   * Aggiunge molti libri con la loro lettura, e completa alcune date, tutto insieme o niente: così
+   * parte una sincronizzazione sola. Dei libri che ci sono già non cambia altro.
+   */
+  async importa({ nuovi, date, visti }: DaImportare, quando = new Date()): Promise<Importazione> {
+    const validi = nuovi.map(({ libro, lettura }) => ({
+      libro: daScrivere('libri', libro),
+      lettura: daScrivere('letture', lettura),
+    }));
+    return this.#deposito.transazione('scrittura', async (t) => {
+      const io = await chiUsa(t);
+      if (!io) throw new Error(DA_COLLEGARE);
+      const voce = { base: null, modificato: true, cancellato: false };
+      for (const { id, cancellato, dati } of await t.libri.tutte()) {
+        if (!cancellato && eMio(dati, io) && !visti.has(id)) throw new Error(ARRIVATI_INTANTO);
+      }
+      for (const { libro, lettura } of validi) {
+        if (libro.creatoDa !== io || lettura.utente !== io || lettura.libroId !== libro.id) {
+          throw new ErroreNonTuo();
+        }
+        // Gli id sono appena nati: non c'è nulla da rileggere.
+        await t.libri.scrivi({ ...voce, id: libro.id, dati: libro });
+        await t.letture.scrivi({ ...voce, id: lettura.id, dati: lettura });
+      }
+      const fatte: Importazione['date'] = [];
+      for (const { lettura, fine } of date) {
+        const riga = await t.letture.leggi(lettura.id);
+        if (!riga || riga.cancellato || !uguali('letture', riga.dati, lettura)) {
+          throw new Error(ARRIVATI_INTANTO);
+        }
+        if (riga.dati.utente !== io) throw new ErroreNonTuo();
+        const prima = leggi('letture', riga.dati);
+        const dopo = daScrivere('letture', modificaLettura(prima, { fine }, quando));
+        await scriviVoce(t, 'letture', dopo);
+        fatte.push({ prima, dopo });
+      }
+      return { io, nuovi: validi, date: fatte };
+    });
+  }
+
+  /**
+   * Toglie ciò che si è appena importato, anche se è già su GitHub. Un libro che intanto è stato
+   * toccato resta intero: corretto, fotografato, riletto, citato o messo nella propria pagina.
+   */
+  async annullaImportazione({ io, nuovi, date }: Importazione): Promise<ImportazioneAnnullata> {
+    return this.#deposito.transazione('scrittura', async (t) => {
+      if ((await chiUsa(t)) !== io) throw new ErroreNonTuo();
+      const esito = { libri: 0, date: 0, libriRimasti: 0, dateRimaste: 0 };
+      const quante = new Map<string, number>();
+      for (const tabella of [t.letture, t.citazioni]) {
+        for (const { cancellato, dati } of await tabella.tutte()) {
+          if (!cancellato) quante.set(dati.libroId, (quante.get(dati.libroId) ?? 0) + 1);
+        }
+      }
+      const inPagina = JSON.stringify((await t.utenti.leggi(io))?.dati.cinque ?? null);
+      const intatta = <T extends Tipo>(tipo: T, riga: Voce<Dati[T]> | undefined, dati: Dati[T]) =>
+        riga !== undefined && !riga.cancellato && !riga.conflitto && uguali(tipo, riga.dati, dati);
+      for (const { libro, lettura } of nuovi) {
+        const riga = await t.libri.leggi(libro.id);
+        if (!riga || riga.cancellato) continue;
+        const comera =
+          intatta('libri', riga, libro) &&
+          intatta('letture', await t.letture.leggi(lettura.id), lettura) &&
+          quante.get(libro.id) === 1 &&
+          !inPagina.includes(`"${libro.id}"`);
+        if (!comera) {
+          esito.libriRimasti++;
+          continue;
+        }
+        await segnaCancellata(t.letture, lettura.id);
+        await segnaCancellata(t.libri, libro.id);
+        esito.libri++;
+      }
+      for (const { prima, dopo } of date) {
+        const riga = await t.letture.leggi(dopo.id);
+        if (intatta('letture', riga, dopo)) {
+          await scriviVoce(t, 'letture', prima);
+          esito.date++;
+        } else if (riga && !riga.cancellato) esito.dateRimaste++;
+      }
+      return esito;
     });
   }
 
