@@ -152,6 +152,7 @@ const preparaGesti = (page: Page) =>
         indietro: () => history.back(),
         vaiADiario: () => menu('diario'),
         vaiALibreria: () => menu('libri'),
+        vaiAdAmici: () => menu('amici'),
       },
     });
   });
@@ -227,9 +228,9 @@ async function neveFitta(page: Page) {
   });
 }
 
-test('scorrere e scegliere un libro, con e senza neve', async ({ page, sito }) => {
-  // `page.clock` cambierebbe anche i cronometri di `performance`: qui si sposta solo il calendario.
-  await page.addInitScript(() => {
+/** `page.clock` cambierebbe anche i cronometri di `performance`: qui si sposta solo il calendario. */
+const aDicembre = (page: Page) =>
+  page.addInitScript(() => {
     const Vera = Date;
     const scarto = new Vera('2026-12-20T12:00:00').getTime() - Vera.now();
     window.Date = class extends Vera {
@@ -240,29 +241,34 @@ test('scorrere e scegliere un libro, con e senza neve', async ({ page, sito }) =
       static override now = () => Vera.now() + scarto;
     } as DateConstructor;
   });
+
+/** Ricarica con questo aspetto, con la neve o senza, e prepara i gesti. */
+async function riapri(page: Page, aspetto: string, neve: boolean, attesa: string) {
+  await page.evaluate(
+    ([a, n]) => {
+      localStorage.setItem('aspetto', a);
+      localStorage.setItem('effetti-stagione', n);
+    },
+    [aspetto, neve ? 'si' : 'no'] as const,
+  );
+  await page.reload();
+  await page.locator(attesa).first().waitFor();
+  await preparaGesti(page);
+  await page.evaluate(() => scrollTo(0, 260));
+  await page.waitForTimeout(800);
+  if (neve) await neveFitta(page);
+  await rallenta(page, 4);
+}
+
+test('scorrere e scegliere un libro, con e senza neve', async ({ page, sito }) => {
+  await aDicembre(page);
   await apriLibreria(page, sito, LIBRI, { effetti: true });
   await finiteLeImpronte(page, LIBRI.filter(({ foto }) => foto).length);
   for (const aspetto of ['scaffale', 'vetrina']) {
     const misure = [false, true].map((neve) => ({ neve, scorre: vuota(), sceglie: vuota() }));
     // Alternando, un computer che rallenta a metà pesa su tutti e due allo stesso modo.
     for (const { neve, scorre, sceglie } of [...misure, ...misure]) {
-      await page.evaluate(
-        ([a, n]) => {
-          localStorage.setItem('aspetto', a);
-          localStorage.setItem('effetti-stagione', n);
-        },
-        [aspetto, neve ? 'si' : 'no'] as const,
-      );
-      await page.reload();
-      await page
-        .locator(aspetto === 'scaffale' ? '.dorso' : '.tessera')
-        .first()
-        .waitFor();
-      await preparaGesti(page);
-      await page.evaluate(() => scrollTo(0, 260));
-      await page.waitForTimeout(800);
-      if (neve) await neveFitta(page);
-      await rallenta(page, 4);
+      await riapri(page, aspetto, neve, aspetto === 'scaffale' ? '.dorso' : '.tessera');
       for (let i = 0; i < 3; i++) {
         await misura(page, scorre, 1_000, scorri(i % 2 ? -1 : 1));
         await page.waitForTimeout(150);
@@ -279,5 +285,42 @@ test('scorrere e scegliere un libro, con e senza neve', async ({ page, sito }) =
       racconta(`${nome}, scorrere, ${come}`, 4, scorre);
       if (aspetto === 'scaffale') racconta(`${nome}, scegliere un libro, ${come}`, 4, sceglie);
     }
+  }
+});
+
+test('Diario, Amici e il passaggio tra le schede, con e senza neve', async ({ page, sito }) => {
+  const recensione =
+    'Parla di pali e di fili, ma soprattutto di chi resta quando il lavoro finisce.';
+  const libri = LIBRI.map((libro, i): LibroFinto => {
+    const fine = `2026-${String(11 - (i % 10)).padStart(2, '0')}-08`;
+    const lettura = { stato: 'letto', fine, voto: 4, recensione } as const;
+    return { ...libro, lettura, ...(i < 60 && { diBea: lettura }) };
+  });
+  await aDicembre(page);
+  await apriLibreria(page, sito, libri, { rotta: '#/diario', effetti: true });
+  await page.waitForTimeout(2_000);
+  const misure = [false, true].map((neve) => ({
+    neve,
+    diario: vuota(),
+    amici: vuota(),
+    passa: vuota(),
+  }));
+  for (const aspetto of ['scaffale', 'vetrina', 'scaffale', 'vetrina']) {
+    for (const { neve, diario, amici, passa } of misure) {
+      await riapri(page, aspetto, neve, '.diario .faccia');
+      for (const verso of [1, -1] as const) await misura(page, diario, 1_000, scorri(verso));
+      await misura(page, passa, 350, 'vaiAdAmici');
+      await page.locator('.amici').waitFor();
+      await page.waitForTimeout(400);
+      for (const verso of [1, -1] as const) await misura(page, amici, 1_000, scorri(verso));
+      await misura(page, passa, 350, 'vaiADiario');
+      await rallenta(page, 1);
+    }
+  }
+  for (const { neve, diario, amici, passa } of misure) {
+    const come = neve ? 'con la neve' : 'senza neve';
+    racconta(`Diario, scorrere, ${come}`, 4, diario);
+    racconta(`Amici, scorrere, ${come}`, 4, amici);
+    racconta(`Da Diario ad Amici e ritorno, ${come}`, 4, passa);
   }
 });
