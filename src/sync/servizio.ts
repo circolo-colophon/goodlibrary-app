@@ -231,12 +231,14 @@ export class Servizio {
   }
 
   async #datiCambiati(): Promise<void> {
+    // Durante una sincronizzazione è lei a scrivere, e contare le modifiche vuol dire rileggere tutto:
+    // in un circolo grande rallenterebbe il primo ingresso. Alla fine si ricontrolla comunque.
+    if (this.#inCorso) return;
     try {
       await this.#aggiorna();
     } catch {
       return;
     }
-    // Durante una sincronizzazione è lei stessa a scrivere: alla fine si ricontrolla comunque.
     if (!this.#inCorso && this.#stato.conteggi.daInviare && !this.#scelte) {
       this.#programma(this.#pausa);
     }

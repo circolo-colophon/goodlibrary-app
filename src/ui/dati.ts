@@ -112,6 +112,11 @@ export function useSync(): StatoServizio {
   return useSyncExternalStore(servizio.osserva, servizio.leggiStato);
 }
 
+/** Mentre si scarica, quante volte la durata dell'ultima lettura si aspetta prima della prossima. */
+const RILETTURE = 8;
+/** In millisecondi: quanto può restare indietro una pagina. */
+const PAUSA_MASSIMA = 3_000;
+
 /**
  * Legge dall'archivio e rilegge a ogni cambiamento, da qualunque parte arrivi. `undefined` finché
  * la prima lettura non è finita. `carica` va definita fuori dal componente o con `useCallback`, e
@@ -126,6 +131,7 @@ export function useDati<V>(
     let attiva = true;
     let inCorso = false;
     let daRifare = false;
+    let durata = 0;
     // Cento cambiamenti ravvicinati, come durante uno scaricamento, non fanno cento letture.
     const rileggi = async () => {
       if (inCorso) {
@@ -134,13 +140,21 @@ export function useDati<V>(
       }
       inCorso = true;
       do {
+        // Mentre arrivano molti libri chi scrive aspetta chi legge: senza una pausa, in un circolo
+        // grande, il primo ingresso durerebbe quattro volte tanto. Nell'uso di ogni giorno non c'è attesa.
+        if (servizio.leggiStato().avanzamento && durata) {
+          const pausa = Math.min(RILETTURE * durata, PAUSA_MASSIMA);
+          await new Promise((fatto) => setTimeout(fatto, pausa));
+        }
         daRifare = false;
+        const inizio = performance.now();
         try {
           const nuovo = await carica();
           if (attiva && !daRifare) setValore(() => nuovo);
         } catch {
           // l'archivio che non si apre lo segnala già l'indicatore
         }
+        durata = performance.now() - inizio;
       } while (daRifare && attiva);
       inCorso = false;
     };
