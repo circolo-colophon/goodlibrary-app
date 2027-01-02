@@ -79,6 +79,7 @@ export const SCRITTE = {
   scelte: ['scelte da fare', 'IndicatoreSync.tsx'],
   controlla: ['Controlla i tuoi libri', 'IndicatoreSync.tsx'],
   fermo: ['Aggiornamento fermo', 'IndicatoreSync.tsx'],
+  riprendo: ['Riprendo alle', 'IndicatoreSync.tsx'],
   nonRiesco: ['Non riesco ad aggiornare', 'IndicatoreSync.tsx'],
   tokenDaCambiare: ['Token da cambiare', 'IndicatoreSync.tsx'],
   chiaveDaRinnovare: ['Chiave da rinnovare', 'IndicatoreSync.tsx'],

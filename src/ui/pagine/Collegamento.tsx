@@ -8,10 +8,12 @@ const dataOra = new Intl.DateTimeFormat('it-IT', { dateStyle: 'medium', timeStyl
 
 /** In cima alle Impostazioni, solo se c'è qualcosa da fare: entrare, un errore, una scelta. */
 export function DaSistemare() {
-  const { fase, login, tramite, conteggi, errore, allarme } = useSync();
+  const { fase, login, tramite, conteggi, errore: problema, pausa, allarme } = useSync();
   if (fase === 'avvio') return null;
   if (!login) return <DaCollegare />;
   const { conflitti } = conteggi;
+  // Di una pausa dice già tutto `InArrivo`.
+  const errore = pausa ? null : problema;
   if (!errore && !allarme && !conflitti) return null;
   return (
     <div className="da-sistemare">

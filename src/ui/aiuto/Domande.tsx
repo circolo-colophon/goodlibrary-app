@@ -538,6 +538,10 @@ export function Domande({ gestisce, accessoProprio, gestore, senzaInstallare }: 
               : `Avvisa ${chiGestisce}. Quando ti dà il via, tocca la scritta e poi`}{' '}
             <S di="rimetti" />.
           </Voce>
+          <Voce di="riprendo">
+            I libri del circolo sono tanti e serve una pausa. Quelli già arrivati restano, gli altri
+            arrivano da soli a quell’ora. Se chiudi l’app, riaprila dopo.
+          </Voce>
           <Voce di="nonRiesco">
             I tuoi libri restano qui. Riprova più tardi. Se non passa, tocca la scritta e leggi il
             motivo{gestisce ? '.' : ': potrebbe servirti un link nuovo.'}

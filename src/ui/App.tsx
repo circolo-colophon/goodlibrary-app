@@ -5,6 +5,7 @@ import { AvvisoSafari } from './aiuto/AvvisoSafari';
 import { AvvisoGestore } from './amici/ChiGestisce';
 import { useAspetto, useLargo } from './aspetto';
 import { Icona } from './Icona';
+import { InArrivo } from './InArrivo';
 import { IndicatoreSync } from './IndicatoreSync';
 import { mettiCodice } from './inviti/codice';
 import { usePrimaApertura } from './inviti/primaApertura';
@@ -165,6 +166,7 @@ export function App() {
       <main ref={contenuto}>
         {rotta !== 'conflitti' && <AvvisoLibriSpariti />}
         <AvvisoGestore />
+        <InArrivo />
         <ChiediScadenza />
         {rotta === 'libri' && <AvvisoSafari />}
         {rotta === 'libro' && libroId ? (

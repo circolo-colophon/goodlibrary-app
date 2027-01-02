@@ -1,6 +1,7 @@
 import { giorniA } from '../dominio/date';
 import type { StatoServizio } from '../sync/servizio';
 import { useSync } from './dati';
+import { oraDi } from './ora';
 
 /** Sempre visibile accanto al titolo. Porta dove si può fare qualcosa. */
 export function IndicatoreSync() {
@@ -21,6 +22,7 @@ export function descrivi({
   fase,
   conteggi,
   errore,
+  pausa,
   allarme,
   avanzamento,
   chiave,
@@ -50,6 +52,7 @@ export function descrivi({
   if (errore?.motivo === 'rete') {
     return { testo: daInviare ? `Senza rete, ${attesa}` : 'Senza rete', tono: 'attesa', meta };
   }
+  if (pausa) return { testo: `Riprendo alle ${oraDi(pausa)}`, tono: 'attesa', meta };
   if (errore) return { testo: 'Non riesco ad aggiornare', tono: 'attenzione', meta };
   if (conflitti) {
     const testo = conflitti === 1 ? '1 scelta da fare' : `${conflitti} scelte da fare`;

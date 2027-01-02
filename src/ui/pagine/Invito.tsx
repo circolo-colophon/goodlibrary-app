@@ -10,6 +10,7 @@ import { proponiDopoInvito } from '../installa/ricordo';
 import { Copia } from '../inviti/Copia';
 import { linkInvito, mettiCodice, useCodice } from '../inviti/codice';
 import { ambiente, useInstalla } from '../inviti/dispositivo';
+import { oraDi } from '../ora';
 import { scarica } from '../scarica';
 import '../inviti/inviti.css';
 
@@ -75,6 +76,16 @@ function Pagina({ titolo, children }: { titolo: string; children: ReactNode }) {
   );
 }
 
+/** Qui l'app non riprova da sola: se bisogna aspettare, si dice fino a quando. */
+function perche(problema: unknown): string {
+  if (!(problema instanceof ErroreSync)) return 'Non sono riuscito a entrare. Riprova tra poco.';
+  const { motivo, riprovaDopo } = problema;
+  if (motivo === 'limite' && riprovaDopo) {
+    return `In questo momento il circolo è troppo affollato. Riprova dopo le ${oraDi(riprovaDopo)}: il tuo invito vale ancora.`;
+  }
+  return testoErrore(motivo, 'invito');
+}
+
 function Entra({
   invito,
   dopo,
@@ -93,11 +104,7 @@ function Entra({
       await servizio.collega(invito);
       await dopo();
     } catch (problema) {
-      setErrore(
-        problema instanceof ErroreSync
-          ? testoErrore(problema.motivo, 'invito')
-          : 'Non sono riuscito a entrare. Riprova tra poco.',
-      );
+      setErrore(perche(problema));
       setAttesa(false);
     }
   };
