@@ -423,7 +423,8 @@ describe('ricezione', () => {
   });
 
   it('scarica solo i file cambiati, al massimo sei insieme, e mostra l’avanzamento', async () => {
-    const libri = Array.from({ length: 20 }, (_, i) => creaLibro({ titolo: `Libro ${i}` }, 'anna'));
+    // Con il profilo fanno 20: fino a qui si chiede un file per volta.
+    const libri = Array.from({ length: 19 }, (_, i) => creaLibro({ titolo: `Libro ${i}` }, 'anna'));
     for (const l of libri) await telefono.archivio.salva('libri', l);
     await telefono.sincronizza();
     let [insieme, massimo] = [0, 0];

@@ -1,4 +1,5 @@
 import { CONFIG } from '../config';
+import { shaDiGit } from '../dominio/sha';
 import { z } from '../dominio/zod';
 
 const API = 'https://api.github.com';
@@ -7,6 +8,8 @@ const TENTATIVI = 4;
 /** Oltre questa attesa non si tiene occupata la sincronizzazione: si riprova più tardi. */
 const ATTESA_MASSIMA = 15_000;
 const TEMPO_MASSIMO = 45_000;
+/** Un gruppo di testi che non arriva in questo tempo è troppo grande per la rete che c'è. */
+const TEMPO_GRUPPO = 20_000;
 
 export type MotivoSync =
   | 'token-errato'
@@ -116,6 +119,18 @@ const albero = z.object({
   truncated: z.boolean(),
 });
 const blob = z.object({ content: z.string(), encoding: z.literal('base64') });
+/** Un testo chiesto con GraphQL. Di ciò che non è un file mancano tutti i campi. */
+const testoBlob = z.object({
+  text: z.string(),
+  isTruncated: z.literal(false),
+  isBinary: z.literal(false).nullable(),
+});
+const rispostaGraphql = z.object({
+  data: z.object({ repository: z.record(z.string(), z.unknown()).nullable() }).nullish(),
+  errors: z
+    .array(z.object({ type: z.string().nullish(), message: z.string().nullish() }))
+    .nullish(),
+});
 const confronto = z.object({ status: z.enum(['ahead', 'behind', 'identical', 'diverged']) });
 
 export interface VoceAlbero {
@@ -127,6 +142,15 @@ export interface VoceAlbero {
 
 /** `sha: null` cancella il file; `content` lo crea senza una richiesta a parte. */
 export type Cambio = { path: string } & ({ content: string } | { sha: string | null });
+
+/**
+ * Com'è andata con un gruppo di testi. `pesante`: nessuna risposta in tempo, conviene chiederne meno.
+ * `assente`: da qui non si può avere nulla, e si passa a una richiesta per file. `meno`: i testi ci
+ * sono, ma GitHub ne ha lasciati fuori perché erano troppi insieme.
+ */
+export type EsitoGruppo =
+  | { esito: 'letti'; testi: Map<string, Uint8Array>; meno: boolean }
+  | { esito: 'pesante' | 'assente' };
 
 /** Chi firma un commit, quando il token non è suo. */
 export interface Autore {
@@ -154,6 +178,7 @@ export class GitHub {
   readonly #attendi: (ms: number) => Promise<void>;
   readonly #repo = `/repos/${NOME}`;
   #scadenza: string | null = null;
+  #restano: { quante: number; finoA: number } | null = null;
 
   constructor(token: string, opzioni: Opzioni = {}) {
     // Un'intestazione non valida farebbe fallire fetch con un errore che riporta il token.
@@ -170,6 +195,14 @@ export class GitHub {
    */
   get scadenza(): string | null {
     return this.#scadenza;
+  }
+
+  /**
+   * Le richieste rimaste in quest'ora, GraphQL escluso, e quando tornano tutte (ms). Con la chiave del
+   * circolo sono di tutti insieme. `null` se non si sa.
+   */
+  get restano(): { quante: number; finoA: number } | null {
+    return this.#restano;
   }
 
   utente() {
@@ -213,6 +246,48 @@ export class GitHub {
   async blob(blobSha: string): Promise<Uint8Array<ArrayBuffer>> {
     const { content } = await this.#chiedi('GET', `${this.#repo}/git/blobs/${blobSha}`, blob);
     return Uint8Array.from(atob(content.replace(/\s/g, '')), (c) => c.charCodeAt(0));
+  }
+
+  /**
+   * I testi di molti file con una richiesta sola, che conta su un limite a parte. Ci sono solo quelli
+   * il cui SHA, ricalcolato qui, è quello chiesto: chi manca, è troncato, è binario o è diverso va
+   * chiesto con `blob`. Lancia un errore solo se le richieste sono finite.
+   */
+  async testi(shas: readonly string[]): Promise<EsitoGruppo> {
+    const voci = shas.map(
+      (uno, i) => `t${i}:object(oid:"${sha.parse(uno)}"){...on Blob{text isTruncated isBinary}}`,
+    );
+    const corpo = {
+      query: `query($proprietario:String!,$nome:String!){repository(owner:$proprietario,name:$nome){${voci.join(' ')}}}`,
+      variables: { proprietario: CONFIG.organizzazione, nome: CONFIG.repositoryDati },
+    };
+    for (let tentativo = 1; ; tentativo++) {
+      const { risposta, dati } = await this.#invia('POST', '/graphql', corpo, TEMPO_GRUPPO);
+      if (!risposta) return { esito: 'pesante' };
+      const letta = risposta.ok ? rispostaGraphql.safeParse(dati).data : undefined;
+      const errore = risposta.ok
+        ? letta?.errors?.some(finite) && limite(risposta.headers)
+        : interpreta(risposta, dati);
+      if (errore && errore.motivo === 'limite') {
+        const attesa = (errore.riprovaDopo ?? 0) - Date.now();
+        if (tentativo === TENTATIVI || attesa > ATTESA_MASSIMA) throw errore;
+        await this.#attendi(Math.max(0, attesa));
+        continue;
+      }
+      if (errore) return { esito: errore.motivo === 'temporaneo' ? 'pesante' : 'assente' };
+      const trovati = letta?.data?.repository;
+      if (!trovati) {
+        return { esito: letta?.errors?.some(troppoInsieme) ? 'pesante' : 'assente' };
+      }
+      const testi = new Map<string, Uint8Array>();
+      for (const [i, uno] of shas.entries()) {
+        const voce = testoBlob.safeParse(trovati[`t${i}`]).data;
+        if (!voce) continue;
+        const byte = new TextEncoder().encode(voce.text);
+        if (shaDiGit(byte) === uno) testi.set(uno, byte);
+      }
+      return { esito: 'letti', testi, meno: letta?.errors?.some(troppoInsieme) ?? false };
+    }
   }
 
   /** `true` se il ramo, ora a `testa`, contiene già `commitSha`. */
@@ -309,6 +384,7 @@ export class GitHub {
     metodo: string,
     percorso: string,
     corpo: unknown,
+    tempo = TEMPO_MASSIMO,
   ): Promise<{ risposta: Response | null; dati: unknown }> {
     try {
       const risposta = await this.#fetch(
@@ -324,11 +400,17 @@ export class GitHub {
           cache: 'no-store',
           credentials: 'omit',
           referrerPolicy: 'no-referrer',
-          signal: AbortSignal.timeout(TEMPO_MASSIMO),
+          signal: AbortSignal.timeout(tempo),
         }),
       );
       const scade = risposta.headers.get('github-authentication-token-expiration');
       this.#scadenza ??= /^\d{4}-\d{2}-\d{2}/.exec(scade ?? '')?.[0] ?? null;
+      if (risposta.headers.get('x-ratelimit-resource') === 'core') {
+        const [quante, finoA] = ['remaining', 'reset'].map((nome) =>
+          Number(risposta.headers.get(`x-ratelimit-${nome}`) ?? Number.NaN),
+        ) as [number, number];
+        if (Number.isFinite(quante + finoA)) this.#restano = { quante, finoA: finoA * 1000 };
+      }
       const testo = await risposta.text();
       return { risposta, dati: inJson(testo) };
     } catch {
@@ -353,18 +435,28 @@ function interpreta(risposta: Response, dati: unknown): ErroreSync {
   if (status === 404) return new ErroreSync('non-visibile');
   if (status === 403 || status === 429) {
     const messaggio = conMessaggio.safeParse(dati).data?.message ?? '';
-    const attesa = Number(headers.get('retry-after') ?? Number.NaN);
     const esaurite = headers.get('x-ratelimit-remaining') === '0';
-    if (status === 429 || Number.isFinite(attesa) || esaurite || /rate limit/i.test(messaggio)) {
-      return new ErroreSync('limite', quando(attesa, esaurite, headers));
+    if (status === 429 || headers.has('retry-after') || esaurite || /rate limit/i.test(messaggio)) {
+      return limite(headers);
     }
     return new ErroreSync('permesso');
   }
   return new ErroreSync(status >= 500 || status === 408 ? 'temporaneo' : 'risposta');
 }
 
+type ErroreGraphql = { type?: string | null | undefined; message?: string | null | undefined };
+/** GraphQL dice che le richieste sono finite anche con una risposta 200. */
+const finite = ({ type, message }: ErroreGraphql) =>
+  type === 'RATE_LIMITED' || /rate limit/i.test(message ?? '');
+const troppoInsieme = ({ type, message }: ErroreGraphql) =>
+  type === 'RESOURCE_LIMITS_EXCEEDED' || /resource limits|timeout|timed out/i.test(message ?? '');
+
+const limite = (headers: Headers) => new ErroreSync('limite', quando(headers));
+
 /** GitHub chiede di attendere almeno un minuto quando non dice quanto. */
-function quando(attesa: number, esaurite: boolean, headers: Headers): number {
+function quando(headers: Headers): number {
+  const attesa = Number(headers.get('retry-after') ?? Number.NaN);
+  const esaurite = headers.get('x-ratelimit-remaining') === '0';
   if (Number.isFinite(attesa)) return Date.now() + attesa * 1000;
   const azzeramento = Number(headers.get('x-ratelimit-reset') ?? Number.NaN) * 1000;
   return esaurite && Number.isFinite(azzeramento) ? azzeramento : Date.now() + 60_000;

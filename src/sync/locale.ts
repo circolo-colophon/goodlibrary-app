@@ -66,6 +66,11 @@ export interface FileRemoto {
   peso: number;
 }
 
+/** Un file già controllato, da fondere con ciò che c'è qui. */
+export type DaRicevere = {
+  [T in Tipo]: { tipo: T; percorso: string; sha: string; dati: Dati[T] };
+}[Tipo];
+
 const scarto = z.object({ percorso: z.string(), motivo: z.string() });
 export type Scarto = z.infer<typeof scarto>;
 
@@ -392,33 +397,49 @@ export class Locale {
   }
 
   /**
-   * Fonde un file appena scaricato con ciò che c'è qui. Con `rimetti`, di ciò che è mio vale la
-   * versione di questo dispositivo, a meno che l'altra sia più recente.
+   * Fonde i file appena scaricati con ciò che c'è qui, in una transazione sola: ogni scrittura fa
+   * rileggere la libreria a chi la sta guardando. Con `rimetti`, di ciò che è mio vale la versione di
+   * questo dispositivo, a meno che l'altra sia più recente. Restituisce i file rifiutati.
    */
-  async ricevi<T extends Tipo>(
+  riceviInsieme(ricevuti: readonly DaRicevere[], rimetti = false): Promise<Scarto[]> {
+    return this.#deposito.transazione('scrittura', async (t) => {
+      const scarti: Scarto[] = [];
+      for (const { tipo, percorso, sha, dati } of ricevuti) {
+        try {
+          await this.#accogli(t, tipo, sha, dati, rimetti);
+        } catch (errore) {
+          // Lo si decide prima di scrivere: di un file rifiutato non resta nulla a metà.
+          if (!(errore instanceof ErroreDati)) throw errore;
+          scarti.push({ percorso, motivo: errore.message });
+        }
+      }
+      return scarti;
+    });
+  }
+
+  async #accogli<T extends Tipo>(
+    t: Tabelle,
     tipo: T,
     sha: string,
     dati: Dati[T],
-    rimetti = false,
+    rimetti: boolean,
   ): Promise<void> {
     const id = idDi(tipo, dati);
-    await this.#deposito.transazione('scrittura', async (t) => {
-      const voce = await tabellaDi(t, tipo).leggi(id);
-      // Un libro è per sempre di chi lo ha aggiunto: cambiargli nome lo toglierebbe da qui.
-      if (voce?.base && this.#miaVoce(tipo, voce) && !this.#mio(tipo, dati)) {
-        throw new ErroreDati('non-valido', 'Il file dice di essere di un’altra persona.');
+    const voce = await tabellaDi(t, tipo).leggi(id);
+    // Un libro è per sempre di chi lo ha aggiunto: cambiargli nome lo toglierebbe da qui.
+    if (voce?.base && this.#miaVoce(tipo, voce) && !this.#mio(tipo, dati)) {
+      throw new ErroreDati('non-valido', 'Il file dice di essere di un’altra persona.');
+    }
+    if (rimetti && voce && !voce.cancellato && this.#miaVoce(tipo, voce)) {
+      if (!solaLettura(dati) && quando(voce.dati) >= quando(dati)) {
+        const { conflitto: _, ...senza } = voce;
+        const modificato = !stessoValore(voce.dati, dati);
+        await tabellaDi(t, tipo).scrivi({ ...senza, base: { sha, dati }, modificato });
+        return;
       }
-      if (rimetti && voce && !voce.cancellato && this.#miaVoce(tipo, voce)) {
-        if (!solaLettura(dati) && quando(voce.dati) >= quando(dati)) {
-          const { conflitto: _, ...senza } = voce;
-          const modificato = !stessoValore(voce.dati, dati);
-          await tabellaDi(t, tipo).scrivi({ ...senza, base: { sha, dati }, modificato });
-          return;
-        }
-      }
-      const mio = this.#mio(tipo, dati) && (!voce || this.#miaVoce(tipo, voce));
-      await metti(tabellaDi(t, tipo), id, allinea(tipo, id, voce, { sha, dati }, mio));
-    });
+    }
+    const mio = this.#mio(tipo, dati) && (!voce || this.#miaVoce(tipo, voce));
+    await metti(tabellaDi(t, tipo), id, allinea(tipo, id, voce, { sha, dati }, mio));
   }
 
   /** Ultimo passo della ricezione, tutto insieme: cancellazioni, copertine e nuovo stato. */

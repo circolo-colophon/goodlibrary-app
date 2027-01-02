@@ -6,7 +6,15 @@ import { shaDiGit } from '../dominio/sha';
 import { z } from '../dominio/zod';
 import { FILE_CIRCOLO, leggiCircolo } from './circolo';
 import { type Autore, type Cambio, ErroreSync, type GitHub, RamoSuperato } from './github';
-import { type FileRemoto, type Locale, type Modifica, riconosci, type StatoSync } from './locale';
+import { lasciaAgliAltri, type Ricevuto, SOGLIA_GRUPPI, scaricaAGruppi } from './gruppi';
+import {
+  type DaRicevere,
+  type Locale,
+  type Modifica,
+  riconosci,
+  type Scarto,
+  type StatoSync,
+} from './locale';
 import { messaggio } from './messaggio';
 import { verificaRamo } from './ramo';
 
@@ -131,10 +139,23 @@ async function ricevi(lavoro: Lavoro, testa: string): Promise<StatoSync> {
   let fatti = 0;
   const totali = daScaricare.length;
   if (totali) avanzamento?.({ fatti, totali });
-  await inParallelo(daScaricare, RICHIESTE_INSIEME, async (remoto) => {
-    const motivo = await scarica(github, locale, remoto, rimetti);
-    if (motivo) scarti.push({ percorso: remoto.percorso, motivo });
-    avanzamento?.({ fatti: ++fatti, totali });
+  const accogli = async (ricevuti: Ricevuto[]) => {
+    scarti.push(...(await conserva(locale, ricevuti, rimetti)));
+    fatti += ricevuti.length;
+    avanzamento?.({ fatti, totali });
+  };
+  // Ogni gruppo si scrive appena arriva: se ci si ferma a metà, la volta dopo si riprende da lì.
+  const unoPerUno =
+    totali > SOGLIA_GRUPPI ? await scaricaAGruppi(github, daScaricare, accogli) : daScaricare;
+  const tanti = unoPerUno.length > SOGLIA_GRUPPI;
+  await inParallelo(unoPerUno, RICHIESTE_INSIEME, async (remoto) => {
+    if (tanti) lasciaAgliAltri(github);
+    if (remoto.peso <= PESO_MASSIMO_JSON) {
+      await accogli([{ remoto, byte: await github.blob(remoto.sha) }]);
+    } else {
+      scarti.push({ percorso: remoto.percorso, motivo: 'File troppo grande.' });
+      avanzamento?.({ fatti: ++fatti, totali });
+    }
   });
 
   scarti.sort((a, b) => (a.percorso < b.percorso ? -1 : 1));
@@ -172,31 +193,31 @@ async function controllaVersione(github: GitHub, sha: string): Promise<void> {
   if (versione > VERSIONE_SCHEMA) throw new ErroreSync('versione-futura');
 }
 
-/** Restituisce il motivo per cui il file è stato saltato: uno non valido non blocca gli altri. */
-async function scarica(
-  github: GitHub,
-  locale: Locale,
-  { tipo, percorso, sha, peso }: FileRemoto,
-  rimetti: boolean,
-): Promise<string | null> {
-  if (tipo === 'copertine') return null; // si scaricano solo quando servono a schermo
-  if (peso > PESO_MASSIMO_JSON) return 'File troppo grande.';
-  const byte = await github.blob(sha);
-  let testo: string;
-  try {
-    testo = inTesto(byte);
-  } catch {
-    return 'Il file non è testo valido.';
+/** Scrive insieme i file ricevuti. Quelli non validi si saltano e si elencano: non bloccano gli altri. */
+async function conserva(locale: Locale, ricevuti: Ricevuto[], rimetti: boolean): Promise<Scarto[]> {
+  const scarti: Scarto[] = [];
+  const validi: DaRicevere[] = [];
+  for (const { remoto, byte } of ricevuti) {
+    const { tipo, percorso, sha } = remoto;
+    if (tipo === 'copertine') continue; // si scaricano solo quando servono a schermo
+    let testo: string;
+    try {
+      testo = inTesto(byte);
+    } catch {
+      scarti.push({ percorso, motivo: 'Il file non è testo valido.' });
+      continue;
+    }
+    try {
+      const dati = leggiFile(tipo, percorso, testo);
+      if ('creatoDa' in dati && !dati.creatoDa) {
+        scarti.push({ percorso, motivo: 'Il libro non dice di chi è.' });
+      } else validi.push({ tipo, percorso, sha, dati } as DaRicevere);
+    } catch (errore) {
+      if (!(errore instanceof ErroreDati)) throw errore;
+      scarti.push({ percorso, motivo: errore.message });
+    }
   }
-  try {
-    const dati = leggiFile(tipo, percorso, testo);
-    if ('creatoDa' in dati && !dati.creatoDa) return 'Il libro non dice di chi è.';
-    await locale.ricevi(tipo, sha, dati, rimetti);
-    return null;
-  } catch (errore) {
-    if (errore instanceof ErroreDati) return errore.message;
-    throw errore;
-  }
+  return [...scarti, ...(validi.length ? await locale.riceviInsieme(validi, rimetti) : [])];
 }
 
 /** Le copertine oltre il limite aspettano il giro successivo; le cancellazioni non costano nulla. */

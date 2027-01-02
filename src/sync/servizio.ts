@@ -100,6 +100,11 @@ export interface StatoServizio {
   chiave: { scadenza: string; daEliminare: boolean } | null;
   conteggi: Conteggi;
   errore: { motivo: MotivoSync | 'interno'; testo: string } | null;
+  /**
+   * Solo per chi sta entrando e non ha ancora ricevuto tutto: le richieste di quest'ora sono finite, e
+   * si riprende da soli a quest'ora. Ciò che è già arrivato resta.
+   */
+  pausa: string | null;
   /** Molti dei miei libri stanno per sparire: è tutto fermo finché non si risponde. */
   allarme: Allarme | null;
   avanzamento: Avanzamento | null;
@@ -118,6 +123,7 @@ const INIZIALE: StatoServizio = {
   chiave: null,
   conteggi: { daInviare: 0, conflitti: 0, soloQui: 0 },
   errore: null,
+  pausa: null,
   allarme: null,
   avanzamento: null,
   ultima: null,
@@ -193,6 +199,7 @@ export class Servizio {
       scarti: sync?.scarti ?? [],
       ultima,
       errore,
+      pausa: errore && this.#stato.pausa,
     });
   }
 
@@ -297,14 +304,21 @@ export class Servizio {
         if ((await this.#segnaGestore()) || presenza || passato) await this.#unGiro();
         await this.#archivio.scriviMeta('ultima-sync', istante());
       });
-      this.#cambia({ errore: null, avanzamento: null });
+      this.#cambia({ errore: null, pausa: null, avanzamento: null });
     } catch (errore) {
       this.#attesa = errore instanceof ErroreSync ? errore.riprovaDopo : null;
+      const limite = errore instanceof ErroreSync && errore.motivo === 'limite';
+      const entrato =
+        limite &&
+        (await this.#locale()
+          ?.stato()
+          .catch(() => null));
       this.#cambia({
         errore:
           errore instanceof ErroreSync
             ? { motivo: errore.motivo, testo: this.#testo(errore) }
             : ERRORE_INTERNO,
+        pausa: limite && !entrato ? istante(new Date(Date.now() + this.#traQuanto)) : null,
         avanzamento: null,
       });
       // Finché è tutto fermo, a ogni giro si riprova a mettere al sicuro le copertine.
@@ -353,8 +367,13 @@ export class Servizio {
       this.#programma(this.#scritture ? MENTRE_SI_SCRIVE : DOPO_UN_INVIO);
     }
     if (errore && PASSEGGERI.includes(errore.motivo)) {
-      this.#programma(Math.max(DOPO_UN_ERRORE, (this.#attesa ?? 0) - Date.now()));
+      this.#programma(this.#traQuanto);
     }
+  }
+
+  /** Dopo un errore che passa da solo, tra quanti millisecondi si riprova. */
+  get #traQuanto(): number {
+    return Math.max(DOPO_UN_ERRORE, (this.#attesa ?? 0) - Date.now());
   }
 
   // Collegamento
