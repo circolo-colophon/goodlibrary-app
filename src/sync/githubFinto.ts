@@ -20,6 +20,16 @@ export interface Persona {
   accesso?: 'scrittura' | 'lettura' | 'nessuno';
 }
 
+/** Un file come lo descrive GraphQL. */
+export interface TestoFinto {
+  isTruncated: boolean;
+  isBinary: boolean;
+  text: string | null;
+}
+
+/** Oltre questa lunghezza GraphQL taglia il testo: misurato sulle API vere. */
+const TESTO_MASSIMO = 512_000;
+
 const PREFISSO = `/repos/${CONFIG.organizzazione}/${CONFIG.repositoryDati}`;
 
 export class GitHubFinto {
@@ -36,6 +46,13 @@ export class GitHubFinto {
   readonly firme: ({ name: string; email: string } | null)[] = [];
   privata = true;
   troncato = false;
+  /**
+   * Quante richieste restano in quest'ora, comuni a tutti come con la chiave del circolo. `core` sono
+   * quelle di oggi, `graphql` i punti dell'altra API. `null`: nessun limite.
+   */
+  limiti: { core: number; graphql: number; azzeramento: number } | null = null;
+  /** Cambia, o toglie, un testo chiesto con GraphQL prima di rispondere. */
+  ritocca: ((sha: string, voce: TestoFinto) => TestoFinto | null) | null = null;
   /** Se restituisce una risposta, GitHub dà quella senza eseguire la richiesta. */
   intercetta: ((metodo: string, percorso: string) => Response | null) | null = null;
   #contatore = 0;
@@ -169,18 +186,79 @@ export class GitHubFinto {
     const token = richiesta.headers.get('authorization')?.replace(/^Bearer /, '') ?? '';
     const persona = this.persone.get(token);
     if (!persona) return errore(401, 'Bad credentials');
+    const quale = pathname === '/graphql' ? 'graphql' : 'core';
+    if (this.limiti && this.limiti[quale] <= 0) return this.#esaurite(quale);
+    if (this.limiti) this.limiti[quale]--;
+    const esito = this.#rispondi(richiesta.method, pathname, search, testo, persona);
+    return this.#conLimiti(esito, quale);
+  };
+
+  #rispondi(
+    metodo: string,
+    pathname: string,
+    search: string,
+    testo: string,
+    persona: Persona,
+  ): Response {
+    const percorso = pathname.replace(PREFISSO, '');
     if (pathname === '/user') {
       return risposta(200, { login: persona.login, name: persona.name ?? null });
     }
+    if (pathname === '/graphql') return this.#graphql(testo, persona);
     if (!pathname.startsWith(PREFISSO) || persona.accesso === 'nessuno') {
       return errore(404, 'Not Found');
     }
-    if (richiesta.method !== 'GET' && persona.accesso === 'lettura') {
+    if (metodo !== 'GET' && persona.accesso === 'lettura') {
       return errore(403, 'Resource not accessible by personal access token');
     }
     const corpo = testo ? (JSON.parse(testo) as Record<string, unknown>) : {};
-    return this.#esegui(`${richiesta.method} ${percorso}`, search, corpo, persona.login);
-  };
+    return this.#esegui(`${metodo} ${percorso}`, search, corpo, persona.login);
+  }
+
+  #conLimiti(esito: Response, quale: 'core' | 'graphql'): Response {
+    if (!this.limiti) return esito;
+    esito.headers.set('x-ratelimit-resource', quale);
+    esito.headers.set('x-ratelimit-remaining', String(this.limiti[quale]));
+    esito.headers.set('x-ratelimit-reset', String(this.limiti.azzeramento));
+    return esito;
+  }
+
+  /** Le richieste di quest'ora sono finite. GraphQL lo dice con un 200, le altre API con un 403. */
+  #esaurite(quale: 'core' | 'graphql'): Response {
+    const message = 'API rate limit exceeded for user ID 1.';
+    return this.#conLimiti(
+      quale === 'core'
+        ? errore(403, message)
+        : risposta(200, { errors: [{ type: 'RATE_LIMITED', message }] }),
+      quale,
+    );
+  }
+
+  /** Solo la domanda che fa l'app: tanti file della repository, ognuno con il suo SHA. */
+  #graphql(testo: string, persona: Persona): Response {
+    const { query, variables } = JSON.parse(testo) as {
+      query: string;
+      variables: Record<string, string>;
+    };
+    const { organizzazione, repositoryDati } = CONFIG;
+    if (
+      persona.accesso === 'nessuno' ||
+      variables.proprietario !== organizzazione ||
+      variables.nome !== repositoryDati
+    ) {
+      const errors = [{ type: 'NOT_FOUND', message: 'Could not resolve to a Repository' }];
+      return risposta(200, { data: { repository: null }, errors });
+    }
+    const repository: Record<string, TestoFinto | null> = {};
+    for (const [, nome = '', sha = ''] of query.matchAll(
+      /(\w+): ?object\(oid: ?"([0-9a-f]{40})"\)/g,
+    )) {
+      const byte = this.#blob.get(sha);
+      const voce = byte ? comeTesto(byte) : null;
+      repository[nome] = voce && this.ritocca ? this.ritocca(sha, voce) : voce;
+    }
+    return risposta(200, { data: { repository } });
+  }
 
   #esegui(
     richiesta: string,
@@ -332,6 +410,17 @@ function risposta(stato: number, corpo: unknown): Response {
 
 function errore(stato: number, message: string): Response {
   return risposta(stato, { message, status: String(stato) });
+}
+
+/** Un file binario non ha testo; i caratteri non validi si perdono, senza che GitHub lo dica. */
+function comeTesto(byte: Uint8Array): TestoFinto {
+  if (byte.includes(0)) return { isTruncated: false, isBinary: true, text: null };
+  const intero = new TextDecoder('utf-8', { ignoreBOM: true }).decode(byte);
+  return {
+    isTruncated: intero.length > TESTO_MASSIMO,
+    isBinary: false,
+    text: intero.slice(0, TESTO_MASSIMO),
+  };
 }
 
 function inBase64(byte: Uint8Array): string {

@@ -25,7 +25,13 @@ export async function collegaRete(contesto: BrowserContext, finto: GitHubFinto) 
     await rotta.fulfill({
       status: risposta.status,
       contentType: 'application/json',
-      headers: { 'access-control-allow-origin': '*' },
+      headers: {
+        ...Object.fromEntries(risposta.headers),
+        'access-control-allow-origin': '*',
+        // Come GitHub: senza, un browser non lascia leggere quante richieste restano.
+        'access-control-expose-headers':
+          'Retry-After, X-RateLimit-Remaining, X-RateLimit-Reset, X-RateLimit-Resource',
+      },
       body: await risposta.text(),
     });
   });
